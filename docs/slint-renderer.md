@@ -95,3 +95,56 @@ A reversal exceeding the gesture's 10-pixel axis threshold cancels release towar
 Smaller movement is treated as jitter.
 A second deliberate reversal allows the original swipe direction to resume.
 The release position is applied before snap decisions, including when no final move event is delivered.
+
+## Screen transition snapshots
+
+The ESP backend caches two stationary pages for opaque horizontal screen transitions
+on square panels. It composes translated rows directly into the existing internal
+DMA buffers, avoiding a new scene traversal and rasterization of both pages every
+frame. Incoming content is refreshed at most every 30 ms while moving. Unchanged
+stationary pages produce no raster work. A changed snapshot uses full dirty-region
+alignment: partial refreshes differed from full rendering at rounded button edges
+in the pinned renderer. The outgoing image stays frozen for the slide. At the end,
+a full ordinary repaint restores incremental rendering. Rotation,
+a new touch during a transition, and modal overlays also restore ordinary rendering.
+Sheet transitions with a live edge fade, Lua game screens and the fixed FPS overlay
+use the ordinary path. Use console timing logs to measure cached transitions.
+The simulator leaves this optimization disabled by default.
+
+The two RGB565 images are allocated lazily in PSRAM: 868,624 bytes at 466 by 466,
+or 230,400 bytes at 240 by 240. Allocation failure falls back to ordinary rendering.
+Modal overlays, processing and game screens release the snapshots. Small ordinary
+repaints keep the outgoing snapshot current; large repaints invalidate it instead
+of continually copying full scrolling frames into PSRAM.
+
+CMake stages the pinned Slint headers into a build-local directory and removes
+expired model listeners when another listener attaches. Downloaded headers and
+the runtime archive stay unchanged. This bounds retained weak-reference control
+blocks when static models repeatedly gain and lose views without data changes.
+The staging step fails if the pinned header no longer matches the reviewed method.
+
+Software checks cover listener lifetime, clipped row composition, translated page
+images, live incoming values and complete repainting across all four rotations.
+Run `python -m unittest discover -s tests -p 'test_slint_*.py'`, the CTest
+`page_cache` target and the gesture harness above. These checks establish rendering
+correctness; Pubmote frame-rate and allocation benefits still need device measurements.
+
+## Allocation profiling
+
+Production retains the SDK's 512-byte malloc threshold and internal DMA reserve.
+For a diagnostic build, set `PUBREMOTE_MALLOC_THRESHOLD` before running PlatformIO:
+
+```powershell
+$env:PUBREMOTE_MALLOC_THRESHOLD = '32' # Also compare 16 and 0 on hardware.
+pio run -e pingumote_esp32s3_touch_amoled_132
+Remove-Item Env:PUBREMOTE_MALLOC_THRESHOLD
+pio run -e pingumote_esp32s3_touch_amoled_132
+```
+
+The override accepts integers from 0 through 16384 and takes effect before the UI
+is created. Explicit internal/DMA allocations and the protected internal reserve
+keep their existing policy. Removing the variable restores the SDK default on the
+next build. With the existing `SLINT_PERF_LOG` flag enabled, every 60 rendered frames
+the backend logs free internal memory, its largest free block and free PSRAM.
+Compare delivered FPS and internal headroom under the same workload before choosing
+a lower production threshold. Existing cache, clock and RODATA settings are unchanged.

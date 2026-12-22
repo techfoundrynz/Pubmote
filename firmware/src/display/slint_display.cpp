@@ -26,8 +26,6 @@ uint16_t *slint_chunk_buffer[SLINT_CHUNK_ACCUMULATORS] = {};
 // the double-buffered pair was - this is internal DMA-capable RAM and there is little spare.
 int slint_chunk_lines = VER_RES / 30;
 
-// PSRAM frame buffers removed for pure chunked mode
-
 static SlintWindowPtr slint_window;
 static TaskHandle_t slint_task_handle = NULL;
 static TaskHandle_t slint_input_task_handle = NULL;
@@ -109,12 +107,30 @@ static void slint_event_loop(void *pvParameters) {
   config.touch_release_callback = reset_sleep_timer;
   config.touch_points_callback = display_test_touch_points;
   config.first_frame_callback = display_first_frame;
+  config.page_slide_state = [] {
+    SlintPageSlideState state;
+    if (auto *window = get_slint_window()) {
+      state.available = window->get_native_slide_available();
+      state.active = window->get_native_slide_active();
+      state.current = int(window->get_native_slide_incoming());
+      state.outgoing = int(window->get_native_slide_outgoing());
+      state.incoming_x = window->get_native_slide_incoming_x();
+      state.outgoing_x = window->get_native_slide_outgoing_x();
+      const auto bg = window->global<Theme>().get_bg();
+      state.background = {bg.red(), bg.green(), bg.blue()};
+    }
+    return state;
+  };
+  config.capture_page = [](int screen) {
+    if (auto *window = get_slint_window()) {
+      if (screen >= 0)
+        window->set_native_capture_screen(Screen(screen));
+      window->set_native_capture_active(screen >= 0);
+    }
+  };
   config.byte_swap = false;
 
-  // config.buffer1/buffer2 are deliberately left unset: that selects render_by_line
-  // chunked mode, which stages into slint_chunk_buffer in internal SRAM. Full-frame
-  // buffers would have to live in PSRAM, and reading them back per frame is slower than
-  // rendering into SRAM chunks on this panel.
+  // Ordinary frames and cached page rows share the internal SRAM DMA chunks.
   ESP_LOGI(TAG, "Using internal SRAM chunked rendering mode");
 
   // Map rotation
@@ -137,9 +153,16 @@ static void slint_event_loop(void *pvParameters) {
   slint_esp_init(config);
   ui_platform_ready.store(true);
 
+#ifdef SLINT_MALLOC_THRESHOLD
+  static_assert(SLINT_MALLOC_THRESHOLD >= 0);
+  heap_caps_malloc_extmem_enable(SLINT_MALLOC_THRESHOLD);
+  ESP_LOGI(TAG, "Allocation profiling: PSRAM preferred above %u bytes", unsigned(SLINT_MALLOC_THRESHOLD));
+#endif
+
   ESP_LOGI(TAG, "Creating AppWindow...");
   MEM_MARK("pre AppWindow");
   slint_window = AppWindow::create();
+  slint_window->set_page_cache_enabled(true);
   MEM_MARK("post AppWindow");
 
   ui_navigation_init(esp_reset_reason());
@@ -292,8 +315,6 @@ extern "C" void display_prepare() {
       abort();
     }
   }
-
-  // PSRAM frame buffers removed for pure chunked mode
 
   // Counting, not binary: the flush keeps several chunk transfers outstanding so rendering
   // overlaps the panel DMA, and a binary semaphore would collapse two completions into one.

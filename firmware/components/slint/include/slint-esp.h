@@ -18,17 +18,22 @@ struct SlintTouchPoint {
   float y;
 };
 
+struct SlintPageSlideState {
+  bool available = false, active = false;
+  int current = -1, outgoing = -1;
+  float incoming_x = 0, outgoing_x = 0;
+  slint::Rgb8Pixel background{};
+};
+
 /**
  * This data structure configures the Slint platform for use with ESP-IDF, in particular
  * the esp_lcd component (
  * https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/lcd.html )
  * for touch input and on-screen rendering.
  *
- * This copy renders line by line only: the scene is rendered into chunks of internal SRAM
- * (see slint_chunk_buffer in display.cpp) and each chunk is flushed to the panel as it is
- * produced. The upstream single- and double-buffered paths have been removed - a full frame
- * buffer would have to live in PSRAM on this hardware, and reading it back each frame costs
- * more than rendering into SRAM chunks.
+ * Ordinary frames render into internal SRAM chunks and stream directly to the panel.
+ * Opaque horizontal screen transitions can reuse two stationary PSRAM snapshots,
+ * composing each row into those same DMA chunks without a third frame buffer.
  *
  *  The data structure is a template where the pixel type is configurable.
  *  The default depends on the sdkconfig, but you can use either `slint::Rgb8Pixel` or
@@ -60,6 +65,9 @@ struct SlintPlatformConfiguration {
   void (*first_frame_callback)() = nullptr;
   slint::platform::SoftwareRenderer::RenderingRotation rotation =
       slint::platform::SoftwareRenderer::RenderingRotation::NoRotation;
+  /// UI-task callbacks for opaque horizontal screen transitions.
+  SlintPageSlideState (*page_slide_state)() = nullptr;
+  void (*capture_page)(int) = nullptr; // -1 restores normal layout and hit testing.
   /// Swap the 2 bytes of RGB 565 pixels before sending to the display, or turn 24-bit RGB into
   /// BGR. Use this if your CPU is little endian but the display expects big-endian.
   union {

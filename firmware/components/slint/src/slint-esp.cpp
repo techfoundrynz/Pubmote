@@ -4,13 +4,16 @@
 #include "slint-esp.h"
 #include "esp_attr.h"
 #include "esp_freertos_hooks.h"
+#include "esp_heap_caps.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "slint-page-cache.h"
 #include "slint-platform.h"
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -94,6 +97,7 @@ class EspWindowAdapter : public slint::platform::WindowAdapter {
 public:
   slint::platform::SoftwareRenderer m_renderer;
   bool needs_redraw = true;
+  bool full_repaint_pending = false;
   const slint::PhysicalSize m_size;
 
   explicit EspWindowAdapter(RepaintBufferType buffer_type, slint::PhysicalSize size)
@@ -120,18 +124,26 @@ template <typename PixelType> struct EspPlatform : public slint::platform::Platf
   EspPlatform(const SlintPlatformConfiguration<PixelType> &config)
       : size(config.size), panel_handle(config.panel_handle), touch_handle(config.touch_handle),
         touch_release_callback(config.touch_release_callback), touch_points_callback(config.touch_points_callback),
-        first_frame_callback(config.first_frame_callback), byte_swap(config.byte_swap), rotation(config.rotation) {
+        first_frame_callback(config.first_frame_callback), byte_swap(config.byte_swap), rotation(config.rotation),
+        page_slide_state(config.page_slide_state), capture_page(config.capture_page) {
     task = xTaskGetCurrentTaskHandle();
     active_platform = this;
     set_rotation_callback = [](void *instance, slint::platform::SoftwareRenderer::RenderingRotation rot) {
       auto self = reinterpret_cast<EspPlatform<PixelType> *>(instance);
+      self->reset_page_cache();
       self->rotation = rot;
       if (self->m_window) {
         self->m_window->m_renderer.set_rendering_rotation(rot);
+        self->m_window->m_renderer.set_dirty_region_alignment(self->size.width, self->size.height);
+        self->m_window->full_repaint_pending = true;
         self->m_window->needs_redraw = true;
         xTaskNotifyGive(task);
       }
     };
+  }
+
+  ~EspPlatform() override {
+    heap_caps_free(page_storage);
   }
 
   std::unique_ptr<slint::platform::WindowAdapter> create_window_adapter() override;
@@ -157,6 +169,133 @@ private:
   std::mutex queue_mutex;
   std::deque<slint::platform::Platform::Task> queue; // protected by queue_mutex
   bool quit = false;                                 // protected by queue_mutex
+  SlintPageSlideState (*page_slide_state)() = nullptr;
+  void (*capture_page)(int) = nullptr;
+  PixelType *page_storage = nullptr;
+  PixelType *page_images[2]{};
+  bool page_cache_failed = false, origin_valid = false, refresh_origin = true;
+  bool composing_pages = false, suppress_pages = false;
+  int origin_page = -1, captured_page = -1, composed_from = -1, composed_to = -1;
+  uint64_t page_updated_us = 0;
+
+  void select_page(int page) {
+    if (capture_page && captured_page != page) {
+      capture_page(page);
+      captured_page = page;
+    }
+  }
+
+  void reset_page_cache() {
+    select_page(-1);
+    composing_pages = false;
+    origin_valid = false;
+    refresh_origin = true;
+    if (m_window) {
+      m_window->m_renderer.set_dirty_region_alignment(size.width, size.height);
+      m_window->full_repaint_pending = true;
+      m_window->needs_redraw = true;
+    }
+  }
+
+  void prepare_pointer() {
+    if (composing_pages) {
+      reset_page_cache();
+      suppress_pages = true;
+    }
+  }
+
+  void capture_snapshot(int page, unsigned image) {
+    extern uint16_t *slint_chunk_buffer[SLINT_CHUNK_ACCUMULATORS];
+    // Full dirty alignment avoids partial rounded-edge blending differences.
+    // An unchanged stationary page still produces no raster work.
+    m_window->m_renderer.set_dirty_region_alignment(size.width, size.height);
+    select_page(page);
+    // No panel DMA is outstanding here; use an internal row for rasterization.
+    auto *scratch = reinterpret_cast<PixelType *>(slint_chunk_buffer[0]);
+    m_window->m_renderer.template render_by_line<PixelType>([&](size_t y, size_t left, size_t right, auto draw) {
+      draw(std::span<PixelType>(scratch + left, right - left));
+      std::memcpy(page_images[image] + y * size.width + left, scratch + left, (right - left) * sizeof(PixelType));
+    });
+    m_window->m_renderer.set_dirty_region_alignment(2, 2);
+  }
+
+  bool prepare_pages(SlintPageSlideState &state) {
+    if (!page_slide_state || !capture_page || page_cache_failed || size.width != size.height)
+      return false;
+    if (!state.available && page_storage) {
+      reset_page_cache();
+      heap_caps_free(page_storage);
+      page_storage = nullptr;
+      page_images[0] = page_images[1] = nullptr;
+      return false;
+    }
+    if (!page_images[0] && state.available) {
+      const size_t pixels = size_t(size.width) * size.height;
+      auto *storage = static_cast<PixelType *>(
+          heap_caps_malloc(2 * pixels * sizeof(PixelType), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+      if (!storage) {
+        page_cache_failed = true;
+        ESP_LOGW(TAG, "Page cache unavailable; retaining ordinary rendering");
+        return false;
+      }
+      page_storage = storage;
+      page_images[0] = storage;
+      page_images[1] = storage + pixels;
+      reset_page_cache();
+    }
+    if (!page_images[0])
+      return false;
+    if (!state.active) {
+      suppress_pages = false;
+      if (composing_pages)
+        reset_page_cache();
+      return false;
+    }
+    if (!state.available || suppress_pages || m_window->full_repaint_pending) {
+      if (composing_pages)
+        reset_page_cache();
+      return false;
+    }
+    if (!composing_pages || composed_from != state.outgoing || composed_to != state.current) {
+      if (composing_pages && composed_to == state.outgoing) {
+        std::swap(page_images[0], page_images[1]);
+      }
+      else if (!origin_valid || origin_page != state.outgoing) {
+        capture_snapshot(state.outgoing, 0);
+      }
+      capture_snapshot(state.current, 1);
+      composed_from = state.outgoing;
+      composed_to = state.current;
+      composing_pages = true;
+      page_updated_us = esp_timer_get_time();
+      slint::platform::update_timers_and_animations();
+      state = page_slide_state();
+      if (!state.active || !state.available || state.current != composed_to || state.outgoing != composed_from) {
+        reset_page_cache();
+        return false;
+      }
+    }
+    else if (esp_timer_get_time() - page_updated_us >= 30000) {
+      capture_snapshot(state.current, 1);
+      page_updated_us = esp_timer_get_time();
+    }
+    return true;
+  }
+
+  SlintPageOffset native_page_offset(float x) const {
+    const int offset = int(std::lround(x));
+    using Rotation = slint::platform::SoftwareRenderer::RenderingRotation;
+    switch (rotation) {
+    case Rotation::Rotate90:
+      return {0, offset};
+    case Rotation::Rotate180:
+      return {-offset, 0};
+    case Rotation::Rotate270:
+      return {0, -offset};
+    default:
+      return {offset, 0};
+    }
+  }
 };
 
 template <typename PixelType>
@@ -376,6 +515,9 @@ template <typename PixelType> void EspPlatform<PixelType>::run_event_loop() {
         if (touchpad_cnt > 0) {
           last_touch_x = points[0].x;
           last_touch_y = points[0].y;
+          // Restore the live layout before any event of a new touch is hit-tested.
+          if (!touch_down)
+            prepare_pointer();
           m_window->window().dispatch_pointer_move_event(slint::LogicalPosition({last_touch_x, last_touch_y}));
           if (!touch_down) {
             m_window->window().dispatch_pointer_press_event(slint::LogicalPosition({last_touch_x, last_touch_y}),
@@ -397,7 +539,8 @@ template <typename PixelType> void EspPlatform<PixelType>::run_event_loop() {
       // Held for the whole frame, not per draw call: tx_color is queued DMA that outlives
       // draw_bitmap, so a foreign tx_param between chunks would still race the bus lock and the
       // driver's in-flight bookkeeping. If it is not free the frame stays pending and retries.
-      if (m_window->needs_redraw && panel_io_lock_acquire(1000)) {
+      auto page_state = page_slide_state ? page_slide_state() : SlintPageSlideState{};
+      if ((m_window->needs_redraw || composing_pages || page_state.active) && panel_io_lock_acquire(1000)) {
         m_window->needs_redraw = false;
         uint64_t t_start = esp_timer_get_time();
         uint64_t t_render = 0;
@@ -511,104 +654,147 @@ template <typename PixelType> void EspPlatform<PixelType>::run_event_loop() {
         uint64_t t_first_line = 0;
         uint32_t line_callbacks = 0;
 
-        auto region = m_window->m_renderer.render_by_line<PixelType>(
-            [&](std::size_t line_y, std::size_t line_start, std::size_t line_end, auto &&render_fn) {
-              if (t_first_line == 0) {
-                t_first_line = esp_timer_get_time();
+        const bool compose_pages = prepare_pages(page_state);
+        size_t mirrored_pixels = 0;
+        if (!page_state.available || origin_page != page_state.current)
+          origin_valid = false;
+        bool mirror_origin = !compose_pages && !page_state.active && page_images[0] && page_state.available &&
+                             (refresh_origin || origin_valid);
+        auto draw_line = [&](std::size_t line_y, std::size_t line_start, std::size_t line_end, auto &&render_fn) {
+          if (t_first_line == 0) {
+            t_first_line = esp_timer_get_time();
+          }
+          line_callbacks++;
+          // A skipped row ends a contiguous region. Submit it before
+          // rasterising later regions when the transfer queue is idle.
+          if (q_len == 0) {
+            for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
+              if (acc[i].lines > 0 && acc[i].y0 + acc[i].lines < line_y) {
+                flush(i);
+                break;
               }
-              line_callbacks++;
-              // A skipped row ends a contiguous region. Submit it before
-              // rasterising later regions when the transfer queue is idle.
-              if (q_len == 0) {
-                for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
-                  if (acc[i].lines > 0 && acc[i].y0 + acc[i].lines < line_y) {
-                    flush(i);
-                    break;
-                  }
-                }
+            }
+          }
+
+          // The dirty region already arrives rounded out to even coordinates, so the window
+          // needs no widening here and no pixel is ever invented.
+          const std::size_t span_x0 = line_start;
+          const std::size_t span_x1 = line_end;
+
+          // Continue whichever accumulator this line extends; otherwise take a free one, and
+          // if none is free flush the fullest to make room.
+          int a = -1;
+          for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
+            if (acc[i].lines > 0 && acc[i].x0 == span_x0 && acc[i].x1 == span_x1 &&
+                acc[i].y0 + acc[i].lines == line_y) {
+              a = i;
+              break;
+            }
+          }
+          if (a < 0) {
+            for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
+              if (acc[i].lines == 0) {
+                a = i;
+                break;
               }
-
-              // The dirty region already arrives rounded out to even coordinates, so the window
-              // needs no widening here and no pixel is ever invented.
-              const std::size_t span_x0 = line_start;
-              const std::size_t span_x1 = line_end;
-
-              // Continue whichever accumulator this line extends; otherwise take a free one, and
-              // if none is free flush the fullest to make room.
-              int a = -1;
-              for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
-                if (acc[i].lines > 0 && acc[i].x0 == span_x0 && acc[i].x1 == span_x1 &&
-                    acc[i].y0 + acc[i].lines == line_y) {
+            }
+            if (a < 0) {
+              a = 0;
+              for (int i = 1; i < SLINT_CHUNK_ACCUMULATORS; i++) {
+                if (acc[i].lines > acc[a].lines) {
                   a = i;
-                  break;
                 }
               }
-              if (a < 0) {
-                for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
-                  if (acc[i].lines == 0) {
-                    a = i;
-                    break;
-                  }
-                }
-                if (a < 0) {
-                  a = 0;
-                  for (int i = 1; i < SLINT_CHUNK_ACCUMULATORS; i++) {
-                    if (acc[i].lines > acc[a].lines) {
-                      a = i;
-                    }
-                  }
-                  flush(a);
-                }
+              flush(a);
+            }
+          }
+          if (acc[a].lines == acc[a].capacity_lines) {
+            flush(a);
+          }
+          if (acc[a].lines == 0) {
+            // A flushed accumulator may still be owned by DMA. Use an idle
+            // buffer for the next chunk when possible, so rasterisation
+            // overlaps the transfer even with only one dirty rectangle.
+            for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
+              if (acc[i].lines != 0) {
+                continue;
               }
-              if (acc[a].lines == acc[a].capacity_lines) {
-                flush(a);
+              bool inflight = false;
+              for (int j = 0; j < q_len; j++) {
+                inflight |= inflight_q[(q_head + j) % SLINT_CHUNK_ACCUMULATORS] == i;
               }
-              if (acc[a].lines == 0) {
-                // A flushed accumulator may still be owned by DMA. Use an idle
-                // buffer for the next chunk when possible, so rasterisation
-                // overlaps the transfer even with only one dirty rectangle.
-                for (int i = 0; i < SLINT_CHUNK_ACCUMULATORS; i++) {
-                  if (acc[i].lines != 0) {
-                    continue;
-                  }
-                  bool inflight = false;
-                  for (int j = 0; j < q_len; j++) {
-                    inflight |= inflight_q[(q_head + j) % SLINT_CHUNK_ACCUMULATORS] == i;
-                  }
-                  if (!inflight) {
-                    a = i;
-                    break;
-                  }
-                }
-                acc[a].x0 = span_x0;
-                acc[a].x1 = span_x1;
-                acc[a].y0 = line_y;
-                // Rows are packed at the dirty span's width, not the panel width.
-                // Use the existing allocation fully for narrow rectangles, keeping
-                // chunk heights even so every panel window stays aligned. The byte
-                // count never exceeds the original full-width chunk capacity.
-                acc[a].capacity_lines =
-                    static_cast<int>((HOR_RES * slint_chunk_lines / (span_x1 - span_x0)) & ~std::size_t(1));
+              if (!inflight) {
+                a = i;
+                break;
               }
+            }
+            acc[a].x0 = span_x0;
+            acc[a].x1 = span_x1;
+            acc[a].y0 = line_y;
+            // Rows are packed at the dirty span's width, not the panel width.
+            // Use the existing allocation fully for narrow rectangles, keeping
+            // chunk heights even so every panel window stays aligned. The byte
+            // count never exceeds the original full-width chunk capacity.
+            acc[a].capacity_lines =
+                static_cast<int>((HOR_RES * slint_chunk_lines / (span_x1 - span_x0)) & ~std::size_t(1));
+          }
 
-              // The staging buffer must not be written while its own transfer is still reading it.
-              wait_for(a);
+          // The staging buffer must not be written while its own transfer is still reading it.
+          wait_for(a);
 
-              std::size_t width = acc[a].x1 - acc[a].x0;
-              PixelType *row = reinterpret_cast<PixelType *>(slint_chunk_buffer[a]) + acc[a].lines * width;
+          std::size_t width = acc[a].x1 - acc[a].x0;
+          PixelType *row = reinterpret_cast<PixelType *>(slint_chunk_buffer[a]) + acc[a].lines * width;
 
-              // Deliberately untimed. Timing each line cost two esp_timer_get_time() calls per
-              // scanline - 932 per full-screen frame - which is milliseconds of measurement
-              // overhead in the frame it is measuring. t_render is derived below instead.
-              render_fn(std::span<PixelType>{row, width});
+          // Deliberately untimed. Timing each line cost two esp_timer_get_time() calls per
+          // scanline - 932 per full-screen frame - which is milliseconds of measurement
+          // overhead in the frame it is measuring. t_render is derived below instead.
+          render_fn(std::span<PixelType>{row, width});
+          if (mirror_origin) {
+            mirrored_pixels += width;
+            if (!refresh_origin && mirrored_pixels > size_t(size.width) * size.height / 2) {
+              mirror_origin = false;
+              origin_valid = false;
+            }
+            else {
+              std::memcpy(page_images[0] + line_y * size.width + line_start, row, width * sizeof(PixelType));
+            }
+          }
 
-              acc[a].lines++;
-              // Start a full buffer while later rows are still being rendered.
-              // Preserve the existing wait before reusing any DMA-owned buffer.
-              if (acc[a].lines == acc[a].capacity_lines && q_len == 0) {
-                flush(a);
-              }
+          acc[a].lines++;
+          // Start a full buffer while later rows are still being rendered.
+          // Preserve the existing wait before reusing any DMA-owned buffer.
+          if (acc[a].lines == acc[a].capacity_lines && q_len == 0) {
+            flush(a);
+          }
+        };
+
+        uint32_t last_dirty_rects = 0, last_dirty_px = 0;
+        if (compose_pages) {
+          const size_t count = size_t(size.width) * size.height;
+          const std::array<std::span<const PixelType>, 2> images{std::span<const PixelType>(page_images[0], count),
+                                                                 std::span<const PixelType>(page_images[1], count)};
+          const std::array<SlintPageOffset, 2> offsets{native_page_offset(page_state.outgoing_x),
+                                                       native_page_offset(page_state.incoming_x)};
+          for (unsigned y = 0; y < size.height; ++y)
+            draw_line(y, 0, size.width, [&](std::span<PixelType> row) {
+              slint_compose_page_row(row, y, size.width, size.height, images, offsets,
+                                     PixelType(page_state.background));
             });
+          last_dirty_rects = 1;
+          last_dirty_px = count;
+        }
+        else {
+          const auto region = m_window->m_renderer.template render_by_line<PixelType>(draw_line);
+          for (auto [o, rect] : region.rectangles()) {
+            ++last_dirty_rects;
+            last_dirty_px += uint32_t(rect.width) * rect.height;
+          }
+          if (mirror_origin && refresh_origin && mirrored_pixels == size_t(size.width) * size.height) {
+            origin_valid = true;
+            origin_page = page_state.current;
+          }
+          refresh_origin = false;
+        }
 
         for (int a = 0; a < SLINT_CHUNK_ACCUMULATORS; a++) {
           flush(a);
@@ -634,11 +820,10 @@ template <typename PixelType> void EspPlatform<PixelType>::run_event_loop() {
         // and it is the number that says whether invalidation or pixel cost is the limit:
         // rectangle count drives callbacks and panel transactions, area drives rasterisation
         // and bytes on the wire.
-        uint32_t last_dirty_rects = 0;
-        uint32_t last_dirty_px = 0;
-        for (auto [o, s] : region.rectangles()) {
-          last_dirty_rects++;
-          last_dirty_px += (uint32_t)s.width * (uint32_t)s.height;
+
+        if (m_window->full_repaint_pending && last_dirty_px != 0) {
+          m_window->m_renderer.set_dirty_region_alignment(2, 2);
+          m_window->full_repaint_pending = false;
         }
 
         uint64_t t_total = esp_timer_get_time() - t_start;
@@ -668,6 +853,10 @@ template <typename PixelType> void EspPlatform<PixelType>::run_event_loop() {
         slint_esp_dirty_px = last_dirty_px;
 
 #if SLINT_PERF_LOG
+        if (slint_esp_frame_counter % 60 == 0)
+          ESP_LOGI(TAG, "HEAP internal=%u largest=%u psram=%u", unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                   unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
+                   unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
         static uint64_t accum_render = 0;
         static uint64_t accum_copy = 0;
         static uint64_t accum_wait_transmit = 0;
@@ -731,6 +920,8 @@ template <typename PixelType> void EspPlatform<PixelType>::run_event_loop() {
         (void)t_wait_transmit;
 #endif
         panel_io_lock_release();
+        if (m_window->needs_redraw || composing_pages)
+          xTaskNotifyGive(task);
       }
 
       if (m_window->window().has_active_animations()) {
