@@ -61,7 +61,12 @@ cmake_args = f"{cmake_args} -DSLINT_CPP_FILES={cpp_count}"
 # PlatformIO checks only the root/application CMakeLists timestamps. Component
 # source lists and included manifests need content-based tracking too; otherwise
 # a removed source remains in its cached compilation graph.
-cmake_fingerprint = cmake_input_fingerprint(project_dir, cmake_args)
+threshold = os.environ.get("PUBREMOTE_MALLOC_THRESHOLD", "")
+if threshold:
+    if not threshold.isdecimal() or int(threshold) > 16384:
+        raise ValueError("PUBREMOTE_MALLOC_THRESHOLD must be an integer from 0 to 16384")
+    env.Append(CPPDEFINES=[("SLINT_MALLOC_THRESHOLD", int(threshold))])
+cmake_fingerprint = cmake_input_fingerprint(project_dir, cmake_args + "\nmalloc-threshold=" + threshold)
 if invalidate_cmake_cache(build_dir, cmake_fingerprint):
     print("[CMake] Project build definitions changed; refreshing configuration")
 env.BoardConfig().update("build.cmake_extra_args", f"{cmake_args} -D{CACHE_VARIABLE}={cmake_fingerprint}")
