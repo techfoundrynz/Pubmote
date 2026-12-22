@@ -138,6 +138,8 @@ static esp_err_t sy6970_init() {
   PPM.init();
   PPM.enableWatchdog(PowersSY6970::TIMER_OUT_40SEC);
   PPM.setSysPowerDownVoltage(3500); // Default
+  // XPowersLib 0.3.x shifts the whole register in the call above, which turns the 5V boost on
+  PPM.disableOTG();
   PPM.setInputCurrentLimit(1500);
   PPM.setChargeTargetVoltage(4224); // Increased from 4208 to push resting voltage closer to 4.20V
   PPM.setPrechargeCurr(128);

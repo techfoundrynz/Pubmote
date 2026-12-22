@@ -51,7 +51,7 @@ struct XPowersPPM {
   void setSysPowerDownVoltage(int) {} void setInputCurrentLimit(int) {}
   void setChargeTargetVoltage(int) {} void setPrechargeCurr(int) {}
   void setChargerConstantCurr(int) {} void enableAutoDetectionDPDM() {}
-  void disableHVDCP() {} void enableMeasure() {} void disableADCMeasure() {}
+  void disableHVDCP() {} void disableOTG() {} void enableMeasure() {} void disableADCMeasure() {}
   void enableCharge() {}
   int getBattVoltage() { return 3800; } int getChargeCurrent() { return 0; }
   PowersSY6970::ChargeStatus chargeStatus() { return PowersSY6970::CHARGE_STATE_NO_CHARGE; }
