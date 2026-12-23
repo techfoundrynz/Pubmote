@@ -75,3 +75,22 @@ Run the UI behavior checks with:
 cargo test --manifest-path tests/ui-gestures/Cargo.toml
 python scripts/simulator.py test
 ```
+
+## Disconnected stick
+
+A stick that is unplugged or has a broken wire reads as neutral instead of an
+arbitrary throttle or brake command. Every input cycle the task reads each axis
+three times: normally, then with the pin's internal pull-up, then with its
+pull-down. A pin that follows the pulls has nothing driving it. A reading on a
+supply rail is also rejected when the calibrated travel stays at least 4% away
+from that rail, which covers a broken supply or ground wire and a short.
+
+After a fault the axis stays neutral until the signal has been good for 250 ms
+with the stick near centre, so reconnecting it while deflected does nothing.
+Failed ADC reads hold the last value for up to 200 ms, then go neutral. Each
+change is logged once.
+
+Limits: rail faults cannot be told apart from real travel on an uncalibrated
+stick, or on one whose travel reaches the rail. A filter capacitor of about 1 nF
+or more on the input hides an open wire from the pull test. The rules live in
+`firmware/src/remote/stick_guard.c`; `stick_guard_test` covers them.

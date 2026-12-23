@@ -6,6 +6,7 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
 #include "esp_private/esp_gpio_reserve.h"
+#include "esp_rom_sys.h"
 #include "esp_sleep.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
@@ -21,6 +22,7 @@
 #include "remote/settings_state.h"
 #include "rom/gpio.h"
 #include "settings_api.h"
+#include "stick_guard.h"
 #include "time.h"
 #include "ui/device_preferences.h"
 #include "ui/input_navigation.h"
@@ -140,6 +142,87 @@ float convert_adc_to_axis(int adc_value, int min_val, int mid_val, int max_val, 
   return invert ? -axis : axis;
 }
 
+// Settling time for an unloaded pin and its wiring to follow an internal pull
+#define STICK_PULL_SETTLE_US 20
+
+// One plain reading, then one with each internal pull: a pin that follows the
+// pulls has no stick on it. Pulls are left off for the next plain reading. Only
+// a failed plain reading is an error.
+static esp_err_t read_stick(gpio_num_t gpio, adc_oneshot_unit_handle_t handle, adc_channel_t channel,
+                            StickSample *sample) {
+  const esp_err_t err = adc_oneshot_read(handle, channel, &sample->raw);
+  if (err != ESP_OK) {
+    return err;
+  }
+
+  gpio_pullup_en(gpio);
+  esp_rom_delay_us(STICK_PULL_SETTLE_US);
+  sample->probed = adc_oneshot_read(handle, channel, &sample->pulled_up) == ESP_OK;
+  gpio_pullup_dis(gpio);
+
+  if (sample->probed) {
+    gpio_pulldown_en(gpio);
+    esp_rom_delay_us(STICK_PULL_SETTLE_US);
+    sample->probed = adc_oneshot_read(handle, channel, &sample->pulled_down) == ESP_OK;
+    gpio_pulldown_dis(gpio);
+  }
+  return ESP_OK;
+}
+
+typedef struct {
+  const char *name;
+  gpio_num_t gpio;
+  adc_oneshot_unit_handle_t handle;
+  adc_channel_t channel;
+  StickGuard guard;
+} StickAxis;
+
+typedef struct {
+  int min;
+  int center;
+  int max;
+  int deadband;
+  float expo;
+  bool invert;
+} AxisCalibration;
+
+// Reads one axis into *raw and *value. The value goes neutral while the stick
+// is disconnected or unreadable. Returns true if the value changed.
+static bool update_axis(StickAxis *axis, const AxisCalibration *cal, uint16_t *raw, float *value) {
+  StickSample sample;
+  const bool was_faulted = axis->guard.faulted;
+  const int64_t now = get_current_time_ms();
+  const esp_err_t err = read_stick(axis->gpio, axis->handle, axis->channel, &sample);
+  float next = *value;
+
+  if (err == ESP_OK) {
+    *raw = sample.raw;
+    next = convert_adc_to_axis(sample.raw, cal->min, cal->center, cal->max, cal->deadband, cal->expo, cal->invert);
+    if (!stick_guard_update(&axis->guard, &sample, next, cal->min, cal->max, STICK_MAX_VAL, now)) {
+      next = 0;
+    }
+  }
+  else {
+    ESP_LOGE(TAG, "Error reading %s axis: %d", axis->name, err);
+    if (!stick_guard_read_failed(&axis->guard, now)) {
+      next = 0;
+    }
+  }
+
+  if (axis->guard.faulted != was_faulted) {
+    if (axis->guard.faulted) {
+      ESP_LOGE(TAG, "%s axis has no valid signal - holding neutral", axis->name);
+    }
+    else {
+      ESP_LOGI(TAG, "%s axis signal restored", axis->name);
+    }
+  }
+
+  const bool changed = next != *value;
+  *value = next;
+  return changed;
+}
+
 static void thumbstick_task(void *pvParameters) {
   const InputPinSettings pins = settings_get_pins();
   // Read once: input_pins_apply() restarts this task to change the assignment
@@ -160,6 +243,9 @@ static void thumbstick_task(void *pvParameters) {
     y_enabled = false;
   }
 
+  StickAxis x_axis = {.name = "X", .gpio = pins.js_x_gpio, .handle = x_adc_handle, .channel = x_channel};
+  StickAxis y_axis = {.name = "Y", .gpio = pins.js_y_gpio, .handle = y_adc_handle, .channel = y_channel};
+
   // Subscribe to the task watchdog: a hung input task then panics and reboots
   // the remote (recoverable) instead of silently dropping control input
   ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
@@ -169,55 +255,17 @@ static void thumbstick_task(void *pvParameters) {
     uint64_t newTime = get_current_time_ms();
     bool trigger_sleep_disrupt = false;
     const CalibrationSettings calibration = settings_get_calibration();
-    int16_t deadband = calibration.deadband;
-    int16_t y_center = calibration.y_center;
-    int16_t y_max = calibration.y_max;
-    int16_t y_min = calibration.y_min;
-    int16_t x_center = calibration.x_center;
-    int16_t x_max = calibration.x_max;
-    int16_t x_min = calibration.x_min;
-    float expo = calibration.expo;
-    bool invert_x = calibration.invert_x;
-    bool invert_y = calibration.invert_y;
-    esp_err_t read_err;
 
     if (x_enabled) {
-      int x_value;
-      read_err = adc_oneshot_read(x_adc_handle, x_channel, &x_value);
-
-      if (read_err == ESP_OK) {
-        joystick_data.x = x_value;
-        float new_x = convert_adc_to_axis(x_value, x_min, x_center, x_max, deadband, expo, invert_x);
-        float curr_x = remote_data.js_x;
-
-        if (new_x != curr_x) {
-          remote_data.js_x = new_x;
-          trigger_sleep_disrupt = true;
-        }
-      }
-      else {
-        ESP_LOGE(TAG, "Error reading X axis: %d", read_err);
-      }
+      const AxisCalibration cal = {calibration.x_min,    calibration.x_center, calibration.x_max,
+                                   calibration.deadband, calibration.expo,     calibration.invert_x};
+      trigger_sleep_disrupt |= update_axis(&x_axis, &cal, &joystick_data.x, &remote_data.js_x);
     }
 
     if (y_enabled) {
-      int y_value;
-      read_err = adc_oneshot_read(y_adc_handle, y_channel, &y_value);
-
-      if (read_err == ESP_OK) {
-
-        joystick_data.y = y_value;
-        float new_y = convert_adc_to_axis(y_value, y_min, y_center, y_max, deadband, expo, invert_y);
-        float curr_y = remote_data.js_y;
-
-        if (new_y != curr_y) {
-          remote_data.js_y = new_y;
-          trigger_sleep_disrupt = true;
-        }
-      }
-      else {
-        ESP_LOGE(TAG, "Error reading Y axis: %d", read_err);
-      }
+      const AxisCalibration cal = {calibration.y_min,    calibration.y_center, calibration.y_max,
+                                   calibration.deadband, calibration.expo,     calibration.invert_y};
+      trigger_sleep_disrupt |= update_axis(&y_axis, &cal, &joystick_data.y, &remote_data.js_y);
     }
 
     if (trigger_sleep_disrupt) {
