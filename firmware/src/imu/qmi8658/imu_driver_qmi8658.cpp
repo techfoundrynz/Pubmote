@@ -2,22 +2,38 @@
 
 #if IMU_QMI8658
 
-  // SensorLib's QMI8658 header uses NAN and round without including math.h.
-  #include <cmath>
-
-  #include "SensorQMI8658.hpp"
   #include "esp_err.h"
   #include "esp_log.h"
   #include "imu/imu_datatypes.h"
   #include "imu_driver_qmi8658.hpp"
   #include "remote/i2c.h"
+  #include "sensor/imu/qmi8658/SensorQMI8658.hpp"
+  #include "sensor/imu/qmi8658/SensorQMI8658_Reg.hpp"
   #include <driver/gpio.h>
 
 static const char *TAG = "PUBREMOTE-IMU_DRIVER_QMI8658";
 
 // QMI8658 I2C address is either 0x6A or 0x6B depending on the state of the SA0 pin
 
-static SensorQMI8658 imu;
+// Adds the two things SensorLib has no public function for
+class Qmi8658 : public SensorQMI8658 {
+public:
+  using SensorQMI8658::STATUS_TAP_EVENT;
+  using SensorQMI8658::STATUS_WOM_EVENT;
+
+  uint8_t getMotionStatus() {
+    return readReg(QMI8658Regs::REG_STATUS1);
+  }
+
+  // The sensor stays powered in deep sleep. If the I2C pull-ups are on a switched
+  // rail, its internal 200k SDA/SCL pull-ups back-feed that rail. Must be called
+  // before suspending; undone by the reset in begin().
+  bool disableI2cPullups() {
+    return writeReg(QMI8658Regs::REG_CAL1_L, 0x08) == 0 && writeCommand(QMI8658Regs::CTRL_CMD_SET_RPU, 50) == 0;
+  }
+};
+
+static Qmi8658 imu;
 static bool imu_initialized = false;
 
 static bool qmi8658_write_reg(uint8_t device_addr, uint8_t reg_addr, const uint8_t *data, size_t len) {
@@ -118,11 +134,11 @@ static esp_err_t qmi8658_init() {
   #endif
 
   // begin QMI8658 sensor
-  bool success = imu.begin(qmi8658_reg_cb, hal_callback, QMI8658_ADDR);
+  bool success = imu.begin(COMM_I2C, qmi8658_reg_cb, hal_callback, QMI8658_ADDR);
   if (!success) {
     uint8_t fallback_addr = (QMI8658_ADDR == 0x6A) ? 0x6B : 0x6A;
     ESP_LOGW(TAG, "Failed to initialize QMI8658 at 0x%02X, trying fallback at 0x%02X...", QMI8658_ADDR, fallback_addr);
-    success = imu.begin(qmi8658_reg_cb, hal_callback, fallback_addr);
+    success = imu.begin(COMM_I2C, qmi8658_reg_cb, hal_callback, fallback_addr);
   }
   if (!success) {
     ESP_LOGE(TAG, "Failed to initialize QMI8658 sensor at both addresses (0x6A/0x6B)");
@@ -130,12 +146,13 @@ static esp_err_t qmi8658_init() {
   }
   ESP_LOGI(TAG, "QMI8658 I2C communication established. Device ID: 0x%02X", imu.getChipID());
 
-  // Configure accelerometer
-  if (imu.configAccelerometer(SensorQMI8658::ACC_RANGE_4G, SensorQMI8658::ACC_ODR_250Hz) != 0) {
+  // Configure accelerometer. The rates are plain numbers because SensorLib 0.5.2
+  // turns its ODR_224Hz enum into 448Hz.
+  if (!imu.configAccel(SensorQMI8658::AccelRange::FS_4G, 224.0f)) {
     ESP_LOGE(TAG, "Failed to configure accelerometer");
     return ESP_FAIL;
   }
-  success = imu.enableAccelerometer();
+  success = imu.enableAccel();
   if (!success) {
     ESP_LOGE(TAG, "Failed to enable accelerometer");
     return ESP_FAIL;
@@ -143,11 +160,11 @@ static esp_err_t qmi8658_init() {
   ESP_LOGI(TAG, "Accelerometer configured and enabled");
 
   // Configure gyroscope
-  if (imu.configGyroscope(SensorQMI8658::GYR_RANGE_512DPS, SensorQMI8658::GYR_ODR_224_2Hz) != 0) {
+  if (!imu.configGyro(SensorQMI8658::GyroRange::FS_512DPS, 224.0f)) {
     ESP_LOGE(TAG, "Failed to configure gyroscope");
     return ESP_FAIL;
   }
-  success = imu.enableGyroscope();
+  success = imu.enableGyro();
   if (!success) {
     ESP_LOGE(TAG, "Failed to enable gyroscope");
     return ESP_FAIL;
@@ -158,12 +175,11 @@ static esp_err_t qmi8658_init() {
   ESP_LOGW(TAG, "Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs");
 
   // Configure tap detection
-  int config_ret = imu.configTap(SensorQMI8658::PRIORITY0, 15, 40, 200, 0.0625f, 0.25f, 0.6f, 0.25f);
-  if (config_ret != 0) {
-    ESP_LOGE(TAG, "Failed to configure tap detection: %d", config_ret);
+  if (!imu.configTap(SensorQMI8658::TapPriority::X_GT_Y_GT_Z, 15, 40, 200, 0.6f, 0.25f)) {
+    ESP_LOGE(TAG, "Failed to configure tap detection");
   }
   else {
-    bool enabled = imu.enableTap(SensorQMI8658::INTERRUPT_PIN_1);
+    bool enabled = imu.enableTap(SensorQMI8658::IntPin::PIN1);
     if (!enabled) {
       ESP_LOGE(TAG, "Failed to enable tap detection");
     }
@@ -197,23 +213,37 @@ void qmi8658_get_data(imu_data_t *data) {
     return;
   }
 
-  uint8_t status = imu.getStatusRegister();
+  uint8_t status = imu.getMotionStatus();
 
-  if (status & SensorQMI8658::EVENT_TAP_MOTION) {
+  if (status & Qmi8658::STATUS_TAP_EVENT) {
     SensorQMI8658::TapEvent tap = imu.getTapStatus();
-    if (tap == SensorQMI8658::SINGLE_TAP) {
+    if (tap == SensorQMI8658::TapEvent::SINGLE) {
       data->event = IMU_EVENT_TAP;
     }
-    else if (tap == SensorQMI8658::DOUBLE_TAP) {
+    else if (tap == SensorQMI8658::TapEvent::DOUBLE) {
       data->event = IMU_EVENT_DOUBLE_TAP;
     }
   }
-  else if (status & SensorQMI8658::EVENT_WOM_MOTION) {
+  else if (status & Qmi8658::STATUS_WOM_EVENT) {
     data->event = IMU_EVENT_WOM_MOTION;
   }
 
-  data->accel_valid = imu.getAccelerometer(data->accel_x, data->accel_y, data->accel_z);
-  data->gyro_valid = imu.getGyroscope(data->gyro_x, data->gyro_y, data->gyro_z);
+  // Scale the raw readings: readAccel() returns m/s2 and also reads the temperature
+  int16_t x = 0, y = 0, z = 0;
+  data->accel_valid = imu.readAccelRaw(x, y, z);
+  if (data->accel_valid) {
+    const float scale = imu.getAccelScale(); // g
+    data->accel_x = x * scale;
+    data->accel_y = y * scale;
+    data->accel_z = z * scale;
+  }
+  data->gyro_valid = imu.readGyroRaw(x, y, z);
+  if (data->gyro_valid) {
+    const float scale = imu.getGyroScale(); // deg/s
+    data->gyro_x = x * scale;
+    data->gyro_y = y * scale;
+    data->gyro_z = z * scale;
+  }
 }
 
 esp_err_t qmi8658_imu_driver_init() {
@@ -239,7 +269,12 @@ void qmi8658_imu_driver_deinit() {
   }
   ESP_LOGI(TAG, "Deinitializing QMI8658 IMU driver");
 
-  imu.powerDown();
+  if (!imu.disableI2cPullups()) {
+    ESP_LOGE(TAG, "Failed to disable QMI8658 I2C pull-ups");
+  }
+  if (!imu.setOperationMode(OperationMode::SUSPEND)) {
+    ESP_LOGE(TAG, "Failed to power down QMI8658");
+  }
   imu_initialized = false;
 
   #ifdef IMU_EN

@@ -50,10 +50,11 @@ struct XPowersPPM {
   void feedWatchdog() {} void shutdown() {}
   void setSysPowerDownVoltage(int) {} void setInputCurrentLimit(int) {}
   void setChargeTargetVoltage(int) {} void setPrechargeCurr(int) {}
-  void setChargerConstantCurr(int) {} void enableAutoDetectionDPDM() {}
-  void disableHVDCP() {} void enableMeasure() {} void disableADCMeasure() {}
+  void setChargerConstantCurr(int) {} void enableAutoDetectionDPDM() { regs[2] |= 1; }
+  void disableHVDCP() {} void disableOTG() {} void enableMeasure() {} void disableADCMeasure() {}
   void enableCharge() {}
   int getBattVoltage() { return 3800; } int getChargeCurrent() { return 0; }
+  void disableAutoDetectionDPDM() { regs[2] &= ~1; }
   PowersSY6970::ChargeStatus chargeStatus() { return PowersSY6970::CHARGE_STATE_NO_CHARGE; }
 };
 int i2c_read(uint8_t, uint8_t reg, uint8_t* out, size_t, int) {
@@ -131,6 +132,30 @@ class ChargeDiagnosticsTest(unittest.TestCase):
         self.compile_and_run(STUBS + without_includes(ROOT / "firmware/src/charge/charge_driver.h")
                              + "\n" + without_includes(ROOT / "firmware/src/charge/sy6970/charge_driver_sy6970.cpp")
                              + SCENARIOS)
+
+    def init_registers(self, defines, reg02, reg08):
+        """Run the init sequence from the given registers and check the result."""
+        scenario = r'''
+int main() {
+  regs[2] = START_02; regs[8] = START_08;
+  assert(sy6970_charge_driver_init() == ESP_OK);
+  assert(regs[2] == WANT_02 && regs[8] == WANT_08);
+}
+'''
+        values = {"START_02": reg02[0], "WANT_02": reg02[1], "START_08": reg08[0], "WANT_08": reg08[1]}
+        self.compile_and_run("".join(f"#define {name} {value}\n" for name, value in {**defines, **values}.items())
+                             + STUBS + without_includes(ROOT / "firmware/src/charge/charge_driver.h")
+                             + "\n" + without_includes(ROOT / "firmware/src/charge/sy6970/charge_driver_sy6970.cpp")
+                             + scenario)
+
+    def test_source_detection_and_ir_compensation_options(self):
+        default_comp = 3 | (4 << 5) | (4 << 2)
+        # Boards without the options keep detection and 80 mOhm / 128 mV
+        self.init_registers({}, (0x30, 0x31), (3, default_comp))
+        # Boards with DP/DM unconnected: both are cleared, including values the
+        # charger kept from earlier firmware, and neighbouring bits survive
+        off = {"SY6970_DPDM_DETECT": 0, "SY6970_IR_COMP_MOHM": 0, "SY6970_IR_COMP_CLAMP_MV": 0}
+        self.init_registers(off, (0x31, 0x30), (default_comp, 3))
 
     def test_about_rows_survive_current_visibility_changes(self):
         stubs = STUBS + r'''

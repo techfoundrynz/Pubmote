@@ -21,6 +21,21 @@ static const char *TAG = "PUBREMOTE-CHARGE_DRIVER_SY6970";
 #define SY6970_ADDR 0x6A
 #define SY6970_DEBUG 0
 
+// Boards that leave the charger's DP/DM pins unconnected must set this to 0:
+// detection can only guess there, and its result replaces the input limit.
+#ifndef SY6970_DPDM_DETECT
+  #define SY6970_DPDM_DETECT 1
+#endif
+
+// IR compensation raises the voltage at the BAT pin above the charge target.
+// Only safe when the resistance between that pin and the cell is known.
+#ifndef SY6970_IR_COMP_MOHM
+  #define SY6970_IR_COMP_MOHM 80
+#endif
+#ifndef SY6970_IR_COMP_CLAMP_MV
+  #define SY6970_IR_COMP_CLAMP_MV 128
+#endif
+
 extern "C" bool sy6970_probe_wake_power(bool *connected) {
   if (!connected)
     return false;
@@ -138,17 +153,25 @@ static esp_err_t sy6970_init() {
   PPM.init();
   PPM.enableWatchdog(PowersSY6970::TIMER_OUT_40SEC);
   PPM.setSysPowerDownVoltage(3500); // Default
+  // XPowersLib 0.3.x shifts the whole register in the call above, which turns the 5V boost on
+  PPM.disableOTG();
   PPM.setInputCurrentLimit(1500);
   PPM.setChargeTargetVoltage(4224); // Increased from 4208 to push resting voltage closer to 4.20V
   PPM.setPrechargeCurr(128);
   PPM.setChargerConstantCurr(1024);
+#if SY6970_DPDM_DETECT
   PPM.enableAutoDetectionDPDM(); // Enable DPDM auto-detection
+#else
+  // On by default in the charger, so it has to be turned off explicitly
+  PPM.disableAutoDetectionDPDM();
+#endif
   PPM.disableHVDCP();
   PPM.enableMeasure(); // ADC must be enabled before reading voltages
   PPM.enableCharge();
 
-  // Safe IR compensation to NOT trip hardware BATOVP (4.37V limit)
-  set_ir_compensation(80, 128);
+  // Safe IR compensation to NOT trip hardware BATOVP (4.37V limit). Written
+  // even when zero, to clear a value left by earlier firmware.
+  set_ir_compensation(SY6970_IR_COMP_MOHM, SY6970_IR_COMP_CLAMP_MV);
   set_advanced_charging_config();
 
   ESP_LOGI(TAG, "SY6970 initialized successfully");
