@@ -10,6 +10,9 @@ bootloader.bin, partitions.bin, firmware.bin, firmware.elf and littlefs.bin, and
 update over the air and the `.elf` for core dumps. `<board>-v<version>.<variant>.merged.bin` is new: one file
 for address 0, which also clears the settings, the update state and the core dump.
 
+With --selftest the files are called `<board>-v<version>.<variant>.selftest...`. This image checks the hardware
+and never controls a vehicle.
+
 `rust/README.md` lists the tools that must be installed. Environment:
     PUBMOTE_CARGO      cargo command for the Xtensa toolchain (default `cargo +esp`)
     CARGO_TARGET_DIR   as for cargo
@@ -89,13 +92,14 @@ def git_version():
     return done.stdout.strip() or "1"
 
 
-def compile_elf(board, version, variant, jobs):
+def compile_elf(board, version, variant, jobs, selftest):
     build_id = hashlib.md5(f"{board}_{version}_{datetime.now():%Y%m%d}".encode()).hexdigest()[:8]
     env = {**os.environ, "PUBMOTE_BOARD": board, "RELEASE_VARIANT": variant, "BUILD_ID": build_id,
            "PUBMOTE_GIT_VERSION": git_version()}
     cargo = shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp"))
     # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
-    command = [*cargo, "build", "--locked", "--release", *(["-j", str(jobs)] if jobs else [])]
+    command = [*cargo, "build", "--locked", "--release", *(["-j", str(jobs)] if jobs else []),
+               *(["--features", "selftest"] if selftest else [])]
     subprocess.run(command, cwd=FIRMWARE, env=env, check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", FIRMWARE / "target"))
     return FIRMWARE / target / "xtensa-esp32s3-none-elf/release/pubmote"
@@ -116,11 +120,11 @@ def make_filesystem(image):
     subprocess.run(command, check=True)
 
 
-def package(board, version, variant, out, jobs):
+def package(board, version, variant, out, jobs, selftest=False):
     print(f"== {board}", flush=True)
     rows = partitions(PARTITIONS.read_text(encoding="utf-8"))
     at = {name: (offset, size) for name, _, _, offset, size in rows}
-    built = compile_elf(board, version, variant, jobs)
+    built = compile_elf(board, version, variant, jobs, selftest)
     parts = built.parent / "package" / board
     parts.mkdir(parents=True, exist_ok=True)
     elf, image, filesystem = parts / "firmware.elf", parts / "firmware.bin", parts / "littlefs.bin"
@@ -133,7 +137,7 @@ def package(board, version, variant, out, jobs):
     make_filesystem(filesystem)
 
     out.mkdir(parents=True, exist_ok=True)
-    name = f"{board}-v{version}.{variant}"
+    name = f"{board}-v{version}.{variant}" + (".selftest" if selftest else "")
     with zipfile.ZipFile(out / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for part in ("bootloader.bin", "partitions.bin", "firmware.bin", "firmware.elf", "littlefs.bin"):
             archive.write(parts / part, part)
@@ -155,6 +159,7 @@ def main():
     parser.add_argument("boards", nargs="*", metavar="board", help=f"one of {', '.join(BOARDS)}")
     parser.add_argument("--all", action="store_true", help="all boards, not only those of a release")
     parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT", "dev"), help="default: dev")
+    parser.add_argument("--selftest", action="store_true", help="the image that checks the hardware")
     parser.add_argument("--out", type=Path, default=ROOT / "rust/dist", help="default: rust/dist")
     parser.add_argument("-j", "--jobs", type=int)
     args = parser.parse_args()
@@ -162,7 +167,7 @@ def main():
     if unknown:
         parser.error(f"unknown board {unknown[0]}")
     for board in args.boards or (BOARDS if args.all else default):
-        package(board, version, args.variant, args.out.resolve(), args.jobs)
+        package(board, version, args.variant, args.out.resolve(), args.jobs, args.selftest)
 
 
 if __name__ == "__main__":
