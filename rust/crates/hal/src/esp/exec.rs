@@ -1,4 +1,4 @@
-//! The four embassy executors, each on its own `esp-rtos` thread. See `docs/ARCHITECTURE.md`.
+//! The embassy executors, each on its own `esp-rtos` thread. See `docs/ARCHITECTURE.md`.
 use super::{
     heap,
     sync::Critical,

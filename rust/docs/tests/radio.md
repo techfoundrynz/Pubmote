@@ -15,7 +15,7 @@ The ids are those of `docs/TESTS.md`.
 | radio.7 | `pairing_test.c` | control `pairing_test.rs`: `pairing_steps` | With the real connection and settings state |
 | radio.8 | `ble_test.c`: 60 bytes in 4 writes, one callback | control `ble_test.rs`: `sends_a_packet_in_parts_and_reports_it_once` | |
 | radio.8 | the link changes between two parts, or during a single one | `parts_for_an_old_link_are_dropped` | Changed: the parts are queued together, so the change can only come before they are sent |
-| radio.8 | a send inside a send | none | Nothing can call back into the send |
+| radio.8 | a send inside a send | none | The first packet of `ble_task` can go out in the middle of a send of `Control`. The host runs both on one thread, so only a review checked this |
 | radio.8 | shutdown during a send | `a_failed_stop_can_be_repeated`, `sending_fails_without_a_link_and_reports_it` | A stop during a send cannot happen, sending does not wait |
 | radio.8 | a refused write keeps a newer link | `full_buffers_fail_at_once_and_drain_later`, `parts_for_an_old_link_are_dropped` | |
 | radio.8 | notifications of an old session, of the current one | `sets_a_link_up_in_the_order_of_the_c_code`, `recovers_from_a_disconnect_at_every_stage` | A new link has a new client, so an old answer cannot reach it |
