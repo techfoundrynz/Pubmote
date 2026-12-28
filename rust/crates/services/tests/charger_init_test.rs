@@ -55,8 +55,8 @@ fn retries_logged() -> usize {
     fake::log::lines().iter().filter(|l| l.starts_with('W') && l.contains("of 3 failed, retrying")).count()
 }
 
+/// Call it under the lock of `fake::start`.
 fn retries(charger: Charger, good_id: u8, bad_id: u8) {
-    let _g = fake::start();
     // A healthy charger starts at once, with no added delay.
     assert_eq!(start(charger, 0, good_id), (Ok(()), 0));
     let clean_setup = setup();
@@ -80,6 +80,7 @@ fn retries(charger: Charger, good_id: u8, bad_id: u8) {
 }
 #[test]
 fn sy6970() {
+    let _g = fake::start();
     retries(Charger::Sy6970, 0x00, 0x03);
     // Source detection as in platformio.ini: the first write of REG02 sets bit 0.
     assert_eq!(start(Charger::Sy6970, 0, 0x00), (Ok(()), 0));
@@ -88,6 +89,7 @@ fn sy6970() {
 }
 #[test]
 fn axp2101() {
+    let _g = fake::start();
     retries(Charger::Axp2101, 0x4A, 0x00);
 }
 /// Boards that measure the battery with the ADC have no bus to retry.
