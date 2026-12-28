@@ -33,7 +33,9 @@
 | core `update_test.rs` | Addresses of release files, the release list, versions like `sscanf`, progress texts, which releases are offered |
 | net `wifi.rs`, the other tests | Six refusals, reconnect after 5 s, start, stop and failures of both, a lost scan |
 | net `http.rs` | Request bytes, URLs, every way to cut a response into pieces, chunks, redirects, bad headers |
-| net `tls.rs` | Against the unmodified rustls with ring: all cipher suites, groups and key types; wrong name, unknown issuer, self-signed, damaged records, cut and silent connections; reference counts stay under 512 bytes |
+| net `tls.rs` | Against the unmodified rustls with ring: all cipher suites, groups and key types; wrong name, unknown issuer, self-signed, damaged records, cut and silent connections, more than eight intermediates; reference counts stay under 512 bytes |
+| net `src/tls/verify.rs` | Dates of certificates; a chain with 29 dates costs one signature check |
+| storage `image.rs`: `other_jobs_run_during_the_check` | The image check leaves room for other jobs on `Worker` |
 | net `rsa.rs` | Our signature check against the `rsa` crate: all sizes and hashes, each byte changed, forged padding, odd keys, all public roots |
 | net `ip.rs` | DHCP, DNS and TCP with a simulated router, time limits, one update from the release list to the boot selection, a network that disappears |
 | `crates/screens/tests/network_screens.rs` | Both screens with the real radio hand-over, station, IP stack, TLS and image check. Only the radio, the access point and the server are simulated |

@@ -182,6 +182,21 @@ fn a_leaf_cannot_sign_and_a_client_certificate_is_no_server() {
 }
 
 #[test]
+fn at_most_eight_intermediates() {
+    let _g = pm_hal::fake::start();
+    let ca = trusted_ca();
+    let with_extra = |count: usize| {
+        let mut leaf = ca.leaf(HOST, KeyPair::generate().unwrap(), NOW);
+        let extra = leaf_params("other.example", NOW).self_signed(&KeyPair::generate().unwrap()).unwrap();
+        leaf.chain.truncate(1);
+        leaf.chain.extend(vec![extra.der().to_vec(); count]);
+        leaf.config()
+    };
+    assert!(block_on(talk(TlsServer::new(with_extra(8), echo()), HOST)).is_ok());
+    assert!(connect_error(with_extra(9), HOST).contains("ApplicationVerificationFailure"));
+}
+
+#[test]
 fn a_cut_connection_is_not_a_clean_end() {
     let _g = pm_hal::fake::start();
     let ca = trusted_ca();
