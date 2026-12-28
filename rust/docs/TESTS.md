@@ -48,8 +48,8 @@ Rows of the tables below.
 | input | 29 | 29 | 0 | 0 |
 | console | 14 | 12 | 0 | 2 |
 | screens | 10 | 10 | 0 | 0 |
-| tools | 62 | 21 | 11 | 30 |
-| **all** | **196** | **152** | **11** | **33** |
+| tools | 62 | 27 | 11 | 24 |
+| **all** | **196** | **158** | **11** | **27** |
 
 ## base
 
@@ -281,12 +281,12 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | tools.46 | test_slint_headers / test_expired_control_blocks_are_bounded_without_model_notifications | `tests/test_slint_headers.py:42` | pass (gcc only) | None. They patch a C++ header of Slint. |
 | [x] | tools.47 | test_slint_headers / test_rejects_changed_pinned_model_header | `tests/test_slint_headers.py:89` | pass (gcc only) | None. They patch a C++ header of Slint. |
 | [x] | tools.48 | simulator.py test / every UiState callback is handled without a panic | `simulator/main.rs:1066` | pass | `tests/tools/test_ui_callbacks.py`: `test_every_callback_has_one_handler` |
-| [x] | tools.49 | simulator.py test / extras, games and about navigation | `simulator/main.rs:1087` | pass | None. They test the stand-in logic of the old simulator. The logic of the firmware is tested in `crates/screens/tests`. |
-| [x] | tools.50 | simulator.py test / charge telemetry, label and current | `simulator/main.rs:1097` | pass | None. They test the stand-in logic of the old simulator. The logic of the firmware is tested in `crates/screens/tests`. |
-| [x] | tools.51 | simulator.py test / dimming label cycle | `simulator/main.rs:1114` | pass | None. They test the stand-in logic of the old simulator. The logic of the firmware is tested in `crates/screens/tests`. |
-| [x] | tools.52 | simulator.py test / connect and disconnect | `simulator/main.rs:1120` | pass | None. They test the stand-in logic of the old simulator. The logic of the firmware is tested in `crates/screens/tests`. |
-| [x] | tools.53 | simulator.py test / speed text rounding and MPH | `simulator/main.rs:1130` | pass | None. They test the stand-in logic of the old simulator. The logic of the firmware is tested in `crates/screens/tests`. |
-| [x] | tools.54 | simulator.py test / Wi-Fi keypad cycling, delete, name then password | `simulator/main.rs:1141` | pass | None. They test the stand-in logic of the old simulator. The logic of the firmware is tested in `crates/screens/tests`. |
+| [x] | tools.49 | simulator.py test / extras, games and about navigation | `simulator/main.rs:1087` | pass | `crates/screens/tests/screens/extras.rs`: `extras_and_games_lead_back_the_way_they_came` |
+| [x] | tools.50 | simulator.py test / charge telemetry, label and current | `simulator/main.rs:1097` | pass | `crates/screens/tests/screens/charge.rs`: `battery_label_and_current_follow_the_charger` |
+| [x] | tools.51 | simulator.py test / dimming label cycle | `simulator/main.rs:1114` | pass | `crates/screens/tests/screens/menu.rs`: `quick_settings_change_at_once_and_are_saved_later` |
+| [x] | tools.52 | simulator.py test / connect and disconnect | `simulator/main.rs:1120` | pass | `crates/screens/tests/screens/menu.rs`: `the_link_button_follows_the_connection` |
+| [x] | tools.53 | simulator.py test / speed text rounding and MPH | `simulator/main.rs:1130` | pass | `crates/screens/tests/screen_texts.rs`: `speed_is_rounded_and_shown_in_miles` |
+| [x] | tools.54 | simulator.py test / Wi-Fi keypad cycling, delete, name then password | `simulator/main.rs:1141` | pass | `crates/core/tests/keypad.rs`: `multi_tap_modes_and_delete` |
 | [x] | tools.55 | simulator.py test / Boards list actions by touch (verify_boards_actions) | `simulator/main.rs:917` | pass | `simulator/tests/ui.rs`: `boards_list_actions_by_touch` |
 | [x] | tools.56 | simulator.py test / display test page colours, rings, contrast, exit (verify_display_test) | `simulator/main.rs:719` | pass | `simulator/tests/ui.rs`: `display_test_colours_rings_contrast_and_exit` |
 | [x] | tools.57 | simulator.py test / 14 screens and the controls window render | `simulator/main.rs:1182` | pass | `simulator/tests/ui.rs`: `every_scenario_draws_something` |

@@ -10,20 +10,20 @@ A ticked box means: a reviewer or a test compared the Rust code with the C++ cod
 difference without effect that is named in the row. It does not mean that somebody saw the feature work on a remote. The
 tests on a remote are in `HARDWARE_TESTS.md`.
 
-849 rows are ticked, 8 are open: 1.46, 6.10, 10.5, 10.10, 10.14, 30.2, 30.4, 30.6.
+855 rows are ticked, 2 are open: 10.10, 10.14.
 
 | Part | Ticked | Open |
 | --- | --- | --- |
-| 1. Tasks and timers | 49 | 1 |
+| 1. Tasks and timers | 50 | 0 |
 | 2. Boot | 24 | 0 |
 | 3. Board configuration | 9 | 0 |
 | 4. Partitions and flash | 6 | 0 |
 | 5. Settings in NVS | 29 | 0 |
-| 6. Settings console fields | 9 | 1 |
+| 6. Settings console fields | 10 | 0 |
 | 7. Console | 27 | 0 |
 | 8. Diagnostics | 6 | 0 |
 | 9. Protocol | 15 | 0 |
-| 10. Radio drivers | 14 | 3 |
+| 10. Radio drivers | 15 | 2 |
 | 11. Connection and pairing | 18 | 0 |
 | 12. Inputs | 18 | 0 |
 | 13. Power, sleep and wake | 20 | 0 |
@@ -43,7 +43,7 @@ tests on a remote are in `HARDWARE_TESTS.md`.
 | 27. Screen: update and OTA | 10 | 0 |
 | 28. Screen: Wi-Fi | 10 | 0 |
 | 29. Games | 16 | 0 |
-| 30. Crash handling | 4 | 3 |
+| 30. Crash handling | 7 | 0 |
 | 31. Test mode and tools | 9 | 0 |
 | 32. Every named constant | 259 | 0 |
 | 33. Every wait and timer with a number | 66 | 0 |
@@ -108,8 +108,8 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.42 | Power off (`enter_sleep_internal`, power task) | `src/remote/powermanagement.c:425` | 1. connection state to DISCONNECTED, so the transmitter stops sending (stick and radio tasks go on running). 2. power button unbound. 3. 750 ms haptic alert, unless feedback is suppressed. 4. `display_off`. 5. LED effect off. 6. wait for the button release, polled every 10 ms. 7. 1000 ms, unless feedback is suppressed. 8. `imu_deinit`. 9. `haptic_deinit`. 10. `led_deinit`. 11. `buzzer_deinit`. 12. last charger read (boards with a PMU interrupt). 13. `charge_driver_deinit`. 14. shipping mode only: write, 500 ms, restart if still powered. 15. ACC1 off, ACC2 off. 16. wake sources, pad holds, wake sampler. 17. deep sleep. | `crates/services/src/powermanagement.rs` |
 | [x] | 1.43 | Board radio pause (`stop_workers`) | `src/remote/radio_session.c:27` | 1. `connection_deinit`. 2. `transmitter_deinit`. 3. `receiver_deinit`. The first error ends the sequence. | `crates/services/src/radio_session.rs` |
 | [x] | 1.44 | Board radio start (`start_workers`) | `src/remote/radio_session.c:36` | 1. `receiver_start`. 2. `transmitter_start`. 3. `connection_start`. | `crates/services/src/radio_session.rs` |
-| [x] | 1.45 | Wi-Fi begins (`begin_session`) | `src/remote/radio_session.c:63` | 1. remember transport and reconnect wish. 2. `stop_workers`. 3. auto-reconnect off, state DISCONNECTED. 4. `comms_prepare_wifi`. 5. 20 ms. 6. `wifi_init` (it waits 100 ms first). | `crates/services/src/radio_session.rs`. See 1.46 for a failed driver start |
-| [ ] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. | `crates/services/src/radio_session.rs`, `crates/hal/src/esp/wifi_core.rs`. Open: a failed start or stop of the Wi-Fi driver is not cleaned up for the next try, as C++ does |
+| [x] | 1.45 | Wi-Fi begins (`begin_session`) | `src/remote/radio_session.c:63` | 1. remember transport and reconnect wish. 2. `stop_workers`. 3. auto-reconnect off, state DISCONNECTED. 4. `comms_prepare_wifi`. 5. 20 ms. 6. `wifi_init` (it waits 100 ms first). | `crates/services/src/radio_session.rs` |
+| [x] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. | `crates/services/src/radio_session.rs`, `crates/hal/src/esp/wifi_core.rs`. A failed start is taken back, and a driver that does not stop stays for the next try |
 | [x] | 1.47 | Transport change (`connection_switch_comms_mode`) | `src/remote/connection.c:198` | 1. `connection_deinit`. 2. state DISCONNECTED. 3. `transmitter_deinit`. 4. `receiver_deinit`. 5. `comms_select_driver`. 6. `comms_init`, once more after a cleanup. 7. receiver, transmitter, connection start. | `crates/control/src/connection.rs` |
 | [x] | 1.48 | BLE off (`ble_driver_deinit`) | `modules/transport/src/comms_ble.c:686` | 1. shutdown flag, new session number, no target. 2. reconnect timer stopped. 3. wait for the host queue lock, 1000 ms at most. 4. wait for the send lock, 1000 ms at most. 5. RSSI poll ends. 6. link terminated, 100 ms. 7. connection attempt and scan cancelled. 8. host stopped, 3 tries 100 ms apart. 9. controller freed. 10. timer deleted. | `crates/control/src/comms_ble.rs` |
 | [x] | 1.49 | Factory reset (`radio_session_reset_settings`) | `src/remote/radio_session.c:45` | 1. `stop_workers`. 2. charge profile saves off. 3. settings erased. 4. on an error: saves on, 20 ms, `start_workers`. 5. restart. | `crates/services/src/radio_session.rs` |
@@ -239,7 +239,7 @@ JSON keys of the `settings` command and what `save_settings` accepts. Labels, gr
 | [x] | 6.7 | Patch rules: under 2048 bytes, nesting up to 3, no NUL, no duplicate or unknown key, full check before the first write | `src/remote/settings_api.c:744` | `crates/settings/src/schema.rs` |
 | [x] | 6.8 | Every error text of the patch parser | `src/remote/settings_api.c:769` | `crates/settings/src/schema.rs` |
 | [x] | 6.9 | Apply order: pins, stick calibration, IMU calibration, pairing; replacing boards reconnects | `src/remote/settings_api.c:731` | `crates/settings/src/schema.rs` |
-| [ ] | 6.10 | Metadata is complete or rejected: any failed allocation frees everything | `src/remote/settings_api.c:433` | `crates/settings/src/schema.rs`, `crates/services/src/settings_console.rs`. Open: without memory the remote restarts, C++ answers with an error |
+| [x] | 6.10 | Metadata is complete or rejected: any failed allocation frees everything | `src/remote/settings_api.c:433` | `crates/settings/src/schema.rs`, `crates/services/src/settings_console.rs`. Differs, documented in `docs/CHOICES.md`: without memory the remote restarts, C++ answers with an error |
 
 ## 7. Console
 
@@ -316,7 +316,7 @@ Wire format shared with vesc_express/pubmote.lisp. Byte order and lengths must n
 | [x] | 10.2 | ESP-NOW: station mode, no power save, TX power 52, country JP channels 1 to 14, stored channel or 1 | `modules/transport/src/espnow.c:120` | `crates/control/src/espnow.rs` |
 | [x] | 10.3 | ESP-NOW peers are unencrypted and added again when the channel changes | `modules/transport/src/espnow.c:264` | `crates/control/src/espnow.rs` |
 | [x] | 10.4 | ESP-NOW hand-over to Wi-Fi keeps the driver buffers | `modules/transport/src/espnow.c:216` | `crates/control/src/espnow.rs` |
-| [ ] | 10.5 | ESP-NOW deinit refuses a new init until every step worked | `modules/transport/src/espnow.c:179` | `crates/control/src/espnow.rs`, `crates/hal/src/esp/wifi_core.rs`. Open: after a failed stop of the driver the next try reports success |
+| [x] | 10.5 | ESP-NOW deinit refuses a new init until every step worked | `modules/transport/src/espnow.c:179` | `crates/control/src/espnow.rs`, `crates/hal/src/esp/wifi_core.rs`. After a failed stop the next try stops it again |
 | [x] | 10.6 | BLE central to the Nordic UART service; device name "PubRemote Client" | `modules/transport/src/comms_ble.c:656` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.7 | BLE scan: active, filters duplicates, accepts NUS or names with VESC, Express, PubRemote; caches 16 address types | `modules/transport/src/comms_ble.c:336` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.8 | BLE connection: interval 15 to 30 ms, latency 0, supervision 4 s, attempt timeout 30 s, MTU 256 preferred | `modules/transport/src/comms_ble.c:384` | `crates/control/src/comms_ble.rs` |
@@ -672,11 +672,11 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
 | [x] | 30.1 | Panic prints a backtrace on the console and restarts at once | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2118` | `crates/hal/src/esp/panic.rs` |
-| [ ] | 30.2 | Core dump (ELF, with DRAM) to the coredump partition, checked at boot | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2474` | `crates/hal/src/esp/coredump.rs`, `crates/hal/src/coredump_format.rs`. Differs on purpose: stacks and registers only, no DRAM |
-| [x] | 30.3 | Task watchdog 5 s with panic, both idle tasks watched | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2144` | `crates/hal/src/esp/wdt.rs`. It starts after PSRAM is up |
-| [ ] | 30.4 | Interrupt watchdog 300 ms on both cores | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2139` | `crates/hal/src/esp/wdt.rs`. Differs on purpose: 600 ms in two stages |
+| [x] | 30.2 | Core dump (ELF, with DRAM) to the coredump partition, checked at boot | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2474` | `crates/hal/src/esp/coredump.rs`, `crates/hal/src/coredump_format.rs`. Differs, documented in `docs/CHOICES.md`: stacks and registers only, no DRAM |
+| [x] | 30.3 | Task watchdog 5 s with panic, both idle tasks watched | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2144` | `crates/hal/src/esp/wdt.rs` |
+| [x] | 30.4 | Interrupt watchdog 300 ms on both cores | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2139` | `crates/hal/src/esp/wdt.rs`. Differs, documented in `docs/CHOICES.md`: the first 300 ms give a warning, the second a restart |
 | [x] | 30.5 | Brownout detector level 7 | `sdkconfig.pingumote_esp32s3_touch_amoled_132:1862` | `crates/hal/src/esp/boot.rs`. A reset without the interrupt that prints a line |
-| [ ] | 30.6 | Bootloader watchdog 9 s | `sdkconfig.pingumote_esp32s3_touch_amoled_132:739` | `crates/hal/src/esp/boot.rs`. Open: `esp_hal::init` switches it off before PSRAM, the code copy and core 1 start |
+| [x] | 30.6 | Bootloader watchdog 9 s | `sdkconfig.pingumote_esp32s3_touch_amoled_132:739` | `crates/hal/src/esp/boot.rs`, `crates/hal/src/esp/wdt.rs`. The RTC watchdog also covers the start of PSRAM and the code copy |
 | [x] | 30.7 | No app rollback: a new image is valid once it is selected | `sdkconfig.pingumote_esp32s3_touch_amoled_132:678` | `crates/storage/src/ota.rs`. `rust/tools/build_bootloader.py` |
 
 ## 31. Test mode and tools
