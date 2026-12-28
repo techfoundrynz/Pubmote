@@ -191,9 +191,9 @@ fn slint_event_loop() {
 
     // The feed comes from a Slint timer, which the event loop runs. So if the loop hangs, the feed
     // stops and the watchdog restarts the remote.
-    must(task::wdt_add(), "wdt_add");
+    let wdt = task::Wdt::new(c"slint_event_loop");
     let wdt_feed_timer = Timer::default();
-    wdt_feed_timer.start(TimerMode::Repeated, core::time::Duration::from_millis(500), task::wdt_reset);
+    wdt_feed_timer.start(TimerMode::Repeated, core::time::Duration::from_millis(500), move || wdt.feed());
 
     mem_mark("pre run loop");
     pm_hal::logi!(TAG, "Running Slint window event loop...");

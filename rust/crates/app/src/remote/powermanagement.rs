@@ -41,8 +41,9 @@ use embassy_futures::{poll_once, select::select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_board as board;
 use pm_hal::{
+    exec,
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, gpio, logd, loge, logi, logw, pwm, sleep, system,
-    task::{self, Wdt},
+    task::Wdt,
     time, wakeup,
 };
 

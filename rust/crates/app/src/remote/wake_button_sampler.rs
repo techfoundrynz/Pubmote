@@ -6,8 +6,9 @@
 //! firmware runs.
 use pm_board::POWER_ON_HOLD_MS;
 use pm_hal::{
+    exec,
     EspErr, EspResult,
-    task::{self, Wdt},
+    task::Wdt,
     time, ulp,
     ulp_fsm::{R0, R3, RTC_GPIO_IN_NEXT_S, RTC_GPIO_IN_REG, addi, bl, bx, end, halt, ld, movi, rd_reg, st, subi},
 };
