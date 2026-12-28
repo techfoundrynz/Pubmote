@@ -119,12 +119,6 @@ fn until_nul(text: &str) -> &str {
     text.split('\0').next().unwrap_or("")
 }
 
-/// JSON that is written while it is printed, without a copy in memory. `write`
-/// may run more than once and must not log.
-pub fn json_text(write: impl Fn(&mut JsonWriter) -> fmt::Result) -> impl fmt::Display {
-    fmt::from_fn(move |f| write(&mut JsonWriter::new(f)))
-}
-
 /// Writes JSON in document order. The caller opens and closes the containers.
 pub struct JsonWriter<'a> {
     out: &'a mut dyn Write,
@@ -458,7 +452,9 @@ impl Parser<'_> {
                 raw = rest;
                 continue;
             }
-            let used = match rest.first()? {
+            // A bad \u can swallow half of an escaped backslash. For the other half
+            // cJSON then reads the closing quote.
+            let used = match rest.first().unwrap_or(&b'"') {
                 b'b' => push(&mut out, 0x08),
                 b'f' => push(&mut out, 0x0C),
                 b'n' => push(&mut out, b'\n'),
@@ -468,7 +464,7 @@ impl Parser<'_> {
                 b'u' => utf16_escape(raw, &mut out)?,
                 _ => return None,
             };
-            raw = &raw[used..];
+            raw = raw.get(used..).unwrap_or_default();
         }
         // cJSON strings are C strings: a NUL, also from an invalid \u escape, ends them.
         if let Some(nul) = out.iter().position(|b| *b == 0) {

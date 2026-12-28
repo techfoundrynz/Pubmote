@@ -6,6 +6,10 @@ publish.workspace = true
 
 [dependencies]
 pm-board.workspace = true
+pm-core.workspace = true
 pm-hal.workspace = true
 pm-ui.workspace = true
+embassy-futures.workspace = true
+embassy-sync.workspace = true
+embassy-time.workspace = true
 libm.workspace = true

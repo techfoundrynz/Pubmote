@@ -1,6 +1,8 @@
 //! The device backend, on `esp-hal` and `esp-rtos`.
 pub mod adc;
 pub mod boot;
+pub mod console;
+pub mod coredump;
 pub mod gpio;
 pub mod heap;
 pub mod i2c;

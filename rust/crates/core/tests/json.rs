@@ -1,6 +1,6 @@
-//! `modules::json` against vectors written by the real cJSON 1.7.19
+//! `json` against vectors written by the real cJSON 1.7.19
 //! (`rust/tests/tools/gen_json_golden.c`).
-use pm_app::modules::json::Json;
+use pm_core::json::Json;
 
 fn unhex(text: &str) -> String {
     let bytes = (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap()).collect();
@@ -44,5 +44,7 @@ fn builds_and_reads_objects() {
     assert_eq!(reply.to_text(), "{\"kind\":\"x\\\"\\u0001é\",\"ok\":true,\"list\":[null,4294967295],\"ok\":false}");
     assert_eq!(reply.get("ok"), Some(&Json::Bool(true)));
     assert_eq!(reply.get("OK"), None);
+    // Found by a fuzz run: the bad \u takes half of the escaped backslash.
+    assert_eq!(Json::parse("\"\\u\u{feff}\\\\\"").unwrap().to_text(), "\"\"");
     assert_eq!(reply.get("kind").and_then(Json::as_str), Some("x\"\u{1}é"));
 }

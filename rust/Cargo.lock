@@ -4183,8 +4183,12 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
+ "embassy-futures",
+ "embassy-sync 0.8.0",
+ "embassy-time",
  "libm",
  "pm-board",
+ "pm-core",
  "pm-hal",
  "pm-ui",
 ]
@@ -4194,9 +4198,18 @@ name = "pm-board"
 version = "0.0.0"
 
 [[package]]
+name = "pm-core"
+version = "0.0.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "pm-hal"
 version = "0.0.0"
 dependencies = [
+ "embassy-sync 0.8.0",
+ "embassy-time",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",

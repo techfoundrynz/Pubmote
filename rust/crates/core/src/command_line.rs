@@ -1,55 +1,77 @@
 //! The command table, argument splitting and the `help` command, with the
 //! behaviour of ESP-IDF's console component.
+use crate::line_editor::Names;
 use alloc::{format, string::String, vec::Vec};
-use pm_hal::{EspErr, sync::Mutex};
 
 const MAX_ARGUMENTS: usize = 31;
-/// `esp_console_run` cuts longer lines.
-const MAX_LINE: usize = 2047;
 
-/// One console command. The handler gets argv (argv[0] is the name) and returns
-/// the exit code, as with `esp_console_cmd_register`.
+/// One console command. `F` is the type of its function.
 #[derive(Clone, Copy)]
-pub struct Command {
+pub struct Command<F> {
     pub command: &'static str,
     /// Commands without a text are not listed.
     pub help: Option<&'static str>,
     /// Arguments, shown behind the name.
     pub hint: Option<&'static str>,
-    pub func: fn(&[&str]) -> i32,
+    pub func: F,
 }
 
-static COMMANDS: Mutex<Vec<Command>> = Mutex::new(Vec::new());
+/// All commands, in the order of `help`.
+pub struct Commands<F>(pub Vec<Command<F>>);
 
-/// Prints without a log prefix.
-macro_rules! print {
-    ($($arg:tt)*) => { pm_hal::console::print(core::format_args!($($arg)*)) };
-}
-pub(crate) use print;
+impl<F> Commands<F> {
+    pub fn find(&self, name: &str) -> Option<&Command<F>> {
+        self.0.iter().find(|known| known.command == name)
+    }
 
-/// Adds a command at the end of the list. A second registration moves it there.
-pub fn console_register(command: Command) {
-    let mut commands = COMMANDS.lock();
-    commands.retain(|known| known.command != command.command);
-    commands.push(command);
+    /// Text and exit code of `help`. `argv` includes the name.
+    pub fn help(&self, argv: &[&str]) -> (String, i32) {
+        let mut text = String::new();
+        let arguments = parse_help(&argv[1..]);
+        if !arguments.errors.is_empty() {
+            for error in &arguments.errors {
+                text += &format!("{}: {error}\n", argv[0]);
+            }
+            return (text, 1);
+        }
+        let mut listed = self.0.iter().filter(|known| known.help.is_some());
+        if let Some(name) = arguments.command {
+            return match listed.find(|known| known.command == name) {
+                Some(command) => {
+                    describe(command, &mut text);
+                    (text, 0)
+                }
+                None => {
+                    text = format!(
+                        "help: Unrecognized option '{name}'. Please use correct command as argument or type 'help' only \
+                         to print help for all commands\n"
+                    );
+                    (text, 1)
+                }
+            };
+        }
+        match arguments.verbose.unwrap_or(1) {
+            0 => listed.for_each(|command| text += &format!("{}{}\n\n", command.command, hint_text(command))),
+            1 => listed.for_each(|command| describe(command, &mut text)),
+            level => return (format!("help: invalid verbose level {level}"), 1),
+        }
+        (text, 0)
+    }
 }
-pub fn clear_commands() {
-    *COMMANDS.lock() = Vec::new();
-}
-fn find(name: &str) -> Option<Command> {
-    COMMANDS.lock().iter().find(|known| known.command == name).copied()
+impl<F> Names for Commands<F> {
+    /// None for an empty prefix.
+    fn complete(&self, prefix: &str) -> Vec<&'static str> {
+        let names = self.0.iter().map(|known| known.command);
+        names.filter(|name| !prefix.is_empty() && name.starts_with(prefix)).collect()
+    }
+    fn hint(&self, name: &str) -> Option<&'static str> {
+        self.find(name)?.hint
+    }
 }
 
-/// Names that start with `prefix`. None for an empty prefix.
-pub fn completions(prefix: &str) -> Vec<&'static str> {
-    let commands = COMMANDS.lock();
-    let names = commands.iter().map(|known| known.command);
-    names.filter(|name| !prefix.is_empty() && name.starts_with(prefix)).collect()
-}
-/// What to show behind a completely typed command name.
-pub fn hint(name: &str) -> Option<&'static str> {
-    find(name)?.hint
-}
+pub const HELP_TEXT: &str = "Print the summary of all registered commands if no arguments \
+                             are given, otherwise print summary of given command.";
+pub const HELP_HINT: &str = "[<string>] [-v <0|1>]";
 
 /// Splits a line at spaces. Quotes group words, a backslash keeps the next
 /// quote, space or backslash. Text after the 31st argument is dropped.
@@ -96,86 +118,19 @@ pub fn split_arguments(line: &str) -> Vec<String> {
     arguments
 }
 
-/// Runs one line and prints how it ended, if not well.
-pub fn run(line: &str) {
-    let mut end = line.len().min(MAX_LINE);
-    while !line.is_char_boundary(end) {
-        end -= 1;
-    }
-    let arguments = split_arguments(&line[..end]);
-    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    let Some(name) = arguments.first() else {
-        return;
-    };
-    let Some(command) = find(name) else {
-        return print!("Unrecognized command\n");
-    };
-    let result = (command.func)(&arguments);
-    if result != 0 {
-        print!("Command returned non-zero error code: 0x{result:x} ({})\n", EspErr(result).name());
-    }
-}
-
-pub fn register_help() {
-    console_register(Command {
-        command: "help",
-        help: Some(
-            "Print the summary of all registered commands if no arguments \
-             are given, otherwise print summary of given command.",
-        ),
-        hint: Some("[<string>] [-v <0|1>]"),
-        func: help_command,
-    });
-}
-
-fn help_command(argv: &[&str]) -> i32 {
-    let arguments = parse_help(&argv[1..]);
-    if !arguments.errors.is_empty() {
-        for error in &arguments.errors {
-            print!("{}: {error}\n", argv[0]);
-        }
-        return 1;
-    }
-    // A copy, so that output does not hold up the lock.
-    let commands = COMMANDS.lock().clone();
-    let mut listed = commands.iter().filter(|known| known.help.is_some());
-    if let Some(name) = arguments.command {
-        let Some(command) = listed.find(|known| known.command == name) else {
-            print!(
-                "help: Unrecognized option '{name}'. Please use correct command as argument or type 'help' only to \
-                 print help for all commands\n"
-            );
-            return 1;
-        };
-        print_help(command);
-        return 0;
-    }
-    match arguments.verbose.unwrap_or(1) {
-        0 => listed.for_each(|command| print!("{}{}\n\n", command.command, hint_text(command))),
-        1 => listed.for_each(print_help),
-        level => {
-            print!("help: invalid verbose level {level}");
-            return 1;
-        }
-    }
-    0
-}
-
-/// ESP-IDF puts one space before the hint and the format string another.
-fn hint_text(command: &Command) -> String {
+/// ESP-IDF puts one space before the hint and its format string another.
+fn hint_text<F>(command: &Command<F>) -> String {
     command.hint.map_or(" ".into(), |hint| format!("  {hint}"))
 }
 
-fn print_help(command: &Command) {
-    let mut text = format!("{}{}\n  ", command.command, hint_text(command));
-    wrap(command.help.unwrap_or(""), &mut text);
+fn describe<F>(command: &Command<F>, text: &mut String) {
+    *text += &format!("{}{}\n  ", command.command, hint_text(command));
+    wrap(command.help.unwrap_or(""), text);
     if command.command == "help" {
         text.push_str("      <string>  Name of command\n");
-        text.push_str(
-            "  -v, --verbose=<0|1>  If specified, list console commands with given verbose level\n",
-        );
+        text.push_str("  -v, --verbose=<0|1>  If specified, list console commands with given verbose level\n");
     }
-    print!("{text}\n");
+    text.push('\n');
 }
 
 /// `arg_print_formatted(2, 78)`: wraps at 77 characters and indents all lines
@@ -242,9 +197,7 @@ impl HelpArguments<'_> {
         }
         match parse_int(value) {
             Ok(level) => self.verbose = Some(level),
-            Err(IntError::Invalid) => {
-                self.error(format!("invalid argument \"{value}\" to option -v|--verbose=<0|1>"))
-            }
+            Err(IntError::Invalid) => self.error(format!("invalid argument \"{value}\" to option -v|--verbose=<0|1>")),
             Err(IntError::Overflow) => {
                 self.error(format!("integer overflow at option -v|--verbose=<0|1> ({value} is too large)"))
             }
@@ -351,9 +304,10 @@ fn strtol(text: &str, base: u32) -> Option<(i32, &str)> {
         digits = &digits[2..];
     }
     let end = digits.find(|c: char| !c.is_digit(base)).unwrap_or(digits.len());
-    let value = digits[..end].chars().filter_map(|c| c.to_digit(base)).try_fold(0i64, |sum, digit| {
-        Some(sum * base as i64 + digit as i64).filter(|sum| *sum <= 1 << 31)
-    });
+    let value = digits[..end]
+        .chars()
+        .filter_map(|c| c.to_digit(base))
+        .try_fold(0i64, |sum, digit| Some(sum * base as i64 + digit as i64).filter(|sum| *sum <= 1 << 31));
     let limit = if negative { i32::MIN } else { i32::MAX };
     let value = value.map_or(limit as i64, |value| if negative { -value } else { value });
     (end > 0).then_some((value.clamp(i32::MIN as i64, i32::MAX as i64) as i32, &digits[end..]))

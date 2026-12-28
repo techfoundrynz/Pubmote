@@ -110,7 +110,7 @@ int main(void) {
   esp_console_config_t config = ESP_CONSOLE_CONFIG_DEFAULT();
   config.max_cmdline_length = 2048;
   config.max_cmdline_args = 32;
-  config.hint_color = atoi("0;36");
+  config.hint_color = atoi("36"); // LOG_COLOR_CYAN
   esp_console_init(&config);
   esp_console_register_help_command();
   linenoiseSetMultiLine(1);
