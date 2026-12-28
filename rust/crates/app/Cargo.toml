@@ -19,5 +19,11 @@ pm-screens.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
 
+[dev-dependencies]
+# The test network of the Wi-Fi and update screens, shared with the tests of pm-net.
+embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
+rcgen = "0.14"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+
 [lints]
 workspace = true
