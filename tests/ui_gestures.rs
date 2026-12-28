@@ -23,7 +23,8 @@ slint::slint! {
     import { Page } from "../firmware/src/slint/ui/page.slint";
     import { Keyboard } from "../firmware/src/slint/ui/keyboard.slint";
     import { AppWindow, UiState, Screen } from "../firmware/src/slint/app-window.slint";
-    export { UiState, Screen, Navigation }
+    import { PairedBoard } from "../firmware/src/slint/ui/boards.slint";
+    export { UiState, Screen, Navigation, PairedBoard }
     export component PagerTest inherits Window {
         width: 466px; height: 466px;
         in-out property <int> page <=> pager.current-page;
@@ -738,6 +739,101 @@ fn modal_traps_focus_and_processing_blocks_activation() {
     assert_eq!(accepted.get(), 2, "Single-action dialogs must retain their action");
     assert_eq!(rejected.get(), 3);
     assert_eq!(menu.get(), 1, "Dialog navigation must not reach the background");
+}
+
+#[test]
+fn navigation_continues_after_closing_a_dialog() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    state.set_screen(Screen::Menu);
+    state.set_menu_show_connect(true);
+    let connects = Rc::new(std::cell::Cell::new(0));
+    let count = connects.clone();
+    state.on_menu_connect(move || count.set(count.get() + 1));
+    let backs = Rc::new(std::cell::Cell::new(0));
+    let count = backs.clone();
+    state.on_menu_back(move || count.set(count.get() + 1));
+    let weak = app.as_weak();
+    state.on_confirm_dialog_rejected(move || {
+        weak.unwrap().global::<UiState>().set_show_confirm_dialog(false);
+    });
+    app.show().unwrap();
+    initialize_focus(&app, &w);
+    state.set_show_confirm_dialog(true);
+    settle(&w);
+    key(&app, Return);
+    settle(&w);
+    assert!(!state.get_show_confirm_dialog());
+    key(&app, Return);
+    assert_eq!(connects.get(), 1, "The page's control must regain focus");
+    key(&app, Escape);
+    assert_eq!(backs.get(), 1);
+}
+
+#[test]
+fn stick_opens_connects_and_deletes_boards() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let paired = |count: i32| slint::ModelRc::new(slint::VecModel::from(
+        (0..count).map(|index| PairedBoard {
+            mac: format!("00:00:0{index}").into(), index, is_active: index == 0, is_ble: false,
+        }).collect::<Vec<_>>(),
+    ));
+    state.set_paired_boards(paired(2));
+    let actions = Rc::new(RefCell::new(Vec::new()));
+    let log = actions.clone();
+    state.on_select_board(move |index| log.borrow_mut().push(("connect", index)));
+    let log = actions.clone();
+    state.on_delete_board(move |index| log.borrow_mut().push(("delete", index)));
+    let weak = app.as_weak();
+    state.on_confirm_dialog_rejected(move || {
+        weak.unwrap().global::<UiState>().set_show_confirm_dialog(false);
+    });
+    state.set_screen(Screen::Boards);
+    app.show().unwrap();
+    initialize_focus(&app, &w);
+
+    key(&app, Return);
+    settle(&w);
+    assert!(actions.borrow().is_empty(), "Opening a board must not connect to it");
+    key(&app, Return);
+    assert_eq!(*actions.borrow(), [("connect", 0)], "Connect takes focus when a board opens");
+    key(&app, DownArrow);
+    key(&app, Return);
+    assert_eq!(actions.borrow().last(), Some(&("delete", 0)));
+
+    // Cancelling the confirmation leaves the stick working on this screen.
+    state.set_show_confirm_dialog(true);
+    settle(&w);
+    key(&app, Return);
+    assert!(!state.get_show_confirm_dialog());
+    settle(&w);
+    for _ in 0..8 { key(&app, UpArrow); }
+    key(&app, DownArrow); // First board, still open
+    key(&app, Return); // Close it
+    settle(&w);
+    key(&app, DownArrow); // Second board
+    key(&app, Return);
+    settle(&w);
+    key(&app, Return);
+    assert_eq!(actions.borrow()[2..], [("connect", 1)]);
+
+    // The focused action disappears along with a removed board.
+    key(&app, DownArrow);
+    state.set_paired_boards(paired(1));
+    settle(&w);
+    for _ in 0..8 { key(&app, UpArrow); }
+    key(&app, DownArrow);
+    key(&app, Return);
+    settle(&w);
+    key(&app, Return);
+    assert_eq!(actions.borrow()[3..], [("connect", 0)], "Navigation survives a removal");
 }
 
 #[test]

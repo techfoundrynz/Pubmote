@@ -51,8 +51,8 @@ the board. Returning from menus resumes joystick forwarding after the stick
 returns to its calibrated neutral position. Touch the ride statistic or battery
 display to cycle its presentation.
 
-Deleting a paired board needs touch: hold its row until it shows Delete, then tap
-it. The stick and button can select a board but not delete it.
+Clicking a paired board shows its Connect and Delete actions below it, with focus on
+Connect; clicking the board again hides them. Delete asks for confirmation.
 About's version area can be clicked five times to open Extras; its diagnostics
 area can be clicked to enter up/down scrolling.
 

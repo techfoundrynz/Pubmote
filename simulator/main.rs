@@ -906,7 +906,7 @@ fn load(path: &Path, component: &str) -> Result<ComponentInstance, Box<dyn std::
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn verify_boards_delete(
+fn verify_boards_actions(
     root: &Path,
     ui_root: &Path,
     width: u32,
@@ -954,14 +954,15 @@ fn verify_boards_delete(
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(600));
     let _ = ui.window().take_snapshot()?;
     let scale = width.min(height) as f32 / 240.0;
-    let press = |row: u32, milliseconds: u64| -> Result<(), Box<dyn std::error::Error>> {
+    // Rows are 34px tall with 8px between them; an open board adds an actions row.
+    let press = |x: f32, row: u32| -> Result<(), Box<dyn std::error::Error>> {
         let position =
-            slint::LogicalPosition::new(width as f32 * 0.5, (65.0 + row as f32 * 42.0) * scale);
+            slint::LogicalPosition::new(width as f32 * x, (65.0 + row as f32 * 42.0) * scale);
         ui.window().dispatch_event(WindowEvent::PointerPressed {
             position,
             button: PointerEventButton::Left,
         });
-        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(milliseconds));
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
         ui.window().dispatch_event(WindowEvent::PointerReleased {
             position,
             button: PointerEventButton::Left,
@@ -969,30 +970,36 @@ fn verify_boards_delete(
         let _ = ui.window().take_snapshot()?;
         Ok(())
     };
-    press(0, 50)?;
-    press(1, 50)?;
-    assert_eq!(
-        &*actions.borrow(),
-        &[("select-board", 0), ("select-board", 1)]
-    );
-    press(0, 810)?;
-    assert_eq!(actions.borrow().len(), 2, "A hold must only reveal Delete");
-    press(0, 50)?;
+    let (connect, delete) = (0.35, 0.65);
+    press(0.5, 0)?;
+    assert!(actions.borrow().is_empty(), "A tap must only open the actions");
+    press(connect, 1)?;
+    assert_eq!(&*actions.borrow(), &[("select-board", 0)]);
+    press(delete, 1)?;
     assert_eq!(actions.borrow().last(), Some(&("delete-board", 0)));
-    press(0, 50)?;
-    assert_eq!(actions.borrow().last(), Some(&("select-board", 0)));
 
-    press(0, 810)?;
-    press(1, 50)?;
-    press(0, 50)?;
-    assert_eq!(
-        &actions.borrow()[4..],
-        &[("select-board", 1), ("select-board", 0)]
-    );
-    press(1, 810)?;
-    assert_eq!(actions.borrow().len(), 6);
-    press(1, 50)?;
+    // A second tap closes the actions, so the other board moves back up.
+    press(0.5, 0)?;
+    press(0.5, 1)?;
+    assert_eq!(actions.borrow().len(), 2);
+    press(delete, 2)?;
     assert_eq!(actions.borrow().last(), Some(&("delete-board", 1)));
+
+    // Opening one board closes the other.
+    press(0.5, 0)?;
+    press(connect, 1)?;
+    assert_eq!(
+        &actions.borrow()[2..],
+        &[("delete-board", 1), ("select-board", 0)]
+    );
+
+    // Removing a board must not leave the next one open in its place.
+    boards(&ui, true);
+    let _ = ui.window().take_snapshot()?;
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    let _ = ui.window().take_snapshot()?;
+    press(delete, 1)?;
+    assert_eq!(actions.borrow().len(), 4);
     ui.hide()?;
     Ok(())
 }
@@ -1130,7 +1137,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let snapshots = root.join(".pio/simulator/snapshots");
         std::fs::create_dir_all(&snapshots)?;
         ui.show()?;
-        verify_boards_delete(
+        verify_boards_actions(
             root,
             ui_root,
             ui.window().size().width,
@@ -1224,6 +1231,7 @@ fn capture_scenarios(
         "settings-color-focus",
         "settings-color-edit",
         "settings-pages-focus",
+        "boards-focus",
         "header-focus",
         "keyboard-focus",
         "switch-focus",
@@ -1269,6 +1277,7 @@ fn capture_scenarios(
                 set(&ui, "show-invert-switch", true);
                 "input-calibration"
             }
+            "boards-focus" => "boards",
             "stats-disconnected" | "stats-low-battery" => "stats",
             "charge-full" | "charge-estimate" => "charge",
             "boards-empty" => {
@@ -1327,6 +1336,14 @@ fn capture_scenarios(
                 }
                 "header-focus" => {
                     send_key(&ui, slint::platform::Key::Backtab);
+                }
+                "boards-focus" => {
+                    // Open the first board; focus moves to its Connect action.
+                    send_key(&ui, slint::platform::Key::Return);
+                    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+                    let _ = ui.window().take_snapshot()?;
+                    send_key(&ui, slint::platform::Key::Return);
+                    let _ = ui.window().take_snapshot()?;
                 }
                 "switch-focus" => {
                     // This page starts at its first inversion switch.
