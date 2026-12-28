@@ -3,12 +3,13 @@
 //! The DMA of `esp-hal` only reads internal RAM, so pixels travel in [`Chunk`]s from that pool.
 //! The end of a transfer is an interrupt; its handler is in RAM and touches no flash, so transfers
 //! also end while another task writes to flash.
-use super::sync::{Mutex, Semaphore};
+use super::sync::Semaphore;
 use crate::{
     EspErr, EspResult, Mode as PinMode, Pool,
     lcd_types::{Bus, OPCODE_COLOR, OPCODE_READ, OPCODE_WRITE, Wires},
 };
 use alloc::boxed::Box;
+use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use esp_hal::{
     Blocking,
     dma::{DmaDescriptor, DmaRxBuf, DmaTxBuf, aligned::DmaAlignedMut},
@@ -64,15 +65,17 @@ enum Port {
     Idle(SpiDma<'static, Blocking>),
     Sending(SpiDmaTransfer<'static, Blocking, DmaTxBuf>),
 }
-struct State {
+/// The bus, owned by the panel driver.
+pub struct Lcd {
     port: Port,
     bus: Bus,
-    /// Sent, but not yet collected by [`take_done`].
+    /// Sent, but not yet collected by [`Lcd::take_done`].
     done: Option<Chunk>,
 }
-// SAFETY: the driver is only used with `STATE` locked, so by one task at a time.
-unsafe impl Send for State {}
-static STATE: Mutex<Option<State>> = Mutex::new(None);
+// SAFETY: `esp-hal` marks the driver as not `Send`, because its interrupt stays on the core that created
+// it. That is fine here: the interrupt only gives `DONE`, on whichever core.
+unsafe impl Send for Lcd {}
+static IN_USE: AtomicBool = AtomicBool::new(false);
 /// Given by the interrupt at the end of a pixel transfer.
 static DONE: Semaphore = Semaphore::new();
 
@@ -89,13 +92,8 @@ extern "C" fn transfer_done() {
 fn config(hz: u32) -> Config {
     Config::default().with_frequency(Rate::from_hz(hz)).with_mode(Mode::_0)
 }
-/// Starts the bus.
-pub fn init(bus: &Bus) -> EspResult {
-    let mut state = STATE.lock();
-    if state.is_some() {
-        return Err(EspErr::INVALID_STATE);
-    }
-    // SAFETY: only this module uses SPI2, DMA channel 0 and the panel pins, and `STATE` was empty.
+fn start(bus: &Bus) -> EspResult<SpiDma<'static, Blocking>> {
+    // SAFETY: only this module uses SPI2, DMA channel 0 and the panel pins, and there is one `Lcd`.
     let (spi, channel) = unsafe { (SPI2::steal(), DMA_CH0::steal()) };
     let pin = |n: i32| {
         // SAFETY: as above.
@@ -124,15 +122,17 @@ pub fn init(bus: &Bus) -> EspResult {
     let rx = DmaRxBuf::new(rx.0, rx.1).map_err(|_| EspErr::NO_MEM)?;
     let mut spi = spi.with_dma(channel).with_buffers(rx, tx);
     spi.set_interrupt_handler(InterruptHandler::new(transfer_done, Priority::Priority1));
-    *state = Some(State { port: Port::Idle(spi), bus: *bus, done: None });
-    Ok(())
+    Ok(spi)
 }
-/// Stops the bus. A transfer in progress is cancelled and its buffer freed.
-pub fn deinit() {
-    *STATE.lock() = None;
-}
-
-impl State {
+impl Lcd {
+    /// Starts the bus. There can be only one.
+    pub fn new(bus: &Bus) -> EspResult<Lcd> {
+        if IN_USE.swap(true, SeqCst) {
+            return Err(EspErr::INVALID_STATE);
+        }
+        let spi = start(bus).inspect_err(|_| IN_USE.store(false, SeqCst))?;
+        Ok(Lcd { port: Port::Idle(spi), bus: *bus, done: None })
+    }
     /// Takes the driver out of the state. Waits for a pixel transfer to end first.
     fn idle(&mut self) -> Result<SpiDma<'static, Blocking>, EspErr> {
         match core::mem::replace(&mut self.port, Port::Off) {
@@ -170,104 +170,96 @@ impl State {
             }
         }
     }
-}
-/// Sends a command with its parameters. Waits for a pixel transfer to end first.
-pub fn tx_param(cmd: u8, params: &[u8]) -> EspResult {
-    let mut state = STATE.lock();
-    let state = state.as_mut().ok_or(EspErr::INVALID_STATE)?;
-    let mut spi = state.idle()?;
-    let result = state.header(&mut spi, OPCODE_WRITE, cmd).and_then(|(command, address)| {
-        if params.is_empty() && command == Command::None {
-            return Ok(()); // The command byte is already out.
-        }
-        spi.half_duplex_write(DataMode::Single, command, address, 0, params).map_err(|_| EspErr::FAIL)
-    });
-    state.release();
-    state.port = Port::Idle(spi);
-    result
-}
-/// Sends a command and reads its answer.
-pub fn rx_param(cmd: u8, out: &mut [u8]) -> EspResult {
-    let mut state = STATE.lock();
-    let state = state.as_mut().ok_or(EspErr::INVALID_STATE)?;
-    let mut spi = state.idle()?;
-    let slow = spi.apply_config(&config(READ_HZ.min(state.bus.hz)));
-    let result = slow.map_err(|_| EspErr::FAIL).and_then(|()| {
-        let (command, address) = state.header(&mut spi, OPCODE_READ, cmd)?;
-        spi.half_duplex_read(DataMode::Single, command, address, 0, out).map_err(|_| EspErr::FAIL)
-    });
-    let fast = spi.apply_config(&config(state.bus.hz)).map_err(|_| EspErr::FAIL);
-    state.release();
-    state.port = Port::Idle(spi);
-    result.and(fast)
-}
-/// Starts to send `len` bytes of `chunk` and returns at once. [`take_done`] gives the chunk back.
-/// Only one transfer may be in progress.
-pub fn tx_color(cmd: u8, mut chunk: Chunk, len: usize) -> Result<(), (EspErr, Chunk)> {
-    let mut state = STATE.lock();
-    let Some(state) = state.as_mut() else { return Err((EspErr::INVALID_STATE, chunk)) };
-    if len == 0 || len > chunk.len() {
-        return Err((EspErr::INVALID_SIZE, chunk));
+    /// Sends a command with its parameters. Waits for a pixel transfer to end first.
+    pub fn tx_param(&mut self, cmd: u8, params: &[u8]) -> EspResult {
+        let mut spi = self.idle()?;
+        let result = self.header(&mut spi, OPCODE_WRITE, cmd).and_then(|(command, address)| {
+            if params.is_empty() && command == Command::None {
+                return Ok(()); // The command byte is already out.
+            }
+            spi.half_duplex_write(DataMode::Single, command, address, 0, params).map_err(|_| EspErr::FAIL)
+        });
+        self.release();
+        self.port = Port::Idle(spi);
+        result
     }
-    if state.done.is_some() || !matches!(state.port, Port::Idle(_)) {
-        return Err((EspErr::INVALID_STATE, chunk));
+    /// Sends a command and reads its answer.
+    pub fn rx_param(&mut self, cmd: u8, out: &mut [u8]) -> EspResult {
+        let mut spi = self.idle()?;
+        let slow = spi.apply_config(&config(READ_HZ.min(self.bus.hz)));
+        let result = slow.map_err(|_| EspErr::FAIL).and_then(|()| {
+            let (command, address) = self.header(&mut spi, OPCODE_READ, cmd)?;
+            spi.half_duplex_read(DataMode::Single, command, address, 0, out).map_err(|_| EspErr::FAIL)
+        });
+        let fast = spi.apply_config(&config(self.bus.hz)).map_err(|_| EspErr::FAIL);
+        self.release();
+        self.port = Port::Idle(spi);
+        result.and(fast)
     }
-    let mut spi = match state.idle() {
-        Ok(spi) => spi,
-        Err(e) => return Err((e, chunk)),
-    };
-    let (command, address) = match state.header(&mut spi, OPCODE_COLOR, cmd) {
-        Ok(header) => header,
-        Err(e) => {
-            state.release();
-            state.port = Port::Idle(spi);
-            return Err((e, chunk));
+    /// Starts to send `len` bytes of `chunk` and returns at once. [`Lcd::take_done`] gives the chunk back.
+    /// Only one transfer may be in progress.
+    pub fn tx_color(&mut self, cmd: u8, mut chunk: Chunk, len: usize) -> Result<(), (EspErr, Chunk)> {
+        if len == 0 || len > chunk.len() {
+            return Err((EspErr::INVALID_SIZE, chunk));
         }
-    };
-    let lines = if let Wires::Quad { .. } = state.bus.wires { DataMode::Quad } else { DataMode::Single };
-    chunk.0.set_length(len);
-    DONE.take(0);
-    spi.clear_interrupts(SpiInterrupt::TransferDone);
-    spi.listen(SpiInterrupt::TransferDone);
-    match spi.half_duplex_write_buffer(lines, command, address, 0, len, chunk.0) {
-        Ok(transfer) => {
-            state.port = Port::Sending(transfer);
-            Ok(())
+        if self.done.is_some() || !matches!(self.port, Port::Idle(_)) {
+            return Err((EspErr::INVALID_STATE, chunk));
         }
-        Err((_, mut spi, buffer)) => {
-            spi.unlisten(SpiInterrupt::TransferDone);
-            state.release();
-            state.port = Port::Idle(spi);
-            Err((EspErr::FAIL, Chunk(buffer)))
+        let mut spi = match self.idle() {
+            Ok(spi) => spi,
+            Err(e) => return Err((e, chunk)),
+        };
+        let (command, address) = match self.header(&mut spi, OPCODE_COLOR, cmd) {
+            Ok(header) => header,
+            Err(e) => {
+                self.release();
+                self.port = Port::Idle(spi);
+                return Err((e, chunk));
+            }
+        };
+        let lines = if let Wires::Quad { .. } = self.bus.wires { DataMode::Quad } else { DataMode::Single };
+        chunk.0.set_length(len);
+        DONE.take(0);
+        spi.clear_interrupts(SpiInterrupt::TransferDone);
+        spi.listen(SpiInterrupt::TransferDone);
+        match spi.half_duplex_write_buffer(lines, command, address, 0, len, chunk.0) {
+            Ok(transfer) => {
+                self.port = Port::Sending(transfer);
+                Ok(())
+            }
+            Err((_, mut spi, buffer)) => {
+                spi.unlisten(SpiInterrupt::TransferDone);
+                self.release();
+                self.port = Port::Idle(spi);
+                Err((EspErr::FAIL, Chunk(buffer)))
+            }
         }
     }
-}
-/// Waits for the pixel transfer to end. After the timeout the transfer is given up: the second
-/// value is false, and the chunk comes back all the same. `None` if nothing was sent.
-pub fn take_done(timeout_ms: u32) -> Option<(Chunk, bool)> {
-    if let Some(state) = STATE.lock().as_mut() {
-        if let Some(chunk) = state.done.take() {
+    /// Waits for the pixel transfer to end. After the timeout the transfer is given up: the second
+    /// value is false, and the chunk comes back all the same. `None` if nothing was sent.
+    pub fn take_done(&mut self, timeout_ms: u32) -> Option<(Chunk, bool)> {
+        if let Some(chunk) = self.done.take() {
             return Some((chunk, true));
         }
-        if !matches!(state.port, Port::Sending(_)) {
-            return None;
+        let Port::Sending(transfer) = &mut self.port else { return None };
+        let done = DONE.take(timeout_ms);
+        if !done {
+            transfer.cancel();
         }
+        if let Ok(spi) = self.idle() {
+            self.port = Port::Idle(spi);
+        }
+        self.done.take().map(|chunk| (chunk, done))
     }
-    // Not locked while waiting: a command from another task waits for the transfer itself.
-    let done = DONE.take(timeout_ms);
-    let mut state = STATE.lock();
-    let state = state.as_mut()?;
-    if let Port::Sending(transfer) = &mut state.port
-        && !done
-    {
-        transfer.cancel();
+    /// True while the DMA may still read a chunk.
+    pub fn is_busy(&self) -> bool {
+        matches!(&self.port, Port::Sending(t) if !t.is_done())
     }
-    if let Ok(spi) = state.idle() {
-        state.port = Port::Idle(spi);
-    }
-    state.done.take().map(|chunk| (chunk, done))
 }
-/// True while the DMA may still read a chunk.
-pub fn is_busy() -> bool {
-    STATE.lock().as_ref().is_some_and(|s| matches!(&s.port, Port::Sending(t) if !t.is_done()))
+impl Drop for Lcd {
+    /// A transfer in progress is cancelled.
+    fn drop(&mut self) {
+        self.port = Port::Off;
+        IN_USE.store(false, SeqCst);
+    }
 }
