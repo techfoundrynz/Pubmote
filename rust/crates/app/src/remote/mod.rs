@@ -16,7 +16,6 @@ pub mod pairing;
 pub mod powermanagement;
 pub mod radio_session;
 pub mod receiver;
-pub mod register_bus;
 pub mod remoteinputs;
 pub mod service;
 pub mod settings;

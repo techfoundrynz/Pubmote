@@ -14,4 +14,4 @@ pub mod settings_store;
 pub mod settings_types;
 pub mod stats;
 pub mod update_client;
-pub use pm_core::{input_types, protocol, telemetry_types, vesc_utils};
+pub use pm_core::{input_types, json, log_ring, protocol, telemetry_types, vesc_utils};

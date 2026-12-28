@@ -26,6 +26,7 @@ pub fn reset() {
     super::adc::fake::reset();
     super::idle::fake::reset();
     super::lcd::fake::reset();
+    super::led_strip::fake::reset();
     super::log::fake::reset();
     super::pwm::fake::reset();
     super::system::fake::reset();
@@ -55,6 +56,7 @@ pub use super::heap::fake as heap;
 pub use super::i2c::fake as i2c;
 pub use super::idle::fake as idle;
 pub use super::lcd::fake as lcd;
+pub use super::led_strip::fake as led_strip;
 pub use super::log::fake as log;
 pub use super::nvs::fake as nvs;
 pub use super::pwm::fake as pwm;
