@@ -130,7 +130,10 @@ fn restart_waits_for_the_worker_and_the_overlay() {
     ui.advance_ms(399);
     assert_eq!(pm_hal::fake::system::restarts(), 0);
     assert!(ui_processing_active());
-    let restarted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ui.advance_ms(1)));
+    let restarted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        ui.advance_ms(1);
+        ui.run_pending(); // `System` restarts, after the unsaved settings.
+    }));
     assert!(restarted.is_err());
     assert_eq!(pm_hal::fake::system::restarts(), 1);
     assert!(!ui_processing_active());

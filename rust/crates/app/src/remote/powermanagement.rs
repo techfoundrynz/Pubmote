@@ -13,6 +13,7 @@ use super::{
         ButtonCallback, ButtonEvent, input_pins_button_enabled, register_primary_button_cb,
         unregister_primary_button_cb,
     },
+    restart::restart_remote,
     sleep_timer::{reset_sleep_timer, sleep_timer_init},
     tones::{NOTE_ERROR, NOTE_SUCCESS},
     wake_button_sampler::{WakeButtonSample, wake_button_sampler_prepare, wake_button_sampler_result},
@@ -401,9 +402,9 @@ async fn check_early_wake(wdt: &Wdt) {
 }
 
 /// Records the failure for the next boot and restarts.
-fn restart_after_shipping_error() -> ! {
+async fn restart_after_shipping_error() -> ! {
     sleep::set_retained(Retained::ShippingError, SHIPPING_ERROR_MARKER);
-    system::restart()
+    restart_remote().await
 }
 async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) -> ! {
     // The whole sleep-entry sequence takes a few seconds - restart the watchdog
@@ -453,12 +454,12 @@ async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) -> ! {
         // I2C failed, reboot to restore peripherals and report that storage failed.
         if let Err(error) = dep::charge_driver_enter_shipping_mode().await {
             loge!(TAG, "Shipping mode failed: {}", error.name());
-            restart_after_shipping_error();
+            restart_after_shipping_error().await;
         }
         time::delay_ticks(500).await;
         // A successful BATFET write must actually remove power on supported boards.
         loge!(TAG, "Shipping mode did not remove system power");
-        restart_after_shipping_error();
+        restart_after_shipping_error().await;
     }
     // Keep I2C powered through the final charger status read and shutdown writes.
     acc1_power_set_level(false);

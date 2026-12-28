@@ -1,0 +1,18 @@
+//! The one way to restart the remote after which every saved setting is still there.
+use super::settings::settings_flush;
+use core::ffi::CStr;
+use embassy_time::{Duration, with_timeout};
+use pm_hal::{logw, system};
+
+const TAG: &CStr = c"PUBREMOTE-RESTART";
+/// A flash write takes far less. A stuck `Worker` must not prevent the restart, which may be the cure.
+const SAVE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Restarts when every save requested so far is in flash. In C the writes were done before `esp_restart`, because
+/// the caller did them itself. Do not use it after a factory reset, which must not save anything again.
+pub async fn restart_remote() -> ! {
+    if with_timeout(SAVE_TIMEOUT, settings_flush()).await.is_err() {
+        logw!(TAG, "Restarting although the settings are not saved after {} s", SAVE_TIMEOUT.as_secs());
+    }
+    system::restart()
+}

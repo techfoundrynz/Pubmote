@@ -2,7 +2,10 @@
 //! `completed` runs on the UI task once the overlay is gone.
 use crate::{
     display::event_loop::invoke_from_event_loop,
-    remote::radio_session::{SessionDone, SessionWork},
+    remote::{
+        radio_session::{SessionDone, SessionWork},
+        restart::restart_remote,
+    },
     ui::{slint_window::get_slint_window, ui_local::ui_local},
 };
 use alloc::boxed::Box;
@@ -11,7 +14,7 @@ use core::{
     sync::atomic::{AtomicBool, Ordering::SeqCst},
     time::Duration,
 };
-use pm_hal::{EspResult, exec};
+use pm_hal::{EspResult, Exec, exec};
 use pm_ui::{
     UiState,
     slint::{ComponentHandle, Timer, TimerMode},
@@ -174,7 +177,13 @@ pub fn ui_save_quietly_flush() {
     quiet_dispatch();
 }
 pub fn ui_restart() {
-    ui_operation_start("Restarting...", Box::pin(async { Ok(()) }), Some(Box::new(|| pm_hal::system::restart())));
+    let restart = || {
+        // The UI cannot wait for the flash.
+        if exec::spawn(Exec::System, async { restart_remote().await }).is_err() {
+            pm_hal::system::restart();
+        }
+    };
+    ui_operation_start("Restarting...", Box::pin(async { Ok(()) }), Some(Box::new(restart)));
 }
 
 /// Forgets a running operation, for the next test on this thread.
