@@ -38,6 +38,7 @@ pub use esp::boot;
 pub mod lcd_types;
 pub use backend::{adc, ble, espnow, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
+pub mod flash;
 pub mod nvs_flash;
 
 pub mod ulp_fsm;
