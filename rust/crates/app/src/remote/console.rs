@@ -3,7 +3,7 @@
 use super::{
     powermanagement::enter_sleep,
     radio_session::{radio_session_reset_settings, radio_session_run},
-    settings::settings_flush,
+    restart::restart_remote,
     settings_console::{console_get_settings, console_save_settings},
 };
 use crate::modules::diagnostic_log::{diagnostic_log_clear, diagnostic_log_snapshot};
@@ -156,10 +156,7 @@ async fn get_version(_argv: &[&str]) -> i32 {
 
 async fn reboot_command(_argv: &[&str]) -> i32 {
     logi!(TAG, "Rebooting...");
-    // A change of the paired boards may still wait for `Worker`.
-    settings_flush().await;
-    log::flush().await;
-    system::restart()
+    restart_remote().await
 }
 
 async fn shutdown_command(_argv: &[&str]) -> i32 {
@@ -173,6 +170,7 @@ fn erase_finished(result: EspResult) {
         return;
     }
     logi!(TAG, "Flash memory erased successfully.");
+    // Not `restart_remote`: nothing may be saved after the erase.
     system::restart()
 }
 /// `radio_session_reset_settings` waits for unsaved settings before it erases.
