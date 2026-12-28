@@ -1,18 +1,6 @@
 //! Starts the display: panel task, UI task and stick navigation task.
-use crate::display::{
-    chunks::{ACCUMULATORS, ChunkBuffers},
-    event_loop::{self, UiWindowAdapter},
-    page_cache::{PageSlideState, PageSource},
-    panel::{self, panel_is_initialized},
-    perf,
-    touch::run_touch,
-    ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation},
-};
-use crate::ui::{
-    navigation::ui_navigation_init,
-    slint_window::{get_slint_window, set_slint_window, ui_window_exists},
-    ui_local::ui_local,
-};
+use crate::display::{chunks::{ACCUMULATORS, ChunkBuffers}, event_loop::{self, UiWindowAdapter}, page_cache::{PageSlideState, PageSource}, panel::{self, panel_is_initialized}, perf, touch::run_touch, ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation}};
+use crate::ui::{navigation::ui_navigation_init, slint_window::{get_slint_window, set_slint_window, ui_window_exists}, ui_local::ui_local};
 use alloc::{format, rc::Rc, string::String};
 use core::{
     ffi::CStr,
@@ -27,7 +15,7 @@ use pm_drivers::{
     touch::TOUCH,
 };
 use pm_hal::{
-    EspResult, Exec, Pool, exec, heap,
+    Pool, heap,
     sync::Critical,
     task,
     time::{delay_ticks, now_ms},
@@ -64,13 +52,6 @@ static PREPARED: AtomicBool = AtomicBool::new(false);
 /// Waits here from [`display_prepare`] until the UI task takes them.
 static CHUNK_BUFFERS: Critical<Option<ChunkBuffers>> = Critical::new(None);
 
-/// `ESP_ERROR_CHECK`: stops the firmware, which restarts it.
-#[track_caller]
-fn must(result: EspResult, what: &str) {
-    if let Err(e) = result {
-        panic!("ESP_ERROR_CHECK failed: {e:?} in {what}");
-    }
-}
 fn mem_mark(label: &str) {
     if DEBUG_MEMORY {
         pm_hal::logw!(
@@ -303,15 +284,10 @@ pub fn display_prepare() {
             panic!("no memory for the chunk buffers");
         }
     }
-    must(exec::spawn_local(Exec::System, panel_task), "panel_task");
 }
-/// Starts the UI and waits for the first frame. The first frame and the Wi-Fi start both need much internal
+/// Waits for the first frame. Call it once [`ui_task`] runs. The first frame and the Wi-Fi start both need much internal
 /// heap, so they must come one after the other.
 pub async fn display_init() {
-    display_prepare();
-    let init = |spawner: exec::LocalSpawner| must(spawner.spawn(ui_task()), "ui_task");
-    must(exec::start(Exec::Ui, init), "the UI executor");
-    must(exec::spawn(Exec::Control, stick_navigation_task()), "stick_navigation_task");
     with_timeout(START_TIMEOUT, FIRST_FRAME_COMPLETE.wait()).await.expect("no frame within 5 s");
 }
 #[cfg(not(target_os = "none"))]

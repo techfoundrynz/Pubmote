@@ -69,6 +69,7 @@ async fn init_display_and_imu() {
         IMU_READY.signal(());
     };
     check(exec::spawn(Exec::System, imu));
+    tasks::start_ui();
     display_init().await;
     check(with_timeout(Duration::from_secs(5), IMU_READY.wait()).await.map_err(|_| EspErr::TIMEOUT));
 }
@@ -116,6 +117,7 @@ pub fn app_main() {
 
     // The panel reset overlaps with the haptic setup.
     display_prepare();
+    tasks::start_panel();
     exec::block_on(haptic_init());
 
     // Boot is confirmed now.

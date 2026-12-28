@@ -12,7 +12,10 @@ use pm_control::{
 };
 use pm_hal::{Exec, check, exec, log};
 use pm_screens::{
-    display::display_get_frame_count,
+    display::{
+        display_get_frame_count,
+        slint_display::{panel_task, stick_navigation_task, ui_task},
+    },
     ui::{
         device_preferences::ui_refresh_device_settings,
         navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
@@ -60,7 +63,16 @@ pub fn start_executors() {
     spawn(Exec::Control, || thumbstick_task(reset_sleep_timer));
     spawn(Exec::Worker, settings_save_task);
 }
-/// After `power_management_init`.
+/// After `display_prepare`: starts the panel, then reads the touch controller.
+pub fn start_panel() {
+    spawn(Exec::System, panel_task);
+}
+/// Before `display_init`, which waits for the first frame.
+pub fn start_ui() {
+    check(exec::start(Exec::Ui, |spawner| check(spawner.spawn(ui_task()))));
+    spawn(Exec::Control, stick_navigation_task);
+}
+/// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {
     spawn(Exec::System, power_management_task);
 }
