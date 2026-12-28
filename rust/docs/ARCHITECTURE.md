@@ -64,28 +64,37 @@ ticks. The packets would go out up to 1 ms later than from the C++ firmware.
 ## Layers
 
 Each layer is a crate, which is Rust's word for a library. A crate may use only crates above it in this table.
-Cargo and `tests/tools/check_boundaries.py` check that.
+Which ones exactly is in its `Cargo.toml`. Cargo and `tests/tools/check_boundaries.py` check that.
 
 | Crate | Its one job | Where it was in C++ |
 | --- | --- | --- |
 | `pm-board` | constants of the five boards, read from `platformio.ini` | build flags, `config.h` |
 | `pm-core` | logic without hardware and without waiting: packet formats, stick curve, filters, charge estimate, number formats | `modules/`, parts of `remote/` |
-| `pm-hal` | the chip: executors, time, pins, buses, radio driver, flash, sleep. One version for the device, one for the computer | ESP-IDF |
-| `pm-drivers` | one module per external chip: panels, touch, chargers, IMU, haptic, LED strip | `charge/`, `display/`, `haptic/`, `imu/` |
-| `pm-storage` | formats in flash: NVS, LittleFS, partitions, update images, core dumps | ESP-IDF |
-| `pm-settings` | settings and pairing: types, defaults, migrations, saving | `remote/settings.c`, `modules/settings` |
-| `pm-control` | the control path: stick, transmitter, receiver, connection, pairing, radio links | `remote/`, `modules/transport` |
+| `pm-hal` | the chip: executors, time, pins, buses, radio driver, flash, NVS, partitions, core dumps, sleep, LED strip. One version for the device (`src/esp`), one for the computer (`src/host`) | ESP-IDF |
+| `pm-drivers` | one module per external chip: panels, touch, chargers, IMU, haptic | `charge/`, `display/`, `haptic/`, `imu/` |
+| `pm-storage` | formats in flash: LittleFS, installed games, update images | ESP-IDF, `modules/game_store` |
+| `pm-settings` | settings and pairing data: types, defaults, migrations, saving, the names for the console | `remote/settings.c`, `remote/settings_api.c`, `modules/settings`, `modules/settings_store` |
+| `pm-control` | the control path: stick, button, transmitter, receiver, connection, pairing, ESP-NOW and Bluetooth, telemetry | `remote/`, `modules/transport`, `modules/telemetry` |
 | `pm-net` | Wi-Fi, IP, TLS, update download | `remote/wifi.c`, `modules/ota` |
-| `pm-services` | power, charging, auto-off, LED, buzzer, haptic, IMU, console, diagnostics | `remote/` |
+| `pm-services` | power, charging, auto-off, LED, buzzer, haptic, IMU, console, diagnostics, handing the radio to Wi-Fi and back | `remote/`, `charge/` |
 | `pm-lua` | the Lua interpreter | `components/` |
 | `pm-ui` | code that Slint makes from the shared `.slint` files | the same, for C++ |
-| `pm-screens` | event loop, navigation, screens, games | `ui/`, `screens/` |
-| `pm-app` | start order, the list of tasks (`tasks.rs`), connections between the layers | `main.c` |
+| `pm-screens` | event loop, navigation, screens, games | `display/`, `ui/`, `screens/` |
+| `pm-app` | start order (`boot.rs`), the list of tasks (`tasks.rs`), connections between the layers, the self-test of the hardware | `main.c` |
 | `firmware`, `simulator` | the programs | |
 
-The port moves to this layout in two steps. The first step moves the code that depends on nothing else. The
-rest stays in `pm-app` under its C++ file names until all parts are there. So you may still find a module in
-`crates/app/src/remote` that this table puts elsewhere.
+Most files have the name of their C file: `remote/transmitter.c` is `crates/control/src/transmitter.rs`. The last
+column of [FEATURES.md](FEATURES.md) has the file for each feature.
+
+A few things have to go upward: a press of the button makes the remote vibrate, and a packet restarts the auto-off
+timer. A lower layer does not know who listens. It has a place for a function, and `pm-app` puts it in at the start:
+
+| Hook | Set in | Goes to |
+| --- | --- | --- |
+| `pm_control::events::ControlEvents` | `boot.rs`, `connect_layers` | auto-off timer, pairing screen, menu entries |
+| `power_management_set_display_off` | `boot.rs`, `connect_layers` | the display, before deep sleep |
+| `ButtonHooks`, argument of `thumbstick_task` | `tasks.rs` | auto-off timer, haptic, the UI |
+| `ConsoleHooks` | `tasks.rs` | splash screen, frame counter, further commands |
 
 Rules for new code:
 
@@ -115,7 +124,10 @@ When the buffer is full, lines are dropped and counted. A crash report is writte
 ## On the computer
 
 `pm-hal` has a second version for the computer. The tests and the simulator run the real application code on it.
+The tests of a crate are in its `tests` folder. What a test needs from the chip is in `pm_hal::fake`.
 Tests use one thread and a clock that moves only when the test says so, so a test of a 30 second timeout takes
-no time and always gives the same result. The simulator runs the same async tasks with the real clock.
+no time and always gives the same result. The simulator (`rust/simulator`) starts the whole
+firmware with `pm_app::boot::app_main` and runs the same async tasks with the real clock. It adds models of the
+chips on the I2C bus, of the panel and of a board that answers by radio. [areas/tools.md](areas/tools.md) describes it.
 
 Neither can show real timing, stack use or radio behaviour. That needs a device.

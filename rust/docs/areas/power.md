@@ -1,7 +1,7 @@
 # Power, charging and deep sleep
 
-Files: `app/src/remote/{powermanagement,wake_button_sampler,sleep_timer}.rs`, `app/src/charge/*`,
-`app/src/screens/charge_screen.rs`, `core/src/{battery,charge_estimator,charge_screen_state,wake}.rs`,
+Files: `services/src/{powermanagement,wake_button_sampler,sleep_timer}.rs`, `services/src/charge/*`,
+`screens/src/screens/charge_screen.rs`, `core/src/{battery,charge_estimator,charge_screen_state,wake}.rs`,
 `drivers/src/{sy6970,axp2101,charger_registers}.rs`, `hal/src/{ulp_fsm,wake_sampler}.rs` and `sleep`, `ulp` in `hal/src/{esp,host}`.
 
 ## How it works now
