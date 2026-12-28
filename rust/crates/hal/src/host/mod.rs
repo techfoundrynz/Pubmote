@@ -5,6 +5,7 @@ pub mod ble_port;
 pub mod espnow;
 pub mod fake;
 pub mod exec;
+pub mod flash_io;
 pub mod gpio;
 pub mod heap;
 pub mod i2c;
