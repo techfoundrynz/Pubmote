@@ -392,6 +392,11 @@ fn decimal_digits(value: f64, limit: Limit) -> Digits {
         Limit::Decimals(n) => (n as i32 + d.exponent + 1).min(MAX_DIGITS as i32),
     };
     if d.len as i32 <= allowed {
+        // Two shortest forms can be equally close; picolibc takes the even one. For a
+        // power of two the closest text of this length may be another number.
+        if d.digits[d.len - 1] % 2 == 1 && value.to_bits() << 12 != 0 {
+            d.parse(format_args!("{value:.*e}", d.len - 1));
+        }
         return d;
     }
     if allowed >= 1 {

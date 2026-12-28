@@ -166,21 +166,23 @@ pub(super) fn slow_clock_cycles(us: u32) -> u32 {
 
 /// Every reset except a wake from deep sleep loads it from the image again.
 #[esp_hal::ram(unstable(rtc_slow))]
-static POWER_CONNECTED: AtomicU32 = AtomicU32::new(0);
+static mut POWER_CONNECTED: u32 = 0;
 /// Only power-on clears it.
 #[esp_hal::ram(unstable(rtc_slow, persistent))]
-static SHIPPING_ERROR: AtomicU32 = AtomicU32::new(0);
+static mut SHIPPING_ERROR: u32 = 0;
 
-fn word(word: Retained) -> &'static AtomicU32 {
-    match word {
-        Retained::PowerConnected => &POWER_CONNECTED,
-        Retained::ShippingError => &SHIPPING_ERROR,
+fn word(name: Retained) -> *mut u32 {
+    match name {
+        Retained::PowerConnected => &raw mut POWER_CONNECTED,
+        Retained::ShippingError => &raw mut SHIPPING_ERROR,
     }
 }
-/// A word that survives deep sleep. RTC memory only supports load and store.
+/// A word that survives deep sleep.
 pub fn retained(name: Retained) -> u32 {
-    word(name).load(Relaxed)
+    // SAFETY: a static. Aligned words are read and written whole.
+    unsafe { word(name).read_volatile() }
 }
 pub fn set_retained(name: Retained, value: u32) {
-    word(name).store(value, Relaxed);
+    // SAFETY: as above.
+    unsafe { word(name).write_volatile(value) }
 }

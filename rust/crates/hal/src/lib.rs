@@ -4,20 +4,31 @@
 //! used by the tests and the simulator. Everything above this crate is safe Rust
 //! and compiles for both. Tests drive the fakes through [`fake`].
 #![no_std]
+#![cfg_attr(target_os = "none", feature(asm_experimental_arch))]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
-pub mod ble_host;
-mod err;
-mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
 
-mod jobs;
-mod ticks;
 #[macro_use]
 mod log_macros;
+pub mod adc_curve;
+pub mod ble_host;
+pub mod bus;
+pub mod coredump_format;
+mod err;
+pub mod flash;
+mod jobs;
+pub mod lcd_types;
+mod ledc_clock;
+pub mod line_ring;
+pub mod nvs_flash;
+mod ticks;
+pub mod ulp_fsm;
+pub mod wake_sampler;
+pub mod watchdog_table;
 
 #[cfg(target_os = "none")]
 mod esp;
@@ -37,13 +48,28 @@ pub use host::ram_flash::RamFlash;
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub mod lcd_types;
-pub use backend::{adc, ble, espnow, exec, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
-pub mod nvs_flash;
-
-pub mod ulp_fsm;
-pub mod wake_sampler;
+pub use backend::adc;
+pub use backend::ble;
+pub use backend::espnow;
+pub use backend::exec;
+pub use backend::gpio;
+pub use backend::heap;
+pub use backend::i2c;
+pub use backend::idle;
+pub use backend::lcd;
+pub use backend::log;
+pub use backend::nvs;
+pub use backend::pwm;
+pub use backend::rng;
+pub use backend::sleep;
+pub use backend::sync;
+pub use backend::system;
+pub use backend::task;
+pub use backend::time;
+pub use backend::timer;
+pub use backend::ulp;
+pub use backend::wifi_core;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
@@ -129,6 +155,20 @@ pub mod types {
         Rising,
         Falling,
         Any,
+    }
+    /// Where the console and the log go. Fixed per board.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub enum ConsolePort {
+        #[default]
+        UsbSerialJtag,
+        /// 115200 baud on the default pins.
+        Uart0,
+    }
+    /// Which task crashed and where, from the core dump partition.
+    #[derive(Clone, PartialEq, Eq, Debug, Default)]
+    pub struct CoredumpSummary {
+        pub exc_task: alloc::string::String,
+        pub backtrace: alloc::vec::Vec<u32>,
     }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum AdcUnit {

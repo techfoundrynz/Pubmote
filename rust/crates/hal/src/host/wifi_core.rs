@@ -53,7 +53,9 @@ pub fn set_country(country: &WifiCountry) -> EspResult {
 }
 /// Primary channel, without a secondary one.
 pub fn set_channel(channel: u8) -> EspResult {
-    fake::call(fake::Call::SetChannel(channel))?;
+    let result = fake::call(fake::Call::SetChannel(channel));
+    super::espnow::fake::record(super::espnow::fake::Event::SetChannel { channel, result });
+    result?;
     fake::with(|s| s.channel = channel);
     Ok(())
 }
