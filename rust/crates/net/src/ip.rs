@@ -1,0 +1,212 @@
+//! The IP stack: DHCP, DNS and TCP with `embassy-net`, for any network driver.
+//!
+//! embassy-net must stay on one executor, and it is on `System`: [`run`]. The
+//! download runs on a thread of its own, because TLS needs the CPU for too long.
+//! So [`TcpStream`] sends each operation to the `System` task and awaits the
+//! answer. Only one connection exists at a time; the updater, the only user, needs
+//! no more.
+//!
+//! The socket buffers and embassy-net's own state are in PSRAM: they hold no
+//! atomics. The channel and the signal do, so they are statics.
+use crate::stream::{Stream, StreamErr};
+use alloc::boxed::Box;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::ffi::CStr;
+use core::net::Ipv4Addr;
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use embassy_futures::join::join3;
+use embassy_net::dns::DnsQueryType;
+use embassy_net::driver::Driver;
+use embassy_net::tcp::TcpSocket;
+use embassy_net::{Config, DhcpConfig, Stack, StackResources};
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::channel::Channel;
+use embassy_sync::signal::Signal;
+use embassy_time::{Duration, with_timeout};
+
+const TAG: &CStr = c"esp-tls";
+/// `CONFIG_LWIP_TCP_WND_DEFAULT` and `CONFIG_LWIP_TCP_SND_BUF_DEFAULT`.
+const TCP_BUFFER: usize = 5760;
+/// lwIP gives up on a name after about this time.
+const DNS_LIMIT: Duration = Duration::from_secs(14);
+/// Time to deliver the last bytes when a connection is closed.
+const CLOSE_LIMIT: Duration = Duration::from_millis(500);
+/// `CONFIG_LWIP_LOCAL_HOSTNAME`: the name that the router shows.
+const HOSTNAME: &str = "espressif";
+/// DHCP, DNS and one TCP connection.
+const SOCKETS: usize = 3;
+
+enum Work {
+    Connect {
+        host: String,
+        port: u16,
+        timeout_ms: u32,
+    },
+    /// Fills the buffer up to its length.
+    Read {
+        buffer: Vec<u8>,
+        timeout_ms: u32,
+    },
+    Write {
+        data: Vec<u8>,
+        timeout_ms: u32,
+    },
+    Close,
+}
+/// The buffer of the request comes back with the number of bytes done.
+type Reply = Result<(Vec<u8>, usize), StreamErr>;
+
+/// Each request has a number, and its reply carries the same one. So the reply to a
+/// request that nobody waits for any more is recognized and ignored.
+static REQUESTS: Channel<CriticalSectionRawMutex, (u32, Work), 2> = Channel::new();
+static REPLY: Signal<CriticalSectionRawMutex, (u32, Reply)> = Signal::new();
+static NUMBER: AtomicU32 = AtomicU32::new(0);
+/// Set while a [`TcpStream`] exists.
+static IN_USE: AtomicBool = AtomicBool::new(false);
+/// Set once the task runs.
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// The task of the executor thread. Never returns.
+///
+/// `got_ip` runs each time DHCP has delivered an address. `events` is one more
+/// future for the same task, for the driver's own events.
+pub async fn run<D: Driver>(driver: D, got_ip: fn(Ipv4Addr), events: impl Future) {
+    let mut seed = [0; 8];
+    pm_hal::rng::fill(&mut seed);
+    let mut dhcp = DhcpConfig::default();
+    dhcp.hostname = HOSTNAME.try_into().ok();
+    // Above 512 bytes, so this goes to PSRAM.
+    let mut resources = Box::new(StackResources::<SOCKETS>::new());
+    let (stack, mut runner) = embassy_net::new(driver, Config::dhcpv4(dhcp), &mut *resources, u64::from_le_bytes(seed));
+    RUNNING.store(true, Ordering::Release);
+    let addresses = async {
+        loop {
+            stack.wait_config_up().await;
+            if let Some(config) = stack.config_v4() {
+                got_ip(config.address.address());
+            }
+            stack.wait_config_down().await;
+        }
+    };
+    join3(runner.run(), serve(stack), embassy_futures::join::join(addresses, events)).await;
+}
+
+async fn serve(stack: Stack<'_>) {
+    loop {
+        // A leftover close of a failed connect is not an error.
+        let (number, Work::Connect { host, port, timeout_ms }) = REQUESTS.receive().await else { continue };
+        let mut rx = alloc::vec![0; TCP_BUFFER];
+        let mut tx = alloc::vec![0; TCP_BUFFER];
+        let mut socket = TcpSocket::new(stack, &mut rx, &mut tx);
+        if let Err(e) = connect(stack, &mut socket, &host, port, timeout_ms).await {
+            REPLY.signal((number, Err(e)));
+            continue;
+        }
+        REPLY.signal((number, Ok((Vec::new(), 0))));
+        loop {
+            let (number, work) = REQUESTS.receive().await;
+            match work {
+                Work::Read { mut buffer, timeout_ms } => {
+                    let result = limit(timeout_ms, socket.read(&mut buffer)).await;
+                    REPLY.signal((number, result.map(|count| (buffer, count))));
+                }
+                Work::Write { data, timeout_ms } => {
+                    let result = limit(timeout_ms, socket.write(&data)).await;
+                    REPLY.signal((number, result.map(|count| (data, count))));
+                }
+                Work::Close | Work::Connect { .. } => break,
+            }
+        }
+        socket.close();
+        let _ = with_timeout(CLOSE_LIMIT, socket.flush()).await;
+        // Dropping the socket frees it at once. Without this the other side would
+        // wait for the rest of the closing handshake.
+        socket.abort();
+        let _ = with_timeout(CLOSE_LIMIT, socket.flush()).await;
+    }
+}
+
+async fn connect(
+    stack: Stack<'_>,
+    socket: &mut TcpSocket<'_>,
+    host: &str,
+    port: u16,
+    timeout_ms: u32,
+) -> Result<(), StreamErr> {
+    let address = match with_timeout(DNS_LIMIT, stack.dns_query(host, DnsQueryType::A)).await {
+        Ok(Ok(found)) if !found.is_empty() && stack.is_config_up() => found[0],
+        _ => {
+            pm_hal::loge!(TAG, "couldn't get hostname for :{host}:");
+            return Err(StreamErr::Failed);
+        }
+    };
+    limit(timeout_ms, socket.connect((address, port))).await
+}
+
+async fn limit<T, E>(timeout_ms: u32, work: impl Future<Output = Result<T, E>>) -> Result<T, StreamErr> {
+    match with_timeout(Duration::from_millis(timeout_ms.into()), work).await {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(_)) => Err(StreamErr::Failed),
+        Err(_) => Err(StreamErr::Timeout),
+    }
+}
+
+/// A TCP connection, usable on any executor.
+pub struct TcpStream {
+    /// Travels to the network task and back, so that no memory is shared.
+    buffer: Vec<u8>,
+}
+
+impl TcpStream {
+    /// Looks up the name and connects. The limit applies to the connection attempt.
+    pub async fn connect(host: &str, port: u16, timeout_ms: u32) -> Result<TcpStream, StreamErr> {
+        if !RUNNING.load(Ordering::Acquire) || IN_USE.swap(true, Ordering::Acquire) {
+            return Err(StreamErr::Failed);
+        }
+        // From here on `drop` ends the connection, also a failed one.
+        let stream = TcpStream { buffer: Vec::new() };
+        Self::ask(Work::Connect { host: host.to_string(), port, timeout_ms }).await?;
+        Ok(stream)
+    }
+
+    /// The task answers every request within its time limit.
+    async fn ask(work: Work) -> Reply {
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        REQUESTS.send((number, work)).await;
+        loop {
+            let (answered, reply) = REPLY.wait().await;
+            if answered == number {
+                return reply;
+            }
+        }
+    }
+}
+
+impl Stream for TcpStream {
+    async fn read(&mut self, buf: &mut [u8], timeout_ms: u32) -> Result<usize, StreamErr> {
+        let mut buffer = core::mem::take(&mut self.buffer);
+        buffer.resize(buf.len().min(TCP_BUFFER), 0);
+        let (buffer, count) = Self::ask(Work::Read { buffer, timeout_ms }).await?;
+        buf[..count].copy_from_slice(&buffer[..count]);
+        self.buffer = buffer;
+        Ok(count)
+    }
+
+    async fn write(&mut self, data: &[u8], timeout_ms: u32) -> Result<usize, StreamErr> {
+        let mut buffer = core::mem::take(&mut self.buffer);
+        buffer.clear();
+        buffer.extend_from_slice(&data[..data.len().min(TCP_BUFFER)]);
+        let (buffer, count) = Self::ask(Work::Write { data: buffer, timeout_ms }).await?;
+        self.buffer = buffer;
+        Ok(count)
+    }
+}
+
+impl Drop for TcpStream {
+    fn drop(&mut self) {
+        // There is room: one operation at most is under way, and it was received.
+        let _ = REQUESTS.try_send((0, Work::Close));
+        IN_USE.store(false, Ordering::Release);
+    }
+}

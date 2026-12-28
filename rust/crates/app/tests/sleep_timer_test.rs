@@ -1,6 +1,6 @@
 //! Port of `tests/sleep_timer_test.c`.
-use pm_app::remote::sleep_timer::{fake as timer, reset_sleep_timer, sleep_timer_init};
-use pm_hal::fake;
+use pm_app::remote::sleep_timer::{fake as timer, reset_sleep_timer, sleep_timer_init, sleep_timer_task};
+use pm_hal::fake::{self, exec};
 use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
 static SHUTDOWNS: AtomicU32 = AtomicU32::new(0);
@@ -39,9 +39,29 @@ fn a_cancelled_or_rearmed_timer_never_shuts_down() {
     assert_eq!(SHUTDOWNS.load(SeqCst), 1);
 
     // Not in the C test: the armed timer itself fires at the deadline, once.
+    exec::spawn(sleep_timer_task());
+    exec::run_until_idle();
     set_minutes(2);
-    fake::time::advance_ms(119_999);
+    exec::run_for_ms(119_999);
     assert_eq!(SHUTDOWNS.load(SeqCst), 1);
-    fake::time::advance_ms(600_000);
+    exec::run_for_ms(600_000);
     assert_eq!(SHUTDOWNS.load(SeqCst), 2);
+    // Input moves the deadline back, and a shorter setting applies at once.
+    set_minutes(10);
+    exec::run_for_ms(300_000);
+    reset_sleep_timer();
+    exec::run_for_ms(599_999);
+    assert_eq!(SHUTDOWNS.load(SeqCst), 2);
+    set_minutes(1);
+    exec::run_for_ms(59_999);
+    assert_eq!(SHUTDOWNS.load(SeqCst), 2);
+    exec::run_for_ms(1);
+    assert_eq!(SHUTDOWNS.load(SeqCst), 3);
+    // Off and on again, while the task still waits for the old deadline.
+    set_minutes(2);
+    exec::run_for_ms(1_000);
+    set_minutes(0);
+    set_minutes(1);
+    exec::run_for_ms(60_000);
+    assert_eq!(SHUTDOWNS.load(SeqCst), 4);
 }
