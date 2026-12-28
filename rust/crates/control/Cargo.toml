@@ -12,6 +12,16 @@ pm-settings.workspace = true
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
+heapless = "0.9"
+bt-hci = "0.10"
+# Bluetooth host stack. Its sizes are in `.cargo/config.toml`.
+trouble-host = { version = "0.8", default-features = false, features = [
+    "central",
+    "connection-params-update",
+    "default-packet-pool",
+    "gatt",
+    "scan",
+] }
 
 [lints]
 workspace = true

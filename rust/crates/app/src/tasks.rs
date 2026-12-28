@@ -4,6 +4,7 @@
 //! start here, and nothing allocates a stack later.
 use alloc::vec;
 use pm_control::{
+    comms_ble::ble_task,
     connection::connection_task,
     receiver::receiver_task,
     remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
@@ -86,6 +87,7 @@ pub fn start_radio() {
     spawn(Exec::System, pm_net::wifi::wifi_task);
     spawn(Exec::System, pm_net::wifi::net_task);
     spawn(Exec::System, radio_session_task);
+    spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);
     spawn(Exec::Control, receiver_task);
     spawn(Exec::Control, transmitter_task);

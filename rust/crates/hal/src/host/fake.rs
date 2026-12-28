@@ -40,12 +40,10 @@ pub fn reset() {
     super::wifi_core::fake::reset();
     super::wifi_sta::fake::reset();
     super::espnow::fake::reset();
-    super::ble::fake::reset();
     super::ble_port::fake::reset();
 }
 
 pub use super::adc::fake as adc;
-pub use super::ble::fake as ble;
 pub use super::ble_port::fake as ble_port;
 pub use super::console::fake as console;
 pub use super::coredump::fake as coredump;

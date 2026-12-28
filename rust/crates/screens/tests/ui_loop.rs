@@ -4,7 +4,7 @@ use pm_drivers::{
     panel::PANEL,
     touch::{TOUCH, TouchKind},
 };
-use pm_hal::{exec::block_on, fake, lcd_types::Wires, time::now_ms};
+use pm_hal::{Exec, exec::block_on, fake, lcd_types::Wires, time::now_ms};
 use pm_screens::display::{
     event_loop::fake::Ui,
     panel,
@@ -309,10 +309,10 @@ fn the_display_starts_with_its_tasks() {
     settings_set_bl_level(180);
     // As in pm-app's tasks.rs.
     slint_display::display_prepare();
-    exec::spawn_local(Exec::System, slint_display::panel_task).unwrap();
-    exec::start(Exec::Ui, |_| ()).unwrap();
-    exec::spawn_local(Exec::Ui, slint_display::ui_task).unwrap();
-    exec::spawn_local(Exec::Control, slint_display::stick_navigation_task).unwrap();
+    pm_hal::exec::spawn_local(Exec::System, slint_display::panel_task).unwrap();
+    pm_hal::exec::start(Exec::Ui, |_| ()).unwrap();
+    pm_hal::exec::spawn_local(Exec::Ui, slint_display::ui_task).unwrap();
+    pm_hal::exec::spawn_local(Exec::Control, slint_display::stick_navigation_task).unwrap();
     block_on(slint_display::display_init());
     assert!(fake::lcd::panel().on && fake::lcd::panel().draws > 0);
     fake::exec::run_for_ms(100);
