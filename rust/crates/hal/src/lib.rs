@@ -39,7 +39,6 @@ pub mod lcd_types;
 pub use backend::{adc, ble, espnow, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
 pub mod nvs_flash;
-pub use backend::{sleep, ulp};
 
 pub mod ulp_fsm;
 pub mod wake_sampler;
