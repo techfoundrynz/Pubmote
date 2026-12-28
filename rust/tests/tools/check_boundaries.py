@@ -26,7 +26,7 @@ CRATES = {
     "pm-control": _SETTINGS | {"pm-drivers"},
     "pm-net": _SETTINGS,  # Not pm-control: updates must not touch the control path
     "pm-services": _SERVICES,
-    "pm-lua": set(),
+    "pm-lua": {"pm-core"},
     "pm-ui": {"pm-board"},
     "pm-screens": _SCREENS,
     "pm-app": _SCREENS | {"pm-screens"},
@@ -38,21 +38,42 @@ CHIP_CRATE = re.compile(r"\b(esp_(?!err\b|now\b)[a-z_]+|xtensa_lx\w*|esp32s3)::"
 
 # The control path. Its delays must count ticks like FreeRTOS does, so embassy's timers are not allowed.
 CONTROL_CRATE = "crates/control/src/"
+# The Bluetooth host manages its connection with the timers of its library, as NimBLE did.
+BLE = CONTROL_CRATE + "comms_ble.rs"
 CONTROL_FILES = {"remote/connection.rs", "remote/input_router.rs", "remote/pairing.rs", "remote/receiver.rs",
                  "remote/remoteinputs.rs", "remote/transmitter.rs", "modules/comms.rs", "modules/espnow.rs"}
 EMBASSY_TIMER = re.compile(r"^embassy_time::(Timer|Ticker|\*)")
+# The button is in the same file as the stick. It was sampled from an esp_timer, which is not bound to ticks.
+BUTTON_FILE = "remote/remoteinputs.rs"
+STICK_LOOP = re.compile(r"\basync fn sample_stick\b.*?\n\}", re.S)
 # Threads are made in one place, and async tasks are started in one place.
 # The host clock wakes the tasks from a thread, as the timer interrupt does on the device.
 EXEC = re.compile(r"^crates/hal/src/((esp|host)/exec(\.rs|/.*)|host/time\.rs)$")
 TASKS = "crates/app/src/tasks.rs"
+BOOT = "crates/app/src/boot.rs"  # Its jobs are part of the start and end with it
 THREAD = re.compile(r"\bthread::(?:spawn|scope|Builder)\b|\bThreadSpawner\b|\bPsramStack\b|\btask::spawn\b|\bxTaskCreate\w*")
 # Files that were written before the change to async tasks. Remove a line once its file is converted.
 TO_CONVERT = {
-    "crates/app/src/boot.rs", "crates/app/src/display/slint_display.rs", "crates/app/src/modules/comms_ble.rs",
-    "crates/app/src/remote/orchestrator.rs", "crates/hal/src/ble_host.rs", "crates/hal/src/esp/boot.rs",
+    "crates/app/src/modules/comms_ble.rs", "crates/hal/src/ble_host.rs", "crates/hal/src/esp/boot.rs",
     "crates/hal/src/esp/task.rs", "crates/hal/src/esp/timer.rs", "crates/hal/src/host/task.rs",
     "crates/hal/src/host/timer.rs",
 }
+
+# The atomic instruction of the ESP32-S3 does not work in PSRAM, and an ordinary heap block may lie there.
+SHARED_POINTER = re.compile(r"^(?:alloc|std|core)::(?:sync::(?:Arc|Weak|\*)|task::Wake)\b|^alloc::sync$")
+HEAP_ATOMIC_ALLOWED = {
+    # rustls takes nothing but this type. The file makes its settings once and checks where they lie.
+    "crates/net/src/tls/mod.rs", "crates/net/src/tls/provider.rs",
+    # Part of `exec`. Its slot is locked with a critical section and has no atomics.
+    "crates/hal/src/jobs.rs",
+}
+# Types that contain atomics. Structs with a field of one of them are added while checking.
+ATOMIC_TYPES = {
+    "AtomicWaker", "Channel", "Critical", "Mutex", "OnceLock", "PubSubChannel", "RwLock", "Semaphore", "Signal",
+    "StaticCell", "Watch",
+}
+# Code that never runs on the device.
+HOST_ONLY = re.compile(r"^crates/(?:hal/src/host/|app/src/display/ui_fake\.rs$|simulator/)")
 
 # Component of each file in crates/app/src/modules, and what a component may use. This is the
 # REQUIRES and PRIV_REQUIRES graph of firmware/modules. `json` stands in for the cJSON component.
@@ -183,16 +204,75 @@ def check_tasks(root, errors):
         source = strip(path.read_text(encoding="utf-8"))
         used = paths(source, [])
         if not EXEC.match(label):
-            if THREAD.search(source) or any(THREAD.search(p) for p in used):
+            # The update runs on a thread that pm_hal::exec makes. Its stack is a static in PSRAM.
+            if label != "crates/net/src/update.rs" and (THREAD.search(source) or any(THREAD.search(p) for p in used)):
                 errors.append(f"{label}: threads belong to pm_hal::exec")
             # On top of that, pm-hal may start its own driver tasks.
             starts = re.search(r"#\[\s*(?:embassy_executor::)?task\b", source) or re.search(r"\bexec::spawn\b", source) or any(
                 p.startswith("pm_hal::exec::spawn") for p in used)
-            if starts and label != TASKS and not label.startswith("crates/hal/"):
+            if starts and label not in (TASKS, BOOT) and not label.startswith("crates/hal/"):
                 errors.append(f"{label}: tasks are started in {TASKS} only")
         control = label.startswith(CONTROL_CRATE) or label.removeprefix("crates/app/src/") in CONTROL_FILES
-        if control and any(EMBASSY_TIMER.match(p) for p in used):
+        if label.endswith("/" + BUTTON_FILE) or label == CONTROL_CRATE + Path(BUTTON_FILE).name:
+            stick = STICK_LOOP.search(source)
+            if not stick:
+                errors.append(f"{label}: cannot find sample_stick, whose delay must count ticks")
+            elif re.search(r"\b(?:Timer|Ticker|with_timeout|embassy_time)\b", stick[0]):
+                errors.append(f"{label}: the stick waits with pm_hal::time, not with embassy_time")
+        elif control and label != BLE and any(EMBASSY_TIMER.match(p) for p in used):
             errors.append(f"{label}: the control path waits with pm_hal::time, not with embassy_time")
+
+
+def without_tests(code):
+    """Cut out `#[cfg(test)] mod x { .. }`. `code` has no strings or comments."""
+    while match := re.search(r"#\[cfg\(test\)\]\s*mod\s+\w+\s*\{", code):
+        depth, end = 1, match.end()
+        while depth and end < len(code):
+            depth += (code[end] == "{") - (code[end] == "}")
+            end += 1
+        code = code[:match.start()] + code[end:]
+    return code
+
+
+def check_heap_atomics(root, errors):
+    """Types with atomics belong in statics, or in memory that is internal for sure."""
+    sources = {}
+    for path in sorted((root / "crates").glob("*/src/**/*.rs")):
+        label = path.relative_to(root).as_posix()
+        if not HOST_ONLY.match(label):
+            sources[label] = without_tests(strip(path.read_text(encoding="utf-8")))
+
+    # A reference to such a type is harmless.
+    def names(kinds):
+        return re.compile(r"(?<!&)(?<!&'static )(?<!&'static mut )(?<!&mut )\b(?:Atomic[A-Z]\w*|" + "|".join(sorted(kinds)) + r")\b")
+
+    kinds = set(ATOMIC_TYPES)
+    structs = [item for code in sources.values()
+               for item in re.findall(r"\bstruct\s+(\w+)[^;{(]*(?:\{([^}]*)\}|\(([^;]*)\)\s*;)", code)]
+    while True:
+        pattern = names(kinds)
+        # Look only at the types of the fields: a field may have the name of a type.
+        more = {name for name, fields, tuple_fields in structs
+                if any(pattern.search(kind) for kind in [*re.findall(r":\s*([^:].*)", fields), tuple_fields])} - kinds
+        if not more:
+            break
+        kinds |= more
+    pattern = names(kinds)
+    owner = r"\b(?:Box|Rc|Vec|VecDeque|BTreeMap|LinkedList|Arc)"
+    for label, code in sources.items():
+        if label in HEAP_ATOMIC_ALLOWED or EXEC.match(label):
+            continue
+        used = paths(code, [])
+        if any(SHARED_POINTER.match(p) for p in used):
+            errors.append(f"{label}: alloc::sync uses atomics, which do not work in PSRAM")
+        # Also with its critical-section feature: that is only for chips without the instruction.
+        if any(p.startswith("portable_atomic_util::") for p in used):
+            errors.append(f"{label}: portable_atomic_util uses the same instruction as alloc::sync on the ESP32-S3")
+        for kind in re.findall(owner + r"<((?:[^<>;=]|<[^<>]*>)*)>", code) + re.findall(
+                owner + r"::(?:new|pin|from|leak)\(\s*((?:\w+::)*\w+(?:<[^>]*>)?(?:::\w+)?)", code) + re.findall(
+                r"\bvec!\s*\[\s*((?:\w+::)*\w+)", code):
+            if match := pattern.search(kind):
+                errors.append(f"{label}: {match[0]} contains atomics and must not be on the heap, which can be PSRAM")
 
 
 def still_to_convert(error):
@@ -228,6 +308,7 @@ def check(root):
                     errors.append(f"{source.relative_to(root).as_posix()}: chip crate {chip} belongs to pm-hal")
 
     check_tasks(root, errors)
+    check_heap_atomics(root, errors)
 
     visited, active = set(), []
 

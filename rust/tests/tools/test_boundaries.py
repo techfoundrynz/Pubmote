@@ -149,6 +149,44 @@ class BoundariesTest(unittest.TestCase):
         control.write_text("use embassy_time::Timer;", encoding="utf-8")
         self.assertNewError("control/src/link.rs: the control path waits")
 
+    def test_stick_loop_cannot_use_embassy_timers(self):
+        path = self.root / "crates/app/src/remote/remoteinputs.rs"
+        source = path.read_text(encoding="utf-8")
+        self.assertIn("time::delay_ticks(", source)
+        path.write_text(source.replace("time::delay_ticks(", "Timer::after_ticks(", 1), encoding="utf-8")
+        self.assertNewError("the stick waits with pm_hal::time")
+        path.write_text(source.replace("async fn sample_stick", "async fn sample", 1), encoding="utf-8")
+        self.assertNewError("cannot find sample_stick")
+
+    def test_atomics_cannot_be_on_the_heap(self):
+        led = self.root / "crates/app/src/remote/led.rs"
+        original = led.read_text(encoding="utf-8")
+        for line, error in (
+            ("use alloc::{boxed::Box, sync::{Arc, Weak}};", "alloc::sync uses atomics"),
+            ("fn f() { alloc::sync::Arc::new(1); }", "alloc::sync uses atomics"),
+            ("use alloc::sync;", "alloc::sync uses atomics"),
+            ("use alloc::task::Wake;", "alloc::sync uses atomics"),
+            ("use portable_atomic_util::Arc;", "portable_atomic_util uses the same instruction"),
+            ("fn f() { Box::new(AtomicBool::new(true)); }", "AtomicBool contains atomics"),
+            ("type T = Rc<Signal<CriticalSectionRawMutex, u8>>;", "Signal contains atomics"),
+            ("fn f() { let a = vec![AtomicU32::new(0)]; }", "AtomicU32 contains atomics"),
+            ("struct Inner { busy: AtomicBool } struct Outer(Inner); fn f() { Box::new(Outer(a)); }", "Outer contains atomics"),
+        ):
+            with self.subTest(line):
+                self.append("app/src/remote/led.rs", line)
+                self.assertNewError(f"remote/led.rs: {error}")
+                led.write_text(original, encoding="utf-8")
+        for file, line in (
+            ("app/src/remote/led.rs", "static A: AtomicBool = AtomicBool::new(true); type T = Box<&'static AtomicBool>;"),
+            ("app/src/remote/led.rs", "struct S { on: bool } fn f(s: S) { Box::new(s); }"),
+            ("app/src/remote/led.rs", "#[cfg(test)] mod tests { use alloc::sync::Arc; }"),
+            ("hal/src/host/adc.rs", "use alloc::sync::Arc;"),
+            ("hal/src/esp/exec.rs", "fn f() { Box::new(Signal::new()); }"),
+        ):
+            with self.subTest(line):
+                self.append(file, line)
+                self.assertFalse(any("atomics" in e for e in set(check(self.root)) - set(self.before)))
+
     def test_core_has_no_clock(self):
         manifest = self.root / "crates/core/Cargo.toml"
         manifest.parent.mkdir(parents=True, exist_ok=True)

@@ -5,11 +5,14 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+bt-hci-transport = "0.1"
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
 embedded-hal.workspace = true
 embedded-hal-async.workspace = true
+embedded-io = { version = "0.7", features = ["alloc"] }
+embedded-io-async = "0.7"
 libm.workspace = true
 sha2.workspace = true
 
@@ -21,6 +24,8 @@ getrandom = "0.4"
 
 [target.'cfg(target_os = "none")'.dependencies]
 embassy-executor.workspace = true
+# Timers also work on plain threads (`exec::block_on`). The default queue accepts executor tasks only.
+embassy-time = { workspace = true, features = ["generic-queue-64"] }
 esp-alloc = { version = "0.12.0", default-features = false, features = ["esp32s3"] }
 esp-bootloader-esp-idf = { version = "0.7.0", features = ["esp32s3"] }
 # Without `exception-handler`: `esp/panic.rs` has its own.

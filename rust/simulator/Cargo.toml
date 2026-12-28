@@ -1,0 +1,30 @@
+[package]
+name = "pm-simulator"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+pm-control = { path = "../crates/control" }
+pm-settings = { path = "../crates/settings" }
+pm-services = { path = "../crates/services" }
+pm-screens = { path = "../crates/screens" }
+pm-app = { path = "../crates/app" }
+pm-board = { path = "../crates/board" }
+pm-hal = { path = "../crates/hal" }
+pm-simulator-link = { path = "link" }
+pm-ui = { path = "../crates/ui" }
+i-slint-core = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.19.6", default-features = false, features = ["image-decoders", "svg"], optional = true }
+
+[features]
+# With PUBMOTE_FONT_FILES=1: whole fonts and SVG files in place of bitmaps, see tests/tools/compare_ui.py.
+font-files = ["dep:i-slint-core"]
+
+# Not part of the workspace above it, because the simulator may need crates that the firmware must not get.
+[workspace]
+
+[profile.dev]
+debug = 1
+[profile.dev.package."*"]
+opt-level = 1
+debug = false

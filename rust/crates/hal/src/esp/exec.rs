@@ -2,18 +2,20 @@
 use super::{
     heap,
     sync::Critical,
-    task::{self, TaskConfig, TaskHandle},
+    task::{self, TaskConfig},
 };
-use crate::{EspErr, EspResult, Exec, FOREVER, Pool, jobs};
+use crate::{EspErr, EspResult, Exec, Pool, jobs};
 use alloc::boxed::Box;
 use core::{
     alloc::Layout,
     pin::pin,
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
     task::{Context, Poll, RawWaker, RawWakerVTable, Waker},
 };
 use embassy_executor::{SendSpawner, Spawner, raw::TaskStorage};
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, once_lock::OnceLock};
 use embassy_time::{Duration, with_timeout};
+use esp_radio_rtos_driver::{self as rtos, wait_queue::WaitQueueHandle};
 use esp_rtos::embassy::Executor;
 
 static SPAWNERS: Critical<[Option<SendSpawner>; Exec::COUNT]> = Critical::new([None; Exec::COUNT]);
@@ -119,21 +121,45 @@ pub async fn run_blocking_on<R: Send + 'static>(
     Ok(result.await)
 }
 
-/// A waker that notifies a thread. The handle fits in the data pointer, so nothing has to be freed.
-const WAKER: RawWakerVTable = RawWakerVTable::new(|raw| RawWaker::new(raw, &WAKER), notify, notify, |_| ());
-fn notify(raw: *const ()) {
-    TaskHandle::from_raw(raw.addr() as u32).notify()
+/// Wakes one blocked thread. Wakers point here, and the timer queue may keep one for longer than the thread lives.
+/// So these are never freed, and a thread must accept the late wake of an earlier one.
+struct Blocked {
+    ready: AtomicBool,
+    /// Made once, by the first thread that blocks here.
+    queue: OnceLock<WaitQueueHandle>,
+}
+// SAFETY: the scheduler locks itself in each call of the queue.
+unsafe impl Sync for Blocked {}
+static BLOCKED: [Blocked; task::SLOTS] =
+    [const { Blocked { ready: AtomicBool::new(false), queue: OnceLock::new() } }; task::SLOTS];
+/// How long a wake can be late if it comes from the other core between the test and the wait of [`block_on`].
+const LATE_WAKE_US: u64 = 5000;
+
+const WAKER: RawWakerVTable = RawWakerVTable::new(|raw| RawWaker::new(raw, &WAKER), wake, wake, |_| ());
+/// Timers call this with the lock of the scheduler held. It must take no lock that is ever held around a call of
+/// the scheduler, such as the one in `sync`, or both cores can wait for each other.
+fn wake(raw: *const ()) {
+    // SAFETY: `block_on` made the pointer from a static.
+    let blocked = unsafe { &*raw.cast::<Blocked>() };
+    blocked.ready.store(true, SeqCst);
+    if let Some(queue) = blocked.queue.try_get() {
+        queue.notify();
+    }
 }
 /// Runs a future on the calling thread. Only for early boot and inside [`run_blocking`], never on an executor.
 pub fn block_on<R>(future: impl Future<Output = R>) -> R {
-    let raw = core::ptr::without_provenance(task::current().to_raw() as usize);
-    // SAFETY: the table only uses the data as a number.
-    let waker = unsafe { Waker::new(raw, &WAKER) };
+    let blocked = &BLOCKED[task::current().slot()];
+    let queue = blocked.queue.get_or_init(WaitQueueHandle::new);
+    // SAFETY: the table treats the data as a reference to a static, which it is.
+    let waker = unsafe { Waker::new((&raw const *blocked).cast(), &WAKER) };
     let mut future = pin!(future);
     loop {
+        blocked.ready.store(false, SeqCst);
         if let Poll::Ready(result) = future.as_mut().poll(&mut Context::from_waker(&waker)) {
             return result;
         }
-        task::notify_take(FOREVER);
+        while !blocked.ready.load(SeqCst) {
+            queue.wait_until(Some(rtos::now() + LATE_WAKE_US));
+        }
     }
 }

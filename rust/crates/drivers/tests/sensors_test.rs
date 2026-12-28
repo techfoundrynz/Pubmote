@@ -244,7 +244,11 @@ fn faults(golden: &str, name: &str, run: impl Fn(std::ops::Range<usize>)) {
         let from: usize = from.parse().unwrap();
         run(from..from + count.parse::<usize>().unwrap());
         let t = TRACE.lock().unwrap();
-        assert_eq!((t.lines.to_string().as_str(), format!("{:016x}", t.hash).as_str()), (lines, hash), "{prefix}{line}");
+        assert_eq!(
+            (t.lines.to_string().as_str(), format!("{:016x}", t.hash).as_str()),
+            (lines, hash),
+            "{prefix}{line}"
+        );
         cases += 1;
     }
     TRACE.lock().unwrap().hashing = false;
