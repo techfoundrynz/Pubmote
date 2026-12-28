@@ -1,9 +1,9 @@
 //! Connects the surroundings ([`Simulation`]) to the firmware's hardware layer: chips to the I2C bus,
 //! levels to pins, packets to the radio.
-use crate::{devices::{self, Charge, Chip, SharedWorld}, receiver::{BLE, Mac}, simulation::Simulation};
-use pm_services::charge::charge_driver::battery_mv_to_percent;
+use crate::{commands::Command, devices::{self, Charge, Chip, SharedWorld}, receiver::{BLE, Mac}, simulation::Simulation};
 use pm_board as board;
-use pm_hal::fake::{adc, espnow, gpio, i2c, lcd};
+use pm_hal::fake::{adc, espnow, gpio, i2c, lcd, sleep, ulp};
+use pm_services::charge::charge_driver::battery_mv_to_percent;
 use pm_simulator_link::Picture;
 
 /// The remote's address, as the radio and the board know it.
@@ -34,8 +34,26 @@ pub fn attach(world: &SharedWorld) {
         i2c::attach(address, Box::new(transfer));
     }
     lcd::record(false);
-    lcd::attach_panel(board::HOR_RES as usize, board::VER_RES as usize, (board::PANEL_X_GAP as usize, board::PANEL_Y_GAP as usize));
+    lcd::attach_panel(
+        board::HOR_RES as usize,
+        board::VER_RES as usize,
+        (board::PANEL_X_GAP as usize, board::PANEL_Y_GAP as usize),
+    );
     lcd::set_completion(lcd::Completion::Immediate);
+}
+/// The start is a wake from deep sleep, by the "button" or the "charger".
+pub fn wake(by: &str, simulation: &mut Simulation, now: i64) {
+    let pin = if by == "charger" {
+        simulation.apply(&Command::Charge(Charge::Charging), now);
+        board::PMU_INT
+    } else {
+        // The coprocessor has timed the press, which goes on for a moment. These are its words 126 and 127:
+        // confirmed, after enough samples.
+        ulp::start(&[(126, 2), (127, 0)]);
+        simulation.apply(&Command::LongPress, now);
+        board::PRIMARY_BUTTON
+    };
+    sleep::set_wakeup(pm_hal::wakeup::EXT1, pin.map_or(0, |pin| 1 << pin));
 }
 /// The lowest voltage that the firmware shows as this many percent.
 fn battery_mv(percent: f32) -> u16 {

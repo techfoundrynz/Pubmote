@@ -27,6 +27,50 @@ With the firmware's own bitmap fonts (`--device-fonts`), 0.5 to 17 % of the pixe
 - The C++ firmware has the same bitmap fonts: `test_fonts.py` compares the lists of sizes and characters, and both use the same `.slint` files and
   the same Slint version. So the device should look like the Rust pictures. Nobody has compared photos or a screen dump of a device.
 
+## The simulator
+
+`python rust/simulator/simulator.py run` starts the whole firmware on the computer and opens the two windows of the old simulator.
+The old simulator showed the UI with stand-ins for everything behind it. The new one runs `app_main`, all tasks, the settings, the
+radio protocol and the Lua games. Only the hardware is simulated:
+
+| Part | Model |
+| --- | --- |
+| Touch, charger, motion sensor, vibration | The registers of each chip on the I2C bus (`devices.rs`) |
+| Panel | The picture memory of the panel, filled by the real display commands |
+| Stick, button, interrupt lines | Levels on the pins. "Up" and "right" are the same on every board |
+| Board | The receiver script `vesc_express/pubmote.lisp`, with pairing, telemetry, and silence when it is out of range (`receiver.rs`) |
+| Flash | Settings and games, kept in the directory given with `--state` |
+| Deep sleep and restart | The program of the remote ends and starts again. In the window, Enter or "Charging" wakes it |
+
+- Panel sizes: `--width` and `--height` pick the board. Only 240x240, 466x466 and 410x502 exist, because the firmware is built for a board.
+- The first start is a calibrated remote that is paired with the simulated board and has the games of `fs/games`. `--new` starts a remote from the factory.
+- Enter is the button of the remote, held as long as the key. Holding it switches the remote off, but only when both footpads are off:
+  the firmware ignores a long press while the board runs.
+- `--script <file>` runs without windows. The commands are listed in `simulator/src/commands.rs`. Example:
+
+      wait 2500
+      stick 0 1
+      wait 250
+      status
+      screen menu
+      wait 500
+      screenshot menu.png
+
+- `--console` connects the terminal to the USB console of the firmware. In a script, `console settings` sends a line to it.
+- `capture` writes the pictures of all screens with fixed example data, as before.
+
+The remote and its window are two programs that talk over a local connection. Slint has one event loop for each program, and the firmware needs its own.
+
+What is missing, and why:
+
+- **Browser version**: still the old UI-only one (`web-build` calls `scripts/simulator.py`). The firmware needs threads and its own event loop, and a second
+  set of host functions for the browser would have to be written.
+- **Bluetooth boards**: the simulated board speaks ESP-NOW only. The host version of `pm-hal` has no radio partner for Bluetooth that a program can use on the real clock.
+- **Wi-Fi and updates**: the pages open, but there is no simulated access point or update server.
+- **Other panel sizes** than those of the boards.
+- **Timing**: Windows wakes a sleeping thread only every 1 to 16 ms. So the simulator says nothing about speed or about the timing of the control path. The tests with the manual clock do that.
+- The vibration, sound, LED and brightness are not shown. The log names them.
+
 ## Bugs in the C++ project that this work found
 
 The port keeps the behaviour of the firmware. None of these is fixed.

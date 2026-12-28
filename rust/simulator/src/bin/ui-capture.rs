@@ -9,6 +9,12 @@ fn main() -> std::io::Result<()> {
     for name in SCENARIOS {
         std::fs::write(output.join(format!("{name}.png")), render(name).png())?;
     }
-    println!("Wrote {} pictures of {}x{} to {}", SCENARIOS.len(), pm_board::HOR_RES, pm_board::VER_RES, output.display());
+    println!(
+        "Wrote {} pictures of {}x{} to {}",
+        SCENARIOS.len(),
+        pm_board::HOR_RES,
+        pm_board::VER_RES,
+        output.display()
+    );
     Ok(())
 }
