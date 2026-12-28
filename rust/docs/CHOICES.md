@@ -20,8 +20,9 @@ esp-alloc 0.12.0.
 - The user's Slint fork runs without `std`.
 - The build needs Cargo and the Xtensa toolchain. It does not need PlatformIO, CMake or the ESP-IDF
   component manager.
-- esp-hal 1.3.0 can run code from PSRAM (`code-in-psram`), like the C++ firmware does on four of its five
-  boards. That matters: the C++ firmware measured 34 to 36 FPS from flash and 55 to 57 FPS from PSRAM.
+- The C++ firmware runs its code from PSRAM on four of the five boards. That matters: it measured 34 to 36
+  FPS from flash and 55 to 57 FPS from PSRAM. The option of esp-hal 1.3.0 for this (`code-in-psram`) does not
+  support the ESP32-S3. The port has its own version, `crates/hal/src/esp/code_ram.rs`.
 
 ## What it costs
 
