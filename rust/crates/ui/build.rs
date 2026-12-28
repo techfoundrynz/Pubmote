@@ -1,17 +1,26 @@
 //! Compiles the `.slint` files of the C++ firmware, unchanged.
-include!("fonts.rs");
-
 fn main() {
-    println!("cargo:rerun-if-changed=fonts.rs");
-    let (sizes, plan) = font_settings(pm_board::HOR_RES.min(pm_board::VER_RES) as f64 / 240.0);
+    let scale = pm_board::HOR_RES.min(pm_board::VER_RES) as f32 / 240.0;
+    let px = |size: i32| (size as f32 * scale + 0.5) as i32;
+    // Same sizes and characters as scripts/slint_fonts.py.
+    let mut sizes: Vec<i32> = [10, 11, 12, 14, 28, 48, 54, 64].map(px).into_iter().filter(|s| *s <= 250).collect();
+    sizes.sort();
+    sizes.dedup();
+    let join = |v: &[i32], sep: &str| v.iter().map(i32::to_string).collect::<Vec<_>>().join(sep);
+    let small = join(&[10, 11, 12, 14, 28].map(px), "/");
+    let digits = "0123456789.,- ";
+    let plan = format!(
+        "Saira Thin SemiBold={small}/{}:{digits}/{}:pubmote /{}:{digits};JetBrains Mono Medium={small};lucide=@own/{}",
+        px(48), px(54), px(64), px(14)
+    );
     // SAFETY: the build script is still single-threaded here.
     unsafe {
-        std::env::set_var("SLINT_FONT_SIZES", sizes);
+        std::env::set_var("SLINT_FONT_SIZES", join(&sizes, ","));
         std::env::set_var("SLINT_FONT_PLAN", plan);
     }
+    let slint = "../../../firmware/src/slint";
     // For the `slint!` macro in the tests: the UI needs embedded images.
     println!("cargo:rustc-env=SLINT_EMBED_TEXTURES=1");
-    let slint = "../../../firmware/src/slint";
     let config = slint_build::CompilerConfiguration::new()
         .embed_resources(slint_build::EmbedResourcesKind::EmbedForSoftwareRenderer)
         .with_include_paths(vec![slint.into(), format!("{slint}/ui").into()]);
