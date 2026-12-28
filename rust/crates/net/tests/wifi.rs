@@ -13,7 +13,7 @@ const BUSY: EspErr = EspErr::INVALID_STATE;
 
 struct Test {
     seen: Rc<RefCell<router::Seen>>,
-    _guard: std::sync::MutexGuard<'static, ()>,
+    _guard: pm_hal::fake::Guard,
 }
 /// Starts the station like the radio session does.
 fn started() -> Test {

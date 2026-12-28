@@ -11,14 +11,11 @@ use pm_hal::{
 use pm_services::settings_console::*;
 use pm_settings::{input_pins::*, input_state::*, records::*, schema::*, state::*, types::*};
 use settings_platform::*;
-use std::{
-    pin::pin,
-    sync::{MutexGuard, atomic::Ordering::SeqCst},
-};
+use std::{pin::pin, sync::atomic::Ordering::SeqCst};
 
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/console/settings.txt");
 
-fn start() -> MutexGuard<'static, ()> {
+fn start() -> pm_hal::fake::Guard {
     let guard = fake::start();
     settings_platform::reset();
     refreshed();

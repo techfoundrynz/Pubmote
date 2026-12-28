@@ -4,23 +4,20 @@ use pm_hal::{
     EspErr, EspResult,
     fake::{self, espnow, exec::block_on, wifi_core},
 };
-use std::sync::{
-    MutexGuard,
-    atomic::{AtomicU8, Ordering::SeqCst},
-};
+use std::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use wifi_core::Call;
 
 static SAVED: AtomicU8 = AtomicU8::new(0);
 
 /// ESP-NOW is stopped, with a saved channel.
-fn stopped(channel: u8) -> MutexGuard<'static, ()> {
+fn stopped(channel: u8) -> pm_hal::fake::Guard {
     let guard = fake::start();
     comms::fake::reset();
     SAVED.store(channel, SeqCst);
     comms_bind_channel_config(Some(|| SAVED.load(SeqCst)), Some(|channel| SAVED.store(channel, SeqCst)));
     guard
 }
-fn running() -> MutexGuard<'static, ()> {
+fn running() -> pm_hal::fake::Guard {
     let guard = stopped(6);
     init().unwrap();
     wifi_core::with(|s| s.calls.clear());

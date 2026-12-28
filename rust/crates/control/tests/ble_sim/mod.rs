@@ -339,7 +339,7 @@ pub fn attach() {
     fake::exec::spawn(ble_task());
 }
 /// Resets everything and selects BLE. Keep the guard.
-pub fn setup() -> MutexGuard<'static, ()> {
+pub fn setup() -> pm_hal::fake::Guard {
     let guard = fake::start();
     take(&SENT);
     take(&RECEIVED);

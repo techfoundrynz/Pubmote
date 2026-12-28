@@ -15,7 +15,6 @@ use pm_hal::{
     time::{delay_ticks, now_ms},
 };
 use pm_settings::{state::*, types::*};
-use std::sync::MutexGuard;
 
 const BOARD: Mac = [1, 2, 3, 4, 5, 6];
 const SECRET: u32 = 0x8123_4567;
@@ -35,7 +34,7 @@ async fn navigation() {
     }
 }
 /// A connected board that knows our version, and the ride page.
-fn ride() -> MutexGuard<'static, ()> {
+fn ride() -> pm_hal::fake::Guard {
     let guard = fake::start();
     comms::fake::reset();
     connection::fake::reset();
