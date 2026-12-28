@@ -95,7 +95,7 @@ struct World {
 }
 impl World {
     fn publish_input(&self) {
-        transmitter::fake::INPUT.set(Some(if self.forwards { self.input } else { RemoteData::default() }));
+        transmitter::fake::INPUT.set(Some((self.input, self.forwards)));
     }
     fn apply(&mut self, a: &[&str]) {
         let flag = |i: usize| a[i] == "1";
@@ -304,7 +304,7 @@ fn play(lines: &[&str]) {
     settings.pairing = initial_settings(&a);
     settings_state_init(&settings);
     receiver::fake::PAIRING_SCREEN.set(Some(false));
-    transmitter::fake::INPUT.set(Some(RemoteData::default()));
+    transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
     for channel in (0..15).filter(|c| refused >> c & 1 != 0) {
         fake::wifi_core::with(|s| {
             s.fail.push((fake::wifi_core::Call::SetChannel(channel), EspErr::INVALID_ARG));
@@ -365,7 +365,7 @@ fn play(lines: &[&str]) {
 fn tasks_match_the_c_code() {
     let lines: Vec<&str> = GOLDEN.lines().collect();
     let starts: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].starts_with("S ")).collect();
-    assert_eq!(starts.len(), 24);
+    assert_eq!(starts.len(), 26);
     for (i, start) in starts.iter().enumerate() {
         let _g = fake::start();
         play(&lines[*start..starts.get(i + 1).copied().unwrap_or(lines.len())]);

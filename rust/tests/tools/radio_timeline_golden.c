@@ -536,7 +536,7 @@ static void pairing_board(void) {
   }
 }
 static void event_slot(int kind) {
-  if (board.version_asked) {
+  if (board.version_asked && kind != 5) {
     board.version_asked = false;
     uint8_t version[8] = {5, 0, 0, 0, 0, (uint8_t)(chance(12) ? below(2) : 2 + below(4)), 0, (uint8_t)below(5)};
     if (chance(70))
@@ -551,6 +551,18 @@ static void event_slot(int kind) {
   }
   if (jitter ? now % 10 == 3 : (stick_moves && chance(1)))
     set_input();
+  if (kind == 5) {
+    // Nobody touches the remote, so both timeouts run out: at first the board is
+    // silent. The user connects once more, the board answers for 10 s and is lost. It
+    // never tells its version, so all requests for it go out.
+    // Packets that come after the end must change nothing.
+    board.on = now >= 40000 && now < 50000;
+    if (now == 40003)
+      user_connects();
+    if (now >= 85000 && now % 100 == 3)
+      telemetry();
+    return;
+  }
   if (now % 100 != 3)
     return;
   // Slow changes.
@@ -618,7 +630,8 @@ static void event_slot(int kind) {
     user_connects();
 }
 
-// kind 0: mixed, 1: some channels refused, 2: pairing, 3: board never answers, 4: transmitter only, slow sends
+// kind 0: mixed, 1: some channels refused, 2: pairing, 3: board never answers, 4: transmitter only, slow sends, 5: left alone until the
+// timeouts
 static void scenario(int number, int kind, bool ble, int seconds) {
   seed = 0x9E3779B9u * (uint32_t)(number + 1);
   board.on = kind != 3;
@@ -706,7 +719,7 @@ int main(int argc, char **argv) {
       {0, false, 40}, {0, false, 40}, {0, true, 40}, {1, false, 40}, {2, false, 40}, {2, true, 30}, {3, false, 70},
       {3, true, 65},  {4, false, 20}, {4, true, 20}, {0, false, 60}, {0, true, 60},  {1, false, 60}, {2, false, 60},
       {0, false, 45}, {0, true, 45},  {4, false, 30}, {4, true, 30}, {2, true, 45},  {1, false, 90}, {0, false, 90},
-      {0, true, 90},  {2, false, 90}, {0, false, 50},
+      {0, true, 90},  {2, false, 90}, {0, false, 50}, {5, false, 90}, {5, true, 90},
   };
   if (number >= (int)(sizeof(list) / sizeof(*list)))
     return 3;
