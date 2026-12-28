@@ -1,0 +1,74 @@
+//! Port of `tests/protocol_test.c`. A too small output buffer and null pointers
+//! cannot be expressed: the encoders return arrays of the exact size.
+use pm_core::{input_types::RemoteData, protocol::*};
+
+const SECRET: u32 = 0x8123_4567;
+
+#[test]
+fn encoding() {
+    let input = RemoteData { js_y: -1.0, js_x: 0.5, bt_c: true, bt_z: false, is_rev: true };
+    let golden = [150, 0x67, 0x45, 0x23, 0x81, 0, 0, 0x80, 0xbf, 0, 0, 0, 0x3f, 1, 0, 1, 0];
+    assert_eq!(protocol_encode_input(SECRET, &input), golden);
+    assert_eq!(protocol_encode_version(SECRET, [1, 2, 3]), [0, 0x67, 0x45, 0x23, 0x81, 1, 2, 3]);
+    assert_eq!(protocol_encode_version_request(SECRET), [5, 0x67, 0x45, 0x23, 0x81]);
+    assert_eq!(protocol_encode_pair_response(), [11, 0]);
+}
+
+fn packet() -> [u8; 34] {
+    let mut packet = [0; 34];
+    packet[..4].copy_from_slice(&[0x81, 0x23, 0x45, 0x67]);
+    packet
+}
+#[test]
+fn board_data() {
+    let mut packet = packet();
+    assert!(protocol_decode_board(&packet[..32], SECRET).is_none());
+    assert!(protocol_decode_board(&packet, SECRET).is_none());
+    assert!(protocol_decode_board(&packet[..33], 1).is_none());
+    let decode = |packet: &[u8]| protocol_decode_board(&packet[..33], SECRET).unwrap();
+    // All duty bytes and all speed values keep the old rounding.
+    for i in 0..=255u8 {
+        packet[19] = i;
+        let old_duty = (i as f32 as f64 / 100.0 - 0.5) as f32;
+        assert_eq!(decode(&packet).duty_cycle, ((old_duty as f64).abs() * 100.0) as u8);
+    }
+    // The utilization bytes are signed (negative: braking, regen) and clamped.
+    packet[20] = 42;
+    packet[21] = -37i8 as u8;
+    let out = decode(&packet);
+    assert_eq!((out.phase_utilization, out.battery_utilization), (42, -37));
+    packet[20] = 0x7f;
+    packet[21] = 0x80;
+    let out = decode(&packet);
+    assert_eq!((out.phase_utilization, out.battery_utilization), (100, -100));
+    for speed in i16::MIN..=i16::MAX {
+        packet[15..17].copy_from_slice(&speed.to_be_bytes());
+        let old_speed = (speed as f64 / 10.0) as f32;
+        assert_eq!(decode(&packet).speed, ((old_speed as f64).abs() * 3.6) as f32);
+    }
+}
+#[test]
+fn receiver_version() {
+    let version = [0, 0, 0, 0, 0x34, 0x12, 4];
+    let decode = |len: usize| protocol_decode_receiver_version(&version[..len]);
+    assert_eq!(decode(4), None);
+    assert_eq!(decode(5), Some(ReceiverVersion { api_version: 0x34, vehicle_type: None }));
+    assert_eq!(decode(6), Some(ReceiverVersion { api_version: 0x1234, vehicle_type: None }));
+    assert_eq!(decode(7), Some(ReceiverVersion { api_version: 0x1234, vehicle_type: Some(4) }));
+}
+#[test]
+fn pairing() {
+    let sender = [1, 2, 3, 4, 5, 6];
+    let mut pair = [1, 2, 3, 4, 5, 6, 11];
+    assert_eq!(protocol_decode_pair_init(&pair, &sender, false, 6), Some(11));
+    pair[6] = 0;
+    assert_eq!(protocol_decode_pair_init(&pair, &sender, false, 6), Some(6));
+    pair[0] = 9;
+    assert_eq!(protocol_decode_pair_init(&pair, &sender, false, 6), None);
+    assert_eq!(protocol_decode_pair_init(&pair, &sender, true, 6), Some(0x86));
+    assert_eq!(protocol_decode_pair_secret(&packet()[..3]), None);
+    assert_eq!(protocol_decode_pair_secret(&packet()[..4]), Some(SECRET));
+    assert_eq!(protocol_decode_pair_complete(&[1]), Some(true));
+    assert_eq!(protocol_decode_pair_complete(&[2]), Some(false));
+    assert_eq!(protocol_decode_pair_complete(&[2, 2]), None);
+}

@@ -1,10 +1,13 @@
 //! The event loop of the UI task, with the real UI, the real drivers and a fake panel.
-use pm_app::display::{
-    event_loop::fake::Ui,
-    panel::{self, PANEL, TOUCH},
-    perf::SLINT_ESP_FRAME_COUNTER,
-    touch::TouchKind,
-    ui_loop::{UiLoop, rotate_touch, slint_esp_set_rotation},
+use pm_app::{
+    display::{
+        event_loop::fake::Ui,
+        panel::{self, PANEL, TOUCH},
+        perf::SLINT_ESP_FRAME_COUNTER,
+        touch::TouchKind,
+        ui_loop::{UiLoop, rotate_touch, slint_esp_set_rotation},
+    },
+    modules::settings_state::settings_set_bl_level,
 };
 use pm_board::{HOR_RES, TARGET_FPS, VER_RES};
 use pm_hal::{fake, lcd, time::now_ms};
@@ -56,6 +59,7 @@ impl Rig {
             );
         }
         panel::panel_init().unwrap();
+        settings_set_bl_level(180);
         let ui = Ui::new();
         ui.state().set_screen(screen);
         let event_loop = ui.event_loop();
@@ -91,7 +95,7 @@ fn first_frame_turns_the_backlight_on_and_an_idle_ui_sends_nothing() {
     rig.event_loop.step();
     assert_eq!(frames(), before + 1);
     assert!(fake::lcd::panel().on && rig.ui.state().get_splash_visible());
-    assert!(panel::display_get_bl_level() > 0);
+    assert_eq!(panel::display_get_bl_level(), 180);
     assert!(fake::log::lines().iter().any(|l| l.contains("First frame visible")));
     rig.run_ms(1000);
     rig.assert_panel_is_current("at rest");

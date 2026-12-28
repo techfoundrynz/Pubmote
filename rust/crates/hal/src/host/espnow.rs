@@ -36,15 +36,21 @@ pub fn register_send_cb(cb: Option<SendCb>) -> EspResult {
 }
 /// Queues a frame for a known peer. The result comes with the send callback.
 pub fn send(peer: &[u8; 6], data: &[u8]) -> EspResult {
-    fake::call("send")?;
-    if fake::with(|s| !s.ready) {
-        return Err(EspErr::ESPNOW_NOT_INIT);
+    let result = if fake::with(|s| !s.ready) {
+        Err(EspErr::ESPNOW_NOT_INIT)
+    } else if !is_peer_exist(peer) {
+        Err(EspErr::ESPNOW_NOT_FOUND)
+    } else {
+        fake::call("send")
+    };
+    if result.is_ok() {
+        fake::with(|s| s.sent.push((*peer, data.to_vec())));
     }
-    if !is_peer_exist(peer) {
-        return Err(EspErr::ESPNOW_NOT_FOUND);
+    fake::record(fake::Event::Send { to: *peer, data: data.to_vec(), result });
+    if let Some(hook) = fake::with(|s| s.on_send) {
+        hook(data);
     }
-    fake::with(|s| s.sent.push((*peer, data.to_vec())));
-    Ok(())
+    result
 }
 /// Adds an unencrypted peer. Channel 0 is the current channel.
 pub fn add_peer(peer: &[u8; 6], channel: u8) -> EspResult {
@@ -58,7 +64,9 @@ pub fn add_peer(peer: &[u8; 6], channel: u8) -> EspResult {
         }
         s.peers.push((*peer, channel));
         Ok(())
-    })
+    })?;
+    fake::record(fake::Event::AddPeer { peer: *peer, channel });
+    Ok(())
 }
 pub fn del_peer(peer: &[u8; 6]) -> EspResult {
     fake::call("del_peer")?;
@@ -66,7 +74,9 @@ pub fn del_peer(peer: &[u8; 6]) -> EspResult {
         let at = s.peers.iter().position(|p| p.0 == *peer).ok_or(EspErr::ESPNOW_NOT_FOUND)?;
         s.peers.remove(at);
         Ok(())
-    })
+    })?;
+    fake::record(fake::Event::DelPeer { peer: *peer });
+    Ok(())
 }
 pub fn is_peer_exist(peer: &[u8; 6]) -> bool {
     fake::with(|s| s.peers.iter().any(|p| p.0 == *peer))
@@ -77,6 +87,14 @@ pub fn peer_channel(peer: &[u8; 6]) -> EspResult<u8> {
 
 pub mod fake {
     use super::*;
+    /// A call that reached the radio, for comparing timelines.
+    #[derive(Clone, PartialEq, Eq, Debug)]
+    pub enum Event {
+        Send { to: [u8; 6], data: Vec<u8>, result: EspResult },
+        AddPeer { peer: [u8; 6], channel: u8 },
+        DelPeer { peer: [u8; 6] },
+        SetChannel { channel: u8, result: EspResult },
+    }
     pub struct State {
         pub ready: bool,
         /// Address and channel.
@@ -84,6 +102,10 @@ pub mod fake {
         pub sent: Vec<([u8; 6], Vec<u8>)>,
         /// Function names of every call since the last reset, also the failed ones.
         pub calls: Vec<&'static str>,
+        /// Time in ms and what happened.
+        pub events: Vec<(i64, Event)>,
+        /// Called for each frame, after its result is known.
+        pub on_send: Option<fn(&[u8])>,
         /// Functions that fail, until removed.
         pub fail: Vec<(&'static str, EspErr)>,
         pub(super) recv: Option<RecvCb>,
@@ -94,6 +116,8 @@ pub mod fake {
         peers: Vec::new(),
         sent: Vec::new(),
         calls: Vec::new(),
+        events: Vec::new(),
+        on_send: None,
         fail: Vec::new(),
         recv: None,
         send: None,
@@ -112,6 +136,9 @@ pub mod fake {
             s.calls.push(name);
             s.fail.iter().find(|f| f.0 == name).map_or(Ok(()), |f| Err(f.1))
         })
+    }
+    pub(in crate::host) fn record(event: Event) {
+        with(|s| s.events.push((crate::time::now_ms(), event)));
     }
     /// Delivers a frame on the calling thread. False without a callback.
     pub fn receive(from: &[u8; 6], data: &[u8], channel: u8, rssi: i32) -> bool {

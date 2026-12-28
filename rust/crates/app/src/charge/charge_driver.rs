@@ -2,7 +2,7 @@
 use super::{adc, axp2101, sy6970};
 use crate::modules::telemetry_types::RemoteChargeState;
 use pm_board as board;
-use pm_hal::{EspErr, EspResult, task};
+use pm_hal::{EspErr, EspResult, time};
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE-DRIVER";
 
@@ -61,40 +61,40 @@ const PMU_INIT_RETRY_DELAY_MS: u32 = 10;
 
 /// One failed transfer must not reboot the remote. Repeating is safe: both chip
 /// drivers only fail on the chip ID read, before they configure anything.
-fn init_pmu_with_retry(init: fn() -> EspResult) -> EspResult {
-    let mut result = init();
+async fn init_pmu_with_retry(init: impl AsyncFn() -> EspResult) -> EspResult {
+    let mut result = init().await;
     for attempt in 1..PMU_INIT_ATTEMPTS {
         if result.is_ok() {
             break;
         }
         pm_hal::logw!(TAG, "Charger init attempt {attempt} of {PMU_INIT_ATTEMPTS} failed, retrying");
-        task::delay_ms(PMU_INIT_RETRY_DELAY_MS);
-        result = init();
+        time::delay_ticks(PMU_INIT_RETRY_DELAY_MS).await;
+        result = init().await;
     }
     result
 }
-pub fn charge_driver_init() -> EspResult {
-    charge_driver_init_for(CHARGER)
+pub async fn charge_driver_init() -> EspResult {
+    charge_driver_init_for(CHARGER).await
 }
 /// Public for the tests, which run all variants.
-pub fn charge_driver_init_for(charger: Charger) -> EspResult {
+pub async fn charge_driver_init_for(charger: Charger) -> EspResult {
     pm_hal::logi!(TAG, "Init charge driver");
     match charger {
-        Charger::Sy6970 => init_pmu_with_retry(sy6970::sy6970_charge_driver_init),
-        Charger::Axp2101 => init_pmu_with_retry(axp2101::axp2101_charge_driver_init),
+        Charger::Sy6970 => init_pmu_with_retry(sy6970::sy6970_charge_driver_init).await,
+        Charger::Axp2101 => init_pmu_with_retry(axp2101::axp2101_charge_driver_init).await,
         Charger::Adc => adc::adc_charge_driver_init(),
     }
 }
 /// Wake-only status read and IRQ acknowledgement, without configuring the
 /// charger. `None`: unsupported or failed; use the normal setup then.
-pub fn charge_driver_probe_wake_power() -> Option<bool> {
-    if board::PMU_SY6970 { sy6970::sy6970_probe_wake_power() } else { None }
+pub async fn charge_driver_probe_wake_power() -> Option<bool> {
+    if board::PMU_SY6970 { sy6970::sy6970_probe_wake_power().await } else { None }
 }
-pub fn get_power_state() -> RemotePowerState {
+pub async fn get_power_state() -> RemotePowerState {
     match CHARGER {
-        Charger::Sy6970 => sy6970::sy6970_get_power_state(),
-        Charger::Axp2101 => axp2101::axp2101_get_power_state(),
-        Charger::Adc => adc::adc_get_power_state(),
+        Charger::Sy6970 => sy6970::sy6970_get_power_state().await,
+        Charger::Axp2101 => axp2101::axp2101_get_power_state().await,
+        Charger::Adc => adc::adc_get_power_state().await,
     }
 }
 /// The latest cached sample; also asks the power task for a new one.
@@ -149,37 +149,37 @@ pub fn battery_mv_to_percent(voltage_mv: u16) -> u8 {
     0
 }
 
-pub fn disable_watchdog() {
+pub async fn disable_watchdog() {
     match CHARGER {
-        Charger::Sy6970 => sy6970::sy6970_disable_watchdog(),
-        Charger::Axp2101 => axp2101::axp2101_disable_watchdog(),
+        Charger::Sy6970 => sy6970::sy6970_disable_watchdog().await,
+        Charger::Axp2101 => axp2101::axp2101_disable_watchdog().await,
         Charger::Adc => pm_hal::logw!(TAG, "Watchdog not supported by ADC driver"),
     }
 }
-pub fn enable_watchdog() {
+pub async fn enable_watchdog() {
     match CHARGER {
-        Charger::Sy6970 => sy6970::sy6970_enable_watchdog(),
-        Charger::Axp2101 => axp2101::axp2101_enable_watchdog(),
+        Charger::Sy6970 => sy6970::sy6970_enable_watchdog().await,
+        Charger::Axp2101 => axp2101::axp2101_enable_watchdog().await,
         Charger::Adc => pm_hal::logw!(TAG, "Watchdog not supported by ADC driver"),
     }
 }
 /// Cuts the battery off when it is empty. Only the SY6970 can do that.
-pub fn enter_protection_mode() {
+pub async fn enter_protection_mode() {
     if board::PMU_SY6970 {
-        let _ = sy6970::sy6970_enter_protection_mode();
+        let _ = sy6970::sy6970_enter_protection_mode().await;
     }
 }
 /// Puts the PMU into its lowest-power state ahead of deep sleep.
-pub fn charge_driver_deinit() {
+pub async fn charge_driver_deinit() {
     match CHARGER {
-        Charger::Sy6970 => sy6970::sy6970_charge_driver_deinit(),
-        Charger::Axp2101 => axp2101::axp2101_charge_driver_deinit(),
+        Charger::Sy6970 => sy6970::sy6970_charge_driver_deinit().await,
+        Charger::Axp2101 => axp2101::axp2101_charge_driver_deinit().await,
         Charger::Adc => {}
     }
 }
 pub const fn charge_driver_supports_shipping_mode() -> bool {
     board::PMU_SY6970
 }
-pub fn charge_driver_enter_shipping_mode() -> EspResult {
-    if board::PMU_SY6970 { sy6970::sy6970_enter_protection_mode() } else { Err(EspErr::NOT_SUPPORTED) }
+pub async fn charge_driver_enter_shipping_mode() -> EspResult {
+    if board::PMU_SY6970 { sy6970::sy6970_enter_protection_mode().await } else { Err(EspErr::NOT_SUPPORTED) }
 }

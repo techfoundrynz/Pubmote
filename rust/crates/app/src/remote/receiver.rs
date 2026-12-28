@@ -1,10 +1,10 @@
 use super::{
     commands::process_board_data,
-    connection::{ConnectionState, PairingState, connection_get_pairing_state, connection_get_state},
+    connection::{PairingState, connection_get_pairing_state, connection_get_state},
     pairing::*,
+    service::Service,
     settings::save_pairing_data,
     time::get_current_time_ms,
-    worker::Worker,
 };
 use crate::{
     modules::{
@@ -16,13 +16,18 @@ use crate::{
     },
     ui::screen_status::is_pairing_screen_active,
 };
-use alloc::{boxed::Box, vec::Vec};
-use core::ffi::CStr;
+use core::{
+    ffi::CStr,
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
+};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
 use pm_board::MIN_RCV_API_VERSION;
+use pm_core::control::receiver::{RECEIVER_TASK_DELAY_MS, Sweep, must_sweep};
 use pm_hal::{
     EspErr, EspResult, logd, loge, logi, logw,
-    sync::{Mutex, MutexGuard, Queue},
-    task::{self, TaskConfig},
+    sync::{Mutex, MutexGuard},
+    task::Wdt,
+    time::delay_ticks,
 };
 
 pub const RSSI_NONE: i32 = -100;
@@ -32,55 +37,40 @@ pub const RSSI_GOOD: i32 = -75;
 
 const TAG: &CStr = c"PUBREMOTE-RECEIVER";
 const RX_QUEUE_SIZE: usize = 10;
-const CHANNEL_HOP_INTERVAL_MS: u32 = 200;
-const RECEIVER_TASK_DELAY_MS: u32 = 5;
-/// Stay this long on the saved channel after a lost connection. Then sweep: the
-/// board may have moved, e.g. because its Wi-Fi joined an access point.
-const RECONNECT_HOP_GRACE_MS: i64 = 3000;
-const NUM_AVAIL_WIFI_CHANNELS: u8 = 14;
 /// `COMM_LISP_PRINT` of the VESC.
 const VESC_LISP_PRINT: u8 = 135;
 
-static TASK: Worker = Worker::new();
-struct RxQueue {
-    /// Made once and kept, so that the task needs no lock to read from it.
-    queue: Option<&'static Queue<CommsEvent>>,
-    /// False: packets are dropped.
-    open: bool,
-}
-static RX_QUEUE: Mutex<RxQueue> = Mutex::new(RxQueue { queue: None, open: false });
+static SERVICE: Service = Service::new();
+static RX_QUEUE: Channel<CriticalSectionRawMutex, CommsEvent, RX_QUEUE_SIZE> = Channel::new();
+/// False: packets are dropped.
+static RX_OPEN: AtomicBool = AtomicBool::new(false);
 static CHANNEL_MUTEX: Mutex<()> = Mutex::new(());
 
-/// Runs on the Wi-Fi or BLE host task, so it must never block.
+/// Runs on the Wi-Fi or BLE host task, so it must never wait.
 fn on_comms_data_recv(src_mac: &Mac, data: &[u8], channel: u8, rssi: i32) {
     logd!(TAG, "RECEIVED");
-    if data.is_empty() {
+    if data.is_empty() || !RX_OPEN.load(SeqCst) {
         return;
     }
-    let Some(rx) = RX_QUEUE.try_lock() else { return };
-    let (true, Some(queue)) = (rx.open, rx.queue) else { return };
-    let mut copy = Vec::new();
-    if copy.try_reserve_exact(data.len()).is_err() {
-        loge!(TAG, "RX allocation failed ({} bytes)", data.len());
-        return;
-    }
-    copy.extend_from_slice(data);
-    let event = CommsEvent { mac_addr: *src_mac, data: copy, chan: channel, rssi };
+    let mut event = CommsEvent::new(src_mac, data, channel, rssi);
     // The oldest packet makes room for the new one.
-    if queue.spaces() == 0 {
-        drop(queue.receive(0));
-    }
-    if queue.send(event, 0).is_err() {
-        loge!(TAG, "Queue send failed");
+    while let Err(embassy_sync::channel::TrySendError::Full(back)) = RX_QUEUE.try_send(event) {
+        let _ = RX_QUEUE.try_receive();
+        event = back;
     }
 }
 
-fn is_pairing_start() -> bool {
-    connection_get_pairing_state() == PairingState::Unpaired && is_pairing_screen_active()
+fn on_pairing_screen() -> bool {
+    #[cfg(not(target_os = "none"))]
+    if let Some(active) = fake::PAIRING_SCREEN.get() {
+        return active;
+    }
+    is_pairing_screen_active()
 }
-/// Public for the tests.
-#[doc(hidden)]
-pub fn receiver_process_data(event: &CommsEvent) {
+fn is_pairing_start() -> bool {
+    connection_get_pairing_state() == PairingState::Unpaired && on_pairing_screen()
+}
+fn process_data(event: &CommsEvent) {
     let is_pairing_start = is_pairing_start();
     // Only the first pairing packet may come from an unknown sender.
     if !comms_is_same_mac(&event.mac_addr, &settings_get_pairing().remote_addr) && !is_pairing_start {
@@ -89,7 +79,7 @@ pub fn receiver_process_data(event: &CommsEvent) {
     }
     stats_set_signal_strength(event.rssi);
 
-    let Some(payload) = comms_strip_headers(&event.data, comms_get_active_type()) else {
+    let Some(payload) = comms_strip_headers(event.data(), comms_get_active_type()) else {
         logd!(TAG, "Ignoring data: missing required magic headers");
         return;
     };
@@ -129,13 +119,13 @@ pub fn receiver_process_data(event: &CommsEvent) {
             }
         }
         REM_PAIR_BOND => {
-            if connection_get_pairing_state() == PairingState::Pairing && is_pairing_screen_active() {
+            if connection_get_pairing_state() == PairingState::Pairing && on_pairing_screen() {
                 logi!(TAG, "Process: Pairing bond");
                 pairing_process_bond_event(data);
             }
         }
         REM_PAIR_COMPLETE => {
-            if connection_get_pairing_state() == PairingState::Pending && is_pairing_screen_active() {
+            if connection_get_pairing_state() == PairingState::Pending && on_pairing_screen() {
                 logi!(TAG, "Process: Pairing complete");
                 pairing_process_completion_event(data);
             }
@@ -171,91 +161,78 @@ fn change_channel(channel: u8, is_pairing: bool) {
     }
 }
 
-/// The channel sweep. Public for the tests.
-#[doc(hidden)]
-#[derive(Default)]
-pub struct Sweep {
-    waited_ms: u32,
-    /// Not the saved channel: one that the radio refuses must not stop the sweep.
-    cursor: u8,
-}
-impl Sweep {
-    /// One pass of the receiver task.
-    pub fn step(&mut self, queue: &Queue<CommsEvent>) {
-        if let Some(event) = queue.receive(0) {
-            receiver_process_data(&event);
-            self.waited_ms = 0;
-            return;
-        }
-        let is_pairing = is_pairing_start();
-        let is_connecting = connection_get_state() == ConnectionState::Connecting;
-        let is_reconnect_stale = connection_get_state() == ConnectionState::Reconnecting
-            && get_current_time_ms() - stats_snapshot().last_updated > RECONNECT_HOP_GRACE_MS;
-        let searching = is_connecting || is_pairing || is_reconnect_stale;
-        if !searching || comms_get_active_type() != CommsType::Espnow {
-            *self = Sweep::default();
-        } else if self.waited_ms > CHANNEL_HOP_INTERVAL_MS {
-            if self.cursor == 0 {
-                self.cursor = settings_get_pairing().channel;
-            }
-            self.cursor = self.cursor % NUM_AVAIL_WIFI_CHANNELS + 1;
-            change_channel(self.cursor, is_pairing);
-            self.waited_ms = 0;
-        } else {
-            self.waited_ms += RECEIVER_TASK_DELAY_MS;
-        }
+/// One pass of the loop: at most one packet, as in C.
+fn pass(sweep: &mut Sweep) {
+    if let Ok(event) = RX_QUEUE.try_receive() {
+        process_data(&event);
+        sweep.received();
+        return;
+    }
+    let is_pairing = is_pairing_start();
+    let searching =
+        must_sweep(connection_get_state(), is_pairing, get_current_time_ms(), stats_snapshot().last_updated)
+            && comms_get_active_type() == CommsType::Espnow;
+    if let Some(channel) = sweep.idle(searching, || settings_get_pairing().channel) {
+        change_channel(channel, is_pairing);
     }
 }
-fn receiver_task() {
-    logi!(TAG, "Registered RX callback");
-    let queue = RX_QUEUE.lock().queue.unwrap();
-    let mut sweep = Sweep::default();
-    // If this task hangs, telemetry and channel handling are silently lost, so the
-    // watchdog restarts the remote.
-    crate::boot::check(task::wdt_add());
-    while !TASK.should_exit() {
-        task::wdt_reset();
-        sweep.step(queue);
-        task::delay_ms(RECEIVER_TASK_DELAY_MS);
+/// `receiver_task` in C. Runs on `Control` for good.
+pub async fn receiver_task() {
+    loop {
+        SERVICE.started().await;
+        logi!(TAG, "Registered RX callback");
+        let mut sweep = Sweep::default();
+        // If this loop hangs, telemetry and channel handling are silently lost, so the
+        // watchdog restarts the remote.
+        let watchdog = Wdt::new(c"receiver_task");
+        while !SERVICE.should_exit() {
+            watchdog.feed();
+            pass(&mut sweep);
+            delay_ticks(RECEIVER_TASK_DELAY_MS).await;
+        }
+        logi!(TAG, "RX task ended");
+        drop(watchdog);
+        SERVICE.ended();
     }
-    logi!(TAG, "RX task ended");
-    task::wdt_delete();
 }
 
 pub fn receiver_start() -> EspResult {
-    if TASK.is_running() {
-        return TASK.already_running();
+    if !SERVICE.is_running() {
+        logi!(TAG, "Starting receiver task");
+        RX_OPEN.store(true, SeqCst);
+        comms_register_recv_cb(Some(on_comms_data_recv)).inspect_err(|_| close())?;
     }
-    let mut rx = RX_QUEUE.lock_for(1000).ok_or(EspErr::TIMEOUT)?;
-    if rx.queue.is_none() {
-        rx.queue = Some(Box::leak(Box::new(Queue::new(RX_QUEUE_SIZE).ok_or(EspErr::NO_MEM)?)));
-    }
-    rx.open = true;
-    logi!(TAG, "Starting receiver task");
-    let config = TaskConfig { name: c"receiver_task", stack: 4096, priority: 20, core: Some(0) };
-    let result = comms_register_recv_cb(Some(on_comms_data_recv)).and_then(|()| TASK.start(config, receiver_task));
-    if result.is_err() {
-        let _ = comms_register_recv_cb(None);
-        close(&mut rx);
-    }
-    result
+    SERVICE.start()
 }
-fn close(rx: &mut RxQueue) {
-    rx.open = false;
-    if let Some(queue) = rx.queue {
-        queue.clear();
-    }
+fn close() {
+    let _ = comms_register_recv_cb(None);
+    RX_OPEN.store(false, SeqCst);
+    RX_QUEUE.clear();
 }
 pub fn receiver_init() {
     crate::boot::check(receiver_start());
 }
-pub fn receiver_deinit() -> EspResult {
+pub async fn receiver_deinit() -> EspResult {
     // First stop the driver from filling the queue.
     let _ = comms_register_recv_cb(None);
-    if TASK.is_running() && TASK.stop().is_err() {
+    if SERVICE.is_running() && SERVICE.stop().await.is_err() {
         loge!(TAG, "Receiver task did not exit in time");
         return Err(EspErr::TIMEOUT);
     }
-    close(&mut *RX_QUEUE.lock_for(1000).ok_or(EspErr::TIMEOUT)?);
+    close();
     Ok(())
+}
+#[cfg(not(target_os = "none"))]
+#[doc(hidden)]
+pub mod fake {
+    use super::*;
+    use pm_hal::sync::Critical;
+    /// The answer to "is the pairing screen open?", instead of the navigation.
+    pub static PAIRING_SCREEN: Critical<Option<bool>> = Critical::new(None);
+    /// The state after a restart.
+    pub fn reset() {
+        SERVICE.reset();
+        close();
+        PAIRING_SCREEN.set(None);
+    }
 }

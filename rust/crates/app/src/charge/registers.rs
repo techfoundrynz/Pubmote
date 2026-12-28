@@ -8,40 +8,41 @@ const TIMEOUT_MS: i32 = 500;
 pub(super) struct Registers(pub u8);
 impl Registers {
     /// -1 when the read failed.
-    pub fn read(&self, register: u8) -> i32 {
-        self.read_within(register, TIMEOUT_MS)
+    pub async fn read(&self, register: u8) -> i32 {
+        self.read_within(register, TIMEOUT_MS).await
     }
-    pub fn read_within(&self, register: u8, timeout_ms: i32) -> i32 {
+    pub async fn read_within(&self, register: u8, timeout_ms: i32) -> i32 {
         let mut value = [0];
-        match i2c_read(self.0, register, &mut value, timeout_ms) {
+        match i2c_read(self.0, register, &mut value, timeout_ms).await {
             Ok(()) => value[0] as i32,
             Err(_) => -1,
         }
     }
     /// Writes the low byte.
-    pub fn write(&self, register: u8, value: i32) -> bool {
-        i2c_write(self.0, register, &[value as u8], TIMEOUT_MS).is_ok()
+    pub async fn write(&self, register: u8, value: i32) -> bool {
+        i2c_write(self.0, register, &[value as u8], TIMEOUT_MS).await.is_ok()
     }
     /// Read, change, write. No write after a failed read.
-    pub fn update(&self, register: u8, change: impl FnOnce(i32) -> i32) -> bool {
-        match self.read(register) {
+    pub async fn update(&self, register: u8, change: impl FnOnce(i32) -> i32) -> bool {
+        match self.read(register).await {
             -1 => false,
-            value => self.write(register, change(value)),
+            value => self.write(register, change(value)).await,
         }
     }
     /// The same, but XPowersLib does not check the read here.
-    pub fn update_unchecked(&self, register: u8, change: impl FnOnce(i32) -> i32) -> bool {
-        self.write(register, change(self.read(register)))
+    pub async fn update_unchecked(&self, register: u8, change: impl FnOnce(i32) -> i32) -> bool {
+        let value = self.read(register).await;
+        self.write(register, change(value)).await
     }
-    pub fn set_bit(&self, register: u8, bit: u8) -> bool {
-        self.update(register, |v| v | 1 << bit)
+    pub async fn set_bit(&self, register: u8, bit: u8) -> bool {
+        self.update(register, |v| v | 1 << bit).await
     }
-    pub fn clear_bit(&self, register: u8, bit: u8) -> bool {
-        self.update(register, |v| v & !(1 << bit))
+    pub async fn clear_bit(&self, register: u8, bit: u8) -> bool {
+        self.update(register, |v| v & !(1 << bit)).await
     }
     /// False after a failed read.
-    pub fn bit(&self, register: u8, bit: u8) -> bool {
-        match self.read(register) {
+    pub async fn bit(&self, register: u8, bit: u8) -> bool {
+        match self.read(register).await {
             -1 => false,
             value => value & 1 << bit != 0,
         }

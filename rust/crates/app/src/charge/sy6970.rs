@@ -83,30 +83,30 @@ fn now_ms() -> u32 {
     (pm_hal::time::now_us() / 1000) as u32
 }
 
-pub fn sy6970_probe_wake_power() -> Option<bool> {
+pub async fn sy6970_probe_wake_power() -> Option<bool> {
     // PG_STAT is valid with the ADC off. Two REG0C reads acknowledge the latched
     // and current IRQ without restarting DPDM, charging, ADC or watchdog timers.
-    let read = |register| Some(REGISTERS.read_within(register, 20)).filter(|v| *v >= 0);
-    let status = read(REG_STATUS)?;
-    read(REG_FAULT)?;
-    read(REG_FAULT)?;
+    let read = async |register| Some(REGISTERS.read_within(register, 20).await).filter(|v| *v >= 0);
+    let status = read(REG_STATUS).await?;
+    read(REG_FAULT).await?;
+    read(REG_FAULT).await?;
     Some(status & POWER_GOOD != 0)
 }
 
 /// `begin` and `init` of XPowersLib do the same: check the chip, watchdog off.
-fn check_chip() -> bool {
-    if REGISTERS.read(REG_CHIP) & 0x03 != 0 {
+async fn check_chip() -> bool {
+    if REGISTERS.read(REG_CHIP).await & 0x03 != 0 {
         return false;
     }
-    set_watchdog(0);
+    set_watchdog(0).await;
     true
 }
 /// The two watchdog bits of REG07: 0 is off, 1 is 40 seconds.
-fn set_watchdog(timer: i32) {
-    REGISTERS.update_unchecked(REG_WATCHDOG, |v| v & 0xCF | timer << 4);
+async fn set_watchdog(timer: i32) {
+    REGISTERS.update_unchecked(REG_WATCHDOG, |v| v & 0xCF | timer << 4).await;
 }
 
-fn set_ir_compensation(resistance_mohm: u8, clamp_mv: u8) -> EspResult {
+async fn set_ir_compensation(resistance_mohm: u8, clamp_mv: u8) -> EspResult {
     if resistance_mohm > 140 {
         pm_hal::loge!(TAG, "Error: Resistance too high, max 140mΩ");
         return Err(EspErr::FAIL);
@@ -118,7 +118,7 @@ fn set_ir_compensation(resistance_mohm: u8, clamp_mv: u8) -> EspResult {
     let bat_comp = (resistance_mohm / 20) as i32;
     let vclamp = (clamp_mv / 32) as i32;
     // Update only the IR compensation bits.
-    if !REGISTERS.update(REG_IR_COMPENSATION, |v| v & 0x03 | bat_comp << 5 | vclamp << 2) {
+    if !REGISTERS.update(REG_IR_COMPENSATION, |v| v & 0x03 | bat_comp << 5 | vclamp << 2).await {
         return Err(EspErr::FAIL);
     }
     pm_hal::logi!(TAG, "IR Compensation set: {}mΩ, Clamp: {}mV\n", bat_comp * 20, vclamp * 32);
@@ -126,9 +126,9 @@ fn set_ir_compensation(resistance_mohm: u8, clamp_mv: u8) -> EspResult {
 }
 
 /// Turns the battery switch off (BATFET). Refused while USB power is present.
-pub fn sy6970_enter_protection_mode() -> EspResult {
-    let power = REGISTERS.read(REG_STATUS);
-    let config = REGISTERS.read(REG_BATFET);
+pub async fn sy6970_enter_protection_mode() -> EspResult {
+    let power = REGISTERS.read(REG_STATUS).await;
+    let config = REGISTERS.read(REG_BATFET).await;
     if power < 0 || config < 0 {
         return Err(EspErr::FAIL);
     }
@@ -137,86 +137,86 @@ pub fn sy6970_enter_protection_mode() -> EspResult {
     }
     pm_hal::logi!(TAG, "Entering shipping mode (power down)");
     // Immediate BATFET cutoff, preserving unrelated timer/reset configuration.
-    if REGISTERS.write(REG_BATFET, config & !0x08 | 0x20) { Ok(()) } else { Err(EspErr::FAIL) }
+    if REGISTERS.write(REG_BATFET, config & !0x08 | 0x20).await { Ok(()) } else { Err(EspErr::FAIL) }
 }
 
-fn set_advanced_charging_config() {
+async fn set_advanced_charging_config() {
     // Bits 3:0 are the termination current limit. 0000 = 64mA (squeeze maximum charge).
-    let reg05 = REGISTERS.read(REG_PRECHARGE);
+    let reg05 = REGISTERS.read(REG_PRECHARGE).await;
     if reg05 != -1 {
-        REGISTERS.write(REG_PRECHARGE, reg05 & 0xF0);
+        REGISTERS.write(REG_PRECHARGE, reg05 & 0xF0).await;
         pm_hal::logi!(TAG, "Termination current set to 64mA");
     }
     // Bit 0 is the battery recharge threshold. 0 = 100mV.
-    let reg06 = REGISTERS.read(REG_CHARGE_VOLTAGE);
+    let reg06 = REGISTERS.read(REG_CHARGE_VOLTAGE).await;
     if reg06 != -1 {
-        REGISTERS.write(REG_CHARGE_VOLTAGE, reg06 & !0x01);
+        REGISTERS.write(REG_CHARGE_VOLTAGE, reg06 & !0x01).await;
         pm_hal::logi!(TAG, "Recharge threshold set to VREG-100mV");
     }
 }
 
-fn sy6970_init(config: Sy6970Config) -> EspResult {
-    if !check_chip() {
+async fn sy6970_init(config: Sy6970Config) -> EspResult {
+    if !check_chip().await {
         pm_hal::loge!(TAG, "Failed to initialize SY6970");
         return Err(EspErr::FAIL);
     }
-    check_chip();
-    set_watchdog(1);
+    check_chip().await;
+    set_watchdog(1).await;
     // System power-down voltage 3500 mV, the default. XPowersLib shifts the whole
     // register by one bit here, which turns the 5V boost on (bit 5) ...
-    REGISTERS.update(REG_CONTROL, |v| (v & 0xF1 | (3500 - 3000) / 100) << 1);
+    REGISTERS.update(REG_CONTROL, |v| (v & 0xF1 | (3500 - 3000) / 100) << 1).await;
     // ... so turn it off again, then charging on: OTG had disabled it.
-    REGISTERS.clear_bit(REG_CONTROL, 5);
-    REGISTERS.set_bit(REG_CONTROL, 4);
+    REGISTERS.clear_bit(REG_CONTROL, 5).await;
+    REGISTERS.set_bit(REG_CONTROL, 4).await;
     // Before the input limit: a detection that starts in between would replace it.
     // On by default in the charger, so it has to be turned off explicitly.
     if config.dpdm_detect {
-        REGISTERS.set_bit(REG_ADC, 0);
+        REGISTERS.set_bit(REG_ADC, 0).await;
     } else {
-        REGISTERS.clear_bit(REG_ADC, 0);
+        REGISTERS.clear_bit(REG_ADC, 0).await;
     }
-    REGISTERS.update(REG_INPUT_LIMIT, |v| v & 0xC0 | (1500 - 100) / 50);
+    REGISTERS.update(REG_INPUT_LIMIT, |v| v & 0xC0 | (1500 - 100) / 50).await;
     // Increased from 4208 to push resting voltage closer to 4.20V
-    REGISTERS.update_unchecked(REG_CHARGE_VOLTAGE, |v| v & 0x03 | ((4224 - 3840) / 16) << 2);
-    REGISTERS.update_unchecked(REG_PRECHARGE, |v| v & 0x0F | ((128 - 64) / 64) << 4);
-    REGISTERS.update_unchecked(REG_CHARGE_CURRENT, |v| v & 0x80 | 1024 / 64);
-    REGISTERS.clear_bit(REG_ADC, 3); // No high-voltage adapter request (HVDCP).
-    REGISTERS.update_unchecked(REG_ADC, |v| v | 1 << 6 | 1 << 7); // Continuous ADC, needed to read voltages.
-    REGISTERS.set_bit(REG_CONTROL, 4);
+    REGISTERS.update_unchecked(REG_CHARGE_VOLTAGE, |v| v & 0x03 | ((4224 - 3840) / 16) << 2).await;
+    REGISTERS.update_unchecked(REG_PRECHARGE, |v| v & 0x0F | ((128 - 64) / 64) << 4).await;
+    REGISTERS.update_unchecked(REG_CHARGE_CURRENT, |v| v & 0x80 | 1024 / 64).await;
+    REGISTERS.clear_bit(REG_ADC, 3).await; // No high-voltage adapter request (HVDCP).
+    REGISTERS.update_unchecked(REG_ADC, |v| v | 1 << 6 | 1 << 7).await; // Continuous ADC, needed to read voltages.
+    REGISTERS.set_bit(REG_CONTROL, 4).await;
 
     // Safe IR compensation to NOT trip hardware BATOVP (4.37V limit). Written
     // even when zero, to clear a value left by earlier firmware.
-    let _ = set_ir_compensation(config.ir_comp_mohm, config.ir_comp_clamp_mv);
-    set_advanced_charging_config();
+    let _ = set_ir_compensation(config.ir_comp_mohm, config.ir_comp_clamp_mv).await;
+    set_advanced_charging_config().await;
     pm_hal::logi!(TAG, "SY6970 initialized successfully");
     Ok(())
 }
 
-pub fn sy6970_charge_driver_init() -> EspResult {
-    sy6970_charge_driver_init_with(BOARD_CONFIG)
+pub async fn sy6970_charge_driver_init() -> EspResult {
+    sy6970_charge_driver_init_with(BOARD_CONFIG).await
 }
 /// Public for the tests, which check the settings of all boards.
-pub fn sy6970_charge_driver_init_with(config: Sy6970Config) -> EspResult {
+pub async fn sy6970_charge_driver_init_with(config: Sy6970Config) -> EspResult {
     pm_hal::logi!(TAG, "Initializing SY6970 charge driver");
-    sy6970_init(config)?;
+    sy6970_init(config).await?;
     pm_hal::logi!(TAG, "SY6970 charge driver initialized successfully");
     Ok(())
 }
 
-pub fn sy6970_get_power_state() -> RemotePowerState {
-    REGISTERS.set_bit(REG_CONTROL, 6); // Feed the watchdog.
+pub async fn sy6970_get_power_state() -> RemotePowerState {
+    REGISTERS.set_bit(REG_CONTROL, 6).await; // Feed the watchdog.
     let mut state = RemotePowerState::EMPTY;
     // A failed read gives 4844 mV: XPowersLib masks the -1.
-    let battery = REGISTERS.read(REG_BATTERY_VOLTAGE) & 0x7F;
+    let battery = REGISTERS.read(REG_BATTERY_VOLTAGE).await & 0x7F;
     state.voltage = if battery == 0 { 0 } else { (battery * 20 + 2304) as u16 };
 
     const NO_CHARGE: i32 = 0;
-    let status = match REGISTERS.read(REG_STATUS) {
+    let status = match REGISTERS.read(REG_STATUS).await {
         -1 => -1,
         value => value >> 3 & 0x03,
     };
     // The register keeps its last value when charging stops.
-    let charge_current = if status == NO_CHARGE { 0 } else { REGISTERS.read(REG_ADC_CURRENT) };
+    let charge_current = if status == NO_CHARGE { 0 } else { REGISTERS.read(REG_ADC_CURRENT).await };
     state.current = if charge_current > 0 { ((charge_current & 0x7F) * 50) as u16 } else { 0 };
     state.charge_state = match status {
         NO_CHARGE => RemoteChargeState::NotCharging,
@@ -227,7 +227,7 @@ pub fn sy6970_get_power_state() -> RemotePowerState {
 
     // PG_STAT is the live input-power status, independent of ADC conversions
     // and DPDM source classification. An OTG output is not a charger input.
-    let power_status = REGISTERS.read(REG_STATUS);
+    let power_status = REGISTERS.read(REG_STATUS).await;
     state.is_powered = power_status >= 0 && power_status & POWER_GOOD != 0;
     let previous = PREVIOUS.get();
     // Record entry into powered-but-not-charging without requiring a console
@@ -236,9 +236,9 @@ pub fn sy6970_get_power_state() -> RemotePowerState {
         && state.is_powered
         && !matches!(state.charge_state, RemoteChargeState::Charging | RemoteChargeState::Done)
     {
-        let reg00 = REGISTERS.read_within(REG_INPUT_LIMIT, 100);
-        let reg03 = REGISTERS.read_within(REG_CONTROL, 100);
-        let reg13 = REGISTERS.read_within(REG_LIMITS, 100);
+        let reg00 = REGISTERS.read_within(REG_INPUT_LIMIT, 100).await;
+        let reg03 = REGISTERS.read_within(REG_CONTROL, 100).await;
+        let reg13 = REGISTERS.read_within(REG_LIMITS, 100).await;
         pm_hal::logw!(
             TAG,
             "USB powered but not charging: REG00={reg00} REG03={reg03} REG0B={power_status} REG13={reg13} (-1=read failed)"
@@ -246,8 +246,8 @@ pub fn sy6970_get_power_state() -> RemotePowerState {
     }
     // The first read reports latched faults; the second reports current faults.
     // Preserve both: a transient fault may have cleared by the second read.
-    let latched = REGISTERS.read(REG_FAULT);
-    let current = REGISTERS.read(REG_FAULT);
+    let latched = REGISTERS.read(REG_FAULT).await;
+    let current = REGISTERS.read(REG_FAULT).await;
     let sampled_at = now_ms();
     FAULTS.with(|f| {
         f.latched = latched as i16;
@@ -271,12 +271,12 @@ pub fn sy6970_get_power_state() -> RemotePowerState {
     // firmware: the highest compiled log level is "info".
 
     if DIAGNOSTICS_REQUESTED.swap(false, SeqCst) {
-        refresh_diagnostics();
+        refresh_diagnostics().await;
     }
     state
 }
 
-fn refresh_diagnostics() {
+async fn refresh_diagnostics() {
     let sample_ms = now_ms();
     let faults = FAULTS.get();
     let mut sample = ChargeDiagnostics {
@@ -296,7 +296,7 @@ fn refresh_diagnostics() {
         *value = if register == REG_FAULT as usize {
             faults.current
         } else {
-            REGISTERS.read_within(register as u8, 20) as i16
+            REGISTERS.read_within(register as u8, 20).await as i16
         };
     }
     *DIAGNOSTICS.lock() = sample;
@@ -309,20 +309,20 @@ pub fn sy6970_get_diagnostics() -> ChargeDiagnostics {
     diagnostics
 }
 
-pub fn sy6970_disable_watchdog() {
-    set_watchdog(0);
+pub async fn sy6970_disable_watchdog() {
+    set_watchdog(0).await;
     pm_hal::logi!(TAG, "SY6970 watchdog disabled");
 }
-pub fn sy6970_enable_watchdog() {
-    set_watchdog(1);
+pub async fn sy6970_enable_watchdog() {
+    set_watchdog(1).await;
     pm_hal::logi!(TAG, "SY6970 watchdog enabled");
 }
-pub fn sy6970_charge_driver_deinit() {
+pub async fn sy6970_charge_driver_deinit() {
     // Continuous ADC conversion (enabled in init) keeps converting off the
     // battery through deep sleep, costing tens to hundreds of uA. It gets
     // re-enabled by charge_driver_init on the next boot.
-    REGISTERS.update(REG_ADC, |v| v & !(1 << 7) & !(1 << 6));
-    set_watchdog(0);
+    REGISTERS.update(REG_ADC, |v| v & !(1 << 7) & !(1 << 6)).await;
+    set_watchdog(0).await;
     pm_hal::logi!(TAG, "SY6970 deinitialized (ADC + watchdog disabled)");
 }
 
