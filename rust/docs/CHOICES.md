@@ -43,9 +43,9 @@ same data as before:
 - **Unstable drivers.** In esp-hal 1.3.0 only GPIO, UART, I2C master, SPI master and the random number
   generator are stable. The firmware also uses ADC, LEDC, RMT, USB Serial/JTAG, DMA, PSRAM, sleep and
   flash, which are marked unstable. LEDC (buzzer) is marked for a rewrite with breaking changes.
-- **No WPA3.** The esp-radio documentation says that WPA3 is not supported. The C++ firmware has it switched on
-  (`CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=y`). A network that allows only WPA3 would then not work any more for
-  updates and games. Try this on a device.
+- **No WPA3 and no OWE.** The C++ firmware has both switched on. The Wi-Fi libraries that esp-radio uses are built
+  without them, and no setting changes that. A network that allows only WPA3 does not work any more for updates and
+  games. Networks that allow WPA2 as well still work. The reason and a way out are in [areas/net.md](areas/net.md).
 - **Wi-Fi memory.** The esp-radio documentation gives 47 to 57 KB of heap for a station with the default
   settings. The C++ firmware uses smaller buffer counts to fit. The port has to set them too.
 - **Atomics in PSRAM.** The ESP32-S3 instruction for atomics does not work on PSRAM. ESP-IDF has a workaround

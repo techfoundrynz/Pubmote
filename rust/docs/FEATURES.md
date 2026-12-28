@@ -10,11 +10,11 @@ A ticked box means: a reviewer or a test compared the Rust code with the C++ cod
 difference without effect that is named in the row. It does not mean that somebody saw the feature work on a remote. The
 tests on a remote are in `HARDWARE_TESTS.md`.
 
-849 rows are ticked, 8 are open: 1.46, 6.10, 10.5, 10.10, 10.14, 30.2, 30.4, 30.6.
+851 rows are ticked, 7 are open: 6.10, 10.10, 10.14, 28.11, 30.2, 30.4, 30.6.
 
 | Part | Ticked | Open |
 | --- | --- | --- |
-| 1. Tasks and timers | 49 | 1 |
+| 1. Tasks and timers | 50 | 0 |
 | 2. Boot | 24 | 0 |
 | 3. Board configuration | 9 | 0 |
 | 4. Partitions and flash | 6 | 0 |
@@ -23,7 +23,7 @@ tests on a remote are in `HARDWARE_TESTS.md`.
 | 7. Console | 27 | 0 |
 | 8. Diagnostics | 6 | 0 |
 | 9. Protocol | 15 | 0 |
-| 10. Radio drivers | 14 | 3 |
+| 10. Radio drivers | 15 | 2 |
 | 11. Connection and pairing | 18 | 0 |
 | 12. Inputs | 18 | 0 |
 | 13. Power, sleep and wake | 20 | 0 |
@@ -41,7 +41,7 @@ tests on a remote are in `HARDWARE_TESTS.md`.
 | 25. Screen: charge | 6 | 0 |
 | 26. Screen: IMU calibration | 5 | 0 |
 | 27. Screen: update and OTA | 10 | 0 |
-| 28. Screen: Wi-Fi | 10 | 0 |
+| 28. Screen: Wi-Fi | 10 | 1 |
 | 29. Games | 16 | 0 |
 | 30. Crash handling | 4 | 3 |
 | 31. Test mode and tools | 9 | 0 |
@@ -109,7 +109,7 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.43 | Board radio pause (`stop_workers`) | `src/remote/radio_session.c:27` | 1. `connection_deinit`. 2. `transmitter_deinit`. 3. `receiver_deinit`. The first error ends the sequence. | `crates/services/src/radio_session.rs` |
 | [x] | 1.44 | Board radio start (`start_workers`) | `src/remote/radio_session.c:36` | 1. `receiver_start`. 2. `transmitter_start`. 3. `connection_start`. | `crates/services/src/radio_session.rs` |
 | [x] | 1.45 | Wi-Fi begins (`begin_session`) | `src/remote/radio_session.c:63` | 1. remember transport and reconnect wish. 2. `stop_workers`. 3. auto-reconnect off, state DISCONNECTED. 4. `comms_prepare_wifi`. 5. 20 ms. 6. `wifi_init` (it waits 100 ms first). | `crates/services/src/radio_session.rs`. See 1.46 for a failed driver start |
-| [ ] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. | `crates/services/src/radio_session.rs`, `crates/hal/src/esp/wifi_core.rs`. Open: a failed start or stop of the Wi-Fi driver is not cleaned up for the next try, as C++ does |
+| [x] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. | `crates/services/src/radio_session.rs`, `crates/hal/src/esp/wifi_core.rs`. A failed start is cleaned up and a failed stop is tried again, as in C++. The driver part was compared by reading only |
 | [x] | 1.47 | Transport change (`connection_switch_comms_mode`) | `src/remote/connection.c:198` | 1. `connection_deinit`. 2. state DISCONNECTED. 3. `transmitter_deinit`. 4. `receiver_deinit`. 5. `comms_select_driver`. 6. `comms_init`, once more after a cleanup. 7. receiver, transmitter, connection start. | `crates/control/src/connection.rs` |
 | [x] | 1.48 | BLE off (`ble_driver_deinit`) | `modules/transport/src/comms_ble.c:686` | 1. shutdown flag, new session number, no target. 2. reconnect timer stopped. 3. wait for the host queue lock, 1000 ms at most. 4. wait for the send lock, 1000 ms at most. 5. RSSI poll ends. 6. link terminated, 100 ms. 7. connection attempt and scan cancelled. 8. host stopped, 3 tries 100 ms apart. 9. controller freed. 10. timer deleted. | `crates/control/src/comms_ble.rs` |
 | [x] | 1.49 | Factory reset (`radio_session_reset_settings`) | `src/remote/radio_session.c:45` | 1. `stop_workers`. 2. charge profile saves off. 3. settings erased. 4. on an error: saves on, 20 ms, `start_workers`. 5. restart. | `crates/services/src/radio_session.rs` |
@@ -316,7 +316,7 @@ Wire format shared with vesc_express/pubmote.lisp. Byte order and lengths must n
 | [x] | 10.2 | ESP-NOW: station mode, no power save, TX power 52, country JP channels 1 to 14, stored channel or 1 | `modules/transport/src/espnow.c:120` | `crates/control/src/espnow.rs` |
 | [x] | 10.3 | ESP-NOW peers are unencrypted and added again when the channel changes | `modules/transport/src/espnow.c:264` | `crates/control/src/espnow.rs` |
 | [x] | 10.4 | ESP-NOW hand-over to Wi-Fi keeps the driver buffers | `modules/transport/src/espnow.c:216` | `crates/control/src/espnow.rs` |
-| [ ] | 10.5 | ESP-NOW deinit refuses a new init until every step worked | `modules/transport/src/espnow.c:179` | `crates/control/src/espnow.rs`, `crates/hal/src/esp/wifi_core.rs`. Open: after a failed stop of the driver the next try reports success |
+| [x] | 10.5 | ESP-NOW deinit refuses a new init until every step worked | `modules/transport/src/espnow.c:179` | `crates/control/src/espnow.rs`, `crates/hal/src/esp/wifi_core.rs`. The driver stays known until its stop worked |
 | [x] | 10.6 | BLE central to the Nordic UART service; device name "PubRemote Client" | `modules/transport/src/comms_ble.c:656` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.7 | BLE scan: active, filters duplicates, accepts NUS or names with VESC, Express, PubRemote; caches 16 address types | `modules/transport/src/comms_ble.c:336` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.8 | BLE connection: interval 15 to 30 ms, latency 0, supervision 4 s, attempt timeout 30 s, MTU 256 preferred | `modules/transport/src/comms_ble.c:384` | `crates/control/src/comms_ble.rs` |
@@ -645,6 +645,7 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 | [x] | 28.8 | Password masked with Show / Hide | `src/slint/ui/keyboard.slint:26` | Shared |
 | [x] | 28.9 | Back restores the board radio; a failure stays on the page | `src/screens/wifi_screen.cpp:377` | `crates/screens/src/screens/wifi_screen.rs` |
 | [x] | 28.10 | Wi-Fi needs the radio mutex within 1 s | `src/remote/wifi.c:600` | `crates/net/src/wifi.rs` |
+| [ ] | 28.11 | Networks that allow only WPA3 (SAE), or have "Enhanced Open" (OWE) | `sdkconfig`: `CONFIG_ESP_WIFI_ENABLE_WPA3_SAE`, `CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA` | Open: missing. The library `libwpa_supplicant.a` of esp-radio is built without both. Networks with WPA2 and WPA3 work with WPA2. See [areas/net.md](areas/net.md) |
 
 ## 29. Games
 
