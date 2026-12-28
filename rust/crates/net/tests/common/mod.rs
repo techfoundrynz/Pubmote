@@ -94,11 +94,12 @@ impl Leaf {
 
 // ---- TLS server in memory ---------------------------------------------------
 
+type Answers = Box<dyn FnMut(&[u8]) -> Option<Answer>>;
 /// The client's end of a connection to a TLS server that lives inside it.
 pub struct TlsServer {
     pub conn: ServerConnection,
     /// Turns what the client sent so far into an answer. `None`: more is needed.
-    answer: Box<dyn FnMut(&[u8]) -> Option<Answer>>,
+    answer: Answers,
     received: Vec<u8>,
     /// Encrypted bytes on their way to the client.
     wire: VecDeque<u8>,

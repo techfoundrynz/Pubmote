@@ -7,9 +7,16 @@ use alloc::vec::Vec;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{WebPkiSupportedAlgorithms, verify_tls12_signature, verify_tls13_signature};
-use rustls::pki_types::{CertificateDer, ServerName, TrustAnchor, UnixTime};
+use rustls::pki_types::{
+    AlgorithmIdentifier, CertificateDer, InvalidSignature, ServerName, SignatureVerificationAlgorithm, TrustAnchor,
+    UnixTime,
+};
 use rustls::{CertificateError, DigitallySignedStruct, Error, SignatureScheme};
 use webpki::{EndEntityCert, KeyUsage};
+
+/// As `MBEDTLS_X509_MAX_INTERMEDIATE_CA`. Without a limit a hostile server could send so many certificates with the
+/// same name that the search for a path between them takes longer than the watchdog waits.
+const MAX_INTERMEDIATES: usize = 8;
 
 #[derive(Debug)]
 pub(super) struct Verifier {
@@ -25,6 +32,9 @@ impl ServerCertVerifier for Verifier {
         _ocsp_response: &[u8],
         _now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
+        if intermediates.len() > MAX_INTERMEDIATES {
+            return Err(cert_error(webpki::Error::MaximumPathDepthExceeded));
+        }
         let cert = EndEntityCert::try_from(end_entity).map_err(cert_error)?;
         // The name is the cheap check, so it goes first.
         cert.verify_is_valid_for_subject_name(server_name).map_err(cert_error)?;
@@ -62,13 +72,31 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
-/// Checks the chain at each date on which one of the certificates became valid.
+/// Stands for an algorithm and finds every signature good.
+#[derive(Debug)]
+struct Unchecked(&'static dyn SignatureVerificationAlgorithm);
+impl SignatureVerificationAlgorithm for Unchecked {
+    fn verify_signature(&self, _: &[u8], _: &[u8], _: &[u8]) -> Result<(), InvalidSignature> {
+        Ok(())
+    }
+    fn public_key_alg_id(&self) -> AlgorithmIdentifier {
+        self.0.public_key_alg_id()
+    }
+    fn signature_alg_id(&self) -> AlgorithmIdentifier {
+        self.0.signature_alg_id()
+    }
+}
+
+/// Checks the chain at a date on which all its certificates were valid.
 ///
 /// webpki always wants a date. If all certificates of a chain were ever valid
 /// together, they were so when the newest of them started. So one of these dates
 /// fits, whatever today's date is.
+///
+/// The signatures cost most of the time, and the server chooses how many dates there
+/// are. So the date is found without them, and they are checked only once, at the end.
 fn verify_chain(
-    algorithms: &[&dyn rustls::pki_types::SignatureVerificationAlgorithm],
+    algorithms: &[&'static dyn SignatureVerificationAlgorithm],
     cert: &EndEntityCert<'_>,
     end_entity: &CertificateDer<'_>,
     intermediates: &[CertificateDer<'_>],
@@ -78,12 +106,18 @@ fn verify_chain(
         core::iter::once(end_entity).chain(intermediates).filter_map(|cert| not_before(cert)).collect();
     starts.sort_unstable();
     starts.dedup();
+    let unchecked: Vec<Unchecked> = algorithms.iter().map(|algorithm| Unchecked(*algorithm)).collect();
+    let unchecked: Vec<&dyn SignatureVerificationAlgorithm> = unchecked.iter().map(|u| u as _).collect();
+    let verify = |algorithms: &[&dyn SignatureVerificationAlgorithm], start| {
+        let time = UnixTime::since_unix_epoch(core::time::Duration::from_secs(start));
+        cert.verify_for_usage(algorithms, roots, intermediates, time, KeyUsage::server_auth(), None, None).map(|_| ())
+    };
     let mut last = webpki::Error::BadDer;
     // The newest first: with a normal chain it is the only one tried.
     for start in starts.into_iter().rev() {
-        let time = UnixTime::since_unix_epoch(core::time::Duration::from_secs(start));
-        match cert.verify_for_usage(algorithms, roots, intermediates, time, KeyUsage::server_auth(), None, None) {
-            Ok(_) => return Ok(()),
+        super::provider::pause();
+        match verify(&unchecked, start) {
+            Ok(()) => return verify(algorithms, start),
             Err(e) => last = e,
         }
     }
@@ -163,11 +197,54 @@ fn days_since_1970(year: u64, month: u64, day: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
     #[test]
     fn dates() {
         assert_eq!(days_since_1970(1970, 1, 1), 0);
         assert_eq!(days_since_1970(2000, 2, 29), 11016);
         assert_eq!(days_since_1970(2026, 12, 29), 20816);
+    }
+
+    /// Finds every signature bad, and counts.
+    #[derive(Debug)]
+    struct Bad;
+    static CHECKS: AtomicU32 = AtomicU32::new(0);
+    impl SignatureVerificationAlgorithm for Bad {
+        fn verify_signature(&self, _: &[u8], _: &[u8], _: &[u8]) -> Result<(), InvalidSignature> {
+            CHECKS.fetch_add(1, Relaxed);
+            Err(InvalidSignature)
+        }
+        fn public_key_alg_id(&self) -> AlgorithmIdentifier {
+            rustls::pki_types::alg_id::ECDSA_P256
+        }
+        fn signature_alg_id(&self) -> AlgorithmIdentifier {
+            rustls::pki_types::alg_id::ECDSA_SHA256
+        }
+    }
+
+    #[test]
+    fn many_dates_cost_one_signature_check() {
+        use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, date_time_ymd};
+        let params = |year| {
+            let mut params = CertificateParams::new(["example.com".into()]).unwrap();
+            params.distinguished_name.push(rcgen::DnType::CommonName, std::format!("{year}"));
+            params.not_before = date_time_ymd(year, 1, 1);
+            params.not_after = date_time_ymd(2090, 1, 1);
+            params
+        };
+        let key = || KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256);
+        let root_key = key().unwrap();
+        let mut root = params(2000);
+        root.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        let root_cert = root.self_signed(&root_key).unwrap();
+        let leaf = params(2001).signed_by(&key().unwrap(), &Issuer::new(root, &root_key)).unwrap();
+        let others: Vec<_> =
+            (2002..2030).map(|year| params(year).self_signed(&key().unwrap()).unwrap().der().clone()).collect();
+        let anchor = webpki::anchor_from_trusted_cert(root_cert.der()).unwrap();
+        let cert = EndEntityCert::try_from(leaf.der()).unwrap();
+        let result = verify_chain(&[&Bad], &cert, leaf.der(), &others, &[anchor]);
+        assert_eq!(result, Err(webpki::Error::InvalidSignatureForPublicKey));
+        assert_eq!(CHECKS.load(Relaxed), 1);
     }
 }

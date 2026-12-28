@@ -1,5 +1,5 @@
 //! The image check against the original ESP-IDF code, and the OTA writer on the fake flash.
-use pm_hal::{ChipVersion, EspErr, EspResult, fake, flash};
+use pm_hal::{ChipVersion, EspErr, EspResult, exec::block_on, fake, flash};
 use pm_storage::{image, ota::OtaWriter};
 use std::fs;
 
@@ -11,8 +11,8 @@ fn unhex(text: &str) -> Vec<u8> {
     (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap()).collect()
 }
 /// Flash with the image at its start and 0xff behind it, limited like a partition.
-fn reader(data: &[u8], size: u32) -> impl FnMut(u32, &mut [u8]) -> EspResult {
-    move |offset, out| {
+fn reader(data: &[u8], size: u32) -> impl AsyncFnMut(u32, &mut [u8]) -> EspResult {
+    async move |offset, out: &mut [u8]| {
         if offset as usize + out.len() > size as usize {
             return Err(EspErr::INVALID_SIZE);
         }
@@ -50,7 +50,7 @@ fn same_answers_as_esp_idf() {
             ignore_max_block_revision: numbers[3] & 2 != 0,
         };
         let size = numbers[0] as u32;
-        let result = image::verify(APP0, size, &chip, reader(&data, size));
+        let result = block_on(image::verify(APP0, size, &chip, reader(&data, size)));
         let expected = if numbers[4] == 0 { Some(numbers[5] as u32) } else { None };
         // Error codes only reach the log as text; the caller gets OTA_VALIDATE_FAILED for each of them.
         assert_eq!(result.ok(), expected, "line {}: {result:?}", number + 1);
@@ -67,10 +67,10 @@ fn accepts_a_released_image() {
     let _g = fake::start();
     let mut data = fs::read(std::env::var("PUBMOTE_IMAGE").unwrap()).unwrap();
     let chip = pm_hal::system::chip_version();
-    assert_eq!(image::verify(APP1, 0x6F_0000, &chip, reader(&data, 0x6F_0000)), Ok(data.len() as u32));
+    assert_eq!(block_on(image::verify(APP1, 0x6F_0000, &chip, reader(&data, 0x6F_0000))), Ok(data.len() as u32));
     let middle = data.len() / 2;
     data[middle] ^= 1;
-    assert_eq!(image::verify(APP1, 0x6F_0000, &chip, reader(&data, 0x6F_0000)), Err(EspErr::IMAGE_INVALID));
+    assert_eq!(block_on(image::verify(APP1, 0x6F_0000, &chip, reader(&data, 0x6F_0000))), Err(EspErr::IMAGE_INVALID));
 }
 
 #[test]
@@ -87,9 +87,25 @@ fn writes_checks_and_selects() {
     }
     writer.write(&[]).unwrap();
     assert_eq!(flash::boot_partition().unwrap().address, APP0);
-    writer.finish().unwrap();
+    block_on(writer.finish()).unwrap();
     assert_eq!(flash::boot_partition().unwrap().address, APP1);
     assert_eq!(fake::flash::content(APP1, image.len() as u32), image);
+}
+
+#[test]
+fn other_jobs_run_during_the_check() {
+    use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    static JOBS: AtomicU32 = AtomicU32::new(0);
+    let _g = fake::start();
+    let mut writer = OtaWriter::new(flash::next_update_partition().unwrap()).unwrap();
+    writer.write(&good_image()).unwrap();
+    fake::exec::spawn(async {
+        loop {
+            pm_hal::exec::on_worker(|| JOBS.fetch_add(1, Relaxed)).await;
+        }
+    });
+    block_on(writer.finish()).unwrap();
+    assert!(JOBS.load(Relaxed) >= 5, "{JOBS:?}");
 }
 
 #[test]
@@ -112,14 +128,14 @@ fn erases_each_sector_once_in_front_of_the_data() {
 fn a_bad_image_never_boots() {
     let _g = fake::start();
     let slot = flash::next_update_partition().unwrap();
-    assert_eq!(OtaWriter::new(slot).unwrap().finish(), Err(EspErr::INVALID_ARG));
+    assert_eq!(block_on(OtaWriter::new(slot).unwrap().finish()), Err(EspErr::INVALID_ARG));
     assert_eq!(OtaWriter::new(slot).unwrap().write(b"<html>"), Err(EspErr::OTA_VALIDATE_FAILED));
     let mut image = good_image();
     let last = image.len() - 1;
     image[last] ^= 1;
     let mut writer = OtaWriter::new(slot).unwrap();
     writer.write(&image).unwrap();
-    assert_eq!(writer.finish(), Err(EspErr::OTA_VALIDATE_FAILED));
+    assert_eq!(block_on(writer.finish()), Err(EspErr::OTA_VALIDATE_FAILED));
     // Aborted in the middle.
     let mut writer = OtaWriter::new(slot).unwrap();
     writer.write(&good_image()[..100]).unwrap();
@@ -143,7 +159,7 @@ fn flash_failure_at_any_step_keeps_a_bootable_selection() {
         fake::flash::reset();
         fake::flash::fail_after(Some(ops));
         let mut writer = OtaWriter::new(flash::next_update_partition().unwrap()).unwrap();
-        let result = writer.write(&good_image()).and_then(|()| writer.finish());
+        let result = writer.write(&good_image()).and_then(|()| block_on(writer.finish()));
         let boot = flash::boot_partition().unwrap().address;
         match result {
             Ok(()) => assert_eq!((ops >= 4, boot), (true, APP1)),
