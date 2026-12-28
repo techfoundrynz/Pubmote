@@ -4,7 +4,10 @@ use pm_app::{
     charge::charge_driver::{Charger, charge_driver_init_for},
     remote::i2c::init_i2c,
 };
-use pm_hal::{EspErr, EspResult, fake};
+use pm_hal::{
+    EspErr, EspResult,
+    fake::{self, exec},
+};
 use std::sync::Mutex;
 
 #[derive(Default)]
@@ -42,7 +45,7 @@ fn start(charger: Charger, failures: u32, chip_id: u8) -> (EspResult, u64) {
         }),
     );
     init_i2c();
-    let result = charge_driver_init_for(charger);
+    let result = exec::block_on(charge_driver_init_for(charger));
     (result, pm_hal::time::now_ms() as u64)
 }
 fn transfers() -> u32 {
@@ -92,9 +95,9 @@ fn adc() {
     let _g = fake::start();
     // The test board has no battery pin, so this setup fails.
     if pm_board::BAT_ADC.is_none() {
-        assert!(charge_driver_init_for(Charger::Adc).is_err());
+        assert!(exec::block_on(charge_driver_init_for(Charger::Adc)).is_err());
     } else {
-        assert_eq!(charge_driver_init_for(Charger::Adc), Ok(()));
+        assert_eq!(exec::block_on(charge_driver_init_for(Charger::Adc)), Ok(()));
     }
     assert!(pm_hal::time::now_ms() == 0 && retries_logged() == 0);
 }

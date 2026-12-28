@@ -135,7 +135,7 @@ fn result_and_finish() {
     let _g = fake::start();
     // The stub did not run, or did not start the program.
     assert_eq!(wake_button_sampler_result(), Unavailable);
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&Wdt::new(c"test"));
     assert_eq!(pm_hal::time::now_us(), 0);
     // The upper half is metadata of the ULP. Unknown values are not a hold.
     for (word, expected) in
@@ -146,12 +146,12 @@ fn result_and_finish() {
     }
     // A verdict ends the wait at once; no verdict within 600 ms is a release.
     fake::ulp::start(&[(RESULT, 0xabcd0002), (COUNT, 0xabcd0032)]);
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&Wdt::new(c"test"));
     assert_eq!(pm_hal::time::now_us(), 100);
     assert!(fake::log::lines().last().unwrap().ends_with("PUBREMOTE-WAKE: ULP hold result=2 samples=50\n"));
     fake::time::set_us(0);
     fake::ulp::start(&[(RESULT, 1), (COUNT, 7)]);
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&Wdt::new(c"test"));
     assert_eq!(pm_hal::time::now_us(), 600_100);
     assert_eq!(wake_button_sampler_result(), Cancelled);
     assert!(fake::log::lines().last().unwrap().ends_with("ULP hold result=3 samples=7\n"));

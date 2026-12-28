@@ -13,9 +13,12 @@ use pm_app::{
     },
 };
 use pm_hal::{
-    EspErr, Mode, Pull, Retained, fake, gpio,
+    EspErr, Mode, Pull, Retained,
+    fake::{self, exec},
+    gpio,
     sleep::{self, DeepSleep},
     system::Restarted,
+    task::Wdt,
     wakeup,
 };
 use std::{
@@ -60,37 +63,51 @@ fn count(name: &str) -> usize {
     calls().iter().filter(|c| c.starts_with(name)).count()
 }
 struct PowerRemoved;
+fn wdt() -> Wdt {
+    Wdt::new(c"test")
+}
 
+/// A replaced function that waits: it does its work when it is polled.
+fn later<T: 'static>(f: impl FnOnce() -> T + 'static) -> steps::Wait<T> {
+    Box::pin(async { f() })
+}
 fn deps(pmu_int: Option<i32>) -> Deps {
     Deps {
         pmu_int,
         battery_mv_to_percent: |_| 50,
-        buzzer_deinit: || call("buzzer_deinit"),
+        buzzer_deinit: || later(|| call("buzzer_deinit")),
         buzzer_set_tone: |frequency, ms| call(format!("tone {frequency} {ms}")),
-        charge_driver_deinit: || call("charger_deinit"),
+        charge_driver_deinit: || later(|| call("charger_deinit")),
         charge_driver_enter_shipping_mode: || {
+            later(|| {
             call("charger_cutoff");
             let (result, removed) = world(|w| (w.cutoff, w.cutoff_removes_power));
             if result.is_ok() && removed {
                 std::panic::panic_any(PowerRemoved);
             }
             result
+            })
         },
         charge_driver_init: || {
+            later(|| {
             call("charger_init");
             Ok(())
+            })
         },
         charge_driver_probe_wake_power: || {
+            later(|| {
             call("probe");
             world(|w| w.probe_supported.then_some(w.powered))
+            })
         },
         charge_driver_supports_shipping_mode: || world(|w| w.shipping_supported),
         charge_time_init: || {},
         charge_time_sample: |_| {},
         connection_update_state: |_| call("disconnect"),
-        display_off: || call("display_off"),
-        enter_protection_mode: || call("protection"),
+        display_off: || later(|| call("display_off")),
+        enter_protection_mode: || later(|| call("protection")),
         get_power_state: || {
+            later(|| {
             call("power");
             world(|w| RemotePowerState {
                 voltage: w.voltage,
@@ -99,12 +116,13 @@ fn deps(pmu_int: Option<i32>) -> Deps {
                 is_powered: w.powered,
                 is_fault: false,
             })
+            })
         },
-        haptic_deinit: || call("haptic_deinit"),
+        haptic_deinit: || later(|| call("haptic_deinit")),
         haptic_vibrate: |_| call("vibrate"),
-        imu_deinit: || call("imu_deinit"),
+        imu_deinit: || later(|| call("imu_deinit")),
         input_pins_button_enabled: || world(|w| w.pins.btn1_gpio >= 0),
-        led_deinit: || call("led_deinit"),
+        led_deinit: || later(|| call("led_deinit")),
         led_set_effect_none: || {},
         register_primary_button_cb: |event, _| call(format!("bind {event:?}")),
         reset_sleep_timer: || call("reset_sleep_timer"),
@@ -168,9 +186,10 @@ enum End {
     Restarted,
     PowerOff,
 }
-fn end_of(f: impl FnOnce()) -> End {
-    match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(()) => End::Returned,
+/// Runs a future on the manual clock until it ends or the remote turns off.
+fn end_of(f: impl Future) -> End {
+    match catch_unwind(AssertUnwindSafe(|| exec::block_on(f))) {
+        Ok(_) => End::Returned,
         Err(e) if e.is::<DeepSleep>() => End::Slept,
         Err(e) if e.is::<Restarted>() => End::Restarted,
         Err(e) if e.is::<PowerRemoved>() => End::PowerOff,
@@ -200,14 +219,17 @@ fn wake_probe_only_reads_the_status_and_fault_registers() {
             Ok(())
         }),
     );
-    assert_eq!(sy6970_probe_wake_power(), Some(true));
+    assert_eq!(exec::block_on(sy6970_probe_wake_power()), Some(true));
     assert_eq!(BUS.lock().unwrap().2, [0x0b, 0x0c, 0x0c]);
     BUS.lock().unwrap().0 = 0;
-    assert_eq!(sy6970_probe_wake_power(), Some(false));
+    assert_eq!(exec::block_on(sy6970_probe_wake_power()), Some(false));
     BUS.lock().unwrap().1 = false;
-    assert_eq!(sy6970_probe_wake_power(), None);
+    assert_eq!(exec::block_on(sy6970_probe_wake_power()), None);
 }
 
+async fn early_wake() {
+    steps::check_early_wake(&wdt()).await;
+}
 /// True if the early check went back to sleep.
 fn early(causes: u32, wake_pins: u64, before: bool, now: bool, sample: WakeButtonSample) -> bool {
     boot(Some(PMU));
@@ -217,7 +239,7 @@ fn early_in_this_world(causes: u32, wake_pins: u64, before: bool, now: bool, sam
     fake::sleep::set_wakeup(causes, wake_pins);
     sleep::set_retained(Retained::PowerConnected, before as u32);
     world(|w| (w.powered, w.sample) = (now, sample));
-    match end_of(power_management_check_early_wake) {
+    match end_of(early_wake()) {
         End::Slept => true,
         End::Returned => false,
         other => panic!("{other:?}"),
@@ -267,7 +289,7 @@ fn charger_wake(before_sleep: bool, current: bool) -> bool {
     boot(Some(PMU));
     sleep::set_retained(Retained::PowerConnected, !current as u32); // Qualification must use a fresh sample.
     world(|w| w.powered = current);
-    match end_of(|| steps::check_pmu_should_wake(PMU, before_sleep)) {
+    match end_of(steps::check_pmu_should_wake(PMU, before_sleep, &wdt())) {
         End::Returned => true,
         End::Slept => false,
         other => panic!("{other:?}"),
@@ -302,7 +324,7 @@ fn the_charger_interrupt_gets_200_ms_to_settle() {
     boot(Some(PMU));
     fake::gpio::drive(PMU, false);
     world(|w| w.powered = true);
-    steps::check_pmu_should_wake(PMU, false);
+    exec::block_on(steps::check_pmu_should_wake(PMU, false, &wdt()));
     assert_eq!(pm_hal::time::now_ms(), 200);
     assert!(fake::log::lines()[0].contains("PMU_INT did not go high within the expected time."));
 }
@@ -410,13 +432,13 @@ fn shipping_mode_shutdown_order_and_usb_recheck() {
     sample_power();
     assert_eq!(power_management_enter_shipping_mode(), Ok(()));
     world(|w| w.powered = true);
-    steps::handle_shipping_request(); // USB arrived after confirmation.
+    exec::block_on(steps::handle_shipping_request(&wdt())); // USB arrived after confirmation.
     assert!(count("charger_cutoff") == 0 && count("display_off") == 0 && power_management_take_shipping_error());
     assert!(!power_management_take_shipping_error());
     world(|w| w.powered = false);
     sample_power();
     assert_eq!(power_management_enter_shipping_mode(), Ok(()));
-    assert_eq!(end_of(steps::handle_shipping_request), End::PowerOff);
+    assert_eq!(end_of(steps::handle_shipping_request(&wdt())), End::PowerOff);
     assert!(count("charger_cutoff") == 1 && !fake::sleep::ops().contains(&Op::DeepSleep));
     let steps_taken = calls();
     let at = |name: &str| steps_taken.iter().position(|c| c == name).unwrap();
@@ -427,17 +449,17 @@ fn shipping_mode_shutdown_order_and_usb_recheck() {
     let marker = 0x53484950;
     boot(Some(PMU));
     world(|w| w.cutoff = Err(EspErr::FAIL));
-    assert_eq!(end_of(|| steps::enter_sleep_internal(true)), End::Restarted);
+    assert_eq!(end_of(steps::enter_sleep_internal(true, &wdt())), End::Restarted);
     assert!(sleep::retained(Retained::ShippingError) == marker && fake::sleep::ops().is_empty());
     assert!(fake::log::lines().last().unwrap().contains("Shipping mode failed: ESP_FAIL"));
     boot(Some(PMU));
     world(|w| w.cutoff_removes_power = false);
-    assert_eq!(end_of(|| steps::enter_sleep_internal(true)), End::Restarted);
+    assert_eq!(end_of(steps::enter_sleep_internal(true, &wdt())), End::Restarted);
     assert_eq!(sleep::retained(Retained::ShippingError), marker);
 
     // Normal shutdown retains the usual wake configuration and does not cut battery power.
     boot(Some(PMU));
-    assert_eq!(end_of(|| steps::enter_sleep_internal(false)), End::Slept);
+    assert_eq!(end_of(steps::enter_sleep_internal(false, &wdt())), End::Slept);
     assert!(count("charger_cutoff") == 0);
     assert_eq!(fake::sleep::ops().iter().filter(|op| matches!(op, Op::Ext1(..))).count(), 1);
     if let Some(rail) = pm_board::ACC1_POWER {
@@ -449,11 +471,11 @@ fn sample_power() {
     // The interrupt path reads the charger once and keeps the remote on.
     if world(|w| w.powered) {
         sleep::set_retained(Retained::PowerConnected, 0);
-        assert_eq!(end_of(|| steps::check_pmu_should_wake(PMU, false)), End::Returned);
+        assert_eq!(end_of(steps::check_pmu_should_wake(PMU, false, &wdt())), End::Returned);
     } else {
         // An early wake check stores the state and then sleeps.
         fake::sleep::set_wakeup(wakeup::EXT0, 0);
-        assert_eq!(end_of(power_management_check_early_wake), End::Slept);
+        assert_eq!(end_of(early_wake()), End::Slept);
         fake::sleep::reset();
         // The next boot.
         power_management_preinit();
@@ -479,40 +501,70 @@ fn button_wake_needs_a_confirmed_verdict() {
 
 // ---- Not in the C tests: the power task and the start-up ----
 
+/// Runs `f` after this many ms, next to the task under test.
+fn at_ms(ms: u32, f: fn()) {
+    exec::spawn(async move {
+        pm_hal::time::delay_ticks(ms).await;
+        f();
+    });
+}
 #[test]
 fn a_button_held_for_10_s_forces_the_shutdown() {
     let _g = fake::start();
     boot(Some(PMU));
     fake::gpio::drive(BUTTON, false);
     // Release it long after the limit, so that the shutdown can finish.
-    let release = pm_hal::timer::Timer::new(c"release", || fake::gpio::drive(BUTTON, true)).unwrap();
-    release.start_once(10_500_000).unwrap();
-    assert_eq!(end_of(steps::power_management_task), End::Slept);
+    at_ms(10_500, || fake::gpio::drive(BUTTON, true));
+    assert_eq!(end_of(power_management_task()), End::Slept);
+    // The time counts from the first look that is not at time 0.
     let lines = fake::log::lines();
-    assert!(
-        lines.iter().any(|l| l.contains("W (10200) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")),
-        "{lines:?}"
-    );
+    assert!(lines.iter().any(|l| l.contains("W (10200) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")), "{lines:?}");
     assert_eq!(count("vibrate"), 1);
 }
 #[test]
 fn the_power_task_samples_every_second_and_shuts_down_on_request() {
     let _g = fake::start();
     boot(Some(PMU));
-    let off = pm_hal::timer::Timer::new(c"off", enter_sleep).unwrap();
-    off.start_once(5_050_000).unwrap();
-    assert_eq!(end_of(steps::power_management_task), End::Slept);
+    at_ms(5_050, enter_sleep);
+    assert_eq!(end_of(power_management_task()), End::Slept);
     // At 1.1, 2.2, 3.3 and 4.4 s, and once during the shutdown.
     assert_eq!(count("power"), 5);
+    // The request ends the pause of 100 ms.
+    assert!(fake::log::lines()[0].starts_with("I (5050) PUBREMOTE-POWERMANAGEMENT: Shutdown initiated."));
+}
+#[test]
+fn a_new_cable_is_read_within_100_ms_and_once_for_each_change() {
+    let _g = fake::start();
+    boot(Some(PMU));
+    exec::block_on(power_management_init(&wdt()));
+    let start = count("power");
+    fn change(powered: bool) {
+        world(|w| w.powered = powered);
+        fake::gpio::drive(PMU, false);
+        fake::gpio::drive(PMU, true);
+    }
+    exec::spawn(power_management_task());
+    exec::run_for_ms(230);
+    assert_eq!(count("power"), start);
+    change(true);
+    exec::run_for_ms(100);
+    assert_eq!(count("power"), start + 1);
+    assert!(power_management_is_power_connected());
+    assert_eq!(calls().last().unwrap(), &format!("tone {NOTE_SUCCESS} 300"));
+    // Two edges before the next look need one read.
+    change(true);
+    change(false);
+    exec::run_for_ms(100);
+    assert_eq!(count("power"), start + 2);
+    assert_eq!(calls().last().unwrap(), &format!("tone {NOTE_ERROR} 300"));
 }
 #[test]
 fn an_empty_battery_enters_protection_mode_after_the_tone() {
     let _g = fake::start();
     boot(Some(PMU));
     world(|w| w.voltage = pm_board::MIN_BATTERY_VOLTAGE - 1);
-    let off = pm_hal::timer::Timer::new(c"off", enter_sleep).unwrap();
-    off.start_once(550_000).unwrap();
-    assert_eq!(end_of(steps::power_management_task), End::Slept);
+    at_ms(550, enter_sleep);
+    assert_eq!(end_of(power_management_task()), End::Slept);
     assert_eq!(calls()[..2], [format!("tone {NOTE_ERROR} 500"), "protection".into()]);
 }
 #[test]
@@ -523,13 +575,13 @@ fn start_up_binds_the_power_button_after_its_release() {
     for held in [true, false] {
         boot(Some(PMU));
         fake::gpio::drive(BUTTON, !held);
-        steps::init_without_task();
+        exec::block_on(power_management_init(&wdt()));
         assert_eq!((count(&bind_up), count(&unbind_up)), if held { (1, 0) } else { (0, 1) });
     }
     // A rejected hold sleeps again, without a vibration.
     boot(Some(PMU));
     fake::sleep::set_wakeup(wakeup::EXT1, 1 << BUTTON);
     world(|w| w.sample = WakeButtonSample::Cancelled);
-    assert_eq!(end_of(steps::init_without_task), End::Slept);
+    assert_eq!(end_of(power_management_init(&wdt())), End::Slept);
     assert_eq!(count("vibrate"), 0);
 }

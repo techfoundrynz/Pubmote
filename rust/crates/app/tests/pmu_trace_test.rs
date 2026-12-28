@@ -5,7 +5,10 @@ use pm_app::{
     charge::{axp2101::*, charge_driver::*, sy6970::*},
     remote::i2c::init_i2c,
 };
-use pm_hal::{Code, EspErr, fake};
+use pm_hal::{
+    Code, EspErr,
+    fake::{self, exec},
+};
 use std::fmt::Write;
 use std::sync::Mutex;
 
@@ -109,11 +112,11 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
             c.fail_one_in = failures;
         }
         let init = if let Some(config) = sy6970 {
-            let connected = sy6970_probe_wake_power();
+            let connected = exec::block_on(sy6970_probe_wake_power());
             result(format!("{} {}", connected.is_some() as i32, connected.unwrap_or(false) as i32));
-            sy6970_charge_driver_init_with(config)
+            exec::block_on(sy6970_charge_driver_init_with(config))
         } else {
-            axp2101_charge_driver_init()
+            exec::block_on(axp2101_charge_driver_init())
         };
         result(init.code().to_string());
         for poll in 0..6 {
@@ -135,10 +138,10 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
                 c.fail_one_in = failures;
             }
             if sy6970.is_none() {
-                power_state(axp2101_get_power_state());
+                power_state(exec::block_on(axp2101_get_power_state()));
                 continue;
             }
-            power_state(sy6970_get_power_state());
+            power_state(exec::block_on(sy6970_get_power_state()));
             if poll == 1 || poll == 4 {
                 let d = sy6970_get_diagnostics();
                 let registers: String = d.registers.iter().map(|r| format!(" {r}")).collect();
@@ -155,16 +158,16 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
             }
         }
         if sy6970.is_some() {
-            sy6970_disable_watchdog();
-            sy6970_enable_watchdog();
-            result(sy6970_enter_protection_mode().code().to_string());
+            exec::block_on(sy6970_disable_watchdog());
+            exec::block_on(sy6970_enable_watchdog());
+            result(exec::block_on(sy6970_enter_protection_mode()).code().to_string());
             chip().registers[0x0B] &= !0x04;
-            result(sy6970_enter_protection_mode().code().to_string());
-            sy6970_charge_driver_deinit();
+            result(exec::block_on(sy6970_enter_protection_mode()).code().to_string());
+            exec::block_on(sy6970_charge_driver_deinit());
         } else {
-            axp2101_disable_watchdog();
-            axp2101_enable_watchdog();
-            axp2101_charge_driver_deinit();
+            exec::block_on(axp2101_disable_watchdog());
+            exec::block_on(axp2101_enable_watchdog());
+            exec::block_on(axp2101_charge_driver_deinit());
         }
         // Flush the last log lines without an entry of our own.
         let mut c = chip();
