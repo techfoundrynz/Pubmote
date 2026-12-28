@@ -3,7 +3,7 @@ use pm_control::{
     comms::{self, *},
     connection::{self, connection_task},
     receiver::{self, receiver_task},
-    stats,
+    remoteinputs, stats,
     transmitter::{self, transmitter_task},
 };
 use pm_core::input_types::RemoteData;
@@ -146,7 +146,7 @@ impl App {
         connection::fake::reset();
         receiver::fake::reset();
         transmitter::fake::reset();
-        transmitter::fake::INPUT.set(Some((RemoteData::default(), false)));
+        remoteinputs::fake::set_remote_data(RemoteData::default());
         assert_eq!(fake::exec::task_count(), 0, "drop the last App first");
         fake::exec::spawn(connection_task());
         fake::exec::spawn(receiver_task());

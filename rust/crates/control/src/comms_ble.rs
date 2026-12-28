@@ -1,9 +1,10 @@
 //! Bluetooth LE transport: VESC packets over the Nordic UART service of a VESC
 //! Express or VESC.
 //!
-//! [`ble_task`] owns the `trouble-host` stack and runs on `System`. The functions of
-//! the driver run on any task and never wait: they change [`STATE`], wake the task,
-//! and queue writes in [`TX`]. So a slow HCI command never delays the control input.
+//! [`ble_task`] owns the `trouble-host` stack. It has an executor of its own just above
+//! `Control`, so a write leaves at once, as when the C transmitter called NimBLE. The
+//! functions of the driver run on any task and never wait: they change [`STATE`], wake
+//! the task, and queue writes in [`TX`]. So a slow HCI command never delays the stick.
 use crate::comms::{CommsDriver, CommsType, DiscoveryCb, RecvCb, SendCb, comms_write_headers};
 use alloc::boxed::Box;
 use bt_hci::{
@@ -30,7 +31,7 @@ use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channe
 use embassy_time::{Duration, Timer, with_timeout};
 use pm_core::vesc_utils::{VescParse, vesc_parse_packet, vesc_wrap_packet};
 use pm_hal::{
-    EspErr, EspResult, Pool, ble, exec, heap, logd, loge, logi, logw,
+    EspErr, EspResult, Exec, Pool, ble, exec, heap, logd, loge, logi, logw, poll_time,
     sync::{Critical, Mutex},
     time::now_ms,
 };
@@ -54,8 +55,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 /// For the last HCI commands of a shutdown.
 const STOP_TIMEOUT: Duration = Duration::from_millis(1000);
 const STREAM_BYTES: usize = 512;
-/// Writes that wait for the controller. More fail at once, as with the buffers of
-/// NimBLE, and the transmitter then pauses.
+/// Writes that wait for the controller. More fail at once, and the transmitter then
+/// pauses. As in NimBLE: a write needs two of its 12 buffers (MSYS_1_BLOCK_COUNT).
 const MAX_QUEUED_WRITES: usize = 6;
 /// A framed packet.
 const MAX_FRAME: usize = 128 + 6;
@@ -181,6 +182,7 @@ static TX_MUTEX: Mutex<()> = Mutex::new(());
 /// not work in PSRAM. `ble_task` keeps it locked while BLE is on.
 static CONTROLLER: embassy_sync::mutex::Mutex<CriticalSectionRawMutex, Option<ble::Controller>> =
     embassy_sync::mutex::Mutex::new(None);
+static EXECUTOR_STARTED: AtomicBool = AtomicBool::new(false);
 static START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 static STOPPED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// HCI status of the last failed connect call, 0 for none.
@@ -551,9 +553,17 @@ fn ble_on_reset(reason: i32) {
 
 // ---- The task
 
-/// `ble_host_task` and `rssi_poll_task` in C. Runs on `System` for good, and does
-/// nothing while BLE is off.
-pub async fn ble_task() {
+/// The first start of BLE brings up the thread. It stays, but a remote that only uses
+/// ESP-NOW keeps the memory of its stack. Fails without that memory.
+fn start_executor() -> EspResult {
+    if EXECUTOR_STARTED.swap(true, SeqCst) {
+        return Ok(());
+    }
+    exec::start(Exec::Bluetooth, |spawner| pm_hal::check(spawner.spawn(poll_time::measured("ble_task", ble_task()))))
+        .inspect_err(|_| EXECUTOR_STARTED.store(false, SeqCst))
+}
+/// `ble_host_task` and `rssi_poll_task` in C. Does nothing while BLE is off.
+async fn ble_task() {
     loop {
         START.wait().await;
         let slot = CONTROLLER.lock().await;
@@ -910,8 +920,8 @@ async fn setup(client: &Client<'_>) -> Result<(), ()> {
         }
         logi!(TAG, "Characteristic discovery complete");
     }
-    let (tx, rx) = link().map_or((0, 0), |l| (l.tx, l.rx));
-    if tx == 0 || rx == 0 {
+    let rx = link().map_or(0, |l| l.rx);
+    if rx == 0 {
         loge!(TAG, "NUS characteristics not found - dropping connection to retry");
         return Err(());
     }
@@ -930,6 +940,10 @@ fn set_link(change: impl FnOnce(&mut Link)) {
 /// Stock VESC Express firmware learns the connection only from the first write, so
 /// send a packet that it ignores (10 is REM_PAIR_INIT).
 fn send_connection_init_dummy() {
+    if !ble_is_connected() {
+        // As in C, the link stays: it can still carry telemetry.
+        return logw!(TAG, "Cannot send dummy packet: nus_tx_handle is still 0");
+    }
     logi!(TAG, "Sending connection-init dummy packet to VESC Express...");
     let target = STATE.with(|s| s.target.map_or([0; 6], |t| t.val));
     let _ = ble_driver_send(&target, &[10, 0, 0, 0, 0]);
@@ -1005,6 +1019,7 @@ pub(super) async fn ble_driver_init() -> EspResult {
     });
     let open = || {
         exec::on_worker(|| {
+            start_executor()?;
             let mut slot = CONTROLLER.try_lock().map_err(|_| EspErr::INVALID_STATE)?;
             *slot = Some(ble::open(on_controller_event)?);
             Ok::<_, EspErr>(())
@@ -1245,6 +1260,7 @@ pub fn reset() {
         (s.link, s.unreported, s.reconnect_at, s.rssi, s.writes_in_stack) = (None, false, None, -50, 0);
         s.scanned.clear();
     });
+    EXECUTOR_STARTED.store(false, SeqCst);
     WAKE.reset();
     START.reset();
     STOPPED.reset();

@@ -1,15 +1,6 @@
 //! Sends the stick and button state to the board.
-use crate::{
-    comms::*,
-    stats::{VehicleType, stats_snapshot},
-};
-use crate::{
-    connection::{ConnectionState, connection_get_state},
-    input_router::input_router_forwards_to_board,
-    receiver::receiver_lock_channel,
-    remoteinputs::remote_data,
-    service::Service,
-};
+use crate::{comms::*, stats::{VehicleType, stats_snapshot}};
+use crate::{connection::{ConnectionState, connection_get_state}, input_router::input_router_forwards_to_board, receiver::receiver_lock_channel, remoteinputs::remote_data, service::Service};
 use core::ffi::CStr;
 use pm_board as board;
 use pm_core::control::transmitter::{Pass, Send, Transmitter};
@@ -65,18 +56,10 @@ fn send_input(transmitter: &mut Transmitter, pass: &Pass, peer: &PairingSettings
     }
     result
 }
-/// The stick and the buttons, and whether they are meant for the board.
-fn read_input() -> (RemoteData, bool) {
-    #[cfg(not(target_os = "none"))]
-    if let Some(input) = fake::INPUT.get() {
-        return input;
-    }
-    (remote_data(), input_router_forwards_to_board())
-}
 /// Neutral while the user controls the menus.
 fn input_for_board() -> RemoteData {
-    let (input, forward) = read_input();
-    if forward { input } else { RemoteData::default() }
+    let input = remote_data();
+    if input_router_forwards_to_board() { input } else { RemoteData::default() }
 }
 /// One pass of the loop. Returns the ticks to wait before the next one.
 fn pass(transmitter: &mut Transmitter) -> u32 {
@@ -153,12 +136,9 @@ pub async fn transmitter_deinit() -> EspResult {
 #[doc(hidden)]
 pub mod fake {
     use super::*;
-    /// Replaces `remote_data` and `input_router_forwards_to_board`.
-    pub static INPUT: Critical<Option<(RemoteData, bool)>> = Critical::new(None);
     /// The state after a restart.
     pub fn reset() {
         SERVICE.reset();
         LAST_LOG_TIME.set(0);
-        INPUT.set(None);
     }
 }

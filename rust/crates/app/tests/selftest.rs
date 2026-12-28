@@ -19,10 +19,7 @@ use pm_settings::{
     state::{settings_get_pins, settings_snapshot, settings_state_init},
 };
 use pm_ui::Screen;
-use std::{
-    panic::{AssertUnwindSafe, catch_unwind},
-    sync::MutexGuard,
-};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 const AUTOMATIC: [&str; 20] = [
     "boot",
@@ -50,7 +47,7 @@ const AUTOMATIC: [&str; 20] = [
 const BOARD: [u8; 6] = ble_sim::BOARD;
 
 /// The remote after its start: a board in range, and the drivers of the radio wait.
-fn start() -> MutexGuard<'static, ()> {
+fn start() -> pm_hal::fake::Guard {
     let guard = fake::start();
     settings_init(&CHECKS);
     ble_sim::attach();

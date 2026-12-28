@@ -1,8 +1,5 @@
 //! The stick and the button. The stick is part of the vehicle control path.
-use crate::{
-    events,
-    input_router::{InputAction, input_router_dispatch, input_router_is_claimed},
-};
+use crate::{events, input_router::{InputAction, input_router_dispatch, input_router_is_claimed}};
 use alloc::format;
 use core::{
     ffi::CStr,
@@ -453,6 +450,24 @@ pub async fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, St
 /// Test controls.
 #[cfg(not(target_os = "none"))]
 pub mod fake {
+    use super::*;
+    /// As if the stick and the button had been read.
+    pub fn set_remote_data(data: RemoteData) {
+        REMOTE_DATA.set(data);
+    }
+    /// The state after a restart.
+    pub fn reset() {
+        set_remote_data(RemoteData::default());
+        JOYSTICK_DATA.set(JoystickData::default());
+        for flag in [&STICK_SHOULD_RUN, &STICK_RUNNING, &BUTTON_ACTIVE] {
+            flag.store(false, SeqCst);
+        }
+        for signal in [&STICK_START, &STICK_STOPPED, &BUTTON_STOPPED] {
+            signal.reset();
+        }
+        BUTTON_CHANGE.reset();
+        CALLBACKS.set([None; ButtonEvent::COUNT]);
+    }
     pub async fn thumbstick_stop() {
         super::thumbstick_stop().await
     }

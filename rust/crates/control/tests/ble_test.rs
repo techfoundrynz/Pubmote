@@ -468,3 +468,52 @@ fn a_failed_stop_can_be_repeated() {
     stop();
     assert!(!ble_port::state().open);
 }
+/// As in C: such a link stays up and carries telemetry, but the board never gets a packet.
+#[test]
+fn a_link_without_the_write_characteristic_stays() {
+    let _guard = setup();
+    sim().has_write = false;
+    start();
+    comms_connect_peer(&BOARD, 0x80).unwrap();
+    run_for_ms(5000);
+    assert!(sim().connected && !ble_is_connected());
+    assert_eq!(sim().count(CONNECT), 1);
+    assert_eq!(logged("Cannot send dummy packet: nus_tx_handle is still 0"), 1);
+    assert_eq!(comms_send(&BOARD, &[1]), Err(EspErr::INVALID_STATE));
+    assert_eq!(sim().writes, [[0u8; 0]; 0]);
+    board_sends(&framed(&[1, 2, 3]));
+    run_until_idle();
+    assert_eq!(take(&RECEIVED), [(BOARD, vec![1, 2, 3], 0, -40)]);
+    // The user connects again: a new link.
+    comms_connect_peer(&BOARD, 0x80).unwrap();
+    run_for_ms(1000);
+    assert_eq!(logged("Connected to peer but NUS not ready - restarting link"), 1);
+    assert_eq!(sim().count(CONNECT), 2);
+}
+/// After a stall the board gets the oldest positions first, at most six, and then new ones. NimBLE did the same.
+#[test]
+fn a_stall_delays_at_most_six_writes_in_order() {
+    let _guard = setup();
+    connect();
+    sim().writes.clear();
+    sim().completes = false;
+    let buffers = sim().buffers as usize;
+    let sent = (0..40u8).filter(|n| comms_send(&BOARD, &[*n]).is_ok()).count();
+    assert_eq!(sent, 6, "the task did not run yet");
+    run_for_ms(5);
+    let more = (6..40u8).filter(|n| {
+        let ok = comms_send(&BOARD, &[*n]).is_ok();
+        run_for_ms(1);
+        ok
+    });
+    assert_eq!(6 + more.count(), buffers + 6);
+    sim().completes = true;
+    sim().complete_all();
+    run_for_ms(5);
+    comms_send(&BOARD, &[99]).unwrap();
+    run_until_idle();
+    let numbers: Vec<u8> = sim().writes.iter().map(|w| w[4]).collect();
+    let mut wanted: Vec<u8> = (0..buffers as u8 + 6).collect();
+    wanted.push(99);
+    assert_eq!(numbers, wanted);
+}

@@ -21,13 +21,13 @@ use pm_settings::{
     state::{settings_get_pairing, settings_publish_pairing},
     types::PairedDevice,
 };
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use wifi_core::Call;
 
 const TYPES: [CommsType; 2] = [CommsType::Espnow, CommsType::Ble];
 
 /// The remote with a paired board and a running link. `late` is the task that hangs until [`wake`].
-fn start(kind: CommsType, connected: bool, intent: bool, late: &str) -> MutexGuard<'static, ()> {
+fn start(kind: CommsType, connected: bool, intent: bool, late: &str) -> pm_hal::fake::Guard {
     let guard = fake::start();
     connection::fake::reset();
     receiver::fake::reset();
