@@ -102,7 +102,8 @@ fn start_radio() -> EspResult {
     espnow::register_send_cb(Some(on_espnow_sent))
 }
 
-fn espnow_driver_init() -> EspResult {
+/// Blocks for a long time: call it on `Worker`, like the other two below.
+pub(super) fn espnow_driver_init() -> EspResult {
     if IS_INITIALIZED.load(SeqCst) {
         return if SHUTTING_DOWN.load(SeqCst) { Err(EspErr::INVALID_STATE) } else { Ok(()) };
     }
@@ -130,7 +131,7 @@ fn stopped(what: &str, result: EspResult, fine: &[EspErr]) -> EspResult {
     }
 }
 
-fn espnow_driver_deinit() -> EspResult {
+pub(super) fn espnow_driver_deinit() -> EspResult {
     if !IS_INITIALIZED.load(SeqCst) {
         return Ok(());
     }
@@ -147,7 +148,7 @@ fn espnow_driver_deinit() -> EspResult {
     Ok(())
 }
 
-pub fn espnow_prepare_wifi() -> EspResult {
+pub(super) fn espnow_prepare_wifi() -> EspResult {
     if !IS_INITIALIZED.load(SeqCst) {
         return Ok(());
     }
@@ -164,22 +165,20 @@ pub fn espnow_prepare_wifi() -> EspResult {
     result
 }
 
+/// For tests: the state after a restart.
+#[cfg(not(target_os = "none"))]
+pub(super) fn reset() {
+    IS_INITIALIZED.store(false, SeqCst);
+    SHUTTING_DOWN.store(false, SeqCst);
+    RECV_CB.set(None);
+    SEND_CB.set(None);
+    CHANNEL.set(ChannelConfig { get: None, set: None });
+}
+
 pub struct EspnowDriver;
 pub static ESPNOW_DRIVER: EspnowDriver = EspnowDriver;
 
 impl CommsDriver for EspnowDriver {
-    fn comms_type(&self) -> CommsType {
-        CommsType::Espnow
-    }
-    fn name(&self) -> &'static str {
-        "ESP-NOW"
-    }
-    fn init(&self) -> EspResult {
-        espnow_driver_init()
-    }
-    fn deinit(&self) -> EspResult {
-        espnow_driver_deinit()
-    }
     fn is_initialized(&self) -> bool {
         IS_INITIALIZED.load(SeqCst)
     }

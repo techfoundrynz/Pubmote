@@ -25,6 +25,7 @@ pub fn reset() {
     super::adc::fake::reset();
     super::log::fake::reset();
     super::system::fake::reset();
+    super::task::fake::reset();
     super::wifi_core::fake::reset();
     super::espnow::fake::reset();
     super::ble::fake::reset();
@@ -41,6 +42,7 @@ pub use super::i2c::fake as i2c;
 pub use super::log::fake as log;
 pub use super::nvs::fake as nvs;
 pub use super::system::fake as system;
+pub use super::task::fake as task;
 pub use super::time::fake as time;
 pub use super::timer::fake as timer;
 pub use super::wifi_core::fake as wifi_core;

@@ -1,6 +1,6 @@
 //! Compares the packet code with the output of the C code. The vectors come from
-//! `tests/tools/radio_golden.py`.
-use pm_app::modules::{comms::*, input_types::RemoteData, protocol::*, vesc_utils::*};
+//! `rust/tests/tools/radio_golden.py`.
+use pm_core::{input_types::RemoteData, protocol::*, transport::*, vesc_utils::*};
 
 const GOLDEN: &str = include_str!("../../../tests/golden/radio/codec.txt");
 
@@ -89,7 +89,6 @@ fn answer(op: &str, a: &[&str]) -> String {
 
 #[test]
 fn packets_match_the_c_code() {
-    let _g = pm_hal::fake::start();
     let mut counts = std::collections::BTreeMap::new();
     for (number, line) in GOLDEN.lines().enumerate() {
         let (question, expected) = line.split_once(" = ").unwrap();

@@ -247,7 +247,6 @@ fn start(config: TaskConfig, block: Block, keep_block: bool, body: Box<dyn FnOnc
             slots[handle.slot as usize].thread = Some(own);
         });
         body();
-        wdt_delete();
         handle.with(|s| s.ended = true);
     });
     handle.with(|s| s.join = Some(join));
@@ -406,12 +405,14 @@ impl Interval {
         early
     }
 }
-/// Adds the calling task to the task watchdog.
-pub fn wdt_add() -> EspResult {
-    Ok(())
+/// An entry in the task watchdog. Does nothing yet: area base has the real one.
+pub struct Wdt;
+impl Wdt {
+    pub fn new(_name: &'static CStr) -> Self {
+        Wdt
+    }
+    pub fn feed(&self) {}
 }
-pub fn wdt_reset() {}
-pub fn wdt_delete() {}
 /// Total context switches are not tracked; true inside an interrupt handler.
 pub fn in_isr() -> bool {
     !RunLevel::current().is_thread()
