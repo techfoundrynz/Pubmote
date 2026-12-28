@@ -1674,6 +1674,47 @@ verification. One reboot, the PSRAM startup test, absence of the test counter,
 and a 30-second soak passed without new runtime diagnostics. Visual recovery
 has not been independently confirmed.
 
+### ESP-IDF 6.1.1 update
+
+PlatformIO `espressif32@9.0.0` supplies ESP-IDF 6.1.1 and keeps the same
+15.2.0+20251204 toolchain. No existing setting changed; the regenerated configs
+only gain new options at their defaults. The settings choices above are retained.
+
+Pingumote build sizes against `espressif32@7.1.3`, same source:
+
+| | IDF 6.1.0 | IDF 6.1.1 | Change |
+| --- | ---: | ---: | ---: |
+| Application image (bytes) | 4,320,160 | 4,343,136 | +22,976 |
+| IRAM text (bytes) | 145,939 | 147,323 | +1,384 |
+| Static DRAM, data and bss (bytes) | 63,364 | 63,660 | +296 |
+| Start of internal heap | `0x3fcbb690` | `0x3fcbbcb0` | 1,568 bytes less heap |
+
+Measured on a Pingumote with the same source and a temporary benchmark that
+slides between Menu and Settings. Two runs per version, in swapped order, agreed
+within 0.2 fps:
+
+| | IDF 6.1.0 | IDF 6.1.1 |
+| --- | ---: | ---: |
+| Slide to Settings, page cache on | 23.6 fps | 51.5 fps |
+| Slide to Menu, page cache on | 22.1 fps | 48.2 fps |
+| Slide to Settings, page cache off | 20.8 fps | 22.2 fps |
+| Slide to Menu, page cache off | 19.6 fps | 21.5 fps |
+| Lowest free internal memory | 11.6 KB | 9.7 KB |
+| Lowest largest free block | 10.8 KB | 8.7 KB |
+
+The speed comes from the SPI LCD driver. It now yields from its interrupt when the
+transfer callback wakes a task. In 6.1.0 the display task resumed at the next
+1 ms tick after every band, which dominated cached slides.
+
+- IDF 6.1.1 still adds `MALLOC_CAP_DEFAULT` to the internal reserve, so
+  `internal_ram_reserve.c` is still required.
+- `esp_console_new_repl_stdio()` still leaves the USB driver installed when it
+  cannot create the REPL task. The console component is unchanged from 6.1.0.
+- On Windows, the platform passes every linker fragment path on one command line,
+  limited to 8,191 characters. It is about 7,300 with the default
+  `~/.platformio`; a much longer `PLATFORMIO_CORE_DIR` fails with
+  "The command line is too long". Set `PLATFORMIO_PACKAGES_DIR` to a short path.
+
 ## 21. Current firmware and menu scrolling (2026-10-10)
 
 Measured the modularized 0.10.5 workspace on Pingumote with `TEST_MODE=1`,

@@ -18,6 +18,9 @@ impl<T> Mutex<T> {
         MutexGuard(self.0.lock().unwrap_or_else(|e| e.into_inner()))
     }
     pub fn try_lock(&self) -> Option<MutexGuard<'_, T>> {
+        if fake::DENY.get() {
+            return None;
+        }
         match self.0.try_lock() {
             Ok(g) => Some(MutexGuard(g)),
             Err(sync::TryLockError::Poisoned(e)) => Some(MutexGuard(e.into_inner())),
@@ -176,5 +179,14 @@ impl Semaphore {
     /// True if the semaphore was taken in time.
     pub fn take(&self, timeout_ms: u32) -> bool {
         wait(&self.given, &self.changed, timeout_ms, |g| core::mem::take(g).then_some(())).is_some()
+    }
+}
+
+pub mod fake {
+    use core::cell::Cell;
+    std::thread_local! { pub(super) static DENY: Cell<bool> = const { Cell::new(false) }; }
+    /// On this thread, every lock attempt with a time limit fails.
+    pub fn deny_timed_locks(deny: bool) {
+        DENY.set(deny);
     }
 }

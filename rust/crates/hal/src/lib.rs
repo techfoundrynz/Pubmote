@@ -4,15 +4,23 @@
 //! used by the tests and the simulator. Everything above this crate is safe Rust
 //! and compiles for both. Tests drive the fakes through [`fake`].
 #![no_std]
+#![cfg_attr(target_os = "none", feature(asm_experimental_arch))]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
+pub mod ble_host;
 mod err;
 mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
+pub mod adc_curve;
+pub mod coredump_format;
+pub mod line_ring;
+pub mod watchdog_table;
 
+mod jobs;
+mod ticks;
 #[macro_use]
 mod log_macros;
 
@@ -28,17 +36,82 @@ use host as backend;
 /// Controls for the host fakes. Not available on the device.
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
+#[cfg(not(target_os = "none"))]
+pub use host::ram_flash::RamFlash;
 
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub use backend::{adc, gpio, heap, i2c, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
+pub mod lcd_types;
+pub mod flash;
+pub mod nvs_flash;
+pub mod ulp_fsm;
+pub mod wake_sampler;
+pub use backend::{adc, ble, console, coredump, espnow, exec, gpio, heap, i2c, idle, lcd, log, nvs, pwm, rng, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
 
+/// The four executors. Which work belongs where: see `docs/ARCHITECTURE.md`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Exec {
+    /// The vehicle control path. No poll may take longer than 500 us.
+    Control,
+    /// Services and drivers. No poll may take longer than 5 ms.
+    System,
+    /// Blocking work: flash and the start of the radio.
+    Worker,
+    /// Slint and the screens, on the second core.
+    Ui,
+}
+impl Exec {
+    pub const COUNT: usize = 4;
+    pub const fn name(self) -> &'static core::ffi::CStr {
+        match self {
+            Exec::Control => c"control",
+            Exec::System => c"system",
+            Exec::Worker => c"worker",
+            Exec::Ui => c"ui",
+        }
+    }
+    pub const fn stack(self) -> u32 {
+        match self {
+            Exec::Control => 6 * 1024,
+            Exec::System => 8 * 1024,
+            Exec::Worker => 8 * 1024,
+            Exec::Ui => 32 * 1024,
+        }
+    }
+    pub const fn priority(self) -> u32 {
+        match self {
+            Exec::Control | Exec::Ui => 20,
+            Exec::System => 5,
+            Exec::Worker => 2,
+        }
+    }
+    pub const fn core(self) -> u32 {
+        if matches!(self, Exec::Ui) { 1 } else { 0 }
+    }
+}
+
 pub mod types {
     //! Types shared by both backends.
+    /// Why the chip woke, as bits of `1 << ESP_SLEEP_WAKEUP_*`.
+    pub mod wakeup {
+        /// Not a wake from deep sleep.
+        pub const UNDEFINED: u32 = 1 << 0;
+        pub const EXT0: u32 = 1 << 2;
+        pub const EXT1: u32 = 1 << 3;
+    }
+    /// Words in RTC memory that survive deep sleep.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Retained {
+        /// Any other reset clears it (`RTC_DATA_ATTR`).
+        PowerConnected,
+        /// Also survives a restart by software (`RTC_NOINIT_ATTR`). Anything
+        /// after power-on.
+        ShippingError,
+    }
     #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
     pub enum Pull {
         #[default]
@@ -61,6 +134,20 @@ pub mod types {
         Falling,
         Any,
     }
+    /// Where the console and the log go. Fixed per board.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub enum ConsolePort {
+        #[default]
+        UsbSerialJtag,
+        /// 115200 baud on the default pins.
+        Uart0,
+    }
+    /// Which task crashed and where, from the core dump partition.
+    #[derive(Clone, PartialEq, Eq, Debug, Default)]
+    pub struct CoredumpSummary {
+        pub exc_task: alloc::string::String,
+        pub backtrace: alloc::vec::Vec<u32>,
+    }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum AdcUnit {
         One,
@@ -79,6 +166,20 @@ pub mod types {
         I64(i64),
         Str(alloc::string::String),
         Blob(alloc::vec::Vec<u8>),
+    }
+    /// `nvs_type_t`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum NvsType {
+        U8,
+        I8,
+        U16,
+        I16,
+        U32,
+        I32,
+        U64,
+        I64,
+        Str,
+        Blob,
     }
     /// Heap pools, as in `MALLOC_CAP_*`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

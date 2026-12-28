@@ -1,11 +1,8 @@
 //! The shared I2C bus on I2C0.
-use super::sync::{Mutex, Semaphore};
 use crate::{EspErr, EspResult};
-use core::{
-    future::Future,
-    pin::pin,
-    task::{Context, Poll, RawWaker, RawWakerVTable, Waker},
-};
+use core::future::Future;
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
+use embassy_time::{Duration, with_timeout};
 use esp_hal::{
     Async,
     gpio::AnyPin,
@@ -18,11 +15,11 @@ struct Bus(I2c<'static, Async>);
 // SAFETY: `esp-hal` marks the driver as not `Send`, because its interrupt stays on the core that
 // created it. That is fine here: the interrupt only wakes the waiting task, on whichever core.
 unsafe impl Send for Bus {}
-static BUS: Mutex<Option<Bus>> = Mutex::new(None);
+static BUS: Mutex<CriticalSectionRawMutex, Option<Bus>> = Mutex::new(None);
 
 /// Creates the shared 100 kHz bus. The board has the pull-ups.
 pub fn init(sda: i32, scl: i32) -> EspResult {
-    let mut bus = BUS.lock();
+    let mut bus = BUS.try_lock().map_err(|_| EspErr::INVALID_STATE)?;
     if bus.is_some() {
         return Err(EspErr::INVALID_STATE);
     }
@@ -36,52 +33,35 @@ pub fn init(sda: i32, scl: i32) -> EspResult {
     *bus = Some(Bus(driver.with_sda(sda).with_scl(scl).into_async()));
     Ok(())
 }
-/// Deletes the bus and all cached devices.
-pub fn deinit() {
-    *BUS.lock() = None;
+
+/// `None` after the time is over. A negative time means forever, as in ESP-IDF.
+async fn within<R>(timeout_ms: i32, wait: impl Future<Output = R>) -> Option<R> {
+    match u64::try_from(timeout_ms) {
+        Ok(ms) => with_timeout(Duration::from_millis(ms), wait).await.ok(),
+        Err(_) => Some(wait.await),
+    }
 }
-/// Writes `write`, then reads into `read` with a repeated start. Either may be
-/// empty. A device that does not answer gives `INVALID_RESPONSE`, a busy bus `TIMEOUT`.
-pub fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
-    // A negative time means forever, as in ESP-IDF.
-    let timeout = u32::try_from(timeout_ms).unwrap_or(crate::FOREVER);
-    let mut bus = BUS.lock_for(timeout).ok_or(EspErr::TIMEOUT)?;
+/// Writes `write`, then reads into `read` with a repeated start. Either may be empty. A device that does
+/// not answer gives `INVALID_RESPONSE`, a busy bus `TIMEOUT`.
+///
+/// It may be dropped: that stops the hardware, and the next transfer frees the bus first.
+pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
+    let mut bus = within(timeout_ms, BUS.lock()).await.ok_or(EspErr::TIMEOUT)?;
     let Bus(bus) = bus.as_mut().ok_or(EspErr::INVALID_STATE)?;
-    let result = match (write.is_empty(), read.is_empty()) {
-        (_, true) => wait_for(timeout, bus.transaction_async(addr, &mut [Operation::Write(write)])),
-        (true, false) => wait_for(timeout, bus.transaction_async(addr, &mut [Operation::Read(read)])),
-        (false, false) => {
-            wait_for(timeout, bus.transaction_async(addr, &mut [Operation::Write(write), Operation::Read(read)]))
-        }
+    let (no_write, no_read) = (write.is_empty(), read.is_empty());
+    let mut both = [Operation::Write(write), Operation::Read(read)];
+    let operations = match (no_write, no_read) {
+        (_, true) => &mut both[..1],
+        (true, false) => &mut both[1..],
+        (false, false) => &mut both[..],
     };
-    match result {
+    match within(timeout_ms, bus.transaction_async(addr, operations)).await {
         Some(Ok(())) => Ok(()),
         // ESP-IDF 6.1 reports every failed transfer this way, also one that took too long.
         _ => Err(EspErr::INVALID_RESPONSE),
     }
 }
-
-/// Given by the I2C interrupt. Only the task that owns `BUS` waits for it.
-static WAKE: Semaphore = Semaphore::new();
-static WAKER: RawWakerVTable = RawWakerVTable::new(|_| WAKER_DATA, |_| WAKE.give(), |_| WAKE.give(), |_| {});
-const WAKER_DATA: RawWaker = RawWaker::new(core::ptr::null(), &WAKER);
-
-/// Runs a transfer. Dropping it after the timeout stops the hardware and frees the bus.
-fn wait_for<R>(timeout_ms: u32, transfer: impl Future<Output = R>) -> Option<R> {
-    WAKE.take(0);
-    // SAFETY: the functions of the table use no data.
-    let waker = unsafe { Waker::from_raw(WAKER_DATA) };
-    let mut context = Context::from_waker(&waker);
-    let mut transfer = pin!(transfer);
-    let end = super::time::now_ms().saturating_add(timeout_ms as i64);
-    loop {
-        if let Poll::Ready(result) = transfer.as_mut().poll(&mut context) {
-            return Some(result);
-        }
-        let left =
-            if timeout_ms == crate::FOREVER { crate::FOREVER } else { (end - super::time::now_ms()).max(0) as u32 };
-        if left == 0 || !WAKE.take(left) {
-            return None;
-        }
-    }
+/// [`transfer`] for early boot and other threads that may block. Never call it on an executor.
+pub fn transfer_blocking(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
+    super::task::block_on(transfer(addr, write, read, timeout_ms))
 }

@@ -14,13 +14,89 @@ pub const PROTOCOL_VERSION_PACKET_BYTES: usize = 8;
 pub const PROTOCOL_VERSION_REQUEST_BYTES: usize = 5;
 pub const PROTOCOL_PAIR_RESPONSE_BYTES: usize = 2;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct ReceiverVersion { pub api_version: u16, pub vehicle_type: Option<u8> }
-pub fn protocol_decode_board(_data: &[u8], _expected_secret: u32) -> Option<BoardTelemetry> { todo!() }
-pub fn protocol_decode_receiver_version(_data: &[u8]) -> Option<ReceiverVersion> { todo!() }
-pub fn protocol_decode_pair_init(_data: &[u8], _sender: &Mac, _ble: bool, _heard_channel: u8) -> Option<u8> { todo!() }
-pub fn protocol_decode_pair_secret(_data: &[u8]) -> Option<u32> { todo!() }
-pub fn protocol_decode_pair_complete(_data: &[u8]) -> Option<bool> { todo!() }
-pub fn protocol_encode_input(_secret: u32, _input: &RemoteData) -> [u8; PROTOCOL_INPUT_PACKET_BYTES] { todo!() }
-pub fn protocol_encode_version(_secret: u32, _version: [u8; 3]) -> [u8; PROTOCOL_VERSION_PACKET_BYTES] { todo!() }
-pub fn protocol_encode_version_request(_secret: u32) -> [u8; PROTOCOL_VERSION_REQUEST_BYTES] { todo!() }
-pub fn protocol_encode_pair_response() -> [u8; PROTOCOL_PAIR_RESPONSE_BYTES] { todo!() }
+pub struct ReceiverVersion {
+    pub api_version: u16,
+    pub vehicle_type: Option<u8>,
+}
+
+fn read_be32(data: &[u8]) -> u32 {
+    u32::from_be_bytes([data[0], data[1], data[2], data[3]])
+}
+fn read_be16(data: &[u8]) -> i16 {
+    i16::from_be_bytes([data[0], data[1]])
+}
+fn clamp_pct(value: u8) -> i8 {
+    (value as i8).clamp(-100, 100)
+}
+/// `None` for a wrong length or secret. The mix of f64 and f32 is on purpose: it
+/// rounds as the C code does.
+pub fn protocol_decode_board(data: &[u8], expected_secret: u32) -> Option<BoardTelemetry> {
+    if data.len() != PROTOCOL_BOARD_DATA_BYTES || read_be32(data) != expected_secret {
+        return None;
+    }
+    let speed = (read_be16(&data[15..]) as f64 / 10.0) as f32;
+    let duty = (data[19] as f64 / 100.0 - 0.5) as f32;
+    Some(BoardTelemetry {
+        speed: (libm::fabs(speed as f64) * 3.6) as f32,
+        battery_voltage: (read_be16(&data[11..]) as f64 / 10.0) as f32,
+        battery_percentage: data[32] / 2,
+        duty_cycle: (libm::fabs(duty as f64) * 100.0) as u8,
+        phase_utilization: clamp_pct(data[20]),
+        battery_utilization: clamp_pct(data[21]),
+        motor_temp: data[27] as f32 / 2.0,
+        controller_temp: data[26] as f32 / 2.0,
+        state: data[9] as i32,
+        switch_state: data[10] as i32,
+        trip_distance: f32::from_le_bytes([data[22], data[23], data[24], data[25]]),
+    })
+}
+pub fn protocol_decode_receiver_version(data: &[u8]) -> Option<ReceiverVersion> {
+    if data.len() < 5 {
+        return None;
+    }
+    let high = data.get(5).copied().unwrap_or(0);
+    Some(ReceiverVersion { api_version: u16::from_le_bytes([data[4], high]), vehicle_type: data.get(6).copied() })
+}
+/// The channel to pair on. BLE: the address type with bit 7 set.
+pub fn protocol_decode_pair_init(data: &[u8], sender: &Mac, ble: bool, heard_channel: u8) -> Option<u8> {
+    if data.len() != 7 || (!ble && data[..6] != sender[..]) {
+        return None;
+    }
+    Some(match data[6] {
+        _ if ble => heard_channel | 0x80,
+        channel @ 1..=14 => channel,
+        _ => heard_channel,
+    })
+}
+pub fn protocol_decode_pair_secret(data: &[u8]) -> Option<u32> {
+    (data.len() == 4).then(|| read_be32(data))
+}
+pub fn protocol_decode_pair_complete(data: &[u8]) -> Option<bool> {
+    (data.len() == 1).then(|| data[0] == 1)
+}
+fn command<const N: usize>(id: u8, secret: u32) -> [u8; N] {
+    let mut out = [0; N];
+    out[0] = id;
+    out[1..5].copy_from_slice(&secret.to_le_bytes());
+    out
+}
+pub fn protocol_encode_input(secret: u32, input: &RemoteData) -> [u8; PROTOCOL_INPUT_PACKET_BYTES] {
+    let mut out = command(command::REM_SET_INPUT_STATE, secret);
+    out[5..9].copy_from_slice(&input.js_y.to_le_bytes());
+    out[9..13].copy_from_slice(&input.js_x.to_le_bytes());
+    out[13] = input.bt_c as u8;
+    out[14] = input.bt_z as u8;
+    out[15] = input.is_rev as u8;
+    out
+}
+pub fn protocol_encode_version(secret: u32, version: [u8; 3]) -> [u8; PROTOCOL_VERSION_PACKET_BYTES] {
+    let mut out = command(command::REM_VERSION, secret);
+    out[5..].copy_from_slice(&version);
+    out
+}
+pub fn protocol_encode_version_request(secret: u32) -> [u8; PROTOCOL_VERSION_REQUEST_BYTES] {
+    command(command::REM_RECEIVER_VERSION, secret)
+}
+pub fn protocol_encode_pair_response() -> [u8; PROTOCOL_PAIR_RESPONSE_BYTES] {
+    [command::REM_PAIR_BOND, 0]
+}
