@@ -4209,6 +4209,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-lua"
+version = "0.0.0"
+dependencies = [
+ "cc",
+ "libm",
+]
+
+[[package]]
 name = "pm-ui"
 version = "0.0.0"
 dependencies = [

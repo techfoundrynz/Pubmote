@@ -1,0 +1,17 @@
+[package]
+name = "pm-lua"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+build = "build.rs"
+links = "pm_lua"
+
+[dependencies]
+libm.workspace = true
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+pm-hal.workspace = true
