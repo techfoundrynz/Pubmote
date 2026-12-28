@@ -11,6 +11,7 @@ extern crate std;
 
 #[macro_use]
 mod c_enum;
+pub mod boot;
 pub mod charge;
 pub mod display;
 pub mod haptic;
