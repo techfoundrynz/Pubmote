@@ -68,6 +68,8 @@ Flash only the application and keep all settings. This selects the first applica
     python -m unittest discover -s tests/tools -p 'test_*.py'     # boards, fonts, package tools
 
 - `tests/tools/check_coredump.py` lets Espressif's `esp-coredump` and GDB read a core dump of this firmware.
+- `tests/tools/boot_qemu.py` boots a packed avaspark image in Espressif's QEMU and prints the console. Read its header for what
+  QEMU cannot do.
 - `tools/size_report.py` compares two builds, also with the C++ firmware.
 
 ## Bootloader

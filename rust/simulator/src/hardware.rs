@@ -6,9 +6,9 @@ use crate::{
     receiver::{BLE, Mac},
     simulation::Simulation,
 };
-use pm_app::charge::charge_driver::battery_mv_to_percent;
 use pm_board as board;
 use pm_hal::fake::{adc, espnow, gpio, i2c, lcd, sleep, ulp};
+use pm_services::charge::charge_driver::battery_mv_to_percent;
 use pm_simulator_link::Picture;
 
 /// The remote's address, as the radio and the board know it.

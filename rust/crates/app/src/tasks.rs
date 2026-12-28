@@ -2,36 +2,46 @@
 //!
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
-use crate::{
-    boot::check,
-    modules::game_store::game_store_console_command,
-    remote::{
-        buzzer::buzzer_task,
-        connection::connection_task,
-        console::{ConsoleHooks, console_task},
-        display::display_get_frame_count,
-        haptic::{haptic_task, haptic_vibrate},
-        imu::imu_task,
-        led::led_task,
-        powermanagement::power_management_task,
-        radio_session::radio_session_task,
-        receiver::receiver_task,
-        remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
-        settings::settings_save_task,
-        settings_api::settings_device_changed,
-        sleep_timer::{reset_sleep_timer, sleep_timer_task},
-        test_mode::test_mode_task,
-        transmitter::transmitter_task,
-        vehicle_state::vehicle_monitor_task,
+use crate::selftest::{selftest_command, selftest_task};
+use alloc::vec;
+use pm_control::{
+    comms_ble::ble_task,
+    connection::connection_task,
+    receiver::receiver_task,
+    remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
+    test_mode::test_mode_task,
+    transmitter::transmitter_task,
+};
+use pm_hal::{Exec, check, exec, log};
+use pm_screens::{
+    display::{
+        display_get_frame_count,
+        slint_display::{panel_task, stick_navigation_task, ui_task},
     },
+    screens::{update_screen::update_screen_task, wifi_screen::wifi_screen_task},
     ui::{
         device_preferences::ui_refresh_device_settings,
         navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
         screen_status::is_splash_screen_active,
     },
 };
-use alloc::vec;
-use pm_hal::{Exec, exec, log};
+use pm_services::{
+    buzzer::buzzer_task,
+    console::{ConsoleHooks, console_task},
+    game_store::game_store_console_command,
+    haptic::{haptic_task, haptic_vibrate},
+    imu::imu_task,
+    led::led_task,
+    powermanagement::power_management_task,
+    radio_session::radio_session_task,
+    restart::restart_task,
+    sleep_timer::{reset_sleep_timer, sleep_timer_task},
+    vehicle_state::vehicle_monitor_task,
+};
+use pm_settings::{records::settings_save_task, schema::settings_device_changed};
+
+/// The image that checks the hardware.
+pub const SELFTEST: bool = cfg!(feature = "selftest");
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
@@ -45,6 +55,7 @@ pub fn start_executors() {
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+    spawn(Exec::System, restart_task);
     spawn(Exec::System, || {
         buttons_task(ButtonHooks {
             activity: reset_sleep_timer,
@@ -60,7 +71,16 @@ pub fn start_executors() {
     spawn(Exec::Control, || thumbstick_task(reset_sleep_timer));
     spawn(Exec::Worker, settings_save_task);
 }
-/// After `power_management_init`.
+/// After `display_prepare`: starts the panel, then reads the touch controller.
+pub fn start_panel() {
+    spawn(Exec::System, panel_task);
+}
+/// Before `display_init`, which waits for the first frame.
+pub fn start_ui() {
+    check(exec::start(Exec::Ui, |spawner| check(spawner.spawn(ui_task()))));
+    spawn(Exec::Control, stick_navigation_task);
+}
+/// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {
     spawn(Exec::System, power_management_task);
 }
@@ -70,7 +90,15 @@ pub fn start_vehicle_monitor() {
 }
 /// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
 pub fn start_radio() {
+    // Both wait until the Wi-Fi station starts.
+    spawn(Exec::System, pm_net::wifi::wifi_task);
+    // Apart from `net_task`: each access to a socket wakes this one.
+    spawn(Exec::System, pm_net::wifi::net_driver_task);
+    spawn(Exec::System, pm_net::wifi::net_task);
+    spawn(Exec::System, update_screen_task);
+    spawn(Exec::System, wifi_screen_task);
     spawn(Exec::System, radio_session_task);
+    spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);
     spawn(Exec::Control, receiver_task);
     spawn(Exec::Control, transmitter_task);
@@ -85,9 +113,16 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: vec![game_store_console_command()],
+            commands: if SELFTEST {
+                vec![game_store_console_command(), selftest_command()]
+            } else {
+                vec![game_store_console_command()]
+            },
         })
     });
+    if SELFTEST {
+        spawn(Exec::System, selftest_task);
+    }
     spawn(Exec::Ui, || async {
         loop {
             let previous = settings_device_changed().await;

@@ -7,7 +7,7 @@ pub mod hardware;
 pub mod receiver;
 pub mod simulation;
 
-use pm_app::display::event_loop::fake::Frame;
+use pm_screens::display::event_loop::fake::Frame;
 use pm_simulator_link::Picture;
 
 /// Writes what the panel shows as a PNG file.

@@ -11,7 +11,10 @@ fn main() {
     let digits = "0123456789.,- ";
     let plan = format!(
         "Saira Thin SemiBold={small}/{}:{digits}/{}:pubmote /{}:{digits};JetBrains Mono Medium={small};lucide=@own/{}",
-        px(48), px(54), px(64), px(14)
+        px(48),
+        px(54),
+        px(64),
+        px(14)
     );
     // SAFETY: the build script is still single-threaded here.
     unsafe {

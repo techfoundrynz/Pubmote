@@ -4,23 +4,30 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# Checks the hardware instead of talking to a board. See `src/selftest.rs`.
+selftest = []
+
 [dependencies]
 pm-board.workspace = true
 pm-core.workspace = true
-pm-drivers.workspace = true
 pm-hal.workspace = true
-pm-net.workspace = true
 pm-storage.workspace = true
+pm-settings.workspace = true
+pm-control.workspace = true
+pm-net.workspace = true
+pm-services.workspace = true
+pm-screens.workspace = true
 pm-ui.workspace = true
-pm-lua.workspace = true
-miniz_oxide.workspace = true
-sha2.workspace = true
 libm.workspace = true
-# Views pixel buffers as pixels. Slint uses the same version.
-bytemuck = { version = "1", default-features = false }
-embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
+
+[dev-dependencies]
+# The test network of the Wi-Fi and update screens, shared with the tests of pm-net.
+embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
+rcgen = "0.14"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 
 [lints]
 workspace = true

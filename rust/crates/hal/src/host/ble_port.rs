@@ -1,58 +1,79 @@
-//! HCI transport for tests of `ble_host`: the test plays the controller.
-use crate::{EspResult, ble_host::Port, sync::Queue};
+//! Bluetooth controller for tests: the test plays it, packet by packet.
+use crate::{EspErr, EspResult, ble::TransportError};
 use alloc::vec::Vec;
-use std::sync::{LazyLock, Mutex};
+use bt_hci_transport::{PacketKind, PacketToController, PacketToHost, Transport, WithIndicator};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
+use embedded_io::ErrorType;
+use std::sync::Mutex;
 
-pub struct FakePort;
-pub static PORT: FakePort = FakePort;
+pub struct Port(());
+static TO_HOST: Channel<CriticalSectionRawMutex, Vec<u8>, 1000> = Channel::new();
 
-/// Packets to the host. An empty one only wakes it up.
-static TO_HOST: LazyLock<Queue<Vec<u8>>> = LazyLock::new(|| Queue::new(1000).unwrap());
-static STATE: Mutex<fake::State> = Mutex::new(fake::State { open: false, on_send: None });
-
-impl Port for FakePort {
-    fn open(&self) -> EspResult {
-        STATE.lock().unwrap().open = true;
-        Ok(())
+pub fn open() -> EspResult<Port> {
+    let mut state = fake::state();
+    state.opened += 1;
+    if state.open {
+        return Err(EspErr::INVALID_STATE);
     }
-    fn close(&self) -> EspResult {
-        STATE.lock().unwrap().open = false;
-        Ok(())
+    if state.failures > 0 {
+        state.failures -= 1;
+        return Err(EspErr::NO_MEM);
     }
-    fn send(&self, packet: &[u8]) {
-        let on_send = STATE.lock().unwrap().on_send;
+    state.open = true;
+    TO_HOST.clear();
+    Ok(Port(()))
+}
+impl Drop for Port {
+    fn drop(&mut self) {
+        fake::state().open = false;
+    }
+}
+impl ErrorType for Port {
+    type Error = TransportError;
+}
+impl Transport for Port {
+    async fn read<'a, P: PacketToHost<'a>>(&self, rx: &'a mut [u8]) -> Result<P, TransportError> {
+        let packet = TO_HOST.receive().await;
+        let mut reader = &packet[..];
+        let kind = PacketKind::read(&mut reader)?;
+        Ok(P::read_hci(kind, &mut reader, rx)?)
+    }
+    async fn write<P: PacketToController>(&self, tx: &P) -> Result<(), TransportError> {
+        let mut packet = Vec::new();
+        WithIndicator::new(tx).write_hci(&mut packet).map_err(|_| TransportError)?;
+        let on_send = fake::state().on_send;
         if let Some(on_send) = on_send {
-            on_send(packet);
+            on_send(&packet);
         }
-    }
-    fn recv(&self, buf: &mut [u8], timeout_ms: u32) -> usize {
-        let Some(packet) = TO_HOST.receive(timeout_ms) else { return 0 };
-        buf[..packet.len()].copy_from_slice(&packet);
-        packet.len()
-    }
-    fn wake(&self) {
-        let _ = TO_HOST.send(Vec::new(), 0);
+        Ok(())
     }
 }
 pub mod fake {
     use super::*;
-    pub(super) struct State {
+    /// The port without the filter of [`crate::ble`].
+    pub use super::{Port, open};
+    use std::sync::MutexGuard;
+    pub struct State {
         pub open: bool,
+        /// How often `open` was called.
+        pub opened: u32,
+        /// So many calls of `open` fail.
+        pub failures: u32,
+        /// Gets every packet from the host, with the kind in front.
         pub on_send: Option<fn(&[u8])>,
     }
+    const NEW: State = State { open: false, opened: 0, failures: 0, on_send: None };
+    static STATE: Mutex<State> = Mutex::new(NEW);
+
+    pub fn state() -> MutexGuard<'static, State> {
+        STATE.lock().unwrap_or_else(|e| e.into_inner())
+    }
     pub fn reset() {
-        *STATE.lock().unwrap() = State { open: false, on_send: None };
+        *state() = NEW;
         TO_HOST.clear();
     }
-    pub fn is_open() -> bool {
-        STATE.lock().unwrap().open
-    }
-    /// Gets every packet from the host, with the type byte in front.
-    pub fn on_send(f: fn(&[u8])) {
-        STATE.lock().unwrap().on_send = Some(f);
-    }
-    /// Sends a packet to the host.
+    /// Sends a packet to the host, with the kind in front.
     pub fn push(packet: &[u8]) {
-        let _ = TO_HOST.send(packet.to_vec(), 0);
+        TO_HOST.try_send(packet.to_vec()).expect("the host does not read");
     }
 }

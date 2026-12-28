@@ -3,11 +3,11 @@
 //! The data, the callbacks and the key presses are those of `simulator/main.rs` (`initialize`, `tick`,
 //! `handle`, `capture_scenarios`), so that a picture from here and one from the C++ project's
 //! simulator show the same thing. No firmware logic runs; `tests/tools/compare_ui.py` compares both.
-use pm_app::{
+use pm_board::{HOR_RES, VER_RES};
+use pm_screens::{
     display::event_loop::fake::{Frame, Ui},
     ui::color_utils::generate_color_slider_track,
 };
-use pm_board::{HOR_RES, VER_RES};
 use pm_ui::{
     ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme, UiState, WifiNetwork,
     slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},

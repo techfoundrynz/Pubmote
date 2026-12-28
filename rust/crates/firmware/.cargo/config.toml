@@ -14,6 +14,8 @@ ESP_HAL_CONFIG_INSTRUCTION_CACHE_SIZE = "32KB"
 ESP_HAL_CONFIG_DATA_CACHE_SIZE = "32KB"
 ESP_HAL_CONFIG_DATA_CACHE_LINE_SIZE = "64B"
 ESP_RTOS_CONFIG_TICK_RATE_HZ = "1000"
+# Of the Wi-Fi driver. With the default of 2 a burst can push out the event that the station waits for.
+ESP_RADIO_CONFIG_EVENT_CHANNEL_CAPACITY = "8"
 # As ESP-IDF. The user interface and Lua keep thousands of small blocks, and the default algorithm walks
 # a list of the free ones with interrupts off.
 ESP_ALLOC_CONFIG_HEAP_ALGORITHM = "TLSF"

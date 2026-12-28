@@ -1,6 +1,5 @@
 //! In-memory fakes for the tests and the simulator.
 pub mod adc;
-pub mod ble;
 pub mod ble_port;
 pub mod console;
 pub mod coredump;
@@ -27,3 +26,4 @@ pub mod time;
 pub mod timer;
 pub mod ulp;
 pub mod wifi_core;
+pub mod wifi_sta;

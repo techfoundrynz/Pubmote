@@ -66,7 +66,7 @@ impl RamFlash {
     }
     pub fn erase(&mut self, offset: u32, size: u32) -> EspResult {
         let range = self.range(offset, size as usize)?;
-        assert!(offset % 4096 == 0 && size % 4096 == 0, "erase works on whole sectors");
+        assert!(offset.is_multiple_of(4096) && size.is_multiple_of(4096), "erase works on whole sectors");
         let n = self.allowed(size as usize);
         self.data[range][..n].fill(0xff);
         self.result()
@@ -80,7 +80,7 @@ impl crate::nvs_flash::Flash for RamFlash {
         RamFlash::read(self, offset, data)
     }
     fn write(&mut self, offset: u32, data: &[u8]) -> EspResult {
-        assert!(offset % 4 == 0 && data.len() % 4 == 0, "the device writes whole words");
+        assert!(offset.is_multiple_of(4) && data.len().is_multiple_of(4), "the device writes whole words");
         RamFlash::write(self, offset, data)
     }
     fn erase(&mut self, offset: u32, size: u32) -> EspResult {

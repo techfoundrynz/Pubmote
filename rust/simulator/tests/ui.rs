@@ -1,7 +1,7 @@
 //! Checks of the old simulator that need only the UI: `verify_boards_actions` and
 //! `verify_display_test` in simulator/main.rs, and that every scenario draws.
-use pm_app::display::event_loop::fake::Ui;
 use pm_board::{HOR_RES, VER_RES};
+use pm_screens::display::event_loop::fake::Ui;
 use pm_simulator::fixtures::{SCENARIOS, boards, model, open, render};
 use pm_ui::{
     DisplayTouchPoint, PairedBoard, Screen, UiState,

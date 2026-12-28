@@ -71,8 +71,7 @@ def main():
         return next(m["executable"] for m in messages if m.get("executable") and m["target"]["name"] == name)
 
     if args.command == "test":
-        run(HERE, "test", "--locked")
-        run(HERE / "link", "test", "--locked")
+        run(HERE, "test", "--locked", "--workspace")
         return 0
     if args.command == "capture":
         output = args.snapshot_dir or ROOT / ".pio/simulator/snapshots"

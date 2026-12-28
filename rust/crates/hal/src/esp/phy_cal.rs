@@ -3,7 +3,7 @@
 //! after a switch. Wi-Fi and Bluetooth call [`load`] before and [`store`] after
 //! they first turn the radio on.
 use super::nvs;
-use crate::{EspErr, EspResult, NvsValue, loge, logi, logw, sync::Mutex};
+use crate::{EspErr, EspResult, NvsValue, sync::Mutex};
 use alloc::vec::Vec;
 use core::ffi::CStr;
 use esp_radio::CalibrationResult;

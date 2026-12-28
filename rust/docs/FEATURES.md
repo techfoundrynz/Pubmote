@@ -682,9 +682,9 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
 | [ ] | 31.1 | TEST_MODE: fake ride data every 15 ms after 5 s | `src/remote/test_mode.c:71` |  |
-| [ ] | 31.2 | Simulator: run, build, test, web-build, web-serve, panel sizes | `scripts/simulator.py:21` |  |
-| [ ] | 31.3 | Simulator: control window, service doubles, scripted fixtures, snapshots | `simulator/main.rs:1016` |  |
-| [ ] | 31.4 | Visual report against a base revision | `scripts/simulator_visuals.py:116` |  |
+| [ ] | 31.2 | Simulator: run, build, test, web-build, web-serve, panel sizes | `scripts/simulator.py:21` | `rust/simulator/simulator.py`. The browser version stays UI-only |
+| [ ] | 31.3 | Simulator: control window, service doubles, scripted fixtures, snapshots | `simulator/main.rs:1016` | `rust/simulator`: the real firmware with simulated chips and board |
+| [ ] | 31.4 | Visual report against a base revision | `scripts/simulator_visuals.py:116` | Shared, and `rust/tests/tools/compare_ui.py` |
 | [ ] | 31.5 | PR and release previews | `.github/workflows/simulator-publish.yml:1` |  |
 | [ ] | 31.6 | Game install and image builder over USB | `scripts/install_game.py:49` |  |
 | [ ] | 31.7 | Font plan per panel size | `scripts/slint_fonts.py:4` |  |

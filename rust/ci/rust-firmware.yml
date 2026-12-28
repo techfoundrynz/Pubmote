@@ -55,6 +55,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
+            rust/simulator/target
           key: rust-host-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
           restore-keys: rust-host-${{ hashFiles('rust/Cargo.lock') }}-
       - name: Format
@@ -73,6 +74,15 @@ jobs:
       - name: Tests
         working-directory: rust
         run: cargo test --locked --workspace
+      # The whole firmware with simulated hardware, once for each panel size.
+      - name: Simulator
+        working-directory: rust/simulator
+        run: |
+          for size in "240 240" "466 466" "410 502"; do
+            set -- $size
+            python simulator.py test --width $1 --height $2
+          done
+          python simulator.py build
 
   firmware:
     name: ${{ matrix.board }}

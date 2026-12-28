@@ -1,18 +1,15 @@
 //! Starts the firmware and reaches into it where the controls need more than hardware.
 use crate::receiver::Mac;
-use pm_app::{
-    display::event_loop::invoke_from_event_loop,
-    modules::{
-        settings_state::{settings_get_calibration, settings_get_pairing, settings_get_pins, settings_publish_pairing},
-        settings_types::{CalibrationSettings, PairedDevice, PairingSettings},
-    },
-    remote::{
-        input_settings::settings_store_input_state,
-        settings::{save_pairing_data, settings_flush, settings_init},
-    },
-    ui::slint_window::get_slint_window,
-};
+use pm_control::boards::save_pairing_data;
 use pm_hal::EspResult;
+use pm_screens::{display::event_loop::invoke_from_event_loop, ui::slint_window::get_slint_window};
+use pm_services::settings_console::CHECKS;
+use pm_settings::{
+    input_state::settings_store_input_state,
+    records::{settings_flush, settings_init},
+    state::{settings_get_calibration, settings_get_pairing, settings_get_pins, settings_publish_pairing},
+    types::{CalibrationSettings, PairedDevice, PairingSettings},
+};
 use pm_storage::{
     fs::{self, File, OpenMode},
     game_store::game_store_mount,
@@ -27,7 +24,7 @@ pub fn start() {
 }
 /// Saves the settings of a remote that is calibrated and paired with this board. Call it before [`start`].
 pub fn prepare(mac: Mac, channel: u8, secret: u32, vehicle: u8) -> EspResult {
-    settings_init()?;
+    settings_init(&CHECKS);
     let full = CalibrationSettings {
         x_min: 1,
         x_max: 4095,

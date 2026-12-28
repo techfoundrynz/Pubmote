@@ -538,6 +538,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "bt-hci"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f63b3d6f0ef006d9b87a075705d6c142b03681ad34090659647f0e227c1c667f"
+dependencies = [
+ "bt-hci-transport",
+ "btuuid",
+ "embassy-sync 0.8.0",
+ "embedded-io 0.7.1",
+ "embedded-io-async 0.7.0",
+ "futures-intrusive",
+ "heapless",
+]
+
+[[package]]
 name = "bt-hci-transport"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -552,6 +567,9 @@ name = "btuuid"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f5f48f1e9b0aad0a4f05d17bdeae0fa20ff798e272a03a6940ca27ad9c5a6ae7"
+dependencies = [
+ "uuid",
+]
 
 [[package]]
 name = "bumpalo"
@@ -1557,6 +1575,7 @@ dependencies = [
  "critical-section",
  "document-features",
  "embassy-time-driver",
+ "embassy-time-queue-utils",
  "embedded-hal 0.2.7",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
@@ -1926,7 +1945,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03d2d430202f8dfb1492bc37aed60c361e76279a74d62a843a2fb681c01a4d4f"
 dependencies = [
  "allocator-api2 0.3.1",
- "bt-hci",
+ "bt-hci 0.9.0",
  "bt-hci-transport",
  "docsplay",
  "document-features",
@@ -4653,26 +4672,44 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
- "bytemuck",
- "embassy-futures",
+ "embassy-net",
  "embassy-sync 0.9.0",
  "embassy-time",
  "libm",
- "miniz_oxide 0.9.1",
  "pm-board",
+ "pm-control",
  "pm-core",
- "pm-drivers",
  "pm-hal",
- "pm-lua",
  "pm-net",
+ "pm-screens",
+ "pm-services",
+ "pm-settings",
  "pm-storage",
  "pm-ui",
- "sha2",
+ "rcgen",
+ "rustls",
 ]
 
 [[package]]
 name = "pm-board"
 version = "0.0.0"
+
+[[package]]
+name = "pm-control"
+version = "0.0.0"
+dependencies = [
+ "bt-hci 0.10.1",
+ "bt-hci-transport",
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "heapless",
+ "pm-board",
+ "pm-core",
+ "pm-hal",
+ "pm-settings",
+ "trouble-host",
+]
 
 [[package]]
 name = "pm-core"
@@ -4698,14 +4735,18 @@ dependencies = [
 name = "pm-hal"
 version = "0.0.0"
 dependencies = [
+ "bt-hci-transport",
  "critical-section",
  "embassy-executor",
  "embassy-futures",
+ "embassy-net-driver",
  "embassy-sync 0.9.0",
  "embassy-time",
  "embassy-time-driver",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "embedded-io 0.7.1",
+ "embedded-io-async 0.7.0",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
@@ -4747,6 +4788,7 @@ dependencies = [
  "p256",
  "p384",
  "pkcs1",
+ "pm-board",
  "pm-core",
  "pm-hal",
  "pm-storage",
@@ -4758,6 +4800,62 @@ dependencies = [
  "smoltcp",
  "webpki-roots",
  "x25519-dalek",
+]
+
+[[package]]
+name = "pm-screens"
+version = "0.0.0"
+dependencies = [
+ "bytemuck",
+ "embassy-futures",
+ "embassy-net",
+ "embassy-net-driver",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "libm",
+ "miniz_oxide 0.9.1",
+ "pm-board",
+ "pm-control",
+ "pm-core",
+ "pm-drivers",
+ "pm-hal",
+ "pm-lua",
+ "pm-net",
+ "pm-services",
+ "pm-settings",
+ "pm-ui",
+ "rcgen",
+ "rustls",
+ "sha2",
+]
+
+[[package]]
+name = "pm-services"
+version = "0.0.0"
+dependencies = [
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "embedded-hal-async",
+ "pm-board",
+ "pm-control",
+ "pm-core",
+ "pm-drivers",
+ "pm-hal",
+ "pm-net",
+ "pm-settings",
+ "pm-storage",
+]
+
+[[package]]
+name = "pm-settings"
+version = "0.0.0"
+dependencies = [
+ "embassy-sync 0.9.0",
+ "libm",
+ "pm-board",
+ "pm-core",
+ "pm-hal",
 ]
 
 [[package]]
@@ -6374,6 +6472,23 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "trouble-host"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19a566cc37ceaff5cc2a6ff8cc02debd1ee6b95d59ced8830d005da8b080cbe9"
+dependencies = [
+ "bt-hci 0.10.1",
+ "embassy-futures",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "embedded-io 0.7.1",
+ "futures",
+ "heapless",
+ "static_cell",
+ "zerocopy",
 ]
 
 [[package]]

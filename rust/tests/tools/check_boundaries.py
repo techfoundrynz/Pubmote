@@ -2,8 +2,8 @@
 """Check the module boundaries of the Rust crates. Counterpart of scripts/check_firmware_boundaries.py.
 
 Cargo already rejects dependency cycles between crates, and Rust keeps private state private. This
-checks the rules that neither of them knows: which crate may touch the hardware, which part of the
-application may use which other part, and that every source file is really compiled.
+checks the rules that neither of them knows: which crate may use which other one, who may touch the
+hardware or start tasks, and that every source file is really compiled.
 """
 from pathlib import Path
 import os
@@ -11,25 +11,23 @@ import re
 import sys
 import tomllib
 
-# First-party crates each crate may use: the layers of docs/ARCHITECTURE.md, lowest first.
+# First-party crates each crate may use, lowest first. This is the layer list of docs/ARCHITECTURE.md, cut down to
+# what is needed. It replaces the REQUIRES graph of firmware/modules. Add an edge only if the layers allow it.
 _BASE = {"pm-board", "pm-core", "pm-hal"}
-_SETTINGS = _BASE | {"pm-storage", "pm-settings"}
-_SERVICES = _SETTINGS | {"pm-drivers", "pm-control", "pm-net"}
-_SCREENS = _SERVICES | {"pm-services", "pm-lua", "pm-ui"}
 CRATES = {
     "pm-board": set(),
     "pm-core": {"pm-board"},
     "pm-hal": {"pm-board", "pm-core"},
     "pm-drivers": _BASE,
-    "pm-storage": _BASE,
-    "pm-settings": _BASE | {"pm-storage"},
-    "pm-control": _SETTINGS | {"pm-drivers"},
-    "pm-net": _SETTINGS,  # Not pm-control: updates must not touch the control path
-    "pm-services": _SERVICES,
-    "pm-lua": {"pm-core"},
+    "pm-storage": {"pm-core", "pm-hal"},
+    "pm-settings": _BASE,
+    "pm-control": _BASE | {"pm-settings"},
+    "pm-net": _BASE | {"pm-storage"},  # Not pm-control: updates must not touch the control path
+    "pm-services": _BASE | {"pm-drivers", "pm-storage", "pm-settings", "pm-control", "pm-net"},
+    "pm-lua": {"pm-core", "pm-hal"},
     "pm-ui": {"pm-board"},
-    "pm-screens": _SCREENS,
-    "pm-app": _SCREENS | {"pm-screens"},
+    "pm-screens": _BASE | {"pm-drivers", "pm-settings", "pm-control", "pm-net", "pm-services", "pm-lua", "pm-ui"},
+    "pm-app": _BASE | {"pm-storage", "pm-settings", "pm-control", "pm-net", "pm-services", "pm-screens", "pm-ui"},
 }
 SLINT = {"pm-ui", "pm-screens", "pm-app"}  # Only these may depend on Slint
 # Only these may name the chip crates.
@@ -38,11 +36,13 @@ CHIP_CRATE = re.compile(r"\b(esp_(?!err\b|now\b)[a-z_]+|xtensa_lx\w*|esp32s3)::"
 
 # The control path. Its delays must count ticks like FreeRTOS does, so embassy's timers are not allowed.
 CONTROL_CRATE = "crates/control/src/"
-CONTROL_FILES = {"remote/connection.rs", "remote/input_router.rs", "remote/pairing.rs", "remote/receiver.rs",
-                 "remote/remoteinputs.rs", "remote/transmitter.rs", "modules/comms.rs", "modules/espnow.rs"}
+# The Bluetooth host manages its connection with the timers of its library, as NimBLE did.
+BLE = CONTROL_CRATE + "comms_ble.rs"
+# The Bluetooth host manages its connection with the timers of its library, as NimBLE did.
+BLE = CONTROL_CRATE + "comms_ble.rs"
 EMBASSY_TIMER = re.compile(r"^embassy_time::(Timer|Ticker|\*)")
 # The button is in the same file as the stick. It was sampled from an esp_timer, which is not bound to ticks.
-BUTTON_FILE = "remote/remoteinputs.rs"
+BUTTON_FILE = CONTROL_CRATE + "remoteinputs.rs"
 STICK_LOOP = re.compile(r"\basync fn sample_stick\b.*?\n\}", re.S)
 # Threads are made in one place, and async tasks are started in one place.
 # The host clock wakes the tasks from a thread, as the timer interrupt does on the device.
@@ -51,10 +51,11 @@ TASKS = "crates/app/src/tasks.rs"
 BOOT = "crates/app/src/boot.rs"  # Its jobs are part of the start and end with it
 THREAD = re.compile(r"\bthread::(?:spawn|scope|Builder)\b|\bThreadSpawner\b|\bPsramStack\b|\btask::spawn\b|\bxTaskCreate\w*")
 # Files that were written before the change to async tasks. Remove a line once its file is converted.
+# The update runs on a thread that pm_hal::exec makes. Its stack is a static in PSRAM.
+OWN_STACK = {"crates/net/src/update.rs"}
 TO_CONVERT = {
-    "crates/app/src/modules/comms_ble.rs", "crates/hal/src/ble_host.rs", "crates/hal/src/esp/boot.rs",
-    "crates/hal/src/esp/task.rs", "crates/hal/src/esp/timer.rs", "crates/hal/src/host/task.rs",
-    "crates/hal/src/host/timer.rs",
+    "crates/hal/src/esp/boot.rs", "crates/hal/src/esp/task.rs", "crates/hal/src/esp/timer.rs",
+    "crates/hal/src/host/task.rs", "crates/hal/src/host/timer.rs",
 }
 
 # The atomic instruction of the ESP32-S3 does not work in PSRAM, and an ordinary heap block may lie there.
@@ -71,39 +72,13 @@ ATOMIC_TYPES = {
     "StaticCell", "Watch",
 }
 # Code that never runs on the device.
-HOST_ONLY = re.compile(r"^crates/(?:hal/src/host/|app/src/display/ui_fake\.rs$|simulator/)")
+HOST_ONLY = re.compile(r"^crates/(?:hal/src/host/|screens/src/display/ui_fake\.rs$)")
 
-# Component of each file in crates/app/src/modules, and what a component may use. This is the
-# REQUIRES and PRIV_REQUIRES graph of firmware/modules. `json` stands in for the cJSON component.
-COMPONENT = {
-    "charge_estimator": "charge_estimator",
-    "input_types": "config", "settings_types": "config", "telemetry_types": "config",
-    "game_store": "game_store",
-    "update_client": "update_client",
-    "protocol": "protocol",
-    "settings_state": "settings_state",
-    "settings_store": "settings_store",
-    "stats": "telemetry",
-    "comms": "transport", "comms_ble": "transport", "espnow": "transport",
-    "callback_registry": "support", "conversion_utils": "support", "diagnostic_log": "support",
-    "log_ring": "support", "number_utils": "support", "vesc_utils": "support",
-    "json": "json",
-}
-REQUIRES = {
-    "charge_estimator": set(), "config": set(), "json": set(),
-    "game_store": {"json"},
-    "update_client": {"config", "json"},
-    "protocol": {"config"},
-    "settings_state": {"config"},
-    "settings_store": set(),
-    "support": {"config"},
-    # Two more than in C++: the type of a MAC address lives in config, the type of a callback in support.
-    "transport": {"support", "config"},
-    "telemetry": {"config", "support"},
-}
-# Outside ui/ and screens/, Slint belongs to the renderer and to ui_operation. The renderer was one
-# file in C++ (slint_display.cpp) and is several here, so the drivers next to it are listed instead.
-DRIVERS = {"display/panel.rs", "display/touch.rs", "display/sh8601.rs", "display/gc9a01.rs"}
+# pm-app only connects the parts, so it needs no Slint. The self test walks through the pages.
+APP_WITH_SLINT = {"crates/app/src/selftest.rs"}
+# The two links carry bytes. They know nothing of settings, pairing or the connection (transport in C++).
+LINKS = {"crates/control/src/comms_ble.rs", "crates/control/src/espnow.rs"}
+LINK_MAY_USE = re.compile(r"^(?!crate::|pm_settings::)|^crate::comms\b|^pm_settings::types\b")
 # State that other files may only reach through functions of its owner.
 PRIVATE_STATE = "ConnectionState|PairingState|RemoteStats|DeviceSettings|CalibrationSettings|InputPinSettings|ImuCalibrationSettings|PairingSettings"
 
@@ -202,21 +177,21 @@ def check_tasks(root, errors):
         source = strip(path.read_text(encoding="utf-8"))
         used = paths(source, [])
         if not EXEC.match(label):
-            if THREAD.search(source) or any(THREAD.search(p) for p in used):
+            # The update runs on a thread that pm_hal::exec makes. Its stack is a static in PSRAM.
+            if label != "crates/net/src/update.rs" and (THREAD.search(source) or any(THREAD.search(p) for p in used)):
                 errors.append(f"{label}: threads belong to pm_hal::exec")
             # On top of that, pm-hal may start its own driver tasks.
             starts = re.search(r"#\[\s*(?:embassy_executor::)?task\b", source) or re.search(r"\bexec::spawn\b", source) or any(
                 p.startswith("pm_hal::exec::spawn") for p in used)
             if starts and label not in (TASKS, BOOT) and not label.startswith("crates/hal/"):
                 errors.append(f"{label}: tasks are started in {TASKS} only")
-        control = label.startswith(CONTROL_CRATE) or label.removeprefix("crates/app/src/") in CONTROL_FILES
-        if label.endswith("/" + BUTTON_FILE) or label == CONTROL_CRATE + Path(BUTTON_FILE).name:
+        if label == BUTTON_FILE:
             stick = STICK_LOOP.search(source)
             if not stick:
                 errors.append(f"{label}: cannot find sample_stick, whose delay must count ticks")
             elif re.search(r"\b(?:Timer|Ticker|with_timeout|embassy_time)\b", stick[0]):
                 errors.append(f"{label}: the stick waits with pm_hal::time, not with embassy_time")
-        elif control and any(EMBASSY_TIMER.match(p) for p in used):
+        elif label.startswith(CONTROL_CRATE) and label != BLE and any(EMBASSY_TIMER.match(p) for p in used):
             errors.append(f"{label}: the control path waits with pm_hal::time, not with embassy_time")
 
 
@@ -307,58 +282,21 @@ def check(root):
     check_tasks(root, errors)
     check_heap_atomics(root, errors)
 
-    visited, active = set(), []
-
-    def visit(component):
-        if component in active:
-            errors.append("component cycle: " + " -> ".join([*active, component]))
-        elif component not in visited:
-            active.append(component)
-            for dependency in sorted(REQUIRES.get(component, ())):
-                visit(dependency)
-            active.pop()
-            visited.add(component)
-
-    for component in sorted(REQUIRES):
-        visit(component)
-
-    if "pm-app" not in crates:
-        return errors
-    app = crates["pm-app"][0] / "src"
-    for path in sorted(app.rglob("*.rs")):
-        relative = path.relative_to(app).as_posix()
-        label = f"{path.relative_to(root).as_posix()}"
-        source = path.read_text(encoding="utf-8")
-        used = paths(source, module_of(relative))
-        first = {p.split("::")[1] for p in used if p.startswith("crate::") and p.count("::")}
-        area = relative.split("/")[0]
-        if area == "modules" and path.name != "mod.rs":
-            component = COMPONENT.get(path.stem)
-            if component is None:
-                errors.append(f"{label}: unknown module, add it to COMPONENT in {Path(__file__).name}")
-                continue
-            for target in sorted(p for p in used if p.startswith("crate::")):
-                parts = target.split("::")
-                if parts[1] == "modules":
-                    owner = COMPONENT.get(parts[2]) if len(parts) > 2 else None
-                    if owner and owner != component and owner not in REQUIRES[component]:
-                        errors.append(f"{label}: undeclared dependency on {owner} ({target})")
-                elif parts[1] in {"charge", "display", "haptic", "imu", "remote", "screens", "ui", "utilities"}:
-                    errors.append(f"{label}: extracted module uses application ({target})")
-        slint = any(p.split("::")[0] in ("slint", "pm_ui") for p in used)
-        ui_owner = area in ("ui", "screens") or relative == "utilities/ui_operation.rs" or (
-            area == "display" and relative not in DRIVERS)
-        if slint and not ui_owner:
-            errors.append(f"{label}: Slint access belongs to UI adapters")
-        if area == "remote" and "screens" in first:
-            errors.append(f"{label}: workers must use UI adapters, not screen implementations")
-        if relative in DRIVERS and first & {"ui", "screens"}:
-            errors.append(f"{label}: panel hardware cannot depend on presentation")
-        if area == "display" and relative not in DRIVERS and "screens" in first:
-            errors.append(f"{label}: renderer must delegate screen lifecycle to navigation")
-        for name, kind in re.findall(r"\bpub(?:\([^)]*\))?\s+static\s+(?:mut\s+)?(\w+)\s*:\s*([^=;]+)", strip(source)):
-            if re.search(rf"\b(?:{PRIVATE_STATE})\b", kind):
-                errors.append(f"{label}: settings/telemetry/connection state must remain private ({name})")
+    for name, (path, _) in crates.items():
+        for file in sorted((path / "src").rglob("*.rs")):
+            label = file.relative_to(root).as_posix()
+            relative = file.relative_to(path / "src")
+            source = file.read_text(encoding="utf-8")
+            used = paths(source, module_of(relative.as_posix()))
+            if label in LINKS:
+                errors += [f"{label}: a link carries bytes and cannot use {p}" for p in sorted(used) if not LINK_MAY_USE.match(p)]
+            if name == "pm-app" and label not in APP_WITH_SLINT and any(p.split("::")[0] in ("slint", "pm_ui") for p in used):
+                errors.append(f"{label}: Slint access belongs to pm-screens")
+            if name == "pm-screens" and relative.parts[0] == "display" and any(p.startswith("crate::screens") for p in used):
+                errors.append(f"{label}: renderer must delegate screen lifecycle to navigation")
+            for variable, kind in re.findall(r"\bpub(?:\([^)]*\))?\s+static\s+(?:mut\s+)?(\w+)\s*:\s*([^=;]+)", strip(source)):
+                if re.search(rf"\b(?:{PRIVATE_STATE})\b", kind):
+                    errors.append(f"{label}: settings/telemetry/connection state must remain private ({variable})")
     return errors
 
 
