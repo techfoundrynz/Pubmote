@@ -647,6 +647,10 @@ pub mod fake {
     pub type Wait<T> = Pin<alloc::boxed::Box<dyn Future<Output = T>>>;
     pub(super) static DEPS: pm_hal::sync::Critical<Deps> = pm_hal::sync::Critical::new(REAL);
 
+    /// The functions that the firmware uses.
+    pub fn real_deps() -> Deps {
+        REAL
+    }
     /// Every flag as after power-on, and this table of dependencies.
     pub fn reset(deps: Deps) {
         DEPS.set(deps);
