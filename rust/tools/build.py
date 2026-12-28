@@ -4,6 +4,7 @@
     python rust/tools/build.py                                      every release board
     python rust/tools/build.py pingumote_esp32s3_touch_amoled_132   one board
     python rust/tools/build.py --all --variant release --out dist
+    python rust/tools/build.py --selftest pingumote_esp32s3_touch_amoled_132
 
 Writes for each board the same files as `pio run -t package`: `<board>-v<version>.<variant>.zip` with
 bootloader.bin, partitions.bin, firmware.bin, firmware.elf and littlefs.bin, and next to it the `.bin` for an
@@ -89,13 +90,14 @@ def git_version():
     return done.stdout.strip() or "1"
 
 
-def compile_elf(board, version, variant, jobs):
+def compile_elf(board, version, variant, jobs, selftest=False):
     build_id = hashlib.md5(f"{board}_{version}_{datetime.now():%Y%m%d}".encode()).hexdigest()[:8]
     env = {**os.environ, "PUBMOTE_BOARD": board, "RELEASE_VARIANT": variant, "BUILD_ID": build_id,
            "PUBMOTE_GIT_VERSION": git_version()}
     cargo = shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp"))
     # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
-    command = [*cargo, "build", "--locked", "--release", *(["-j", str(jobs)] if jobs else [])]
+    command = [*cargo, "build", "--locked", "--release", *(["-j", str(jobs)] if jobs else []),
+               *(["--features", "selftest"] if selftest else [])]
     subprocess.run(command, cwd=FIRMWARE, env=env, check=True)
     target = Path(os.environ.get("CARGO_TARGET_DIR", FIRMWARE / "target"))
     return FIRMWARE / target / "xtensa-esp32s3-none-elf/release/pubmote"
@@ -116,11 +118,11 @@ def make_filesystem(image):
     subprocess.run(command, check=True)
 
 
-def package(board, version, variant, out, jobs):
+def package(board, version, variant, out, jobs, selftest=False):
     print(f"== {board}", flush=True)
     rows = partitions(PARTITIONS.read_text(encoding="utf-8"))
     at = {name: (offset, size) for name, _, _, offset, size in rows}
-    built = compile_elf(board, version, variant, jobs)
+    built = compile_elf(board, version, variant, jobs, selftest)
     parts = built.parent / "package" / board
     parts.mkdir(parents=True, exist_ok=True)
     elf, image, filesystem = parts / "firmware.elf", parts / "firmware.bin", parts / "littlefs.bin"
@@ -154,15 +156,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("boards", nargs="*", metavar="board", help=f"one of {', '.join(BOARDS)}")
     parser.add_argument("--all", action="store_true", help="all boards, not only those of a release")
-    parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT", "dev"), help="default: dev")
+    parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT"), help="default: dev")
+    parser.add_argument("--selftest", action="store_true",
+                        help="the image that checks the hardware (docs/HARDWARE_TESTS.md), as variant `selftest`")
     parser.add_argument("--out", type=Path, default=ROOT / "rust/dist", help="default: rust/dist")
     parser.add_argument("-j", "--jobs", type=int)
     args = parser.parse_args()
     unknown = [board for board in args.boards if board not in BOARDS]
     if unknown:
         parser.error(f"unknown board {unknown[0]}")
+    # Never an image for normal use under the name of one.
+    variant = "selftest" if args.selftest else args.variant or "dev"
     for board in args.boards or (BOARDS if args.all else default):
-        package(board, version, args.variant, args.out.resolve(), args.jobs)
+        package(board, version, variant, args.out.resolve(), args.jobs, args.selftest)
 
 
 if __name__ == "__main__":
