@@ -10,6 +10,8 @@ fn git_version(dir: &str) -> Option<String> {
 fn main() {
     let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     println!("cargo:rustc-link-arg-bins=-T{dir}/pubmote.x");
+    // `boot.rs` of the hardware layer has the function that core 1 calls instead.
+    println!("cargo:rustc-link-arg-bins=-Wl,--wrap=ets_set_appcpu_boot_addr");
     println!("cargo:rerun-if-changed=pubmote.x");
     // `rust/tools/build.py` sets it, so that a commit alone does not build everything again.
     println!("cargo:rerun-if-env-changed=PUBMOTE_GIT_VERSION");
