@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 use std::rc::Rc;
 use std::sync::Arc;
 
+#[allow(unused_imports, reason = "not every test file uses it")]
 pub use embassy_futures::block_on;
 
 // ---- Certificates -----------------------------------------------------------

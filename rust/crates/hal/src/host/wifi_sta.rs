@@ -186,7 +186,9 @@ pub mod fake {
     pub fn emit(event: StationEvent) {
         with(|s| {
             s.events.push_back(event);
-            s.event_waker.take().map(Waker::wake);
+            if let Some(waker) = s.event_waker.take() {
+                waker.wake();
+            }
         });
     }
     /// The access point has let the station in, or has thrown it out.
