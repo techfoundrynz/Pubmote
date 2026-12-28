@@ -31,6 +31,7 @@ pub fn reset() {
     super::system::fake::reset();
     super::sleep::fake::reset();
     super::ulp::fake::reset();
+    super::task::fake::reset();
     super::wifi_core::fake::reset();
     super::espnow::fake::reset();
     super::ble::fake::reset();
@@ -52,6 +53,7 @@ pub use super::nvs::fake as nvs;
 pub use super::pwm::fake as pwm;
 pub use super::sleep::fake as sleep;
 pub use super::system::fake as system;
+pub use super::task::fake as task;
 pub use super::time::fake as time;
 pub use super::timer::fake as timer;
 pub use super::ulp::fake as ulp;

@@ -25,6 +25,7 @@ embassy-sync = "0.9"
 embassy-time = "0.5"
 embedded-hal-async = "1.0"
 libm = "0.2"
+embassy-executor = "0.10"
 # The user's Slint fork, same tag as platformio.ini. Do not move to another tag.
 slint = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.19.6", default-features = false }
 slint-build = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.19.6", default-features = false }
