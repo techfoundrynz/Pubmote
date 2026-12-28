@@ -15,7 +15,7 @@ try {
   const [width, height, square] = size.split(",").map(Number);
   // Keep panel dimensions in CSS pixels.
   const canvases = [[document.querySelector("#remote"), width, height],
-    [document.querySelector("#controls"), 420, 620]];
+    [document.querySelector("#controls"), 420, 680]];
   for (const [canvas, w, h] of canvases) {
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;

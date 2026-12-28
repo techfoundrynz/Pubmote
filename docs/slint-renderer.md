@@ -1,7 +1,7 @@
 # Embedded renderer optimizations
 
 The hardened renderer implementation and its comparison tests live in the Slint fork.
-PubRemote's release pin selects the published `mcu-v1.19.4` package.
+PubRemote's release pin selects the published `mcu-v1.19.6` package.
 
 The hardened change is committed to the fork as [`4bba41bd5`](https://github.com/techfoundrynz/slint/commit/4bba41bd5d9a386bcf2b41d07b9cacc24c563c53), tagged `mcu-v1.19.4`.
 The [MCU package workflow](https://github.com/techfoundrynz/slint/actions/runs/38017877001) passed all checks and published its release assets.
@@ -43,7 +43,7 @@ These changes do not guarantee a total heap ceiling or PSRAM placement.
 Use a fresh destination and run from PubRemote's root in PowerShell:
 
 ```powershell
-git clone --branch mcu-v1.19.4 https://github.com/techfoundrynz/slint.git .pio/slint/source
+git clone --branch mcu-v1.19.6 https://github.com/techfoundrynz/slint.git .pio/slint/source
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.pio/cargo_target/host-text-cache'
 cargo +stable test --release --manifest-path .pio/slint/source/tests/software-renderer-cache/Cargo.toml
 cargo +stable test --release --manifest-path .pio/slint/source/tests/software-renderer-cache/Cargo.toml --no-default-features

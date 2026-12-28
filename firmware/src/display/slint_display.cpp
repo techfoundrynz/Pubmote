@@ -329,8 +329,9 @@ extern "C" void display_init() {
   display_prepare();
   ESP_ERROR_CHECK(xSemaphoreTake(panel_ready, pdMS_TO_TICKS(5000)) == pdTRUE ? ESP_OK : ESP_ERR_TIMEOUT);
 
-  // Menu vector paths need about 26 KiB of stack. Keep it in internal SRAM
-  // because NVS writes disable the cache needed to access a PSRAM stack.
+  // Menus use about 17 KiB of this. The high-water mark can miss overflows by large frames, so
+  // see "UI stack sizing" in docs/render-performance.md before shrinking it. Keep it in internal
+  // SRAM because NVS writes disable the cache needed to access a PSRAM stack.
   ESP_ERROR_CHECK(xTaskCreatePinnedToCore(slint_event_loop, "slint_event_loop", 32 * 1024, NULL, 20, &slint_task_handle,
                                           1) == pdPASS
                       ? ESP_OK
