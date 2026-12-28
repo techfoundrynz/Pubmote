@@ -19,6 +19,7 @@ pub fn reset() {
     super::time::fake::reset();
     super::exec::fake::reset();
     super::timer::fake::reset();
+    super::flash_io::fake::reset();
     super::gpio::fake::reset();
     super::nvs::fake::reset();
     super::i2c::fake::reset();
@@ -30,6 +31,7 @@ pub fn reset() {
 
 pub use super::adc::fake as adc;
 pub use super::exec::fake as exec;
+pub use super::flash_io::fake as flash;
 pub use super::gpio::fake as gpio;
 pub use super::i2c::fake as i2c;
 pub use super::log::fake as log;
