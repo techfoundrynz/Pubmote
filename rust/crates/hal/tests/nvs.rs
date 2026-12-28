@@ -1,7 +1,7 @@
 //! Runs the scripts of `rust/tests/tools/nvs_ref/generate.py` and compares every answer with the original
 //! ESP-IDF library: error code, value, number of flash operations and CRC32 of the whole partition. So both
 //! libraries leave the same bytes in flash after every command, also after power losses and corruption.
-use pm_hal::{Code, EspResult, NvsType, NvsValue, RamFlash, nvs_flash::NvsFlash};
+use pm_hal::{Code, EspErr, EspResult, NvsType, NvsValue, RamFlash, nvs_flash::NvsFlash};
 use std::sync::LazyLock;
 
 const SIZE: usize = 0x5000;
@@ -122,4 +122,79 @@ fn same_answers_and_flash_content_as_esp_idf() {
         Ok(path) => compare(&std::fs::read_to_string(path).unwrap()),
         Err(_) => compare(include_str!("../../../tests/golden/nvs/scripts.txt")),
     }
+}
+
+/// Cuts the power at every flash operation of an update. Whatever other keys and namespaces hold stays.
+///
+/// A blob has one gap, which ESP-IDF 6.1.1 has too: when the index of the new blob is complete and the old index
+/// not yet erased, the next start erases both. The scripts above prove that the port does the same.
+#[test]
+fn power_loss_during_an_update() {
+    use NvsValue::*;
+    let others = [
+        ("nvs.net80211", "sta.pswd", Blob(pattern(65, 1, false))),
+        ("nvs.net80211", "opmode", U8(2)),
+        ("phy", "cal_data", Blob(pattern(1904, 2, false))),
+        ("phy", "cal_version", U32(7)),
+        ("nvs", "wifi_password", Str("secret".into())),
+    ];
+    let updates = [
+        ("bl_level", U32(1), U32(2)),
+        ("wifi_ssid", Str("old".into()), Str("a longer and newer one than before".into())),
+        ("paired_devices", Blob(vec![1; 80]), Blob(vec![2; 80])),
+        ("input_state", Blob(vec![1; 32]), Blob(vec![2; 32])),
+        ("large", Blob(vec![1; 5000]), Blob(vec![2; 5000])),
+    ];
+    for (key, old, new) in updates {
+        let mut start = NvsFlash::new(RamFlash::new(SIZE));
+        start.init().unwrap();
+        for (namespace, key, value) in &others {
+            start.set(namespace, key, value).unwrap();
+        }
+        start.set("nvs", key, &old).unwrap();
+        let image = start.flash.data.clone();
+        let get = |nvs: &mut NvsFlash<RamFlash>, ns: &str, key: &str| {
+            nvs.find_key(ns, key).and_then(|t| nvs.get(ns, key, t)).ok()
+        };
+        let (mut kept, mut lost, mut updated) = (0, 0, 0);
+        'cuts: for ops in 0.. {
+            for bytes in [0, 4, 16, 28, 32, 4096] {
+                let mut nvs = NvsFlash::new(RamFlash::from_image(&image));
+                nvs.init().unwrap();
+                (nvs.flash.cut_after, nvs.flash.cut_bytes) = (Some(ops), bytes);
+                let done = nvs.set("nvs", key, &new).is_ok();
+                nvs.deinit();
+                nvs.flash.restore_power();
+                nvs.init().unwrap();
+                match get(&mut nvs, "nvs", key) {
+                    Some(value) if value == old => kept += 1,
+                    Some(value) if value == new => updated += 1,
+                    None if matches!(old, Blob(_)) => lost += 1,
+                    other => panic!("{key}: {other:?} after {ops} operations"),
+                }
+                for (namespace, key, value) in &others {
+                    assert_eq!(get(&mut nvs, namespace, key).as_ref(), Some(value), "{key}");
+                }
+                // NVS stays usable.
+                nvs.set("nvs", key, &new).unwrap();
+                assert_eq!(get(&mut nvs, "nvs", key), Some(new.clone()));
+                if done {
+                    break 'cuts;
+                }
+            }
+        }
+        assert!(kept > 0 && updated > 0);
+        // The one gap: 5 lengths of one operation, and length 0 of the next.
+        assert_eq!(lost, if matches!(old, Blob(_)) { 6 } else { 0 }, "{key}");
+    }
+}
+
+#[test]
+fn names_have_at_most_15_characters() {
+    let mut nvs = NvsFlash::new(RamFlash::new(SIZE));
+    nvs.init().unwrap();
+    let value = NvsValue::U32(1);
+    nvs.set("nvs", "123456789012345", &value).unwrap();
+    assert_eq!(nvs.set("nvs", "settings_version", &value), Err(EspErr::NVS_KEY_TOO_LONG));
+    assert_eq!(nvs.set("1234567890123456", "key", &value), Err(EspErr::NVS_KEY_TOO_LONG));
 }
