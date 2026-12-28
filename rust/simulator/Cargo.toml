@@ -15,6 +15,9 @@ pm-hal = { path = "../crates/hal" }
 pm-simulator-link = { path = "link" }
 pm-storage = { path = "../crates/storage" }
 pm-ui = { path = "../crates/ui" }
+embassy-futures = "0.1"
+embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
+embassy-time = "0.5"
 i-slint-core = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.19.6", default-features = false, features = ["image-decoders", "svg"], optional = true }
 
 [features]

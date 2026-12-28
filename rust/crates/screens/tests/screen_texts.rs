@@ -91,6 +91,29 @@ fn stats_texts_equal_the_cpp_screen() {
     assert_eq!(count, 1600);
 }
 
+/// The steps between two texts. The random values above rarely hit them.
+#[test]
+fn speed_is_rounded_and_shown_in_miles() {
+    let _g = pm_hal::fake::start();
+    let metric = DistanceUnits::Metric;
+    for (speed, units, text) in [
+        (0.0, metric, "0.0"),
+        (-0.01, metric, "0.0"),
+        (8.8, metric, "8.8"),
+        (9.94, metric, "9.9"),
+        (9.95, metric, "10"),
+        (28.0, metric, "28"),
+        (28.8, metric, "29"),
+        (40.0, DistanceUnits::Imperial, "25"),
+    ] {
+        let shown = stats_format(
+            &RemoteStats { speed, ..telemetry() },
+            &DeviceSettings { distance_units: units, ..preferences() },
+        );
+        assert_eq!(&*shown.speed, text, "{speed}");
+    }
+}
+
 #[test]
 fn charger_rows_equal_the_cpp_screen() {
     let _g = pm_hal::fake::start();

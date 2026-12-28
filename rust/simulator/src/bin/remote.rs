@@ -11,6 +11,7 @@
 //! of a remote from the factory. `--state` keeps the settings and the pairing for the next start.
 use pm_hal::{fake, sleep::DeepSleep, system::Restarted, time::now_ms};
 use pm_simulator::{
+    access_point,
     commands::Command,
     firmware, hardware,
     receiver::{Pairing, Receiver},
@@ -148,6 +149,7 @@ fn main() {
     }
 
     hardware::attach(&simulation.world);
+    access_point::start();
     let (sender, connected) = mpsc::channel();
     if let Some(stream) = &connection {
         let stream = stream.try_clone().unwrap();
