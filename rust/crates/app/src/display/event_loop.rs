@@ -6,6 +6,7 @@ use core::{
     sync::atomic::{AtomicBool, Ordering::SeqCst},
     time::Duration,
 };
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_hal::sync::Mutex;
 use pm_ui::slint::{
     EventLoopError, PhysicalSize, PlatformError, Window,
@@ -16,8 +17,10 @@ use pm_ui::slint::{
 };
 
 type Event = Box<dyn FnOnce() + Send>;
+/// Without a limit: a channel that is full would drop events, and the senders cannot wait.
 static QUEUE: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());
-static QUIT: AtomicBool = AtomicBool::new(false);
+/// There may be work for the UI loop.
+static WAKE: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 /// Runs `event` on the UI task (`slint::invoke_from_event_loop`). Safe from any
 /// task, but not from an interrupt. Events run in order. Dropped if the UI has
@@ -33,15 +36,12 @@ pub fn post(event: Box<dyn FnOnce() + Send>) {
     QUEUE.lock().push_back(event);
     wake();
 }
-/// Ends the event loop after the events that are already queued.
-pub(crate) fn quit_event_loop() {
-    QUIT.store(true, SeqCst);
-    wake();
-}
+/// Starts another round of the UI loop. Any task.
 pub(crate) fn wake() {
-    if let Some(task) = slint_window::ui_task() {
-        task.notify();
-    }
+    WAKE.signal(());
+}
+pub(super) async fn wait_for_wake() {
+    WAKE.wait().await
 }
 /// Runs the oldest event. Returns false if there was none.
 pub(crate) fn run_one_event() -> bool {
@@ -51,17 +51,12 @@ pub(crate) fn run_one_event() -> bool {
     true
 }
 
-/// True once after [`quit_event_loop`]. Ask only when the queue is empty.
-pub(crate) fn take_quit() -> bool {
-    QUIT.swap(false, SeqCst)
-}
-
 /// Lets code that uses `slint::invoke_from_event_loop` itself work as well.
 struct Proxy;
 impl EventLoopProxy for Proxy {
+    /// The UI never ends: the remote powers off or restarts.
     fn quit_event_loop(&self) -> Result<(), EventLoopError> {
-        quit_event_loop();
-        Ok(())
+        Err(EventLoopError::NoEventLoopProvider)
     }
     fn invoke_from_event_loop(&self, event: Event) -> Result<(), EventLoopError> {
         post(event);

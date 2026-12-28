@@ -14,13 +14,17 @@ use super::*;
 use crate::{
     display::{
         chunks::{ChunkBuffers, Pixel},
+        panel,
         slint_display::{CHUNK_LINES, loop_config},
+        touch,
         ui_loop::UiLoop,
     },
     ui::{device_preferences::apply_panel_geometry, screen_status::set_cached_active_screen},
     utilities::ui_operation,
 };
 use alloc::vec::Vec;
+use pm_drivers::panel::{LcdPanel, PANEL};
+use pm_hal::{exec::block_on, fake::exec};
 use pm_ui::{
     AppWindow, Screen, UiState,
     slint::{
@@ -105,7 +109,8 @@ impl Ui {
     /// Creates the `AppWindow` for this board's panel and shows it.
     pub fn new() -> Ui {
         QUEUE.lock().clear();
-        QUIT.store(false, SeqCst);
+        WAKE.reset();
+        touch::fake::reset();
         set_cached_active_screen(Screen::Splash);
         platform_init();
         ui_operation::reset_for_test();
@@ -129,11 +134,14 @@ impl Ui {
     pub fn state(&self) -> UiState<'_> {
         self.window.global::<UiState>()
     }
-    /// Runs all queued events and due Slint timers, without moving the clock.
+    /// Runs all ready async tasks, queued events and due Slint timers, without moving the clock.
     pub fn run_pending(&self) {
-        update_timers_and_animations();
-        while run_one_event() {
+        loop {
+            exec::run_until_idle();
             update_timers_and_animations();
+            if !run_one_event() {
+                break;
+            }
         }
     }
     /// Moves the manual clock and runs everything that becomes due, in order.
@@ -154,7 +162,7 @@ impl Ui {
             if self.window.window().has_active_animations() {
                 step = step.min(16);
             }
-            pm_hal::fake::time::advance_ms(step);
+            exec::run_for_ms(step);
             self.run_pending();
             if self.adapter.needs_redraw.get() {
                 self.render();
@@ -194,13 +202,17 @@ impl Ui {
         self.adapter.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
         pixels.into_iter().map(|p| u16::from_be(p.0)).collect()
     }
-    /// The real event loop for this window, with DMA chunks and the page cache. Needs `panel_init`.
-    /// Call `step` in turn with the checks. A step without anything to do waits without a limit.
+    /// The real event loop for this window, with the panel of this board, DMA chunks and the page cache.
+    /// Run `step` with `pm_hal::exec::block_on` in turn with the checks. A step without anything to do
+    /// waits without a limit.
     pub fn event_loop(&self) -> UiLoop {
         self.window.set_page_cache_enabled(true);
         let buffers = ChunkBuffers::new(self.adapter.size().width as usize, CHUNK_LINES);
         let Ok(buffers) = buffers else { panic!("no chunk buffers") };
-        UiLoop::new(self.adapter.clone(), buffers, loop_config())
+        let panel = block_on(LcdPanel::start(&PANEL)).unwrap();
+        panel::fake::reset();
+        panel::set_initialized();
+        UiLoop::new(self.adapter.clone(), panel, buffers, loop_config())
     }
     /// Rotates later frames, as the screen rotation setting does.
     pub fn set_rotation(&self, rotation: RenderingRotation) {

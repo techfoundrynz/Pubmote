@@ -75,95 +75,100 @@ fn header(bus: &Bus, opcode: u8, cmd: u8) -> Vec<u8> {
     }
 }
 
-/// Starts the bus.
-pub fn init(bus: &Bus) -> EspResult {
-    let mut s = STATE.lock().unwrap();
-    if s.bus.is_some() {
-        return Err(EspErr::INVALID_STATE);
-    }
-    s.bus = Some(*bus);
-    Ok(())
-}
-/// Stops the bus. A transfer in progress is cancelled and its buffer freed.
-pub fn deinit() {
-    let mut s = STATE.lock().unwrap();
-    (s.bus, s.sent) = (None, None);
-}
-/// Sends a command with its parameters. Waits for a pixel transfer to end first.
-pub fn tx_param(cmd: u8, params: &[u8]) -> EspResult {
-    let mut s = STATE.lock().unwrap();
-    let bus = s.bus.ok_or(EspErr::INVALID_STATE)?;
-    s.done |= s.sent.is_some();
-    if s.record {
-        s.push(Op::Write(header(&bus, OPCODE_WRITE, cmd), params.to_vec()));
-    }
-    if let Some(panel) = &mut s.panel {
-        panel.command(cmd, params);
-    }
-    Ok(())
-}
-/// Sends a command and reads its answer.
-pub fn rx_param(cmd: u8, out: &mut [u8]) -> EspResult {
-    let mut s = STATE.lock().unwrap();
-    let bus = s.bus.ok_or(EspErr::INVALID_STATE)?;
-    s.done |= s.sent.is_some();
-    let len = out.len();
-    s.push(Op::Read(header(&bus, OPCODE_READ, cmd), len));
-    match &mut s.read {
-        Some(read) => read(cmd, out),
-        None => out.fill(0),
-    }
-    Ok(())
-}
-/// Starts to send `len` bytes of `chunk` and returns at once. [`take_done`] gives the chunk back.
-/// Only one transfer may be in progress.
-pub fn tx_color(cmd: u8, chunk: Chunk, len: usize) -> Result<(), (EspErr, Chunk)> {
-    let mut s = STATE.lock().unwrap();
-    let Some(bus) = s.bus else { return Err((EspErr::INVALID_STATE, chunk)) };
-    if s.sent.is_some() {
-        return Err((EspErr::INVALID_STATE, chunk));
-    }
-    if len == 0 || len > chunk.len() {
-        return Err((EspErr::INVALID_SIZE, chunk));
-    }
-    if s.fail_color > 0 {
-        s.fail_color -= 1;
-        return Err((EspErr::NO_MEM, chunk));
-    }
-    if s.record {
-        s.push(Op::Color(header(&bus, OPCODE_COLOR, cmd), chunk[..len].to_vec()));
-    }
-    if let Some(panel) = &mut s.panel {
-        panel.pixels(&chunk[..len]);
-    }
-    s.sent = Some(chunk);
-    s.done = s.completion == fake::Completion::Immediate;
-    CHANGED.notify_all();
-    Ok(())
-}
-/// Waits for the pixel transfer to end. After the timeout the transfer is given up: the second
-/// value is false, and the chunk comes back all the same. `None` if nothing was sent.
-pub fn take_done(timeout_ms: u32) -> Option<(Chunk, bool)> {
-    let mut s = STATE.lock().unwrap();
-    s.sent.as_ref()?;
-    s.done |= s.completion == fake::Completion::OnWait;
-    if !s.done && timeout_ms > 0 {
-        if super::time::fake::is_manual() {
-            drop(s);
-            super::time::fake::advance_ms(timeout_ms as u64);
-            s = STATE.lock().unwrap();
-        } else {
-            let limit = std::time::Duration::from_millis(timeout_ms as u64);
-            s = CHANGED.wait_timeout_while(s, limit, |s| !s.done).unwrap().0;
+/// The bus, owned by the panel driver.
+pub struct Lcd(());
+impl Lcd {
+    /// Starts the bus. There can be only one.
+    pub fn new(bus: &Bus) -> EspResult<Lcd> {
+        let mut s = STATE.lock().unwrap();
+        if s.bus.is_some() {
+            return Err(EspErr::INVALID_STATE);
         }
+        s.bus = Some(*bus);
+        Ok(Lcd(()))
     }
-    let done = core::mem::take(&mut s.done);
-    s.sent.take().map(|chunk| (chunk, done))
+    /// Sends a command with its parameters. Waits for a pixel transfer to end first.
+    pub fn tx_param(&mut self, cmd: u8, params: &[u8]) -> EspResult {
+        let mut s = STATE.lock().unwrap();
+        let bus = s.bus.ok_or(EspErr::INVALID_STATE)?;
+        s.done |= s.sent.is_some();
+        if s.record {
+            s.push(Op::Write(header(&bus, OPCODE_WRITE, cmd), params.to_vec()));
+        }
+        if let Some(panel) = &mut s.panel {
+            panel.command(cmd, params);
+        }
+        Ok(())
+    }
+    /// Sends a command and reads its answer.
+    pub fn rx_param(&mut self, cmd: u8, out: &mut [u8]) -> EspResult {
+        let mut s = STATE.lock().unwrap();
+        let bus = s.bus.ok_or(EspErr::INVALID_STATE)?;
+        s.done |= s.sent.is_some();
+        let len = out.len();
+        s.push(Op::Read(header(&bus, OPCODE_READ, cmd), len));
+        match &mut s.read {
+            Some(read) => read(cmd, out),
+            None => out.fill(0),
+        }
+        Ok(())
+    }
+    /// Starts to send `len` bytes of `chunk` and returns at once. [`Lcd::take_done`] gives the chunk back.
+    /// Only one transfer may be in progress.
+    pub fn tx_color(&mut self, cmd: u8, chunk: Chunk, len: usize) -> Result<(), (EspErr, Chunk)> {
+        let mut s = STATE.lock().unwrap();
+        let Some(bus) = s.bus else { return Err((EspErr::INVALID_STATE, chunk)) };
+        if s.sent.is_some() {
+            return Err((EspErr::INVALID_STATE, chunk));
+        }
+        if len == 0 || len > chunk.len() {
+            return Err((EspErr::INVALID_SIZE, chunk));
+        }
+        if s.fail_color > 0 {
+            s.fail_color -= 1;
+            return Err((EspErr::NO_MEM, chunk));
+        }
+        if s.record {
+            s.push(Op::Color(header(&bus, OPCODE_COLOR, cmd), chunk[..len].to_vec()));
+        }
+        if let Some(panel) = &mut s.panel {
+            panel.pixels(&chunk[..len]);
+        }
+        s.sent = Some(chunk);
+        s.done = s.completion == fake::Completion::Immediate;
+        CHANGED.notify_all();
+        Ok(())
+    }
+    /// Waits for the pixel transfer to end. After the timeout the transfer is given up: the second
+    /// value is false, and the chunk comes back all the same. `None` if nothing was sent.
+    pub fn take_done(&mut self, timeout_ms: u32) -> Option<(Chunk, bool)> {
+        let mut s = STATE.lock().unwrap();
+        s.sent.as_ref()?;
+        s.done |= s.completion == fake::Completion::OnWait;
+        if !s.done && timeout_ms > 0 {
+            if super::time::fake::is_manual() {
+                drop(s);
+                super::time::fake::advance_ms(timeout_ms as u64);
+                s = STATE.lock().unwrap();
+            } else {
+                let limit = std::time::Duration::from_millis(timeout_ms as u64);
+                s = CHANGED.wait_timeout_while(s, limit, |s| !s.done).unwrap().0;
+            }
+        }
+        let done = core::mem::take(&mut s.done);
+        s.sent.take().map(|chunk| (chunk, done))
+    }
+    /// True while the DMA may still read a chunk.
+    pub fn is_busy(&self) -> bool {
+        fake::is_busy()
+    }
 }
-/// True while the DMA may still read a chunk.
-pub fn is_busy() -> bool {
-    let s = STATE.lock().unwrap();
-    s.sent.is_some() && !s.done
+impl Drop for Lcd {
+    /// A transfer in progress is cancelled.
+    fn drop(&mut self) {
+        let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        (s.bus, s.sent) = (None, None);
+    }
 }
 
 pub mod fake {
@@ -235,6 +240,11 @@ pub mod fake {
             panel: None,
         };
     }
+    /// True while a transfer has not ended.
+    pub fn is_busy() -> bool {
+        let s = STATE.lock().unwrap();
+        s.sent.is_some() && !s.done
+    }
     pub fn bus() -> Option<Bus> {
         STATE.lock().unwrap().bus
     }
@@ -256,7 +266,7 @@ pub mod fake {
     pub fn panel() -> Panel {
         STATE.lock().unwrap().panel.clone().expect("no panel attached")
     }
-    /// Answers for [`rx_param`]: command and the bytes to fill.
+    /// Answers for [`Lcd::rx_param`]: command and the bytes to fill.
     pub fn on_read(read: impl FnMut(u8, &mut [u8]) + Send + 'static) {
         STATE.lock().unwrap().read = Some(Box::new(read));
     }

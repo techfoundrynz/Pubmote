@@ -16,13 +16,16 @@ pub use err::{Code, EspErr, EspResult};
 mod log_macros;
 pub mod adc_curve;
 pub mod ble_host;
+pub mod bus;
 pub mod coredump_format;
 mod err;
 pub mod flash;
+pub mod fs;
 mod jobs;
 pub mod lcd_types;
 mod ledc_clock;
 pub mod line_ring;
+pub mod littlefs;
 pub mod nvs_flash;
 mod ticks;
 pub mod ulp_fsm;
@@ -50,6 +53,8 @@ pub use esp::boot;
 
 pub use backend::adc;
 pub use backend::ble;
+pub use backend::console;
+pub use backend::coredump;
 pub use backend::espnow;
 pub use backend::exec;
 pub use backend::gpio;
@@ -210,6 +215,16 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// What a firmware image is checked against. Revisions are major * 100 + minor.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ChipVersion {
+        pub revision: u16,
+        /// Version of the factory data in the fuses.
+        pub block_revision: u16,
+        /// Fuses that turn off the check of an image's maximum revisions.
+        pub ignore_max_revision: bool,
+        pub ignore_max_block_revision: bool,
     }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

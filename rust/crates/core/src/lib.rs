@@ -6,10 +6,22 @@ extern crate alloc;
 #[macro_use]
 mod c_enum;
 
+pub mod button;
+pub mod buzzer;
 pub mod cformat;
+pub mod command_line;
 pub mod control;
+pub mod haptic;
+pub mod imu;
+pub mod input_pins;
 pub mod input_types;
+pub mod json;
+pub mod led;
+pub mod line_editor;
+pub mod log_ring;
 pub mod protocol;
+pub mod stick;
 pub mod telemetry_types;
+pub mod tones;
 pub mod transport;
 pub mod vesc_utils;

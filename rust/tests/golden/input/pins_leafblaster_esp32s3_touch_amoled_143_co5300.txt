@@ -1,0 +1,441 @@
+masks 00000000001ffffe ffffa401fff87f10 00005bfe000780ef 00000000000780ef
+check 10 19 14 1 js_x_gpio: GPIO 10 is already used by this board
+warn js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 6 -2 20 0 js_y_gpio: -2 is not a valid pin (use -1 to disable)
+warn 
+check 14 -1 -2 1 js_x_gpio: GPIO 14 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 10 9 12 1 js_x_gpio: GPIO 10 is already used by this board
+warn 
+check 18 8 -2 0 js_y_gpio: GPIO 8 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+hash 0 7cfe063eea58f97f
+check 11 11 45 1 js_x_gpio: GPIO 11 is already used by this board
+warn js_x GPIO 11 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 30 21 26 0 js_x_gpio: GPIO 30 is already used by this board
+warn 
+check 20 7 0 0 js_x_gpio: GPIO 20 is already used by this board
+warn js_x GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 1 4 39 1 js_y_gpio: GPIO 4 is already used by this board
+warn 
+check 2 26 30 1 js_y_gpio: GPIO 26 is already used by this board
+warn 
+hash 1 70ba3bde6d107eb4
+check 17 19 21 1 js_y_gpio: GPIO 19 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 15 0 13 0 btn1_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check 14 11 -2 1 js_x_gpio: GPIO 14 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 7 19 17 1 js_y_gpio: GPIO 19 is already used by this board
+warn js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 17 8 21 1 js_y_gpio: GPIO 8 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+hash 2 7aa31e5852a13d6b
+check 25 13 17 0 js_x_gpio: GPIO 25 does not exist on this chip
+warn js_y GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 49 31 35 1 js_x_gpio: GPIO 49 does not exist on this chip
+warn 
+check 25 6 27 1 js_x_gpio: GPIO 25 does not exist on this chip
+warn 
+check 2 36 20 1 btn1_gpio: GPIO 20 is already used by this board
+warn 
+check 9 16 11 1 js_x_gpio: GPIO 9 is already used by this board
+warn js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+hash 3 70b2d0c53ffb5fb4
+check 20 17 0 1 js_x_gpio: GPIO 20 is already used by this board
+warn js_x GPIO 20 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 8 0 10 1 js_x_gpio: GPIO 8 is already used by this board
+warn 
+check 6 18 6 0 GPIO 6 cannot be both js_x_gpio and btn1_gpio
+warn js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check 9 7 15 0 js_x_gpio: GPIO 9 is already used by this board
+warn 
+check 4 5 8 1 js_x_gpio: GPIO 4 is already used by this board
+warn 
+hash 4 ecbd274ef1dd3de5
+check 43 36 31 0 btn1_gpio: GPIO 31 is already used by this board
+warn 
+check 23 51 33 0 js_x_gpio: GPIO 23 does not exist on this chip
+warn 
+check 48 11 2 2 btn1_level must be 0 or 1
+warn js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 30 11 12 0 js_x_gpio: GPIO 30 is already used by this board
+warn js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 48 38 2 1 js_x_gpio: GPIO 48 is already used by this board
+warn 
+hash 5 ac7abef77b2484e2
+check 9 7 5 0 js_x_gpio: GPIO 9 is already used by this board
+warn 
+check 1 15 3 1 
+warn js_y GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check 5 2 13 1 btn1_gpio: GPIO 13 is already used by this board
+warn 
+check 18 18 20 1 GPIO 18 cannot be both js_x_gpio and js_y_gpio
+warn js_x GPIO 18 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check 12 -1 16 1 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+hash 6 6fac073ca57fef4e
+check 45 42 43 0 js_x_gpio: GPIO 45 is already used by this board
+warn 
+check 12 -1 44 1 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 16 29 50 1 js_y_gpio: GPIO 29 is already used by this board
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 49 20 -1 0 js_x_gpio: GPIO 49 does not exist on this chip
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 22 26 18 1 js_x_gpio: GPIO 22 does not exist on this chip
+warn 
+hash 7 b9ba2bc155b9dc83
+check 1 8 13 2 btn1_level must be 0 or 1
+warn 
+check 21 16 7 1 js_x_gpio: GPIO 21 is already used by this board
+warn js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 4 6 20 1 js_x_gpio: GPIO 4 is already used by this board
+warn 
+check 12 2 10 1 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 1 2 21 0 btn1_gpio: GPIO 21 is already used by this board
+warn 
+hash 8 345d6c8067e5e035
+check 47 31 13 1 js_x_gpio: GPIO 47 is already used by this board
+warn 
+check 34 16 24 1 btn1_gpio: GPIO 24 does not exist on this chip
+warn js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 17 21 39 1 js_y_gpio: GPIO 21 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 16 50 38 0 js_y_gpio: GPIO 50 does not exist on this chip
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check -2 30 18 2 btn1_level must be 0 or 1
+warn 
+hash 9 68ec8369d4e47259
+check 11 13 7 2 btn1_level must be 0 or 1
+warn js_x GPIO 11 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 20 4 6 1 js_x_gpio: GPIO 20 is already used by this board
+warn js_x GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 12 1 12 1 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 7 20 9 0 js_y_gpio: GPIO 20 is already used by this board
+warn js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 11 5 15 1 js_x_gpio: GPIO 11 is already used by this board
+warn js_x GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+hash 10 1607b65a13e8c0df
+check 6 39 14 0 btn1_gpio: GPIO 14 is already used by this board
+warn 
+check 48 30 44 0 js_x_gpio: GPIO 48 is already used by this board
+warn 
+check 51 14 -1 1 js_x_gpio: GPIO 51 does not exist on this chip
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 16 18 6 1 
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check 11 11 29 0 js_x_gpio: GPIO 11 is already used by this board
+warn js_x GPIO 11 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+hash 11 108e45365dbf4cd5
+check 1 -2 13 1 js_y_gpio: -2 is not a valid pin (use -1 to disable)
+warn 
+check 10 21 16 1 js_x_gpio: GPIO 10 is already used by this board
+warn 
+check 11 20 3 1 js_x_gpio: GPIO 11 is already used by this board
+warn js_x GPIO 11 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 1 7 7 1 GPIO 7 cannot be both js_y_gpio and btn1_gpio
+warn 
+check 9 1 21 1 js_x_gpio: GPIO 9 is already used by this board
+warn 
+hash 12 61502cebfd13ad55
+check 8 36 32 0 js_x_gpio: GPIO 8 is already used by this board
+warn 
+check -1 0 17 2 btn1_level must be 0 or 1
+warn 
+check 39 36 47 0 btn1_gpio: GPIO 47 is already used by this board
+warn 
+check 45 31 21 1 js_x_gpio: GPIO 45 is already used by this board
+warn 
+check 21 0 49 0 js_x_gpio: GPIO 21 is already used by this board
+warn 
+hash 13 bab51c9a67719e73
+check 1 4 5 0 js_y_gpio: GPIO 4 is already used by this board
+warn 
+check 4 14 14 1 js_x_gpio: GPIO 4 is already used by this board
+warn js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 17 14 9 0 js_y_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 16 2 14 0 btn1_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 13 20 17 1 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+hash 14 ecf847680e52a92e
+check 35 33 21 1 btn1_gpio: GPIO 21 is already used by this board
+warn 
+check -1 42 39 1 js_y_gpio: GPIO 42 is already used by this board
+warn 
+check 38 31 18 1 js_y_gpio: GPIO 31 is already used by this board
+warn 
+check 9 5 11 1 js_x_gpio: GPIO 9 is already used by this board
+warn 
+check 26 27 40 2 btn1_level must be 0 or 1
+warn 
+hash 15 c26b804f12131a4d
+check 12 0 8 0 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 13 13 7 1 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 16 20 16 0 GPIO 16 cannot be both js_x_gpio and btn1_gpio
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 0 9 6 1 js_y_gpio: GPIO 9 is already used by this board
+warn 
+check 13 7 9 0 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+hash 16 d0793fec7ba7360f
+check 32 47 44 0 js_x_gpio: GPIO 32 is already used by this board
+warn 
+check 25 36 23 1 js_x_gpio: GPIO 25 does not exist on this chip
+warn 
+check 42 18 10 1 js_x_gpio: GPIO 42 is already used by this board
+warn js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check 44 39 30 1 btn1_gpio: GPIO 30 is already used by this board
+warn 
+check 3 12 49 0 js_y_gpio: GPIO 12 is already used by this board
+warn js_y GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+hash 17 b50c8a551cb47b7c
+check 18 16 -2 0 btn1_gpio: -2 is not a valid pin (use -1 to disable)
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 18 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 17 7 11 1 btn1_gpio: GPIO 11 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 14 -1 -2 0 js_x_gpio: GPIO 14 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 3 7 13 0 btn1_gpio: GPIO 13 is already used by this board
+warn 
+check 2 17 6 2 btn1_level must be 0 or 1
+warn js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+hash 18 8df8a9d6b20c3513
+check 35 47 47 1 js_y_gpio: GPIO 47 is already used by this board
+warn 
+check 10 24 42 0 js_x_gpio: GPIO 10 is already used by this board
+warn 
+check 13 33 13 1 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 49 47 45 1 js_x_gpio: GPIO 49 does not exist on this chip
+warn 
+check 14 47 4 0 js_x_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+hash 19 f60f8e642eea70ca
+check 19 0 7 1 js_x_gpio: GPIO 19 is already used by this board
+warn js_x GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 1 15 3 1 
+warn js_y GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check 21 18 13 0 js_x_gpio: GPIO 21 is already used by this board
+warn js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check 3 11 5 1 js_y_gpio: GPIO 11 is already used by this board
+warn js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 12 10 16 0 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+hash 20 970a7f1939a05b25
+check 24 44 28 0 js_x_gpio: GPIO 24 does not exist on this chip
+warn 
+check 46 40 14 1 btn1_gpio: GPIO 14 is already used by this board
+warn 
+check 38 44 36 2 btn1_level must be 0 or 1
+warn 
+check 26 23 -2 1 js_x_gpio: GPIO 26 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button.
+check 43 36 15 0 js_x_gpio: GPIO 43 has no ADC channel - pick an analog capable pin
+warn 
+hash 21 9ee3421dacdb15da
+check 15 -2 3 2 btn1_level must be 0 or 1
+warn js_x GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check 4 17 14 0 js_x_gpio: GPIO 4 is already used by this board
+warn js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 19 2 19 1 js_x_gpio: GPIO 19 is already used by this board
+warn js_x GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 3 -1 5 0 
+warn 
+check 18 9 -2 1 js_y_gpio: GPIO 9 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+hash 22 22844f56ba641bf6
+check 46 35 10 0 btn1_gpio: GPIO 10 is already used by this board
+warn 
+check 48 50 12 0 js_x_gpio: GPIO 48 is already used by this board
+warn 
+check 51 31 17 1 js_x_gpio: GPIO 51 does not exist on this chip
+warn 
+check 21 44 27 0 js_x_gpio: GPIO 21 is already used by this board
+warn 
+check 43 46 -1 1 js_x_gpio: GPIO 43 has no ADC channel - pick an analog capable pin
+warn No primary button: the remote cannot be powered off or woken from sleep by button.
+hash 23 b6e5c1548516ffac
+check 13 12 17 2 btn1_level must be 0 or 1
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check -2 11 4 0 js_x_gpio: -2 is not a valid pin (use -1 to disable)
+warn js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 1 14 9 0 js_y_gpio: GPIO 14 is already used by this board
+warn js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 16 11 6 1 js_y_gpio: GPIO 11 is already used by this board
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 14 19 10 2 btn1_level must be 0 or 1
+warn js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+hash 24 c4e9cef646f592d0
+check 17 23 3 0 js_y_gpio: GPIO 23 does not exist on this chip
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 41 14 -1 2 btn1_level must be 0 or 1
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+check 2 51 46 0 js_y_gpio: GPIO 51 does not exist on this chip
+warn 
+check 21 47 23 0 js_x_gpio: GPIO 21 is already used by this board
+warn 
+check 2 20 38 0 js_y_gpio: GPIO 20 is already used by this board
+warn js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+hash 25 10a5b1c982a9b294
+check 14 19 10 1 js_x_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 15 17 5 1 
+warn js_x GPIO 15 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 6 7 -2 0 btn1_gpio: -2 is not a valid pin (use -1 to disable)
+warn No primary button: the remote cannot be powered off or woken from sleep by button.
+check 17 12 7 0 js_y_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 14 8 18 0 js_x_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+hash 26 702018a9977a56c1
+check 42 11 12 1 js_x_gpio: GPIO 42 is already used by this board
+warn js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 1 34 39 2 btn1_level must be 0 or 1
+warn 
+check 16 6 26 0 btn1_gpio: GPIO 26 is already used by this board
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 31 0 17 0 js_x_gpio: GPIO 31 is already used by this board
+warn 
+check 0 42 38 1 js_y_gpio: GPIO 42 is already used by this board
+warn 
+hash 27 6ea17913241e1a9d
+check 10 11 14 0 js_x_gpio: GPIO 10 is already used by this board
+warn js_y GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+check 0 19 18 1 js_y_gpio: GPIO 19 is already used by this board
+warn js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 12 13 20 0 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 14 19 16 0 js_x_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 11 5 -1 0 js_x_gpio: GPIO 11 is already used by this board
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 11 uses ADC2, which can fail while Wi-Fi is active.
+hash 28 5ce3d74108c2ea91
+check 43 35 5 0 js_x_gpio: GPIO 43 has no ADC channel - pick an analog capable pin
+warn 
+check 30 37 20 0 js_x_gpio: GPIO 30 is already used by this board
+warn 
+check 7 30 15 0 js_y_gpio: GPIO 30 is already used by this board
+warn 
+check 7 44 29 1 btn1_gpio: GPIO 29 is already used by this board
+warn 
+check 46 46 16 1 GPIO 46 cannot be both js_x_gpio and js_y_gpio
+warn 
+hash 29 0ce2ee64d8636a70
+check 17 20 5 0 js_y_gpio: GPIO 20 is already used by this board
+warn js_x GPIO 17 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 0 13 10 0 js_y_gpio: GPIO 13 is already used by this board
+warn js_y GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 1 9 9 0 js_y_gpio: GPIO 9 is already used by this board
+warn 
+check -1 17 17 1 GPIO 17 cannot be both js_y_gpio and btn1_gpio
+warn js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 13 14 1 1 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+hash 30 5f33f02c672324a0
+check 34 17 16 1 js_x_gpio: GPIO 34 has no ADC channel - pick an analog capable pin
+warn js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 27 18 39 0 js_x_gpio: GPIO 27 is already used by this board
+warn js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check 37 25 51 1 js_y_gpio: GPIO 25 does not exist on this chip
+warn 
+check 51 49 39 1 js_x_gpio: GPIO 51 does not exist on this chip
+warn 
+check 41 46 11 0 btn1_gpio: GPIO 11 is already used by this board
+warn 
+hash 31 ce676b507e2c3c95
+check 3 16 7 0 
+warn js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 20 21 -2 2 btn1_level must be 0 or 1
+warn No primary button: the remote cannot be powered off or woken from sleep by button. js_x GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 14 12 6 1 js_x_gpio: GPIO 14 is already used by this board
+warn js_x GPIO 14 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 21 2 11 1 js_x_gpio: GPIO 21 is already used by this board
+warn 
+check 12 17 16 0 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+hash 32 8a539f4aea5f8207
+check 32 46 50 0 js_x_gpio: GPIO 32 is already used by this board
+warn 
+check 33 27 29 1 js_y_gpio: GPIO 27 is already used by this board
+warn 
+check 15 29 29 0 js_y_gpio: GPIO 29 is already used by this board
+warn js_x GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check -2 0 50 1 js_x_gpio: -2 is not a valid pin (use -1 to disable)
+warn 
+check 9 14 11 0 js_x_gpio: GPIO 9 is already used by this board
+warn js_y GPIO 14 uses ADC2, which can fail while Wi-Fi is active.
+hash 33 aa657b47c9859b1c
+check -1 7 19 1 btn1_gpio: GPIO 19 is already used by this board
+warn 
+check -1 10 21 1 js_y_gpio: GPIO 10 is already used by this board
+warn 
+check 19 15 19 2 btn1_level must be 0 or 1
+warn js_x GPIO 19 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check 3 20 13 0 js_y_gpio: GPIO 20 is already used by this board
+warn js_y GPIO 20 uses ADC2, which can fail while Wi-Fi is active.
+check 7 0 19 1 btn1_gpio: GPIO 19 is already used by this board
+warn 
+hash 34 d847362ef5284140
+check 13 21 5 1 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 13 9 25 0 js_x_gpio: GPIO 13 is already used by this board
+warn js_x GPIO 13 uses ADC2, which can fail while Wi-Fi is active.
+check 27 49 9 1 js_x_gpio: GPIO 27 is already used by this board
+warn 
+check 32 5 30 0 js_x_gpio: GPIO 32 is already used by this board
+warn 
+check 36 48 50 1 js_y_gpio: GPIO 48 is already used by this board
+warn 
+hash 35 bdb2df30bdaded6e
+check 7 19 11 0 js_y_gpio: GPIO 19 is already used by this board
+warn js_y GPIO 19 uses ADC2, which can fail while Wi-Fi is active.
+check 21 16 7 1 js_x_gpio: GPIO 21 is already used by this board
+warn js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 16 16 0 0 GPIO 16 cannot be both js_x_gpio and js_y_gpio
+warn js_x GPIO 16 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+check 9 4 7 2 btn1_level must be 0 or 1
+warn 
+check -1 2 11 1 btn1_gpio: GPIO 11 is already used by this board
+warn 
+hash 36 01f15dc2c1eb9080
+check 9 35 23 1 js_x_gpio: GPIO 9 is already used by this board
+warn 
+check 28 -1 46 1 js_x_gpio: GPIO 28 is already used by this board
+warn 
+check 26 26 6 1 js_x_gpio: GPIO 26 is already used by this board
+warn 
+check 31 8 1 1 js_x_gpio: GPIO 31 is already used by this board
+warn 
+check 12 26 6 1 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+hash 37 b4bbea54f93d6e0b
+check 1 10 5 2 btn1_level must be 0 or 1
+warn 
+check -2 4 4 1 js_x_gpio: -2 is not a valid pin (use -1 to disable)
+warn 
+check 4 17 20 0 js_x_gpio: GPIO 4 is already used by this board
+warn js_y GPIO 17 uses ADC2, which can fail while Wi-Fi is active.
+check 12 12 2 1 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 12 uses ADC2, which can fail while Wi-Fi is active.
+check 5 16 17 2 btn1_level must be 0 or 1
+warn js_y GPIO 16 uses ADC2, which can fail while Wi-Fi is active.
+hash 38 b5aa13cd1eab8bab
+check 49 15 25 1 js_x_gpio: GPIO 49 does not exist on this chip
+warn js_y GPIO 15 uses ADC2, which can fail while Wi-Fi is active.
+check 34 9 10 1 js_y_gpio: GPIO 9 is already used by this board
+warn 
+check 12 18 42 0 js_x_gpio: GPIO 12 is already used by this board
+warn js_x GPIO 12 uses ADC2, which can fail while Wi-Fi is active. js_y GPIO 18 uses ADC2, which can fail while Wi-Fi is active.
+check -1 27 23 1 js_y_gpio: GPIO 27 is already used by this board
+warn 
+check 36 48 50 1 js_y_gpio: GPIO 48 is already used by this board
+warn 
+hash 39 8fd0ab6fd13625dc

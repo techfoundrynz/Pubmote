@@ -8,9 +8,9 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 
-#[cfg(target_arch = "xtensa")]
-mod jump;
 pub mod libc;
 mod vm;
+#[cfg(target_arch = "xtensa")]
+mod jump;
 
 pub use vm::{Arg, Args, Config, Failure, Function, Type, Vm};

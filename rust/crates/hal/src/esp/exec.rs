@@ -5,12 +5,15 @@ use super::{
     task::{self, TaskConfig, TaskHandle},
 };
 use crate::{EspErr, EspResult, Exec, FOREVER, Pool, jobs};
+use alloc::boxed::Box;
 use core::{
     alloc::Layout,
     pin::pin,
     task::{Context, Poll, RawWaker, RawWakerVTable, Waker},
 };
 use embassy_executor::{SendSpawner, Spawner, raw::TaskStorage};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
+use embassy_time::{Duration, with_timeout};
 use esp_rtos::embassy::Executor;
 
 static SPAWNERS: Critical<[Option<SendSpawner>; Exec::COUNT]> = Critical::new([None; Exec::COUNT]);
@@ -43,12 +46,8 @@ impl LocalSpawner {
 
 /// Starts an executor. `init` runs on it first and can spawn futures that are not `Send`.
 pub fn start(exec: Exec, init: impl FnOnce(LocalSpawner) + Send + 'static) -> EspResult {
-    let config = TaskConfig {
-        name: exec.name(),
-        stack: exec.stack(),
-        priority: exec.priority(),
-        core: Some(exec.core()),
-    };
+    let config =
+        TaskConfig { name: exec.name(), stack: exec.stack(), priority: exec.priority(), core: Some(exec.core()) };
     task::spawn(config, move || {
         // Made here because it must not move to another thread.
         let executor = leak_internal(Executor::new()).expect("no memory for an executor");
@@ -57,11 +56,32 @@ pub fn start(exec: Exec, init: impl FnOnce(LocalSpawner) + Send + 'static) -> Es
             if exec == Exec::Worker {
                 local.spawn(jobs::run_queue()).unwrap();
             }
+            local.spawn(attend(exec, local)).unwrap();
             init(local);
             SPAWNERS.with(|all| all[exec as usize] = Some(spawner.make_send()));
         })
     })?;
     Ok(())
+}
+type Starter = Box<dyn FnOnce(LocalSpawner) + Send>;
+/// Tasks that must start on their own executor.
+static STARTERS: [Channel<CriticalSectionRawMutex, Starter, 8>; Exec::COUNT] = [const { Channel::new() }; Exec::COUNT];
+
+/// Runs on each executor. Starts tasks, and restarts the remote if one keeps the executor busy for 5 s.
+async fn attend(exec: Exec, spawner: LocalSpawner) {
+    let watchdog = task::Wdt::new(exec.name());
+    loop {
+        watchdog.feed();
+        if let Ok(start) = with_timeout(Duration::from_secs(1), STARTERS[exec as usize].receive()).await {
+            start(spawner);
+        }
+    }
+}
+/// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon.
+pub fn spawn_local<F: Future<Output = ()> + 'static>(exec: Exec, make: impl FnOnce() -> F + Send + 'static) -> EspResult {
+    SPAWNERS.get()[exec as usize].ok_or(EspErr::INVALID_STATE)?;
+    let start = Box::new(move |spawner: LocalSpawner| spawner.spawn(make()).expect("no memory for a task"));
+    STARTERS[exec as usize].try_send(start).map_err(|_| EspErr::NO_MEM)
 }
 /// Spawns a permanent task on an executor that runs. The memory of the task is never freed.
 pub fn spawn(exec: Exec, future: impl Future<Output = ()> + Send + 'static) -> EspResult {
