@@ -331,6 +331,13 @@ pub fn take<T>(list: &Mutex<Vec<T>>) -> Vec<T> {
     core::mem::take(&mut *list.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
+/// Connects a new simulated controller, and starts the task of the driver.
+pub fn attach() {
+    comms::fake::reset();
+    *sim() = Sim::new();
+    ble_port::state().on_send = Some(on_send);
+    fake::exec::spawn(ble_task());
+}
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 /// Resets everything and selects BLE. Keep the guard.
 pub fn setup() -> MutexGuard<'static, ()> {
@@ -338,13 +345,10 @@ pub fn setup() -> MutexGuard<'static, ()> {
     fake::reset();
     fake::exec::reset();
     fake::time::use_manual_clock();
-    comms::fake::reset();
-    *sim() = Sim::new();
     take(&SENT);
     take(&RECEIVED);
     take(&FOUND);
-    ble_port::state().on_send = Some(on_send);
-    fake::exec::spawn(ble_task());
+    attach();
     fake::exec::block_on(comms_select_driver(CommsType::Ble)).unwrap();
     comms_register_send_cb(Some(|_, ok| SENT.lock().unwrap().push(ok))).unwrap();
     comms_register_recv_cb(Some(|mac, data, kind, rssi| {
