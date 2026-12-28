@@ -5,14 +5,13 @@
 use crate::selftest::{selftest_command, selftest_task};
 use alloc::vec;
 use pm_control::{
-    comms_ble::ble_task,
     connection::connection_task,
     receiver::receiver_task,
     remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
     test_mode::test_mode_task,
     transmitter::transmitter_task,
 };
-use pm_hal::{Exec, check, exec, log};
+use pm_hal::{Exec, check, exec, log, poll_time};
 use pm_screens::{
     display::{
         display_get_frame_count,
@@ -47,10 +46,17 @@ pub const SELFTEST: bool = cfg!(feature = "selftest");
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
 }
+/// Tasks on `Control`, where a long poll of one holds up the others.
+fn spawn_control<F: Future<Output = ()> + 'static>(name: &'static str, task: fn() -> F) {
+    check(exec::spawn_local(Exec::Control, move || poll_time::measured(name, task())));
+}
 
 /// Starts the executors of core 0, and the tasks that wait for the `_init` function of their module. `Ui` starts
 /// with the display.
 pub fn start_executors() {
+    if SELFTEST || pm_board::DEBUG_MEMORY {
+        poll_time::enable();
+    }
     for executor in [Exec::System, Exec::Control, Exec::Worker] {
         check(exec::start(executor, |_| ()));
     }
@@ -69,7 +75,7 @@ pub fn start_executors() {
     spawn(Exec::System, led_task);
     spawn(Exec::System, haptic_task);
     spawn(Exec::System, imu_task);
-    spawn(Exec::Control, || thumbstick_task(reset_sleep_timer));
+    spawn_control("thumbstick_task", || thumbstick_task(reset_sleep_timer));
     spawn(Exec::Worker, settings_save_task);
 }
 /// After `display_prepare`: starts the panel, then reads the touch controller.
@@ -79,7 +85,7 @@ pub fn start_panel() {
 /// Before `display_init`, which waits for the first frame.
 pub fn start_ui() {
     check(exec::start(Exec::Ui, |spawner| check(spawner.spawn(ui_task()))));
-    spawn(Exec::Control, stick_navigation_task);
+    spawn_control("stick_navigation_task", stick_navigation_task);
 }
 /// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {
@@ -96,16 +102,15 @@ pub fn start_radio_drivers() {
     // Apart from `net_task`: each access to a socket wakes this one.
     spawn(Exec::System, pm_net::wifi::net_driver_task);
     spawn(Exec::System, pm_net::wifi::net_task);
-    spawn(Exec::System, ble_task);
 }
 /// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
 pub fn start_radio() {
     spawn(Exec::System, update_screen_task);
     spawn(Exec::System, wifi_screen_task);
     spawn(Exec::System, radio_session_task);
-    spawn(Exec::Control, connection_task);
-    spawn(Exec::Control, receiver_task);
-    spawn(Exec::Control, transmitter_task);
+    spawn_control("connection_task", connection_task);
+    spawn_control("receiver_task", receiver_task);
+    spawn_control("transmitter_task", transmitter_task);
 }
 /// `test_mode_init`
 pub fn start_test_mode() {

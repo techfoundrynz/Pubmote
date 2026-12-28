@@ -2,6 +2,7 @@
 //! the radio is a recorder. See `rust/docs/tests/screens.md`.
 mod about;
 mod boards;
+mod charge;
 mod extras;
 mod games;
 mod menu;

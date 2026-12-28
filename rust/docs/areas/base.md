@@ -62,7 +62,7 @@ empty. **Repeat them when everything is in**, with `python rust/tools/build.py <
 The two firmwares cannot be compared by the heap at start alone: C++ counts free heap while the menu is open (25 to 33 KB, lowest
 about 1 KB). Compare the same moments on a device with the memory report of the console.
 
-- Stacks: four executors with 6, 8, 8 and 32 KB replace the tasks listed there. FreeRTOS has a separate stack for interrupts. esp-rtos uses
+- Stacks: four executors with 6, 8, 8 and 32 KB, and a fifth with 8 KB once Bluetooth is used, replace the tasks listed there. FreeRTOS has a separate stack for interrupts. esp-rtos uses
   the stack of the running thread, so each thread gets 1 KB more than it asks for.
 - The heap uses TLSF, the algorithm of ESP-IDF. The list that esp-alloc uses by default gets slow with many small blocks.
 - Which RAM a block gets follows the ESP-IDF settings: up to 512 bytes internal first, larger blocks PSRAM, 32 KB internal kept
@@ -84,7 +84,8 @@ about 1 KB). Compare the same moments on a device with the memory report of the 
   `esp-coredump` cannot show thread names, because it looks for a FreeRTOS type.
 - **Panics** are Rust panics with file, line and text, and a backtrace in the ESP-IDF format.
 - **App description.** The compile time is UTC. The project name, version, ESP-IDF version and ELF hash are where ESP-IDF puts them.
-- **ADC.** If the hardware does not answer within 1 ms, the remote restarts. In ESP-IDF its watchdog does that after 300 ms.
+- **ADC.** If the hardware does not answer within 1 ms, the remote restarts. ESP-IDF waits with interrupts off until its
+  interrupt watchdog restarts the remote after 300 ms.
 - **Log.** A line goes to a buffer and is written by a `System` task. When the buffer is full, lines are dropped and counted.
 
 ## Bugs found in the C++ firmware

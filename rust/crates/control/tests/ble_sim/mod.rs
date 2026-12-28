@@ -1,6 +1,6 @@
 //! A Bluetooth controller with a VESC Express in range, at the level of HCI packets.
 #![allow(dead_code)] // not every test uses all of it
-use pm_control::{comms, comms::*, comms_ble::ble_task};
+use pm_control::comms::{self, *};
 use pm_hal::{
     fake::{self, ble_port, exec::run_for_ms},
     time::now_ms,
@@ -53,6 +53,7 @@ pub struct Sim {
     pub rssi: Option<i8>,
     pub has_service: bool,
     pub has_notify: bool,
+    pub has_write: bool,
     /// The answer to an ATT request with this opcode is error 0x0e.
     pub att_error: Option<u8>,
     /// Ends the link instead of answering the n-th packet from the remote after the connection.
@@ -85,6 +86,7 @@ impl Sim {
             rssi: Some(-40),
             has_service: true,
             has_notify: true,
+            has_write: true,
             att_error: None,
             cut_at: None,
             packets: 0,
@@ -247,7 +249,7 @@ impl Sim {
         }
         match att[0] {
             0x06 if self.has_service && from <= 11 => notify(&[0x07, 11, 0, 16, 0]),
-            0x08 if from <= 12 => notify(&characteristic(12, 0x0c, WRITE, 2)),
+            0x08 if from <= 12 && self.has_write => notify(&characteristic(12, 0x0c, WRITE, 2)),
             0x08 if from <= 14 && self.has_notify => notify(&characteristic(14, 0x10, NOTIFY, 3)),
             0x04 if from == 16 => notify(&[0x05, 1, 16, 0, 0x02, 0x29]),
             0x12 => {
@@ -331,20 +333,15 @@ pub fn take<T>(list: &Mutex<Vec<T>>) -> Vec<T> {
     core::mem::take(&mut *list.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// Connects a new simulated controller, and starts the task of the driver.
+/// Connects a new simulated controller.
 pub fn attach() {
     comms::fake::reset();
     *sim() = Sim::new();
     ble_port::state().on_send = Some(on_send);
-    fake::exec::spawn(ble_task());
 }
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 /// Resets everything and selects BLE. Keep the guard.
-pub fn setup() -> MutexGuard<'static, ()> {
-    let guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    fake::reset();
-    fake::exec::reset();
-    fake::time::use_manual_clock();
+pub fn setup() -> pm_hal::fake::Guard {
+    let guard = fake::start();
     take(&SENT);
     take(&RECEIVED);
     take(&FOUND);
@@ -358,7 +355,9 @@ pub fn setup() -> MutexGuard<'static, ()> {
     guard
 }
 pub fn start() {
-    fake::exec::block_on(comms_init()).unwrap();
+    if let Err(error) = fake::exec::block_on(comms_init()) {
+        panic!("{error}: {:#?}", fake::log::lines());
+    }
     run_for_ms(10);
 }
 pub fn stop() {

@@ -31,7 +31,6 @@ use pm_ui::{Screen, slint::Model};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    sync::MutexGuard,
 };
 
 const ASSET: &str = "https://github.com/techfoundrynz/Pubmote/releases/download/v99.0.0/x.bin";
@@ -50,7 +49,7 @@ struct Test {
     server: Rc<RefCell<https::Handler>>,
     /// What the access point does.
     joins: Rc<Cell<Join>>,
-    _guard: MutexGuard<'static, ()>,
+    _guard: pm_hal::fake::Guard,
 }
 /// The remote with a running board link, and the splash screen.
 fn start() -> Test {

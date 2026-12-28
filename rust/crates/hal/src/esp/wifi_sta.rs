@@ -1,6 +1,9 @@
 //! The Wi-Fi station. See `host/wifi_sta.rs` for the contract.
 use super::wifi_core::with_controller;
-use crate::{EspErr, EspResult, types::{ApRecord, StationEvent}};
+use crate::{
+    EspErr, EspResult,
+    types::{ApRecord, StationEvent},
+};
 use alloc::vec::Vec;
 use core::{ffi::c_void, mem, task::Context};
 use embassy_net_driver::{Capabilities, Driver, HardwareAddress, LinkState, RxToken};

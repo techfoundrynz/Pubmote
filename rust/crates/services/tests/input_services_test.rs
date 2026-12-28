@@ -100,6 +100,7 @@ fn buzzer_duty() -> u32 {
 #[test]
 fn buzzer_plays_from_init_to_deinit() {
     let _g = fake::start();
+    pm_services::buzzer::fake::reset();
     if !BUZZER_ENABLED {
         buzzer_init();
         buzzer_set_tone(523, 100);

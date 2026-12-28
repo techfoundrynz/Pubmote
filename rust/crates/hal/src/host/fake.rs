@@ -9,10 +9,18 @@ static SERIAL: Mutex<()> = Mutex::new(());
 /// Serializes the tests of one binary and resets all fakes. The clock becomes
 /// manual and starts at 0. Keep the guard alive for the whole test.
 #[must_use]
-pub fn start() -> MutexGuard<'static, ()> {
+pub fn start() -> Guard {
     let guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     reset();
-    guard
+    Guard(guard)
+}
+/// Drops the tasks of the test before the next test may start. They can hold a lock or a driver, and the thread
+/// itself would drop them only when it ends.
+pub struct Guard(#[allow(dead_code)] MutexGuard<'static, ()>);
+impl Drop for Guard {
+    fn drop(&mut self) {
+        super::exec::fake::reset();
+    }
 }
 
 pub fn reset() {

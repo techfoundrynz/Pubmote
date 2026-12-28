@@ -117,6 +117,22 @@ fn the_console_changes_settings_that_survive_a_restart() {
 }
 
 #[test]
+fn wi_fi_takes_the_radio_and_gives_it_back() {
+    let remote = Remote::new("wi-fi");
+    let save = r#"console save_settings "{\"wifi_ssid\":\"Workshop\",\"wifi_password\":\"pubmote-1234\"}" a1"#;
+    let next = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, board::VER_RES * 85 / 100);
+    let script = format!(
+        "wait 2500\n{save}\nwait 500\nscreen update\nwait 1000\n{next}\nwait 5000\nstatus\nscreenshot update.png\n\
+         screen stats\nwait 3000\nstatus"
+    );
+    let run = remote.run(&["--console"], &script);
+    run.logged("Successfully connected to WiFi network: Workshop");
+    run.logged("CONNECTED -> DISCONNECTED");
+    // The board heard nothing while Wi-Fi had the radio.
+    assert_eq!((run.status(0)("connected"), run.status(1)("connected")), ("false".into(), "true".into()));
+}
+
+#[test]
 fn a_game_runs() {
     let remote = Remote::new("game");
     let touch = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, 13 * board::VER_RES / 47);

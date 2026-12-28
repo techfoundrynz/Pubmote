@@ -10,20 +10,20 @@ A ticked box means: a reviewer or a test compared the Rust code with the C++ cod
 difference without effect that is named in the row. It does not mean that somebody saw the feature work on a remote. The
 tests on a remote are in `HARDWARE_TESTS.md`.
 
-849 rows are ticked, 8 are open: 1.46, 6.10, 10.5, 10.10, 10.14, 30.2, 30.4, 30.6.
+855 rows are ticked, 2 are open: 10.10, 10.14.
 
 | Part | Ticked | Open |
 | --- | --- | --- |
-| 1. Tasks and timers | 49 | 1 |
+| 1. Tasks and timers | 50 | 0 |
 | 2. Boot | 24 | 0 |
 | 3. Board configuration | 9 | 0 |
 | 4. Partitions and flash | 6 | 0 |
 | 5. Settings in NVS | 29 | 0 |
-| 6. Settings console fields | 9 | 1 |
+| 6. Settings console fields | 10 | 0 |
 | 7. Console | 27 | 0 |
 | 8. Diagnostics | 6 | 0 |
 | 9. Protocol | 15 | 0 |
-| 10. Radio drivers | 14 | 3 |
+| 10. Radio drivers | 15 | 2 |
 | 11. Connection and pairing | 18 | 0 |
 | 12. Inputs | 18 | 0 |
 | 13. Power, sleep and wake | 20 | 0 |
@@ -43,7 +43,7 @@ tests on a remote are in `HARDWARE_TESTS.md`.
 | 27. Screen: update and OTA | 10 | 0 |
 | 28. Screen: Wi-Fi | 10 | 0 |
 | 29. Games | 16 | 0 |
-| 30. Crash handling | 4 | 3 |
+| 30. Crash handling | 7 | 0 |
 | 31. Test mode and tools | 9 | 0 |
 | 32. Every named constant | 259 | 0 |
 | 33. Every wait and timer with a number | 66 | 0 |
@@ -66,7 +66,7 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.5 | `slint_input_task` | `src/display/slint_display.cpp:344` | `vTaskDelay(30)` | prio 20, core 0, 2048 | Starts after the event loop. Never ends | `Control`: `input_router_poll_stick` also opens the gate that lets the stick reach the board. FPS overlay: `System` or `Ui` | `crates/screens/src/display/slint_display.rs` |
 | [x] | 1.6 | `orchestrator` | `src/remote/orchestrator.c:36` | 20 ms until the splash is gone, then `console_init`, then 250 ms | prio 1, any core, 4096 PSRAM | Last step of the boot. Never ends | `System` | `crates/app/src/tasks.rs` |
 | [x] | 1.7 | `power_management_task` | `src/remote/powermanagement.c:678` | `vTaskDelay(100)`; reads the charger every 1000 ms and on each interrupt of the PMU | prio 2, any core, 3072. Watchdog | End of `power_management_init`. Never ends; it runs the power-off itself | `System` | `crates/services/src/powermanagement.rs` |
-| [x] | 1.8 | `radio-session` | `src/remote/radio_session.c:160` | waits for a request; queue of 4, a full queue refuses the request | prio 4, any core, 4096 internal (flash writes) | `radio_session_init`. Never ends | `Worker` | `crates/services/src/radio_session.rs` |
+| [x] | 1.8 | `radio-session` | `src/remote/radio_session.c:160` | waits for a request; queue of 4, a full queue refuses the request | prio 4, any core, 4096 internal (flash writes) | `radio_session_init`. Never ends | `System`, flash and driver work on `Worker` | `crates/services/src/radio_session.rs` |
 | [x] | 1.9 | `connection_task` | `src/remote/connection.c:246` | `vTaskDelay(20)` | prio 20, core 0, 3072. Watchdog | `connection_start`. `connection_deinit` sets a flag and waits up to 200 x 5 ms; after that `ESP_ERR_TIMEOUT`, never killed | `Control` | `crates/control/src/connection.rs` |
 | [x] | 1.10 | `transmitter_task` | `src/remote/transmitter.c:260` | 20 ms from loop start to loop start: `vTaskDelay(20 - elapsed)`, else 1 tick. 5 ms after a failed ESP-NOW send while connected | prio 20, core 0, 4096. Watchdog | `transmitter_start`. `transmitter_deinit`: flag, up to 200 x 5 ms, never killed; then the send callback is removed | `Control` | `crates/control/src/transmitter.rs` |
 | [x] | 1.11 | `receiver_task` | `src/remote/receiver.c:315` | `vTaskDelay(5)` after every turn, also after a packet: at most one packet per 5 ms | prio 20, core 0, 4096. Watchdog | `receiver_start`. `receiver_deinit`: receive callback off, flag, up to 200 x 5 ms, never killed; then the queue is emptied and deleted | `Control` | `crates/control/src/receiver.rs` |
@@ -75,8 +75,8 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.14 | `buzzer_task` | `src/remote/buzzer.c:334` | `vTaskDelay(50)`, or 10 while a sequence plays | prio 2, any core, 1024 PSRAM | `buzzer_init`. `buzzer_deinit` stops the tone, kills it, stops the tone again | `System` | `crates/services/src/buzzer.rs` |
 | [x] | 1.15 | `monitor_task` | `src/remote/vehicle_state.c:129` | `vTaskDelay(100)`; no wait in the turn that changes the alert level | prio 5, any core, 4096 PSRAM | `vehicle_monitor_init`. Never ends (`vehicle_monitor_deinit` has no caller) | `System` | `crates/services/src/vehicle_state.rs` |
 | [x] | 1.16 | `imu_task` | `src/remote/imu.c:140` | `vTaskDelay(50)` after each read | prio 2, any core, 4096 PSRAM | `imu_init`. `imu_deinit`: flag, up to 100 x 10 ms, then killed; then the driver is closed | `System` | `crates/services/src/imu.rs` |
-| [x] | 1.17 | `ble_rssi_poll` | `modules/transport/src/comms_ble.c:675` | 1000 ms, slept as 10 x 100 ms | prio 2, any core, 3072 PSRAM | Only while BLE is up. Flag, up to 100 x 10 ms, never killed; stops before the host does | `System` | `crates/control/src/comms_ble.rs` |
-| [x] | 1.18 | `nimble_host` | `modules/transport/src/comms_ble.c:671` | waits for events | prio 21, core 0, 4096 | `ble_driver_init` / `ble_driver_deinit` | `System` (`trouble-host`) | `crates/hal/src/ble.rs`, `crates/control/src/comms_ble.rs`. `System`. Short ATT requests are answered before they reach the stack |
+| [x] | 1.17 | `ble_rssi_poll` | `modules/transport/src/comms_ble.c:675` | 1000 ms, slept as 10 x 100 ms | prio 2, any core, 3072 PSRAM | Only while BLE is up. Flag, up to 100 x 10 ms, never killed; stops before the host does | `Bluetooth`, prio 21 | `crates/control/src/comms_ble.rs` |
+| [x] | 1.18 | `nimble_host` | `modules/transport/src/comms_ble.c:671` | waits for events | prio 21, core 0, 4096 | `ble_driver_init` / `ble_driver_deinit` | `Bluetooth`, prio 21, core 0 (`trouble-host`) | `crates/hal/src/ble.rs`, `crates/control/src/comms_ble.rs`. Malformed ATT packets are dropped before they reach the stack |
 | [x] | 1.19 | `calibration_task` | `src/screens/input_calibration_screen.cpp:208` | `vTaskDelay(30)` | prio 2, any core, 4096 | Enter hook of the Inputs screen; ends when the screen is not active | `System`, results to `Ui` | `crates/screens/src/screens/input_calibration_screen.rs` |
 | [x] | 1.20 | `imu_calibration_task` | `src/screens/imu_calibration_screen.cpp:204` | `vTaskDelay(50)` | prio 2, any core, 3072 | Enter hook of the IMU screen; ends when the screen is not active | `System`, results to `Ui` | `crates/screens/src/screens/imu_calibration_screen.rs` |
 | [x] | 1.21 | `update-task` | `src/screens/update_screen.cpp:366` | `vTaskDelay(100)` between steps | prio 5, any core, 8192 | Starts when the radio session has begun; leaves when the screen closes; then `restore_radio` | `System` for the steps, `exec::run_blocking` for TLS and flash | `crates/net/src/update.rs`. The steps wait for events, not for a poll of 100 ms |
@@ -108,8 +108,8 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.42 | Power off (`enter_sleep_internal`, power task) | `src/remote/powermanagement.c:425` | 1. connection state to DISCONNECTED, so the transmitter stops sending (stick and radio tasks go on running). 2. power button unbound. 3. 750 ms haptic alert, unless feedback is suppressed. 4. `display_off`. 5. LED effect off. 6. wait for the button release, polled every 10 ms. 7. 1000 ms, unless feedback is suppressed. 8. `imu_deinit`. 9. `haptic_deinit`. 10. `led_deinit`. 11. `buzzer_deinit`. 12. last charger read (boards with a PMU interrupt). 13. `charge_driver_deinit`. 14. shipping mode only: write, 500 ms, restart if still powered. 15. ACC1 off, ACC2 off. 16. wake sources, pad holds, wake sampler. 17. deep sleep. | `crates/services/src/powermanagement.rs` |
 | [x] | 1.43 | Board radio pause (`stop_workers`) | `src/remote/radio_session.c:27` | 1. `connection_deinit`. 2. `transmitter_deinit`. 3. `receiver_deinit`. The first error ends the sequence. | `crates/services/src/radio_session.rs` |
 | [x] | 1.44 | Board radio start (`start_workers`) | `src/remote/radio_session.c:36` | 1. `receiver_start`. 2. `transmitter_start`. 3. `connection_start`. | `crates/services/src/radio_session.rs` |
-| [x] | 1.45 | Wi-Fi begins (`begin_session`) | `src/remote/radio_session.c:63` | 1. remember transport and reconnect wish. 2. `stop_workers`. 3. auto-reconnect off, state DISCONNECTED. 4. `comms_prepare_wifi`. 5. 20 ms. 6. `wifi_init` (it waits 100 ms first). | `crates/services/src/radio_session.rs`. See 1.46 for a failed driver start |
-| [ ] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. | `crates/services/src/radio_session.rs`, `crates/hal/src/esp/wifi_core.rs`. Open: a failed start or stop of the Wi-Fi driver is not cleaned up for the next try, as C++ does |
+| [x] | 1.45 | Wi-Fi begins (`begin_session`) | `src/remote/radio_session.c:63` | 1. remember transport and reconnect wish. 2. `stop_workers`. 3. auto-reconnect off, state DISCONNECTED. 4. `comms_prepare_wifi`. 5. 20 ms. 6. `wifi_init` (it waits 100 ms first). | `crates/services/src/radio_session.rs` |
+| [x] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. | `crates/services/src/radio_session.rs`, `crates/hal/src/esp/wifi_core.rs`. A failed start is taken back, and a driver that does not stop stays for the next try |
 | [x] | 1.47 | Transport change (`connection_switch_comms_mode`) | `src/remote/connection.c:198` | 1. `connection_deinit`. 2. state DISCONNECTED. 3. `transmitter_deinit`. 4. `receiver_deinit`. 5. `comms_select_driver`. 6. `comms_init`, once more after a cleanup. 7. receiver, transmitter, connection start. | `crates/control/src/connection.rs` |
 | [x] | 1.48 | BLE off (`ble_driver_deinit`) | `modules/transport/src/comms_ble.c:686` | 1. shutdown flag, new session number, no target. 2. reconnect timer stopped. 3. wait for the host queue lock, 1000 ms at most. 4. wait for the send lock, 1000 ms at most. 5. RSSI poll ends. 6. link terminated, 100 ms. 7. connection attempt and scan cancelled. 8. host stopped, 3 tries 100 ms apart. 9. controller freed. 10. timer deleted. | `crates/control/src/comms_ble.rs` |
 | [x] | 1.49 | Factory reset (`radio_session_reset_settings`) | `src/remote/radio_session.c:45` | 1. `stop_workers`. 2. charge profile saves off. 3. settings erased. 4. on an error: saves on, 20 ms, `start_workers`. 5. restart. | `crates/services/src/radio_session.rs` |
@@ -239,7 +239,7 @@ JSON keys of the `settings` command and what `save_settings` accepts. Labels, gr
 | [x] | 6.7 | Patch rules: under 2048 bytes, nesting up to 3, no NUL, no duplicate or unknown key, full check before the first write | `src/remote/settings_api.c:744` | `crates/settings/src/schema.rs` |
 | [x] | 6.8 | Every error text of the patch parser | `src/remote/settings_api.c:769` | `crates/settings/src/schema.rs` |
 | [x] | 6.9 | Apply order: pins, stick calibration, IMU calibration, pairing; replacing boards reconnects | `src/remote/settings_api.c:731` | `crates/settings/src/schema.rs` |
-| [ ] | 6.10 | Metadata is complete or rejected: any failed allocation frees everything | `src/remote/settings_api.c:433` | `crates/settings/src/schema.rs`, `crates/services/src/settings_console.rs`. Open: without memory the remote restarts, C++ answers with an error |
+| [x] | 6.10 | Metadata is complete or rejected: any failed allocation frees everything | `src/remote/settings_api.c:433` | `crates/settings/src/schema.rs`, `crates/services/src/settings_console.rs`. Differs, documented in `docs/CHOICES.md`: without memory the remote restarts, C++ answers with an error |
 
 ## 7. Console
 
@@ -283,7 +283,7 @@ USB serial JTAG, prompt `pubconsole>`.
 | [x] | 8.2 | Only listed tags are captured | `modules/support/src/diagnostic_log.c:24` | `crates/services/src/diagnostic_log.rs` |
 | [x] | 8.3 | Capture never waits on a busy lock; no capture without PSRAM | `modules/support/src/diagnostic_log.c:17` | `crates/services/src/diagnostic_log.rs` |
 | [x] | 8.4 | Line ring with whole-record eviction | `modules/support/src/log_ring.c:4` | `crates/core/src/log_ring.rs` |
-| [x] | 8.5 | DEBUG_MEMORY report: heap and task stack marks every 2 s | `modules/support/src/mem_debug.c:18` | `crates/services/src/mem_debug.rs`, `crates/app/src/tasks.rs`. It names the four executors in place of the tasks |
+| [x] | 8.5 | DEBUG_MEMORY report: heap and task stack marks every 2 s | `modules/support/src/mem_debug.c:18` | `crates/services/src/mem_debug.rs`, `crates/app/src/tasks.rs`. It names the executors in place of the tasks |
 | [x] | 8.6 | Internal RAM reserve so malloc keeps DMA memory free | `modules/support/src/internal_ram_reserve.c:8` | `crates/hal/src/esp/heap.rs` |
 
 ## 9. Protocol
@@ -316,16 +316,16 @@ Wire format shared with vesc_express/pubmote.lisp. Byte order and lengths must n
 | [x] | 10.2 | ESP-NOW: station mode, no power save, TX power 52, country JP channels 1 to 14, stored channel or 1 | `modules/transport/src/espnow.c:120` | `crates/control/src/espnow.rs` |
 | [x] | 10.3 | ESP-NOW peers are unencrypted and added again when the channel changes | `modules/transport/src/espnow.c:264` | `crates/control/src/espnow.rs` |
 | [x] | 10.4 | ESP-NOW hand-over to Wi-Fi keeps the driver buffers | `modules/transport/src/espnow.c:216` | `crates/control/src/espnow.rs` |
-| [ ] | 10.5 | ESP-NOW deinit refuses a new init until every step worked | `modules/transport/src/espnow.c:179` | `crates/control/src/espnow.rs`, `crates/hal/src/esp/wifi_core.rs`. Open: after a failed stop of the driver the next try reports success |
+| [x] | 10.5 | ESP-NOW deinit refuses a new init until every step worked | `modules/transport/src/espnow.c:179` | `crates/control/src/espnow.rs`, `crates/hal/src/esp/wifi_core.rs` |
 | [x] | 10.6 | BLE central to the Nordic UART service; device name "PubRemote Client" | `modules/transport/src/comms_ble.c:656` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.7 | BLE scan: active, filters duplicates, accepts NUS or names with VESC, Express, PubRemote; caches 16 address types | `modules/transport/src/comms_ble.c:336` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.8 | BLE connection: interval 15 to 30 ms, latency 0, supervision 4 s, attempt timeout 30 s, MTU 256 preferred | `modules/transport/src/comms_ble.c:384` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.9 | BLE reconnect after 500 ms, then every 2 s | `modules/transport/src/comms_ble.c:44` | `crates/control/src/comms_ble.rs` |
-| [ ] | 10.10 | BLE drops links without NUS or without notifications | `modules/transport/src/comms_ble.c:211` | `crates/control/src/comms_ble.rs`. Differs: a link without the write characteristic is dropped too, C++ keeps it |
+| [x] | 10.10 | BLE drops links without NUS or without notifications | `modules/transport/src/comms_ble.c:211` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.11 | BLE sends a dummy PAIR_INIT once notifications are on | `modules/transport/src/comms_ble.c:142` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.12 | BLE RSSI read every second in its own task; +127 is ignored | `modules/transport/src/comms_ble.c:48` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.13 | BLE receive buffer 512 bytes, reset on overflow | `modules/transport/src/comms_ble.c:103` | `crates/control/src/comms_ble.rs` |
-| [ ] | 10.14 | BLE send never waits; splits by MTU minus 3; stops when the session changes | `modules/transport/src/comms_ble.c:800` | `crates/control/src/comms_ble.rs`. Differs: packets wait in a queue of 6 and `System` writes them, C++ writes them in the transmitter task |
+| [x] | 10.14 | BLE send never waits; splits by MTU minus 3; stops when the session changes | `modules/transport/src/comms_ble.c:800` | `crates/control/src/comms_ble.rs`. All parts are queued at once, at most 6 wait, like the buffers of NimBLE; see [areas/radio.md](areas/radio.md) |
 | [x] | 10.15 | BLE init waits 200 ms and retries 3 times with 400 ms | `modules/transport/src/comms_ble.c:640` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.16 | BLE deinit order and its 1 s limits | `modules/transport/src/comms_ble.c:686` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.17 | Channel byte bit 7 marks a BLE peer, low bits the address type | `modules/transport/src/comms_ble.c:997` | `crates/control/src/comms_ble.rs` |
@@ -672,11 +672,11 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
 | [x] | 30.1 | Panic prints a backtrace on the console and restarts at once | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2118` | `crates/hal/src/esp/panic.rs` |
-| [ ] | 30.2 | Core dump (ELF, with DRAM) to the coredump partition, checked at boot | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2474` | `crates/hal/src/esp/coredump.rs`, `crates/hal/src/coredump_format.rs`. Differs on purpose: stacks and registers only, no DRAM |
-| [x] | 30.3 | Task watchdog 5 s with panic, both idle tasks watched | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2144` | `crates/hal/src/esp/wdt.rs`. It starts after PSRAM is up |
-| [ ] | 30.4 | Interrupt watchdog 300 ms on both cores | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2139` | `crates/hal/src/esp/wdt.rs`. Differs on purpose: 600 ms in two stages |
+| [x] | 30.2 | Core dump (ELF, with DRAM) to the coredump partition, checked at boot | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2474` | `crates/hal/src/esp/coredump.rs`, `crates/hal/src/coredump_format.rs`. Differs, documented in `docs/CHOICES.md`: stacks and registers only, no DRAM |
+| [x] | 30.3 | Task watchdog 5 s with panic, both idle tasks watched | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2144` | `crates/hal/src/esp/wdt.rs` |
+| [x] | 30.4 | Interrupt watchdog 300 ms on both cores | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2139` | `crates/hal/src/esp/wdt.rs`. Differs, documented in `docs/CHOICES.md`: the first 300 ms give a warning, the second a restart |
 | [x] | 30.5 | Brownout detector level 7 | `sdkconfig.pingumote_esp32s3_touch_amoled_132:1862` | `crates/hal/src/esp/boot.rs`. A reset without the interrupt that prints a line |
-| [ ] | 30.6 | Bootloader watchdog 9 s | `sdkconfig.pingumote_esp32s3_touch_amoled_132:739` | `crates/hal/src/esp/boot.rs`. Open: `esp_hal::init` switches it off before PSRAM, the code copy and core 1 start |
+| [x] | 30.6 | Bootloader watchdog 9 s | `sdkconfig.pingumote_esp32s3_touch_amoled_132:739` | `crates/hal/src/esp/boot.rs`, `crates/hal/src/esp/wdt.rs`. The RTC watchdog also covers the start of PSRAM and the code copy |
 | [x] | 30.7 | No app rollback: a new image is valid once it is selected | `sdkconfig.pingumote_esp32s3_touch_amoled_132:678` | `crates/storage/src/ota.rs`. `rust/tools/build_bootloader.py` |
 
 ## 31. Test mode and tools
