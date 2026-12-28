@@ -135,7 +135,7 @@ time after which the remote sees a lost connection.
 | The console has no answer "Out of memory". The remote restarts (FEATURES 6.10) | Rust ends the program when a small block of memory is not available. The largest answer is far below the free memory |
 | A core dump has registers and stacks, but no other memory. Async tasks show as their executor (FEATURES 30.2) | The dump of the C++ firmware does not fit into its partition |
 | With a supply voltage that is too low, the line "Brownout detector was triggered" is missing. The next start still reports the reason | The hardware restarts the chip directly |
-| A battery measurement that gets no answer from the chip restarts the remote after 1 ms, not after 300 ms | It has its own time limit |
+| If the converter for stick and battery does not answer, the remote restarts after 250 ms, not after 300 ms | It has its own time limit. In C++ the interrupt watchdog does it |
 | A scan for networks that never ends fails after 20 s | C++ waited for ever |
 | An address from the network that arrives after "Cancel" is ignored | Bug in C++ |
 | An update refuses a redirect from HTTPS to HTTP, certificates that only have the old "common name", and wildcards for a whole ending such as `*.com`. The trusted issuers are those of Mozilla | Rules of the TLS library |
@@ -152,7 +152,7 @@ time after which the remote sees a lost connection.
 
 | Difference | Reason |
 | --- | --- |
-| Async tasks on five executors, not FreeRTOS tasks with a stack each | Less internal RAM, see above |
+| Async tasks on five executors (the fifth only once Bluetooth is used), not FreeRTOS tasks with a stack each | Less internal RAM, see above |
 | **A write to the flash also holds back the interrupts of the radio**, for 45 ms typically. C++ only holds back the tasks. The control packets stop for that time in both | `esp-hal` has no interrupts that run while the flash is busy. Has to be measured, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md) |
 | Settings are written by the task `Worker` | A flash write must not hold up the control tasks |
 | Touch has its own task and no longer waits for the end of a frame | Faster reaction |
