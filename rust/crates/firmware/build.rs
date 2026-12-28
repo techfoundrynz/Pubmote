@@ -7,9 +7,26 @@ fn git_version(dir: &str) -> Option<String> {
     (git.status.success() && !version.is_empty()).then_some(version)
 }
 
+/// Driver functions that `hal/src/esp/wifi_core.rs` replaces, to see their errors.
+const WRAPPED: [&str; 10] = [
+    "esp_wifi_init_internal",
+    "esp_wifi_set_mode",
+    "esp_supplicant_init",
+    "esp_wifi_set_tx_done_cb",
+    "esp_wifi_internal_reg_rxcb",
+    "esp_wifi_start",
+    "esp_wifi_stop",
+    "esp_wifi_internal_set_mac_sleep",
+    "esp_wifi_deinit_internal",
+    "esp_supplicant_deinit",
+];
+
 fn main() {
     let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     println!("cargo:rustc-link-arg-bins=-T{dir}/pubmote.x");
+    for function in WRAPPED {
+        println!("cargo:rustc-link-arg-bins=-Wl,--wrap={function}");
+    }
     println!("cargo:rerun-if-changed=pubmote.x");
     // `rust/tools/build.py` sets it, so that a commit alone does not build everything again.
     println!("cargo:rerun-if-env-changed=PUBMOTE_GIT_VERSION");

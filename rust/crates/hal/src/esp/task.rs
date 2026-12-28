@@ -54,6 +54,8 @@ struct Slot {
     generation: u32,
     thread: Option<ThreadPtr>,
     name: &'static CStr,
+    /// The slot is free again when the thread holds no mutex any more.
+    only_for_mutex: bool,
     count: u32,
     notified: Waiters,
     block: Option<Block>,
@@ -72,6 +74,7 @@ impl Slot {
         generation: 0,
         thread: None,
         name: c"",
+        only_for_mutex: false,
         count: 0,
         notified: Waiters::new(),
         block: None,
@@ -199,7 +202,7 @@ impl Owner {
         if !RUNNING.load(Relaxed) {
             return None;
         }
-        let owner = current();
+        let owner = current_or(true);
         owner.with(|s| s.mutexes += 1);
         Some(Owner(owner))
     }
@@ -222,12 +225,18 @@ impl Owner {
     pub(super) fn gives(&self) {
         self.0.with(|s| {
             s.mutexes -= 1;
-            if s.mutexes == 0
-                && let (Some(own), Some(thread)) = (s.inherited_over.take(), s.thread)
-            {
+            if s.mutexes != 0 {
+                return;
+            }
+            if let (Some(own), Some(thread)) = (s.inherited_over.take(), s.thread) {
                 // SAFETY: the thread is alive, it is releasing a mutex.
                 unsafe { esp_rtos_set_task_priority(thread, own) };
                 rtos::yield_task();
+            }
+            // Nobody tells us when a thread of the radio driver ends, so it has a slot only while it needs one.
+            if s.only_for_mutex {
+                s.used = false;
+                s.thread = None;
             }
         });
     }
@@ -280,14 +289,7 @@ fn start(config: TaskConfig, block: Block, keep_block: bool, body: Box<dyn FnOnc
     }
     let join = spawner.spawn(move || {
         let own = rtos::current_task();
-        with(|slots| {
-            // A finished foreign thread may have had the same address.
-            for s in slots.iter_mut().filter(|s| s.thread == Some(own) && s.block.is_none()) {
-                s.used = false;
-                s.thread = None;
-            }
-            slots[handle.slot as usize].thread = Some(own);
-        });
+        handle.with(|s| s.thread = Some(own));
         body();
         wdt_delete();
         handle.with(|s| s.ended = true);
@@ -389,16 +391,22 @@ impl PsramStack {
     }
 }
 
-/// The calling task. Threads of the radio driver get a handle on first use.
+/// The calling task.
 pub fn current() -> TaskHandle {
+    current_or(false)
+}
+/// The calling task. A thread that this module did not start gets a slot now, for good or until it holds no mutex.
+fn current_or(only_for_mutex: bool) -> TaskHandle {
     let own = rtos::current_task();
     with(|slots| {
         let index = slots.iter().position(|s| s.used && s.thread == Some(own)).unwrap_or_else(|| {
             let index = slots.iter().position(|s| !s.used).expect("too many tasks");
             slots[index].claim(c"");
             slots[index].thread = Some(own);
+            slots[index].only_for_mutex = only_for_mutex;
             index
         });
+        slots[index].only_for_mutex &= only_for_mutex;
         TaskHandle { slot: index as u8, generation: slots[index].generation }
     })
 }
