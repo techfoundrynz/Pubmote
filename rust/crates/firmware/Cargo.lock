@@ -4576,7 +4576,9 @@ dependencies = [
  "embassy-time",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "pm-board",
  "pm-core",
+ "pm-hal",
 ]
 
 [[package]]

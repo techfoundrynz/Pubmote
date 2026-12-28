@@ -69,7 +69,8 @@ fn splash_waits_for_the_minimum_time_and_for_boot() {
     deps.battery_mv_to_percent = |_| 50;
     deps.charge_time_sample = |_| {};
     powermanagement::fake::reset(deps);
-    powermanagement::fake::check_pmu_should_wake(14, false);
+    let watchdog = pm_hal::task::Wdt::new(c"main");
+    pm_hal::exec::block_on(powermanagement::fake::check_pmu_should_wake(14, false, &watchdog));
     let ui = window(true);
     ui_navigation_finish_boot();
     ui.run_pending();
