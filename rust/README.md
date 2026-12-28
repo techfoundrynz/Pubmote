@@ -1,0 +1,95 @@
+# Pubmote remote firmware in Rust
+
+The firmware of the remote on `esp-hal`, without ESP-IDF and FreeRTOS. It runs on the same boards, reads the same
+`platformio.ini`, `sdkconfig.<board>`, `.slint` files and games as the C++ firmware in `../firmware`, and speaks the
+same protocols.
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, tasks, rules
+- [docs/CHOICES.md](docs/CHOICES.md): why it is built this way
+- [docs/FEATURES.md](docs/FEATURES.md), [docs/TESTS.md](docs/TESTS.md): every feature and test of the C++ firmware
+- [docs/areas](docs/areas): differences to the C++ firmware, for each part
+
+## Tools
+
+Install these once. The versions are the ones the firmware was built with.
+
+| Tool | Version | For |
+| --- | --- | --- |
+| [Rust](https://rustup.rs) | 1.98.1 | tests on a PC |
+| [`espup`](https://github.com/esp-rs/espup) | 0.19 or later | installs the next two |
+| Xtensa Rust | 1.100.0.0 | the firmware |
+| `xtensa-esp-elf` GCC | 15.2.0 | links the firmware, compiles Lua |
+| Python | 3.11 or later | the tools |
+| `pip install esptool==5.7.0` | 5.7.0 | makes the image |
+| `mklittlefs` | 3.2.0 | the file system with the games; PlatformIO installs it for the C++ firmware |
+
+    rustup toolchain install 1.98.1
+    espup install --targets esp32s3 --toolchain-version 1.100.0.0
+
+`espup` writes a script that sets PATH (`export-esp.sh`, or `export-esp.ps1` on Windows). Run it in each shell that
+builds the firmware. The Slint compiler needs `libfontconfig1-dev` on Linux, and tests of Lua need a C compiler.
+
+ESP-IDF is not needed. See "Bootloader" below.
+
+## Build and pack
+
+    python rust/tools/build.py pingumote_esp32s3_touch_amoled_132
+    python rust/tools/build.py                     # the boards of a release
+    python rust/tools/build.py --all --variant release
+
+This compiles, makes the image, packs it and prints the memory use. The results are in `rust/dist`, with the names
+of the C++ build:
+
+| File | Use |
+| --- | --- |
+| `<board>-v<version>.<variant>.zip` | everything that the firmware tool flashes |
+| `<board>-v<version>.<variant>.bin` | the application alone, for an update over the air |
+| `<board>-v<version>.<variant>.elf` | to read core dumps and backtraces |
+| `<board>-v<version>.<variant>.merged.bin` | one file for address 0. **It erases settings and pairings.** |
+
+The firmware version comes from `platformio.ini`. The text of `python rust/tools/build.py --help` lists the environment
+variables.
+
+For a quick check without packing, start Cargo in the firmware crate, because only there it finds its settings:
+
+    cd rust/crates/firmware
+    PUBMOTE_BOARD=pingumote_esp32s3_touch_amoled_132 cargo +esp check --release
+
+Flash only the application and keep all settings. This selects the first application slot:
+
+    python -m esptool --chip esp32s3 -p <port> write-flash 0xE000 ota_data_initial.bin 0x10000 firmware.bin
+
+`ota_data_initial.bin` is 8,192 bytes of 0xFF. Leave it out if the remote never had an update over the air.
+
+## Tests
+
+    cd rust
+    cargo test --workspace                                        # on a PC
+    python -m unittest discover -s tests/tools -p 'test_*.py'     # boards, fonts, package tools
+
+- `tests/tools/check_coredump.py` lets Espressif's `esp-coredump` and GDB read a core dump of this firmware.
+- `tools/size_report.py` compares two builds, also with the C++ firmware.
+
+## Bootloader
+
+The second-stage bootloader stays the one of ESP-IDF 6.1.1. An update over the air never replaces it, so the Rust
+firmware must start from it anyway. `rust/bootloader` holds the three variants that the five boards need: flash mode
+QIO or DIO, and messages on USB or UART.
+
+They are built from the unchanged ESP-IDF source with `sdkconfig.<board>`. Build them again after a change of the
+ESP-IDF version or of the boot settings; `tools/build.py` stops if the settings no longer fit:
+
+    git clone --branch v6.1.1 --depth 1 https://github.com/espressif/esp-idf.git
+    cd esp-idf
+    git submodule update --init components/bootloader/subproject/components/micro-ecc/micro-ecc
+    python tools/idf_tools.py install --targets esp32s3 cmake ninja xtensa-esp-elf
+    python tools/idf_tools.py install-python-env
+
+Put the installed tools into PATH, and then run in this repository:
+
+    <ESP-IDF python> rust/tools/build_bootloader.py --idf <esp-idf folder>
+    <ESP-IDF python> rust/tools/build_bootloader.py --idf <esp-idf folder> --check    # only compare
+
+The same source always gives the same bytes. Compared with the bootloader of the C++ build, the sizes of all parts
+are equal; the build date, the version text (`v6.1.1`, there `6.1.1`), the highest chip revision in the header (0.99,
+there unlimited) and the order of the functions differ.

@@ -5,20 +5,29 @@
 use crate::{
     boot::check,
     remote::{
+        buzzer::buzzer_task,
         connection::connection_task,
         console::{ConsoleHooks, console_task},
         display::display_get_frame_count,
+        haptic::{haptic_task, haptic_vibrate},
+        imu::imu_task,
+        led::led_task,
         powermanagement::power_management_task,
         radio_session::radio_session_task,
         receiver::receiver_task,
-        settings_api::settings_device_changed,
+        remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
         settings::settings_save_task,
-        sleep_timer::sleep_timer_task,
+        settings_api::settings_device_changed,
+        sleep_timer::{reset_sleep_timer, sleep_timer_task},
         test_mode::test_mode_task,
         transmitter::transmitter_task,
         vehicle_state::vehicle_monitor_task,
     },
-    ui::{device_preferences::ui_refresh_device_settings, screen_status::is_splash_screen_active},
+    ui::{
+        device_preferences::ui_refresh_device_settings,
+        navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
+        screen_status::is_splash_screen_active,
+    },
 };
 use alloc::vec::Vec;
 use pm_hal::{Exec, exec, log};
@@ -27,16 +36,30 @@ fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
 }
 
-/// Starts the executors of core 0. `Ui` starts with the display.
+/// Starts the executors of core 0, and the tasks that wait for the `_init` function of their module. `Ui` starts
+/// with the display.
 pub fn start_executors() {
     for executor in [Exec::System, Exec::Control, Exec::Worker] {
         check(exec::start(executor, |_| ()));
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+    spawn(Exec::System, || {
+        buttons_task(ButtonHooks {
+            activity: reset_sleep_timer,
+            vibrate: haptic_vibrate,
+            activate: ui_dispatch_activate,
+            activate_edge: ui_dispatch_activate_edge,
+        })
+    });
+    spawn(Exec::System, buzzer_task);
+    spawn(Exec::System, led_task);
+    spawn(Exec::System, haptic_task);
+    spawn(Exec::System, imu_task);
+    spawn(Exec::Control, || thumbstick_task(reset_sleep_timer));
     spawn(Exec::Worker, settings_save_task);
 }
-/// After `power_management_init`, when the buzzer, LED and haptic tasks run.
+/// After `power_management_init`.
 pub fn start_power() {
     spawn(Exec::System, power_management_task);
 }
