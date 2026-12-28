@@ -10,6 +10,8 @@ pub const R3: u32 = 3;
 /// Bus addresses of the registers that programs use.
 pub const RTC_CNTL_ULP_CP_TIMER_REG: u32 = 0x6000_80FC;
 pub const RTC_GPIO_IN_REG: u32 = 0x6000_8424;
+/// The bit of GPIO 0 in it.
+pub const RTC_GPIO_IN_NEXT_S: u32 = 10;
 
 /// Which peripheral a register belongs to, and its word number there.
 const fn register(address: u32) -> u32 {
@@ -34,16 +36,17 @@ pub const fn end() -> u32 {
 pub const fn halt() -> u32 {
     11 << 28
 }
-const fn alu_imm(select: u32, dest: u32, source: u32, value: u16) -> u32 {
-    dest | source << 2 | (value as u32) << 4 | select << 21 | 1 << 26 | 7 << 28
+const fn alu_imm(select: u32, dest: u32, source: u32, value: u32) -> u32 {
+    assert!(value <= 0xFFFF);
+    dest | source << 2 | value << 4 | select << 21 | 1 << 26 | 7 << 28
 }
-pub const fn addi(dest: u32, source: u32, value: u16) -> u32 {
+pub const fn addi(dest: u32, source: u32, value: u32) -> u32 {
     alu_imm(0, dest, source, value)
 }
-pub const fn subi(dest: u32, source: u32, value: u16) -> u32 {
+pub const fn subi(dest: u32, source: u32, value: u32) -> u32 {
     alu_imm(1, dest, source, value)
 }
-pub const fn movi(dest: u32, value: u16) -> u32 {
+pub const fn movi(dest: u32, value: u32) -> u32 {
     alu_imm(4, dest, 0, value)
 }
 /// Loads the low half of the word at `address_register + offset`.
@@ -55,8 +58,9 @@ pub const fn st(source: u32, address_register: u32, offset: u32) -> u32 {
     source | address_register << 2 | 3 << 7 | offset << 10 | 4 << 25 | 6 << 28
 }
 /// Skips forward by `words` (from this instruction) when R0 is less than `value`.
-pub const fn bl(words: u32, value: u16) -> u32 {
-    value as u32 | words << 18 | 8 << 28
+pub const fn bl(words: u32, value: u32) -> u32 {
+    assert!(value <= 0xFFFF && words < 0x80);
+    value | words << 18 | 8 << 28
 }
 /// Jumps to the word `address`.
 pub const fn bx(address: u32) -> u32 {

@@ -7,6 +7,7 @@ pub mod i2c;
 pub mod log;
 pub mod nvs;
 mod phy_cal;
+pub mod pwm;
 pub mod sleep;
 pub mod sync;
 pub mod system;

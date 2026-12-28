@@ -562,6 +562,12 @@ fn check_pmu_should_wake(pmu_int: i32, last_powered: bool) {
 }
 
 pub fn power_management_init() {
+    start_power_management();
+    let config = TaskConfig { name: c"power_management_task", stack: 4 * 1024, priority: 2, core: None };
+    check(task::spawn(config, power_management_task).map(|_| ()));
+}
+/// Starts the charger, and sleeps again after a wake that was not meant.
+fn start_power_management() {
     let power_was_connected = is_power_connected();
     check(dep::charge_driver_init());
     dep::charge_time_init();
@@ -607,9 +613,6 @@ pub fn power_management_init() {
             let _ = events.send_from_isr(pmu_int);
         });
     }
-
-    let config = TaskConfig { name: c"power_management_task", stack: 4 * 1024, priority: 2, core: None };
-    check(task::spawn(config, power_management_task).map(|_| ()));
 }
 
 /// Test controls: replaceable dependencies and the private steps.
@@ -656,6 +659,9 @@ pub mod fake {
     }
     pub fn handle_shipping_request() {
         super::handle_shipping_request();
+    }
+    pub fn init_without_task() {
+        start_power_management();
     }
     pub fn power_management_task() {
         super::power_management_task()

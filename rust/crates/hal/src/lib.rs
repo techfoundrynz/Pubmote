@@ -10,6 +10,7 @@ extern crate alloc;
 extern crate std;
 
 mod err;
+mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
 
 #[macro_use]
@@ -31,8 +32,10 @@ pub use host::fake;
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
-pub use backend::{sleep, ulp};
+
+pub use backend::{
+    adc, gpio, heap, i2c, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core,
+};
 pub mod ulp_fsm;
 pub mod wake_sampler;
 
