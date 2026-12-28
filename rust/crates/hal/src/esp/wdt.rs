@@ -20,7 +20,7 @@ use core::ffi::CStr;
 use esp_hal::{
     interrupt::{InterruptHandler, Priority},
     peripherals::{INTERRUPT_CORE0, INTERRUPT_CORE1, Interrupt, RTC_TIMER, SYSTIMER, TIMG0, TIMG1},
-    rtc_cntl::{Rtc, RwdtStage},
+    rtc_cntl::{Rtc, RwdtStage, RwdtStageAction},
     system::Cpu,
     time::Duration,
     timer::{PeriodicTimer, systimer::SystemTimer, timg::TimerGroup},
@@ -120,6 +120,8 @@ pub(super) fn guard_boot() {
     rtc_watchdog(|watchdog| {
         watchdog.set_timeout(RwdtStage::Stage0, Duration::from_secs(BOOT_TIMEOUT_S));
         watchdog.enable();
+        // Not the RTC domain, which holds the mark of `psram` about a start that hangs.
+        watchdog.set_stage_action(RwdtStage::Stage0, RwdtStageAction::ResetCore);
         watchdog.feed();
     });
 }
