@@ -1,10 +1,269 @@
+//! Screen changes, stick and button navigation, and the callbacks of the window.
+use super::{
+    color_utils::generate_color_slider_track,
+    device_preferences::ui_apply_theme,
+    screen_status::{cached_active_screen, set_cached_active_screen},
+    slint_window::{get_slint_window, ui_display_ready},
+};
+use crate::{
+    display::event_loop::invoke_from_event_loop,
+    modules::settings_state::settings_snapshot,
+    remote::{
+        imu::imu_unregister_gesture_callback,
+        input_router::*,
+        input_settings::settings_calibration_needed,
+        powermanagement::power_management_take_shipping_error,
+        remoteinputs::{
+            input_pins_button_enabled, input_pins_joystick_enabled, input_pins_x_enabled, input_pins_y_enabled,
+        },
+    },
+    screens::{
+        about_screen::*, boards_screen::*, charge_screen::*, extras_screen::*, game_screen::*, games_screen::*,
+        imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*, settings_screen::*,
+        stats_screen::*, update_screen::*, wifi_screen::*,
+    },
+    utilities::ui_operation::ui_processing_active,
+};
 use pm_hal::ResetReason;
-/// UI task only, except `ui_navigation_prepare_shutdown`.
-pub fn ui_navigation_init(_reset_reason: ResetReason) { todo!() }
-pub fn ui_navigation_prepare_shutdown() { todo!() }
-pub fn ui_navigation_shutdown() { todo!() }
-/// Reports device readiness; the splash minimum is enforced on the UI task.
-pub fn ui_navigation_finish_boot() { todo!() }
+use pm_ui::{
+    AppWindow, ColorSliderGenerator, Navigation, Screen, UiState,
+    slint::{
+        ComponentHandle, SharedString,
+        platform::{Key, WindowEvent},
+    },
+};
+
+const STICK_REPEAT: InputRepeat = InputRepeat { delay_ms: 750, interval_ms: 500 };
+
+/// One key press and release, straight to the window. UI task only.
+fn send_key(window: &AppWindow, key: Key, press: bool, release: bool) {
+    let text: SharedString = key.into();
+    if press {
+        window.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    }
+    if release {
+        window.window().dispatch_event(WindowEvent::KeyReleased { text });
+    }
+}
+fn post_key_event(key: Key, press: bool, release: bool) {
+    // Buttons init before the display; there is nothing to post to before the platform exists.
+    if !ui_display_ready() {
+        return;
+    }
+    invoke_from_event_loop(move || {
+        if let Some(window) = get_slint_window()
+            && !ui_processing_active()
+        {
+            send_key(&window, key, press, release);
+        }
+    });
+}
+fn nav_dispatch_key(key: Key) {
+    post_key_event(key, true, true);
+}
+fn nav_focus_next() {
+    nav_dispatch_key(if input_pins_x_enabled() { Key::DownArrow } else { Key::Tab });
+}
+fn nav_focus_previous() {
+    nav_dispatch_key(if input_pins_x_enabled() { Key::UpArrow } else { Key::Backtab });
+}
+fn nav_left() {
+    nav_dispatch_key(Key::LeftArrow);
+}
+fn nav_right() {
+    nav_dispatch_key(Key::RightArrow);
+}
+fn nav_back() {
+    nav_dispatch_key(Key::Escape);
+}
 /// Input workers post key events to the UI event loop.
-pub fn ui_dispatch_activate() { todo!() }
-pub fn ui_dispatch_activate_edge(_pressed: bool) { todo!() }
+pub fn ui_dispatch_activate() {
+    nav_dispatch_key(Key::Return);
+}
+pub fn ui_dispatch_activate_edge(pressed: bool) {
+    post_key_event(Key::Return, pressed, !pressed);
+}
+
+fn set_screen(screen: Screen) {
+    if let Some(window) = get_slint_window() {
+        window.global::<UiState>().set_screen(screen);
+    }
+}
+
+fn screen_changed(screen: Screen) {
+    let prev = cached_active_screen();
+    if prev != screen && ui_processing_active() {
+        set_screen(prev);
+        return;
+    }
+    let destination = screen as i32;
+    if prev != screen
+        && match prev {
+            Screen::Wifi => wifi_screen_prepare_exit(destination),
+            Screen::Update => update_screen_prepare_exit(destination),
+            Screen::Pairing => pairing_screen_prepare_exit(destination),
+            Screen::Game => game_screen_prepare_exit(destination),
+            _ => false,
+        }
+    {
+        set_screen(prev);
+        return;
+    }
+    set_cached_active_screen(screen);
+    if prev == screen {
+        return;
+    }
+    // Exit hooks
+    match prev {
+        Screen::Charge => teardown_charge_properties(),
+        Screen::Wifi => teardown_wifi_properties(),
+        Screen::Stats => teardown_stats_properties(),
+        Screen::Pairing => teardown_pairing_properties(),
+        Screen::Boards => teardown_boards_properties(),
+        Screen::Menu => teardown_menu_properties(),
+        Screen::Game => teardown_game_properties(),
+        Screen::Extras => teardown_extras_properties(),
+        Screen::About => teardown_about_properties(),
+        _ => {}
+    }
+    // Drops the outgoing screen's claims
+    input_router_restore_defaults();
+    // Enter hooks
+    match screen {
+        Screen::Charge => setup_charge_properties(),
+        Screen::Wifi => setup_wifi_properties(),
+        Screen::Stats => setup_stats_properties(),
+        Screen::Menu => setup_menu_properties(),
+        Screen::Settings => setup_settings_properties(),
+        Screen::InputCalibration => setup_input_calibration_properties(),
+        Screen::Pairing => setup_pairing_properties(),
+        Screen::About => setup_about_properties(),
+        Screen::ImuCalibration => setup_imu_calibration_properties(),
+        Screen::Update => setup_update_properties(),
+        Screen::Boards => setup_boards_properties(),
+        Screen::Extras => setup_extras_properties(),
+        Screen::Games => setup_games_properties(),
+        Screen::Game => setup_game_properties(),
+        _ => {}
+    }
+}
+
+fn connect_callbacks(window: &AppWindow) {
+    window.global::<Navigation>().on_focus_step(|steps| {
+        let Some(window) = get_slint_window() else { return };
+        if ui_processing_active() {
+            return;
+        }
+        let key = if steps < 0 { Key::Backtab } else { Key::Tab };
+        for _ in 0..steps.clamp(-32, 32).abs() {
+            send_key(&window, key.clone(), true, true);
+        }
+    });
+
+    let state = window.global::<UiState>();
+    state.set_show_fps(pm_board::SHOW_FPS);
+    state.set_imu_supported(pm_board::IMU_ENABLED);
+    state.set_joystick_supported(input_pins_joystick_enabled());
+    state.set_joystick_x_supported(input_pins_x_enabled());
+    state.set_joystick_y_supported(input_pins_y_enabled());
+    state.set_button_supported(input_pins_button_enabled());
+
+    input_router_set_default(InputAction::StickDown, Some(nav_focus_next), STICK_REPEAT);
+    input_router_set_default(InputAction::StickUp, Some(nav_focus_previous), STICK_REPEAT);
+    input_router_set_default(InputAction::StickLeft, Some(nav_left), STICK_REPEAT);
+    input_router_set_default(InputAction::StickRight, Some(nav_right), STICK_REPEAT);
+    input_router_set_default(InputAction::DoublePress, Some(nav_back), INPUT_ONCE);
+
+    state.on_screen_changed(screen_changed);
+
+    state.on_splash_exit(handle_splash_exit);
+    state.on_charge_poll(poll_charge_screen);
+    state.on_charge_tapped(handle_charge_tapped);
+    state.on_stats_swiped_down(handle_stats_swiped_down);
+    state.on_menu_back(handle_menu_back);
+    state.on_menu_connect(handle_menu_connect);
+    state.on_menu_pocket_mode(handle_menu_pocket_mode);
+    state.on_menu_toggle_dimming(handle_menu_toggle_dimming);
+    state.on_menu_toggle_led(handle_menu_toggle_led);
+    state.on_open_settings(handle_open_settings);
+    state.on_open_input_calibration(handle_open_input_calibration);
+    state.on_open_pairing(handle_open_pairing);
+    state.on_open_about(handle_open_about);
+    state.on_open_wifi(|| set_screen(Screen::Wifi));
+    state.on_open_imu_calibration(handle_open_imu_calibration);
+    state.on_imu_calibration_back(handle_imu_calibration_back);
+    state.on_imu_calibration_primary(handle_imu_calibration_primary);
+    state.on_menu_shutdown(handle_menu_shutdown);
+    state.on_settings_save(handle_settings_save);
+    state.on_settings_changed(handle_settings_changed);
+    state.on_pairing_action(handle_pairing_action);
+    state.on_select_board(handle_select_board);
+    state.on_delete_board(handle_delete_board);
+    state.on_boards_back(handle_boards_back);
+    state.on_boards_pair_new(handle_boards_pair_new);
+    state.on_input_calibration_primary(handle_input_calibration_primary);
+    state.on_input_calibration_secondary(handle_input_calibration_secondary);
+    state.on_about_check_updates(handle_about_check_updates);
+    state.on_about_back(handle_about_back);
+    state.on_about_refresh(update_about_stats);
+    state.on_open_extras(handle_open_extras);
+    state.on_extras_back(handle_extras_back);
+    state.on_extras_refresh(update_extras_properties);
+    state.on_extras_factory_reset(handle_extras_factory_reset);
+    state.on_extras_shipping_mode(handle_extras_shipping_mode);
+    state.on_update_primary(handle_update_primary);
+    state.on_update_secondary(handle_update_secondary);
+    state.on_update_selected(handle_update_selected);
+    state.on_open_games(handle_open_games);
+    state.on_games_launch(handle_game_launch);
+    state.on_games_back(handle_games_back);
+    state.on_game_tick(handle_game_tick);
+    state.on_game_event(handle_game_event);
+    state.on_game_back(handle_game_back);
+
+    window.global::<ColorSliderGenerator>().on_generate_track(generate_color_slider_track);
+}
+
+/// UI task only, except `ui_navigation_prepare_shutdown`.
+pub fn ui_navigation_init(reset_reason: ResetReason) {
+    let Some(window) = get_slint_window() else { return };
+    let state = window.global::<UiState>();
+    if power_management_take_shipping_error() {
+        state.set_boot_notice("Shipping mode failed. Unplug USB and try again.".into());
+    }
+    // Surface unexpected reboots (panic / watchdog / brownout) as a dismissable
+    // dialog so crashes don't go unnoticed as a silent restart
+    let notice = match reset_reason {
+        ResetReason::Panic => "The remote restarted after a firmware crash",
+        ResetReason::TaskWdt => "The remote restarted because a task stopped responding",
+        ResetReason::IntWdt | ResetReason::Wdt => "The remote restarted after a watchdog timeout",
+        ResetReason::Brownout => "The remote restarted due to a power brownout",
+        _ => "",
+    };
+    if !notice.is_empty() {
+        state.set_boot_notice(notice.into());
+    }
+    let snapshot = settings_snapshot();
+    state.set_calibration_prompt(settings_calibration_needed(&snapshot.pins, &snapshot.calibration));
+    connect_callbacks(&window);
+    ui_apply_theme();
+    poll_charge_screen();
+}
+/// Reports device readiness; the splash minimum is enforced on the UI task.
+pub fn ui_navigation_finish_boot() {
+    invoke_from_event_loop(|| {
+        if let Some(window) = get_slint_window() {
+            window.global::<UiState>().set_boot_ready(true);
+        }
+        pm_hal::logi!(c"PUBREMOTE-BOOT", "All initialization complete");
+        handle_splash_exit();
+    });
+}
+pub fn ui_navigation_prepare_shutdown() {
+    let _ = imu_unregister_gesture_callback(handle_imu_gesture);
+    let _ = imu_unregister_gesture_callback(handle_charge_imu_gesture);
+}
+pub fn ui_navigation_shutdown() {
+    teardown_about_properties();
+    teardown_extras_properties();
+}

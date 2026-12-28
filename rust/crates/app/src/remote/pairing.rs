@@ -1,5 +1,85 @@
-use crate::modules::comms::CommsEvent;
-pub fn pairing_process_init_event(_data: &[u8], _event: &CommsEvent) -> bool { todo!() }
-pub fn pairing_process_bond_event(_data: &[u8]) -> bool { todo!() }
-pub fn pairing_process_completion_event(_data: &[u8]) -> bool { todo!() }
-pub fn handle_receiver_api_version_too_low(_api_version: u8) { todo!() }
+use super::{
+    connection::{
+        ConnectionState, PairingState, connection_connect_to_default_peer, connection_get_pairing_state,
+        connection_set_auto_reconnect, connection_update_pairing_state, connection_update_state,
+    },
+    receiver::receiver_lock_channel,
+    settings::save_pairing_data,
+};
+use crate::{
+    modules::{
+        comms::*,
+        protocol::*,
+        settings_state::{settings_get_pairing, settings_set_pairing_secret, settings_set_peer},
+    },
+    ui::pairing_feedback::{pairing_ui_completed, pairing_ui_incompatible_receiver, pairing_ui_secret_received},
+};
+use core::ffi::CStr;
+use pm_board::MIN_RCV_API_VERSION;
+use pm_hal::{EspErr, loge, logi, logw};
+
+const TAG: &CStr = c"PUBREMOTE-PAIRING";
+
+pub fn pairing_process_init_event(data: &[u8], event: &CommsEvent) -> bool {
+    let ble = comms_get_active_type() == CommsType::Ble;
+    let Some(channel) = protocol_decode_pair_init(data, &event.mac_addr, ble, event.chan) else {
+        loge!(TAG, "Invalid pairing init packet (length or sender MAC)");
+        return false;
+    };
+    logi!(TAG, "Got Pairing request from VESC Express");
+    if !ble {
+        logi!(TAG, "Board reports channel {} (heard on {})", data[6], event.chan);
+    }
+    settings_set_peer(&event.mac_addr, channel);
+    let mut result = Err(EspErr::FAIL);
+    if let Some(_lock) = receiver_lock_channel() {
+        // Only the send decides, as in C.
+        if !ble {
+            let _ = comms_set_channel(channel);
+        }
+        let _ = comms_connect_peer(&event.mac_addr, channel);
+        logi!(TAG, "Sending PAIR_BOND response on channel {channel}");
+        result = comms_send(&event.mac_addr, &protocol_encode_pair_response());
+    }
+    if let Err(error) = result {
+        loge!(TAG, "Error sending pairing data: {}", error.0);
+        return false;
+    }
+    connection_update_pairing_state(PairingState::Pairing);
+    true
+}
+pub fn pairing_process_bond_event(data: &[u8]) -> bool {
+    if connection_get_pairing_state() != PairingState::Pairing {
+        return false;
+    }
+    let Some(secret) = protocol_decode_pair_secret(data) else { return false };
+    settings_set_pairing_secret(secret);
+    logi!(TAG, "Code received; waiting for pairing confirmation");
+    pairing_ui_secret_received(secret);
+    connection_update_pairing_state(PairingState::Pending);
+    true
+}
+pub fn pairing_process_completion_event(data: &[u8]) -> bool {
+    if connection_get_pairing_state() != PairingState::Pending {
+        return false;
+    }
+    let Some(accepted) = protocol_decode_pair_complete(data) else { return false };
+    if !accepted {
+        logi!(TAG, "Pairing failed");
+        connection_update_pairing_state(PairingState::Unpaired);
+        return false;
+    }
+    connection_update_pairing_state(PairingState::Paired);
+    logi!(TAG, "Pairing confirmed");
+    let _ = save_pairing_data(); // logs its errors
+    connection_connect_to_default_peer();
+    pairing_ui_completed();
+    true
+}
+pub fn handle_receiver_api_version_too_low(version: u8) {
+    logw!(TAG, "Receiver API version too low: {version}. Disconnecting.");
+    connection_set_auto_reconnect(false);
+    connection_update_state(ConnectionState::Disconnected);
+    let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
+    pairing_ui_incompatible_receiver(version, MIN_RCV_API_VERSION as u8);
+}

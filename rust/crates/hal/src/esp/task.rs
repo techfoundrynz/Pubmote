@@ -157,6 +157,14 @@ impl TaskHandle {
     fn with<R>(self, f: impl FnOnce(&mut Slot) -> R) -> Option<R> {
         with(|slots| slots[self.slot as usize].alive(self).map(f))
     }
+    /// The handle as a number, for wakers. The upper bits of the generation are lost: a clash needs a
+    /// waker that outlives 16 million tasks in the same slot.
+    pub(super) fn to_raw(self) -> u32 {
+        self.generation << 8 | self.slot as u32
+    }
+    pub(super) fn from_raw(raw: u32) -> Self {
+        TaskHandle { slot: raw as u8, generation: raw >> 8 }
+    }
     pub fn notify(&self) {
         self.with(|s| {
             s.count += 1;

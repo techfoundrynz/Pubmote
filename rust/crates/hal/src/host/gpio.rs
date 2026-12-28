@@ -64,7 +64,11 @@ pub fn hold(pin: i32, on: bool) {
     change(pin, Op::Hold(on), |p| p.held = on);
 }
 /// Hold for the digital pads during deep sleep.
-pub fn deep_sleep_hold(_on: bool) {}
+pub fn deep_sleep_hold(on: bool) {
+    OPS.lock().unwrap().push((ALL_PADS, Op::Hold(on)));
+}
+/// The pin number of `deep_sleep_hold` in the recorded calls.
+pub const ALL_PADS: i32 = -1;
 /// Installs the shared per-pin interrupt service.
 pub fn install_isr_service() -> EspResult {
     Ok(())
@@ -111,7 +115,7 @@ pub async fn wait_for_edge(pin: i32, edge: Edge) -> EspResult {
 }
 pub mod fake {
     use super::*;
-    pub use super::{Op, Pin};
+    pub use super::{ALL_PADS, Op, Pin};
     pub fn reset() {
         PINS.lock().unwrap().clear();
         HANDLERS.lock().unwrap().clear();

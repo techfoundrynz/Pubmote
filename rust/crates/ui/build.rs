@@ -19,6 +19,8 @@ fn main() {
         std::env::set_var("SLINT_FONT_PLAN", plan);
     }
     let slint = "../../../firmware/src/slint";
+    // For the `slint!` macro in the tests: the UI needs embedded images.
+    println!("cargo:rustc-env=SLINT_EMBED_TEXTURES=1");
     let config = slint_build::CompilerConfiguration::new()
         .embed_resources(slint_build::EmbedResourcesKind::EmbedForSoftwareRenderer)
         .with_include_paths(vec![slint.into(), format!("{slint}/ui").into()]);

@@ -1,2 +1,19 @@
-pub fn clampf(_val: f32, _min: f32, _max: f32) -> f32 { todo!() }
-pub fn clampu8(_val: u8, _min: u8, _max: u8) -> u8 { todo!() }
+/// Like C: NaN stays NaN and `min > max` does not panic.
+pub fn clampf(value: f32, min: f32, max: f32) -> f32 {
+    if value < min {
+        min
+    } else if value > max {
+        max
+    } else {
+        value
+    }
+}
+pub fn clampu8(value: u8, min: u8, max: u8) -> u8 {
+    if value < min {
+        min
+    } else if value > max {
+        max
+    } else {
+        value
+    }
+}
