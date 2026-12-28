@@ -13,6 +13,7 @@ pub mod nvs;
 mod phy_cal;
 pub mod pwm;
 pub mod sleep;
+pub mod rng;
 pub mod sync;
 pub mod system;
 pub mod task;

@@ -16,6 +16,7 @@ pub mod nvs;
 pub mod pwm;
 pub mod ram_flash;
 pub mod sleep;
+pub mod rng;
 pub mod sync;
 pub mod system;
 pub mod task;
