@@ -9,6 +9,7 @@ pub mod lcd;
 pub mod log;
 pub mod nvs;
 pub mod pwm;
+pub mod ram_flash;
 pub mod sync;
 pub mod system;
 pub mod task;

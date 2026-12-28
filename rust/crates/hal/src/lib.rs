@@ -28,12 +28,16 @@ use host as backend;
 /// Controls for the host fakes. Not available on the device.
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
+#[cfg(not(target_os = "none"))]
+pub use host::ram_flash::RamFlash;
 
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
 pub mod lcd_types;
 pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
+
+pub mod nvs_flash;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
@@ -80,6 +84,20 @@ pub mod types {
         I64(i64),
         Str(alloc::string::String),
         Blob(alloc::vec::Vec<u8>),
+    }
+    /// `nvs_type_t`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum NvsType {
+        U8,
+        I8,
+        U16,
+        I16,
+        U32,
+        I32,
+        U64,
+        I64,
+        Str,
+        Blob,
     }
     /// Heap pools, as in `MALLOC_CAP_*`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
