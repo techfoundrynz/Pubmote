@@ -28,6 +28,9 @@ use host as backend;
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
 
+/// Starts the chip and the scheduler. Only on the device.
+#[cfg(target_os = "none")]
+pub use esp::boot;
 pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer};
 
 /// Wait without a time limit.
