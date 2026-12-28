@@ -38,6 +38,8 @@ CHIP_CRATE = re.compile(r"\b(esp_(?!err\b|now\b)[a-z_]+|xtensa_lx\w*|esp32s3)::"
 
 # The control path. Its delays must count ticks like FreeRTOS does, so embassy's timers are not allowed.
 CONTROL_CRATE = "crates/control/src/"
+# The Bluetooth host manages its connection with the timers of its library, as NimBLE did.
+BLE = CONTROL_CRATE + "comms_ble.rs"
 CONTROL_FILES = {"remote/connection.rs", "remote/input_router.rs", "remote/pairing.rs", "remote/receiver.rs",
                  "remote/remoteinputs.rs", "remote/transmitter.rs", "modules/comms.rs", "modules/espnow.rs"}
 EMBASSY_TIMER = re.compile(r"^embassy_time::(Timer|Ticker|\*)")
@@ -202,7 +204,8 @@ def check_tasks(root, errors):
         source = strip(path.read_text(encoding="utf-8"))
         used = paths(source, [])
         if not EXEC.match(label):
-            if THREAD.search(source) or any(THREAD.search(p) for p in used):
+            # The update runs on a thread that pm_hal::exec makes. Its stack is a static in PSRAM.
+            if label != "crates/net/src/update.rs" and (THREAD.search(source) or any(THREAD.search(p) for p in used)):
                 errors.append(f"{label}: threads belong to pm_hal::exec")
             # On top of that, pm-hal may start its own driver tasks.
             starts = re.search(r"#\[\s*(?:embassy_executor::)?task\b", source) or re.search(r"\bexec::spawn\b", source) or any(
@@ -216,7 +219,7 @@ def check_tasks(root, errors):
                 errors.append(f"{label}: cannot find sample_stick, whose delay must count ticks")
             elif re.search(r"\b(?:Timer|Ticker|with_timeout|embassy_time)\b", stick[0]):
                 errors.append(f"{label}: the stick waits with pm_hal::time, not with embassy_time")
-        elif control and any(EMBASSY_TIMER.match(p) for p in used):
+        elif control and label != BLE and any(EMBASSY_TIMER.match(p) for p in used):
             errors.append(f"{label}: the control path waits with pm_hal::time, not with embassy_time")
 
 

@@ -3,7 +3,7 @@ use crate::{
     ui::{screen_status::is_imu_calibration_screen_active, slint_window::get_slint_window, ui_local::ui_local},
     ui_operation::ui_operation_start,
 };
-use alloc::{boxed::Box, format, sync::Arc};
+use alloc::{boxed::Box, format};
 use core::{cell::Cell, ffi::CStr, time::Duration};
 use pm_board::IMU_ENABLED;
 use pm_core::imu::types::{ImuData, ImuEvent};
@@ -174,18 +174,18 @@ pub fn handle_imu_calibration_primary() {
 }
 /// Takes the present position as level.
 fn calibrate_level(advance: bool) {
-    let data = Arc::new(Critical::new(ImuData::default()));
-    let reading = data.clone();
+    /// From the radio session task to the UI. Only one operation runs at a time.
+    static READING: Critical<Option<ImuData>> = Critical::new(None);
     let work = async move {
         if !imu_driver_is_initialized() {
             return Err(EspErr::INVALID_STATE);
         }
         let raw = imu_driver_get_raw_data().await;
-        reading.set(raw);
+        READING.set(Some(raw));
         if raw.accel_valid { Ok(()) } else { Err(EspErr::FAIL) }
     };
     let completed = move || {
-        let data = data.get();
+        let data = READING.get().unwrap_or_default();
         preview(|c| {
             c.accel_x_offset = data.accel_x;
             c.accel_y_offset = data.accel_y;

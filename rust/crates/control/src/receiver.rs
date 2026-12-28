@@ -215,13 +215,9 @@ pub async fn receiver_deinit() -> EspResult {
 #[doc(hidden)]
 pub mod fake {
     use super::*;
-    use pm_hal::sync::Critical;
-    /// The answer to "is the pairing screen open?", instead of the navigation.
-    pub static PAIRING_SCREEN: Critical<Option<bool>> = Critical::new(None);
     /// The state after a restart.
     pub fn reset() {
         SERVICE.reset();
         close();
-        PAIRING_SCREEN.set(None);
     }
 }

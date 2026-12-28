@@ -5,6 +5,7 @@ use pm_board as board;
 use pm_control::{
     comms::{self, *},
     connection::{self, *},
+    pairing::pairing_set_screen_open,
     receiver::{self, *},
     stats::{self, stats_publish_board, stats_snapshot},
     transmitter::{self, *},
@@ -126,7 +127,7 @@ impl World {
                 let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
             }
             "P" => {
-                receiver::fake::PAIRING_SCREEN.set(Some(flag(1)));
+                pairing_set_screen_open(flag(1));
                 if flag(1) {
                     let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
                     connection_update_state(ConnectionState::Disconnected);
@@ -301,7 +302,7 @@ fn play(lines: &[&str]) {
     let mut settings = settings_snapshot();
     settings.pairing = initial_settings(&a);
     settings_state_init(&settings);
-    receiver::fake::PAIRING_SCREEN.set(Some(false));
+    pairing_set_screen_open(false);
     transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
     for channel in (0..15).filter(|c| refused >> c & 1 != 0) {
         fake::wifi_core::with(|s| {

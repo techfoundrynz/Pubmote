@@ -118,6 +118,7 @@ fn failed_submission_shows_an_error() {
 fn restart_waits_for_the_worker_and_the_overlay() {
     let _g = pm_hal::fake::start();
     let ui = setup();
+    pm_hal::fake::exec::spawn(pm_services::restart::restart_task());
     ui_restart();
     assert!(ui.state().get_processing());
     assert_eq!(ui.state().get_processing_message(), "Restarting...");

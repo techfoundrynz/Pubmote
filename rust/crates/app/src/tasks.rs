@@ -32,6 +32,7 @@ use pm_services::{
     led::led_task,
     powermanagement::power_management_task,
     radio_session::radio_session_task,
+    restart::restart_task,
     sleep_timer::{reset_sleep_timer, sleep_timer_task},
     vehicle_state::vehicle_monitor_task,
 };
@@ -49,6 +50,7 @@ pub fn start_executors() {
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+    spawn(Exec::System, restart_task);
     spawn(Exec::System, || {
         buttons_task(ButtonHooks {
             activity: reset_sleep_timer,

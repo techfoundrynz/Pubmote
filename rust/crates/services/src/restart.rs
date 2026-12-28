@@ -1,5 +1,6 @@
 //! The one way to restart the remote after which every saved setting is still there.
 use core::ffi::CStr;
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_hal::{logw, system};
 use pm_settings::records::settings_flush;
@@ -15,4 +16,14 @@ pub async fn restart_remote() -> ! {
         logw!(TAG, "Restarting although the settings are not saved after {} s", SAVE_TIMEOUT.as_secs());
     }
     system::restart()
+}
+static REQUESTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+/// [`restart_remote`] for callers that cannot wait, such as the UI.
+pub fn request_restart() {
+    REQUESTED.signal(());
+}
+/// Runs on `System` for good.
+pub async fn restart_task() {
+    REQUESTED.wait().await;
+    restart_remote().await
 }
