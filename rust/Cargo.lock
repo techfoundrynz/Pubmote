@@ -4845,6 +4845,7 @@ dependencies = [
  "pm-net",
  "pm-settings",
  "pm-storage",
+ "sha2",
 ]
 
 [[package]]
