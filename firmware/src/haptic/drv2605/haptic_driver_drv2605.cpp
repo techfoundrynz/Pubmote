@@ -1,7 +1,7 @@
 #include "haptic_driver_drv2605.hpp"
-#include "SensorDRV2605.hpp"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "haptic/HapticDriver_DRV2605.hpp"
 #include "remote/i2c.h"
 #include <driver/gpio.h>
 #include <memory>
@@ -20,7 +20,9 @@ static const char *TAG = "PUBREMOTE-HAPTIC_DRIVER_DRV2605";
 // Convert voltage to register value (assuming 0-255 range for 0-5.6V)
 #define VOLTAGE_TO_REG(voltage) (uint8_t)((voltage / 5.6f) * 255.0f)
 
-static SensorDRV2605 drv;
+#define DRV2605_BEGIN_ATTEMPTS 3
+
+static HapticDriver_DRV2605 drv;
 static bool haptic_initialized = false;
 
 static bool drv2605_write_reg(uint8_t reg_addr, const uint8_t *data, size_t len) {
@@ -116,7 +118,7 @@ static void calibration_callback(void *arg) {
   }
   else {
     ESP_LOGI(TAG, "Calibration complete");
-    drv.setMode(SensorDRV2605::MODE_INTTRIG); // Switch back to internal trigger mode
+    drv.setMode(HapticMode::INTERNAL_TRIGGER); // Switch back to internal trigger mode
     haptic_initialized = true;
     return;
   }
@@ -152,10 +154,24 @@ static esp_err_t drv2605_init() {
   vTaskDelay(pdMS_TO_TICKS(50));
 #endif
 
-  drv.begin(drv2605_reg_cb);
-  drv.selectLibrary(6); // USE LRA library (6 is LRA, 1-5 are ERM)
-  drv.useLRA();         // Set to LRA mode
-  drv.setMode(7);       // Set to Auto Calibration mode
+  // A failed begin() drops the I2C connection, after which every call silently
+  // does nothing. Retry so one bad transfer can't disable haptics until reboot.
+  bool started = false;
+  for (int attempt = 0; attempt < DRV2605_BEGIN_ATTEMPTS && !started; attempt++) {
+    if (attempt > 0) {
+      vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    started = drv.begin(drv2605_reg_cb, nullptr, DRV2605_ADDR);
+  }
+  if (!started) {
+    ESP_LOGE(TAG, "DRV2605 did not respond");
+#ifdef HAPTIC_EN
+    gpio_set_level((gpio_num_t)HAPTIC_EN, 0);
+#endif
+    return ESP_FAIL;
+  }
+  drv.setActuatorType(HapticActuatorType::LRA); // Set to LRA mode and use the LRA library (6)
+  drv.setMode(HapticMode::AUTO_CALIBRATE);      // Set to Auto Calibration mode
 
   // Wait for calibration in timer to speed up boot
   schedule_calibration_cb();
