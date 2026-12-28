@@ -12,25 +12,26 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let _g = pm_hal::fake::start();
     reset();
-    let mut argv = vec!["settings".to_string()];
+    let mut request = vec!["settings".to_string()];
     match std::env::args().nth(1).as_deref() {
         Some("metadata") => {}
         Some("command") => {
             let mut line = String::new();
             std::io::stdin().read_line(&mut line).unwrap();
             let command = split_arguments(line.trim_end_matches(['\r', '\n']));
-            let (reply, code) = save_settings_reply(&command.iter().map(String::as_str).collect::<Vec<_>>(), &STUBS);
+            let argv: Vec<_> = command.iter().map(String::as_str).collect();
+            let (reply, code) = pm_hal::exec::block_on(save_settings_reply(&argv, &STUBS));
             println!("{reply}");
             if code != 0 {
                 return ExitCode::FAILURE;
             }
-            argv.extend(command.into_iter().nth(2));
+            request.extend(command.into_iter().nth(2));
         }
         _ => {
             eprintln!("usage: settings_console metadata|command");
             return ExitCode::FAILURE;
         }
     }
-    println!("{}", get_settings_reply(&argv.iter().map(String::as_str).collect::<Vec<_>>(), &STUBS).0);
+    println!("{}", get_settings_reply(&request.iter().map(String::as_str).collect::<Vec<_>>(), &STUBS).0);
     ExitCode::SUCCESS
 }

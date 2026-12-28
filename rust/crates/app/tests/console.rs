@@ -1,6 +1,12 @@
 //! `tests/console_boot_test.cpp`, and the start and stop of the USB console
 //! (pull requests #421 and #422).
-use pm_app::remote::console::{Command, ConsoleHooks, Reply, console_task};
+use pm_app::{
+    modules::settings_store::nvs_read_int,
+    remote::{
+        console::{Command, ConsoleHooks, Reply, console_task},
+        settings::{save_pairing_data, settings_init},
+    },
+};
 use pm_hal::{
     ConsolePort, CoredumpSummary, EspErr, console,
     fake::{self, console as port, exec, time},
@@ -215,6 +221,22 @@ fn plain_commands() {
     let restart = std::panic::catch_unwind(std::panic::AssertUnwindSafe(exec::run_until_idle));
     assert!(restart.is_err() && fake::system::restarts() == 1);
     assert_eq!(logged(), ["Rebooting..."]);
+}
+
+/// In C the paired boards are in flash when `save_pairing_data` returns. Here `Worker` writes them later.
+#[test]
+fn a_restart_waits_for_the_paired_boards() {
+    let _g = fake::start();
+    open();
+    settings_init().unwrap();
+    // `settings_save_task` does not run here, as if `Worker` was busy.
+    save_pairing_data();
+    exec::run_until_idle();
+    assert_eq!(nvs_read_int("paired_count"), Err(EspErr::NVS_NOT_FOUND));
+    port::send("reboot\n");
+    let restart = std::panic::catch_unwind(std::panic::AssertUnwindSafe(exec::run_until_idle));
+    assert!(restart.is_err() && fake::system::restarts() == 1);
+    assert_eq!(nvs_read_int("paired_count"), Ok(0));
 }
 
 #[test]

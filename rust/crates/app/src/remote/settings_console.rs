@@ -37,7 +37,7 @@ fn result(error: Option<&str>, id: Option<&str>) -> String {
     text
 }
 
-/// The reply to `settings [id]`, and the exit code.
+/// The reply to `settings [id]`, and the exit code. Reads flash, so it runs on `Worker`.
 pub fn get_settings_reply(argv: &[&str], platform: &SettingsPlatform) -> (String, i32) {
     let id = match argv {
         [_] => None,
@@ -48,31 +48,29 @@ pub fn get_settings_reply(argv: &[&str], platform: &SettingsPlatform) -> (String
     (settings_describe_json(platform, id), 0)
 }
 /// The reply to `save_settings <json> [id]`, and the exit code.
-pub fn save_settings_reply(argv: &[&str], platform: &SettingsPlatform) -> (String, i32) {
+pub async fn save_settings_reply(argv: &[&str], platform: &SettingsPlatform) -> (String, i32) {
     let (json, id) = match argv {
         [_, json] => (json, None),
         [_, json, id] if valid_id(id) => (json, Some(*id)),
         [_, _, _] => return (result(Some("Invalid request id"), None), -1),
         _ => return (result(Some("Expected one quoted JSON object and an optional id"), None), -1),
     };
-    match settings_apply_json(json, platform) {
+    match settings_apply_json(json, platform).await {
         Ok(()) => (result(None, id), 0),
         Err(error) => (result(Some(&error), id), -1),
     }
 }
 
-/// Runs a command on `Worker`, because it reads or writes flash.
-async fn answer(argv: &[&str], reply: fn(&[&str], &SettingsPlatform) -> (String, i32)) -> i32 {
-    let argv: Vec<String> = argv.iter().map(|argument| argument.to_string()).collect();
-    let run = move || reply(&argv.iter().map(String::as_str).collect::<Vec<_>>(), &PLATFORM);
-    let (mut text, code) = exec::on_worker(run).await;
+async fn answer((mut text, code): (String, i32)) -> i32 {
     text.push('\n');
     console_write(text).await;
     code
 }
 pub async fn console_get_settings(argv: &[&str]) -> i32 {
-    answer(argv, get_settings_reply).await
+    let argv: Vec<String> = argv.iter().map(|argument| argument.to_string()).collect();
+    let run = move || get_settings_reply(&argv.iter().map(String::as_str).collect::<Vec<_>>(), &PLATFORM);
+    answer(exec::on_worker(run).await).await
 }
 pub async fn console_save_settings(argv: &[&str]) -> i32 {
-    answer(argv, save_settings_reply).await
+    answer(save_settings_reply(argv, &PLATFORM).await).await
 }
