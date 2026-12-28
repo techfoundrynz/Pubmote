@@ -58,6 +58,16 @@ class CMakeInputsTests(unittest.TestCase):
         self.record()
         self.assertTrue(invalidate_cmake_cache(self.build, self.fingerprint("-DSLINT_CPP_FILES=4")))
 
+    def test_header_preparer_changes_invalidate_staged_headers(self):
+        preparer = self.root / "scripts/prepare_slint_headers.py"
+        preparer.parent.mkdir()
+        preparer.write_text("first version", encoding="utf-8")
+        self.record()
+        previous = preparer.stat()
+        preparer.write_text("updated version", encoding="utf-8")
+        os.utime(preparer, ns=(previous.st_atime_ns, previous.st_mtime_ns))
+        self.assertTrue(invalidate_cmake_cache(self.build, self.fingerprint()))
+
     def test_non_build_files_do_not_invalidate(self):
         self.record()
         (self.module.parent / "README.md").write_text("Updated documentation", encoding="utf-8")

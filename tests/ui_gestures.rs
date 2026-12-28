@@ -24,7 +24,7 @@ slint::slint! {
     import { Keyboard } from "../firmware/src/slint/ui/keyboard.slint";
     import { AppWindow, UiState, Screen } from "../firmware/src/slint/app-window.slint";
     import { PairedBoard } from "../firmware/src/slint/ui/boards.slint";
-    export { UiState, Screen, Navigation, PairedBoard }
+    export { UiState, Screen, Navigation, AppWindow, PairedBoard }
     export component PagerTest inherits Window {
         width: 466px; height: 466px;
         in-out property <int> page <=> pager.current-page;
@@ -34,7 +34,6 @@ slint::slint! {
             Rectangle { width: 466px; }
         }
     }
-    export component AppTest inherits AppWindow { }
     export component InitialFocusTest inherits Window {
         width: 466px; height: 466px;
         in property <bool> empty: false;
@@ -130,6 +129,7 @@ slint::slint! {
         }
     }
 }
+type AppTest = AppWindow;
 fn key(ui: &impl ComponentHandle, value: slint::platform::Key) {
     let text: slint::SharedString = value.into();
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
@@ -1067,3 +1067,6 @@ fn dropdown_drag_does_not_select_and_next_tap_still_works() {
         }
     }
 }
+
+#[path = "ui_cache.rs"]
+mod ui_cache;
