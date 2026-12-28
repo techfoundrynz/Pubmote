@@ -157,28 +157,26 @@ fn attenuate(unit: AdcUnit, channel: i32) {
         }
     }
 }
-/// One conversion. `None` when another controller had ADC2. ESP-IDF waits without a limit; a
-/// conversion takes about 20 us, so a millisecond only passes when the hardware is stuck.
+/// One conversion. `None` when another controller had ADC2. It takes about 20 us, so a millisecond only passes when
+/// the hardware is stuck. Then this restarts the remote. ESP-IDF waits with interrupts off, and its watchdog does the
+/// same after 300 ms. An error would be worse: the stick would keep its last value, and the remote would keep sending
+/// it.
 fn convert(unit: AdcUnit, pads: u16) -> Option<u32> {
     let sens = SENS::regs();
     let start = Instant::now();
-    let in_time = || start.elapsed() < Duration::from_millis(1);
+    let check = || assert!(start.elapsed() < Duration::from_millis(1), "The ADC does not answer");
     // SAFETY: `pads` has one bit for each channel.
     unsafe {
         if unit == AdcUnit::One {
             let control = sens.sar_meas1_ctrl2();
             control.modify(|_, w| w.sar1_en_pad().bits(pads));
             while sens.sar_slave_addr1().read().sar_saradc_meas_status().bits() != 0 {
-                if !in_time() {
-                    return None;
-                }
+                check();
             }
             control.modify(|_, w| w.meas1_start_sar().clear_bit());
             control.modify(|_, w| w.meas1_start_sar().set_bit());
             while control.read().meas1_done_sar().bit_is_clear() {
-                if !in_time() {
-                    return None;
-                }
+                check();
             }
             Some(control.read().meas1_data_sar().bits() as u32)
         } else {
@@ -187,9 +185,7 @@ fn convert(unit: AdcUnit, pads: u16) -> Option<u32> {
             control.modify(|_, w| w.meas2_start_sar().clear_bit());
             control.modify(|_, w| w.meas2_start_sar().set_bit());
             while control.read().meas2_done_sar().bit_is_clear() {
-                if !in_time() {
-                    return None;
-                }
+                check();
             }
             let data = control.read().meas2_data_sar().bits() as u32;
             // The two high bits tell that the arbiter refused or broke the conversion.

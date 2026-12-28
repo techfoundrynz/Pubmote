@@ -13,6 +13,7 @@
 //! pair 1234           the board starts pairing with this code; accept, reject
 //! screenshot a.png    writes what the panel shows
 //! status              prints what the board knows of the remote
+//! console settings    a line for the console of the firmware, which needs the option --console
 //! wait 500            only in scripts: milliseconds until the next command
 //! quit
 //! ```
@@ -50,6 +51,7 @@ pub enum Command {
     FinishPairing(bool),
     Screenshot(String),
     Status,
+    Console(String),
     Wait(u32),
     Quit,
 }
@@ -62,7 +64,10 @@ impl Command {
         }
         let (name, rest) = line.split_once(char::is_whitespace).map_or((line, ""), |(n, r)| (n, r.trim()));
         let wrong = || format!("cannot understand \"{line}\"");
-        let numbers = rest.split_whitespace().map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite())).collect::<Option<Vec<_>>>();
+        let numbers = rest
+            .split_whitespace()
+            .map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite()))
+            .collect::<Option<Vec<_>>>();
         let number = || match numbers.as_deref() {
             Some(&[n]) => Ok(n),
             _ => Err(wrong()),
@@ -117,6 +122,7 @@ impl Command {
             "reject" => Command::FinishPairing(false),
             "screen" if !rest.is_empty() => Command::Screen(rest.into()),
             "screenshot" if !rest.is_empty() => Command::Screenshot(rest.into()),
+            "console" if !rest.is_empty() => Command::Console(rest.into()),
             "status" => Command::Status,
             "wait" => Command::Wait(number()? as u32),
             "quit" => Command::Quit,
@@ -144,7 +150,9 @@ mod tests {
     }
     #[test]
     fn wrong_commands_are_rejected() {
-        for line in ["speed", "speed fast", "speed 1 2", "speed NaN", "stick 1", "button", "charging", "fly", "screenshot"] {
+        for line in
+            ["speed", "speed fast", "speed 1 2", "speed NaN", "stick 1", "button", "charging", "fly", "screenshot"]
+        {
             assert!(Command::parse(line).is_err(), "{line}");
         }
     }

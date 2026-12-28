@@ -1,4 +1,10 @@
-use crate::{boards::save_pairing_data, commands::process_board_data, connection::{PairingState, connection_get_pairing_state, connection_get_state}, pairing::*, service::Service};
+use crate::{
+    boards::save_pairing_data,
+    commands::process_board_data,
+    connection::{PairingState, connection_get_pairing_state, connection_get_state},
+    pairing::*,
+    service::Service,
+};
 use crate::{comms::*, stats::*};
 use core::{
     ffi::CStr,
@@ -215,5 +221,9 @@ pub mod fake {
         SERVICE.reset();
         close();
         pairing_set_screen_open(false);
+    }
+    /// Somebody holds the lock of `receiver_lock_channel`.
+    pub fn channel_is_locked() -> bool {
+        CHANNEL_MUTEX.try_lock().is_none()
     }
 }

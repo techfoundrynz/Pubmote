@@ -1,7 +1,7 @@
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_hal::{
-    Exec, exec, fake,
+    EspErr, Exec, MAX_STARTING, exec, fake,
     time::{Periodic, delay_ticks, now_us},
 };
 use std::{cell::RefCell, rc::Rc, vec::Vec};
@@ -85,4 +85,16 @@ fn real_executors() {
     .unwrap();
     let get = || exec::block_on(with_timeout(Duration::from_secs(5), REPLY.receive())).unwrap();
     assert_eq!([get(), get(), get()], ["system", "worker", "job"]);
+}
+#[test]
+fn many_tasks_can_wait_for_their_executor() {
+    let _g = fake::start();
+    let spawn = || exec::spawn_local(Exec::System, || async {});
+    for _ in 0..2 {
+        for _ in 0..MAX_STARTING {
+            spawn().unwrap();
+        }
+        assert_eq!(spawn(), Err(EspErr::NO_MEM));
+        fake::exec::run_until_idle();
+    }
 }

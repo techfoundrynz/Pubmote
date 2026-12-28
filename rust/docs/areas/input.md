@@ -8,8 +8,8 @@
 | `core/src/{buzzer,led}`, `core/src/imu/*` | `remote/{buzzer,led}.c`, `imu/{raise,movement}_detector.c`, `brightness_switch.c`, gestures of `remote/imu.c` |
 | `drivers/src/{drv2605,qmi8658,registers}.rs` | the used part of SensorLib 0.5.2, `haptic/drv2605`, `imu/qmi8658` |
 | `hal/src/{esp,host}/{pwm,led_strip}.rs`, `hal/src/led_pulses.rs` | LEDC driver, `components/led_strip` over RMT |
-| `app/src/remote/{remoteinputs,input_router,buzzer,led,haptic,imu}.rs` | the same names |
-| `app/src/screens/{input,imu}_calibration_screen.rs` | the same names |
+| `control/src/{remoteinputs,input_router}.rs`, `services/src/{buzzer,led,haptic,imu}.rs` | the same names |
+| `screens/src/screens/{input,imu}_calibration_screen.rs` | the same names |
 
 ## Tasks
 

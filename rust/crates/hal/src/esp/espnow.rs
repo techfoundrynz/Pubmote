@@ -21,7 +21,8 @@ unsafe extern "C" fn on_recv(info: *const sys::esp_now_recv_info_t, data: *const
         let rx = &*(*info).rx_ctrl;
         (&*(*info).src_addr.cast(), slice::from_raw_parts(data, len as usize), rx.channel(), rx.rssi())
     };
-    cb(source, data, channel as u8, rssi as i32);
+    // The signed 8 bits of the driver, but the binding returns them without the sign.
+    cb(source, data, channel as u8, rssi as u8 as i8 as i32);
 }
 unsafe extern "C" fn on_sent(info: *const sys::esp_now_send_info_t, status: sys::esp_now_send_status_t) {
     let Some(cb) = SEND.get() else { return };
