@@ -13,7 +13,7 @@ use core::{
 use pm_hal::{EspResult, exec};
 use pm_services::{
     radio_session::{SessionDone, SessionWork},
-    restart::request_restart,
+    restart::{request_restart, settings_saved},
 };
 use pm_ui::{
     UiState,
@@ -177,8 +177,12 @@ pub fn ui_save_quietly_flush() {
     quiet_dispatch();
 }
 pub fn ui_restart() {
-    // The UI cannot wait for the flash, so a task does it.
-    ui_operation_start("Restarting...", Box::pin(async { Ok(()) }), Some(Box::new(request_restart)));
+    // The overlay stays until the settings are saved, so that no tap gets in between.
+    let save = async {
+        settings_saved().await;
+        Ok(())
+    };
+    ui_operation_start("Restarting...", Box::pin(save), Some(Box::new(request_restart)));
 }
 
 /// Forgets a running operation, for the next test on this thread.

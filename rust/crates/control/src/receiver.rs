@@ -1,4 +1,10 @@
-use crate::{boards::save_pairing_data, commands::process_board_data, connection::{PairingState, connection_get_pairing_state, connection_get_state}, pairing::*, service::Service};
+use crate::{
+    boards::save_pairing_data,
+    commands::process_board_data,
+    connection::{PairingState, connection_get_pairing_state, connection_get_state},
+    pairing::*,
+    service::Service,
+};
 use crate::{comms::*, stats::*};
 use core::{
     ffi::CStr,
