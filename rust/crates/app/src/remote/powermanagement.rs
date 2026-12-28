@@ -35,13 +35,17 @@ use crate::{
         telemetry_types::{BoardState, RemoteChargeState},
     },
 };
-use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use core::{
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
+    task::Poll,
+};
+use embassy_futures::{poll_once, select::select};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_board as board;
 use pm_hal::{
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, gpio, logd, loge, logi, logw, pwm, sleep,
-    sync::Queue,
     system,
-    task::{self, TaskConfig},
+    task::{self, Wdt},
     time, wakeup,
 };
 
@@ -52,62 +56,70 @@ const ERROR_NOTE_DURATION: u32 = 500;
 const PMU_INT_NOTE_DURATION: u32 = 100;
 const SHIPPING_ERROR_MARKER: u32 = 0x5348_4950;
 
-/// Declares what this file uses from the other modules. On the device each name
-/// is a direct call. The tests can replace them through `fake`.
+/// Declares what this file uses from the other modules: functions that return at
+/// once, then functions that wait. On the device each name is a direct call. The
+/// tests can replace them through `fake`.
 macro_rules! deps {
-    ($($name:ident($($arg:ident: $t:ty),*) $(-> $r:ty)?;)*) => {
+    (now { $($name:ident($($arg:ident: $t:ty),*) $(-> $r:ty)?;)* }
+     wait { $($slow:ident() -> $s:ty;)* }) => {
+        #[cfg(target_os = "none")]
+        mod dep {
+            pub(super) use super::{$($name,)* $($slow,)*};
+            /// The interrupt pin of the charger chip, if the board has one.
+            pub(super) fn pmu_int() -> Option<i32> { pm_board::PMU_INT }
+        }
+        #[cfg(not(target_os = "none"))]
+        mod dep {
+            use super::{*, fake::DEPS};
+            pub(super) fn pmu_int() -> Option<i32> { DEPS.get().pmu_int }
+            $(pub(super) fn $name($($arg: $t),*) $(-> $r)? { (DEPS.get().$name)($($arg),*) })*
+            $(pub(super) async fn $slow() -> $s { (DEPS.get().$slow)().await })*
+        }
+        #[cfg(not(target_os = "none"))]
         #[derive(Clone, Copy)]
         pub struct Deps {
-            /// The interrupt pin of the charger chip, if the board has one.
             pub pmu_int: Option<i32>,
             $(pub $name: fn($($t),*) $(-> $r)?,)*
+            $(pub $slow: fn() -> fake::Wait<$s>,)*
         }
-        const REAL: Deps = Deps { pmu_int: board::PMU_INT, $($name,)* };
-        /// The same names, but through `deps()`.
-        mod dep {
-            use super::*;
-            $(#[inline(always)] pub fn $name($($arg: $t),*) $(-> $r)? { (deps().$name)($($arg),*) })*
-        }
+        #[cfg(not(target_os = "none"))]
+        const REAL: Deps =
+            Deps { pmu_int: board::PMU_INT, $($name,)* $($slow: || alloc::boxed::Box::pin($slow()),)* };
     };
 }
 deps! {
-    battery_mv_to_percent(voltage: u16) -> u8;
-    buzzer_deinit();
-    buzzer_set_tone(frequency: u16, duration: i32);
-    charge_driver_deinit();
-    charge_driver_enter_shipping_mode() -> EspResult;
-    charge_driver_init() -> EspResult;
-    charge_driver_probe_wake_power() -> Option<bool>;
-    charge_driver_supports_shipping_mode() -> bool;
-    charge_time_init();
-    charge_time_sample(power: &RemotePowerState);
-    connection_update_state(state: ConnectionState);
-    display_off();
-    enter_protection_mode();
-    get_power_state() -> RemotePowerState;
-    haptic_deinit();
-    haptic_vibrate(pattern: HapticFeedbackPattern);
-    imu_deinit();
-    input_pins_button_enabled() -> bool;
-    led_deinit();
-    led_set_effect_none();
-    register_primary_button_cb(event: ButtonEvent, callback: ButtonCallback);
-    reset_sleep_timer();
-    settings_get_pins() -> InputPinSettings;
-    stats_publish_power(voltage: u16, percentage: u8, state: RemoteChargeState, current: u16);
-    stats_snapshot() -> RemoteStats;
-    stats_update();
-    unregister_primary_button_cb(event: ButtonEvent);
-    wake_button_sampler_result() -> WakeButtonSample;
-}
-#[cfg(target_os = "none")]
-#[inline(always)]
-fn deps() -> &'static Deps {
-    &REAL
-}
-#[cfg(not(target_os = "none"))]
-fn deps() -> Deps {
-    fake::DEPS.get()
+    now {
+        battery_mv_to_percent(voltage: u16) -> u8;
+        buzzer_set_tone(frequency: u16, duration: i32);
+        charge_driver_supports_shipping_mode() -> bool;
+        charge_time_init();
+        charge_time_sample(power: &RemotePowerState);
+        connection_update_state(state: ConnectionState);
+        haptic_vibrate(pattern: HapticFeedbackPattern);
+        input_pins_button_enabled() -> bool;
+        led_set_effect_none();
+        register_primary_button_cb(event: ButtonEvent, callback: ButtonCallback);
+        reset_sleep_timer();
+        settings_get_pins() -> InputPinSettings;
+        stats_publish_power(voltage: u16, percentage: u8, state: RemoteChargeState, current: u16);
+        stats_snapshot() -> RemoteStats;
+        stats_update();
+        unregister_primary_button_cb(event: ButtonEvent);
+        wake_button_sampler_result() -> WakeButtonSample;
+    }
+    wait {
+        buzzer_deinit() -> ();
+        charge_driver_deinit() -> ();
+        charge_driver_enter_shipping_mode() -> EspResult;
+        charge_driver_init() -> EspResult;
+        charge_driver_probe_wake_power() -> Option<bool>;
+        display_off() -> ();
+        enter_protection_mode() -> ();
+        get_power_state() -> RemotePowerState;
+        haptic_deinit() -> ();
+        imu_deinit() -> ();
+        led_deinit() -> ();
+    }
 }
 
 /// Readable from any task; the word in RTC memory belongs to the power task.
@@ -118,6 +130,13 @@ static SUPPRESS_SLEEP_FEEDBACK: AtomicBool = AtomicBool::new(false);
 static SHUTDOWN_INITIATED: AtomicBool = AtomicBool::new(false);
 static SHIPPING_REQUESTED: AtomicBool = AtomicBool::new(false);
 static SHIPPING_ERROR: AtomicBool = AtomicBool::new(false);
+/// Ends the pause of the power task, so that it sees a request at once.
+static REQUESTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+
+fn request(flag: &AtomicBool) {
+    flag.store(true, SeqCst);
+    REQUESTED.signal(());
+}
 
 /// The last known charger state. Survives deep sleep.
 fn is_power_connected() -> bool {
@@ -142,7 +161,7 @@ pub fn power_management_enter_shipping_mode() -> EspResult {
     if power_management_is_power_connected() || SHUTDOWN_INITIATED.load(SeqCst) {
         return Err(EspErr::INVALID_STATE);
     }
-    SHIPPING_REQUESTED.store(true, SeqCst);
+    request(&SHIPPING_REQUESTED);
     Ok(())
 }
 /// UI task only.
@@ -158,8 +177,8 @@ pub fn power_management_take_shipping_error() -> bool {
     failed
 }
 
-fn power_state_update() {
-    let state = dep::get_power_state();
+async fn power_state_update() {
+    let state = dep::get_power_state().await;
     dep::charge_time_sample(&state);
     let percentage = dep::battery_mv_to_percent(state.voltage);
     dep::stats_publish_power(state.voltage, percentage, state.charge_state, state.current);
@@ -198,7 +217,7 @@ fn enable_wake() -> EspResult {
         any_high = pins.btn1_active_level != 0;
         sleep::rtc_pull(button, if any_high { Pull::Down } else { Pull::Up });
     }
-    if let Some(pmu_int) = deps().pmu_int {
+    if let Some(pmu_int) = dep::pmu_int() {
         // A low interrupt at entry would immediately wake again. Only arm after
         // charger shutdown operations have finished and the interrupt has settled.
         if gpio::level(pmu_int) && gpio::is_rtc(pmu_int) {
@@ -224,12 +243,14 @@ fn empty_long_press_hold() -> bool {
 fn power_button_long_press_hold() -> bool {
     use BoardState::*;
     let state = dep::stats_snapshot().state;
-    if [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip].iter().any(|s| *s as i32 == state)
+    if [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip]
+        .iter()
+        .any(|s| *s as i32 == state)
     {
         logi!(TAG, "Power button long press hold detected. Ignoring.");
         return false;
     }
-    SHUTDOWN_INITIATED.store(true, SeqCst);
+    request(&SHUTDOWN_INITIATED);
     true
 }
 fn bind_power_button() {
@@ -245,10 +266,10 @@ fn power_button_initial_release() -> bool {
     true
 }
 
-fn await_pmu_int_reset(pmu_int: i32) {
+async fn await_pmu_int_reset(pmu_int: i32) {
     let mut timeout = INT_SETTLE_TIME_MS;
     while !gpio::level(pmu_int) && timeout > 0 {
-        task::delay_ms(10);
+        time::delay_ticks(10).await;
         timeout -= 10;
         logd!(TAG, "Waiting for PMU_INT to go high...");
     }
@@ -286,7 +307,7 @@ pub fn acc2_power_set_level(level: u8) {
 
 /// Safe from any task; the power task does the work.
 pub fn enter_sleep() {
-    SHUTDOWN_INITIATED.store(true, SeqCst);
+    request(&SHUTDOWN_INITIATED);
 }
 
 /// The external control pins and their level when the remote is off.
@@ -319,7 +340,7 @@ fn configure_sleep_pins() {
 /// Releases the pin holds from the previous deep sleep so drivers can
 /// reconfigure their pins. Must run before any peripheral init.
 pub fn power_management_preinit() {
-    if let Some(pmu_int) = deps().pmu_int {
+    if let Some(pmu_int) = dep::pmu_int() {
         // Release the EXT1 pad hold before restoring digital GPIO for charger checks.
         if gpio::is_rtc(pmu_int) {
             sleep::rtc_hold_release(pmu_int);
@@ -333,10 +354,11 @@ pub fn power_management_preinit() {
     }
 }
 
-fn begin_deep_sleep() -> ! {
-    if let Some(pmu_int) = deps().pmu_int {
-        await_pmu_int_reset(pmu_int);
+async fn begin_deep_sleep() -> ! {
+    if let Some(pmu_int) = dep::pmu_int() {
+        await_pmu_int_reset(pmu_int).await;
     }
+    // No `await` from here on, so nothing else runs on this executor.
     check(enable_wake());
     configure_sleep_pins();
     let pins = dep::settings_get_pins();
@@ -349,8 +371,12 @@ fn begin_deep_sleep() -> ! {
 fn has_pin(mask: u64, pin: i32) -> bool {
     (0..64).contains(&pin) && mask >> pin & 1 != 0
 }
-/// May go straight back to sleep before the charger or accessories start.
-pub fn power_management_check_early_wake() {
+/// May go straight back to sleep before the charger or accessories start. For
+/// early boot: it blocks the calling thread.
+pub fn power_management_check_early_wake(wdt: &Wdt) {
+    task::block_on(check_early_wake(wdt));
+}
+async fn check_early_wake(wdt: &Wdt) {
     let causes = sleep::wakeup_causes();
     let button = dep::settings_get_pins().btn1_gpio as i32;
     let wake_pins = sleep::ext1_wakeup_status();
@@ -359,22 +385,21 @@ pub fn power_management_check_early_wake() {
     if button_wake && dep::wake_button_sampler_result() == WakeButtonSample::Confirmed {
         return;
     }
-    let pmu_wake =
-        deps().pmu_int.is_some_and(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, pin));
+    let pmu_wake = dep::pmu_int().is_some_and(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, pin));
     if !button_wake && !pmu_wake {
         return;
     }
-    let Some(connected) = dep::charge_driver_probe_wake_power() else { return };
+    let Some(connected) = dep::charge_driver_probe_wake_power().await else { return };
     if !button_wake && connected && !is_power_connected() {
         return; // A new cable.
     }
     set_power_connected(connected);
     logi!(TAG, "Rejected wake: returning to sleep without charger initialization");
     while get_button_pressed() {
-        task::wdt_reset();
-        task::delay_ms(10);
+        wdt.feed();
+        time::delay_ticks(10).await;
     }
-    begin_deep_sleep()
+    begin_deep_sleep().await
 }
 
 /// Records the failure for the next boot and restarts.
@@ -382,10 +407,10 @@ fn restart_after_shipping_error() -> ! {
     sleep::set_retained(Retained::ShippingError, SHIPPING_ERROR_MARKER);
     system::restart()
 }
-fn enter_sleep_internal(shipping: bool) -> ! {
+async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) -> ! {
     // The whole sleep-entry sequence takes a few seconds - restart the watchdog
-    // window so it can't fire mid-shutdown (no-op if caller unsubscribed).
-    task::wdt_reset();
+    // window so it can't fire mid-shutdown.
+    wdt.feed();
 
     // Disable some things so they don't run during wake check.
     dep::connection_update_state(ConnectionState::Disconnected);
@@ -394,45 +419,45 @@ fn enter_sleep_internal(shipping: bool) -> ! {
     if feedback {
         dep::haptic_vibrate(HapticFeedbackPattern::Alert750ms);
     }
-    dep::display_off();
+    dep::display_off().await;
     dep::led_set_effect_none();
 
     // Feed the watchdog while waiting - the user can legitimately hold the
     // button longer than the WDT timeout.
     while get_button_pressed() {
-        task::wdt_reset();
-        task::delay_ms(10);
+        wdt.feed();
+        time::delay_ticks(10).await;
         logi!(TAG, "Waiting for button release before sleep...");
     }
     if feedback {
-        task::delay_ms(1000); // Allow effects to finish.
+        time::delay_ticks(1000).await; // Allow effects to finish.
     }
-    task::wdt_reset();
+    wdt.feed();
 
     // Each of these waits on a task to exit or talks to an I2C device, and an unresponsive bus
     // costs the full transfer timeout per call - feed between them or shutdown trips the watchdog.
-    dep::imu_deinit();
-    task::wdt_reset();
-    dep::haptic_deinit(); // Stops the DRV2605 and drives HAPTIC_EN low.
-    task::wdt_reset();
-    dep::led_deinit(); // Releases the RMT channel so LED_DATA can be latched low.
-    dep::buzzer_deinit();
-    task::wdt_reset();
+    dep::imu_deinit().await;
+    wdt.feed();
+    dep::haptic_deinit().await; // Stops the DRV2605 and drives HAPTIC_EN low.
+    wdt.feed();
+    dep::led_deinit().await; // Releases the RMT channel so LED_DATA can be latched low.
+    dep::buzzer_deinit().await;
+    wdt.feed();
 
-    if deps().pmu_int.is_some() {
-        power_state_update();
-        task::wdt_reset();
+    if dep::pmu_int().is_some() {
+        power_state_update().await;
+        wdt.feed();
     }
     // Must come after the last power_state_update - it turns off the PMU ADC.
-    dep::charge_driver_deinit();
+    dep::charge_driver_deinit().await;
     if shipping {
         // This write normally removes system power immediately. If USB arrived or
         // I2C failed, reboot to restore peripherals and report that storage failed.
-        if let Err(error) = dep::charge_driver_enter_shipping_mode() {
+        if let Err(error) = dep::charge_driver_enter_shipping_mode().await {
             loge!(TAG, "Shipping mode failed: {}", error.name());
             restart_after_shipping_error();
         }
-        task::delay_ms(500);
+        time::delay_ticks(500).await;
         // A successful BATFET write must actually remove power on supported boards.
         loge!(TAG, "Shipping mode did not remove system power");
         restart_after_shipping_error();
@@ -440,32 +465,25 @@ fn enter_sleep_internal(shipping: bool) -> ! {
     // Keep I2C powered through the final charger status read and shutdown writes.
     acc1_power_set_level(false);
     acc2_power_set_level(0);
-    task::wdt_reset();
-    begin_deep_sleep()
+    wdt.feed();
+    begin_deep_sleep().await
 }
 
-fn sleep_timer_expired() {
-    SHUTDOWN_INITIATED.store(true, SeqCst);
+/// True once for a falling edge of the charger interrupt since the last call. The
+/// first call starts to listen.
+fn pmu_event(pmu_int: i32) -> bool {
+    poll_once(gpio::wait_for_edge(pmu_int, Edge::Falling)) == Poll::Ready(Ok(()))
 }
 
-/// Pin numbers from the interrupt of the charger chip.
-fn pmu_events() -> &'static Queue<i32> {
-    // One slot: a second event while one waits needs no second read.
-    static EVENTS: pm_hal::sync::Mutex<Option<&'static Queue<i32>>> = pm_hal::sync::Mutex::new(None);
-    *EVENTS.lock().get_or_insert_with(|| {
-        alloc::boxed::Box::leak(alloc::boxed::Box::new(Queue::new(1).expect("PMU event queue")))
-    })
-}
-
-fn handle_shipping_request() {
+async fn handle_shipping_request(wdt: &Wdt) {
     if SHIPPING_REQUESTED.swap(false, SeqCst) {
         // Recheck on the owning task before doing any peripheral shutdown.
-        power_state_update();
+        power_state_update().await;
         if is_power_connected() {
             SHIPPING_ERROR.store(true, SeqCst);
         } else {
             SHUTDOWN_INITIATED.store(true, SeqCst);
-            enter_sleep_internal(true);
+            enter_sleep_internal(true, wdt).await;
         }
     }
 }
@@ -475,21 +493,23 @@ const POWER_MANAGEMENT_MAX_DELAY_US: i64 = 1000 * 1000;
 /// driver / timers / UI, so a wedged firmware can always be powered off.
 const FORCE_SLEEP_HOLD_US: i64 = 10 * 1000 * 1000;
 
-fn power_management_task() {
+/// The battery, the charger and every way to turn the remote off. For the `System`
+/// executor, from the end of `power_management_init` until deep sleep.
+pub async fn power_management_task() {
     let mut last_time = 0;
     let mut force_sleep_hold_start = 0;
 
     // If this task ever hangs, nothing could act on the shutdown flag and the
     // remote could not be turned off - panic and reboot instead.
-    check(task::wdt_add());
+    let wdt = &Wdt::new(c"power_management_task");
 
     loop {
-        task::wdt_reset();
-        handle_shipping_request();
+        wdt.feed();
+        handle_shipping_request(wdt).await;
 
         if SHUTDOWN_INITIATED.load(SeqCst) {
             logi!(TAG, "Shutdown initiated. Entering sleep.");
-            enter_sleep_internal(false);
+            enter_sleep_internal(false, wdt).await;
         }
 
         // If the button driver or UI is wedged, the normal long-press path never
@@ -499,21 +519,18 @@ fn power_management_task() {
                 force_sleep_hold_start = time::now_us();
             } else if time::now_us() - force_sleep_hold_start > FORCE_SLEEP_HOLD_US {
                 logw!(TAG, "Button held for {} s. Forcing shutdown.", FORCE_SLEEP_HOLD_US / 1_000_000);
-                enter_sleep_internal(false);
+                enter_sleep_internal(false, wdt).await;
             }
         } else {
             force_sleep_hold_start = 0;
         }
 
         // Handle interrupts so we can react to power state changes almost immediately.
-        if let Some(pmu_int) = deps().pmu_int {
-            while let Some(pin) = pmu_events().receive(0) {
-                if pin != pmu_int {
-                    continue;
-                }
-                logd!(TAG, "PMU interrupt received on GPIO {pin}");
+        if let Some(pmu_int) = dep::pmu_int() {
+            while pmu_event(pmu_int) {
+                logd!(TAG, "PMU interrupt received on GPIO {pmu_int}");
                 let was_connected = is_power_connected();
-                power_state_update();
+                power_state_update().await;
                 last_time = time::now_us();
                 if is_power_connected() != was_connected {
                     dep::buzzer_set_tone(if is_power_connected() { NOTE_SUCCESS } else { NOTE_ERROR }, 300);
@@ -523,7 +540,7 @@ fn power_management_task() {
 
         let now = time::now_us();
         if now - last_time > POWER_MANAGEMENT_MAX_DELAY_US {
-            power_state_update();
+            power_state_update().await;
             last_time = now;
         }
 
@@ -531,18 +548,18 @@ fn power_management_task() {
         if voltage < board::MIN_BATTERY_VOLTAGE && !is_power_connected() {
             logw!(TAG, "Battery voltage too low: {voltage} mV");
             dep::buzzer_set_tone(NOTE_ERROR, ERROR_NOTE_DURATION as i32);
-            task::delay_ms(ERROR_NOTE_DURATION); // Allow time for the note to play.
-            dep::enter_protection_mode();
+            time::delay_ticks(ERROR_NOTE_DURATION).await; // Allow time for the note to play.
+            dep::enter_protection_mode().await;
         }
 
-        task::delay_ms(100);
+        select(time::delay_ticks(100), REQUESTED.wait()).await;
     }
 }
 
 /// Returns only for a newly connected charger; else the remote sleeps again.
-fn check_pmu_should_wake(pmu_int: i32, last_powered: bool) {
-    await_pmu_int_reset(pmu_int);
-    power_state_update();
+async fn check_pmu_should_wake(pmu_int: i32, last_powered: bool, wdt: &Wdt) {
+    await_pmu_int_reset(pmu_int).await;
+    power_state_update().await;
     let powered = is_power_connected();
     // Only a new cable wakes the UI; charge-status/fault IRQs must preserve power-off.
     if powered && !last_powered {
@@ -556,42 +573,38 @@ fn check_pmu_should_wake(pmu_int: i32, last_powered: bool) {
     }
     if !powered && last_powered {
         dep::buzzer_set_tone(NOTE_ERROR, PMU_INT_NOTE_DURATION as i32);
-        task::delay_ms(PMU_INT_NOTE_DURATION); // Allow time for the note to play.
+        time::delay_ticks(PMU_INT_NOTE_DURATION).await; // Allow time for the note to play.
     }
-    enter_sleep_internal(false)
+    enter_sleep_internal(false, wdt).await
 }
 
-pub fn power_management_init() {
-    start_power_management();
-    let config = TaskConfig { name: c"power_management_task", stack: 4 * 1024, priority: 2, core: None };
-    check(task::spawn(config, power_management_task).map(|_| ()));
-}
-/// Starts the charger, and sleeps again after a wake that was not meant.
-fn start_power_management() {
+/// Starts the charger, and sleeps again after a wake that was not meant. Start
+/// `power_management_task` when it returns.
+pub async fn power_management_init(wdt: &Wdt) {
     let power_was_connected = is_power_connected();
-    check(dep::charge_driver_init());
+    check(dep::charge_driver_init().await);
     dep::charge_time_init();
-    sleep_timer_init(sleep_timer_expired);
-    task::delay_ms(50); // Allow time for peripherals to initialize.
+    sleep_timer_init(enter_sleep);
+    time::delay_ticks(50).await; // Allow time for peripherals to initialize.
     let causes = sleep::wakeup_causes();
     let wake_pins = sleep::ext1_wakeup_status();
-    power_state_update();
+    power_state_update().await;
 
     logi!(TAG, "Wake-up sources: {causes:#x}");
     let ext1 = causes & wakeup::EXT1 != 0;
     let button = dep::settings_get_pins().btn1_gpio as i32;
-    let pmu_wake = deps().pmu_int.filter(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, *pin));
+    let pmu_wake = dep::pmu_int().filter(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, *pin));
     // A deliberate button wake takes priority over a simultaneous PMU interrupt.
     if ext1 && dep::input_pins_button_enabled() && has_pin(wake_pins, button) {
         logi!(TAG, "Woken up by power button.");
         if !check_button_press() {
-            enter_sleep_internal(false);
+            enter_sleep_internal(false, wdt).await;
         }
     } else if let Some(pmu_int) = pmu_wake {
         logi!(TAG, "Woken up by PMU interrupt.");
-        check_pmu_should_wake(pmu_int, power_was_connected);
+        check_pmu_should_wake(pmu_int, power_was_connected, wdt).await;
     } else if ext1 {
-        enter_sleep_internal(false);
+        enter_sleep_internal(false, wdt).await;
     } else {
         logi!(TAG, "Not a deep sleep wakeup or other wake-up sources.");
     }
@@ -606,12 +619,9 @@ fn start_power_management() {
         power_button_initial_release();
     }
 
-    if let Some(pmu_int) = deps().pmu_int {
+    if let Some(pmu_int) = dep::pmu_int() {
         let _ = gpio::config(pmu_int, Mode::Input, Pull::Up, Edge::Falling);
-        let events = pmu_events();
-        let _ = gpio::isr_add(pmu_int, move || {
-            let _ = events.send_from_isr(pmu_int);
-        });
+        pmu_event(pmu_int);
     }
 }
 
@@ -619,6 +629,9 @@ fn start_power_management() {
 #[cfg(not(target_os = "none"))]
 pub mod fake {
     use super::*;
+    use core::{future::Future, pin::Pin};
+    /// What a replaced function returns when the real one waits.
+    pub type Wait<T> = Pin<alloc::boxed::Box<dyn Future<Output = T>>>;
     pub(super) static DEPS: pm_hal::sync::Critical<Deps> = pm_hal::sync::Critical::new(REAL);
 
     /// Every flag as after power-on, and this table of dependencies.
@@ -634,9 +647,7 @@ pub mod fake {
         ] {
             flag.store(false, SeqCst);
         }
-    }
-    pub fn real_deps() -> Deps {
-        REAL
+        REQUESTED.reset();
     }
     pub fn feedback_suppressed() -> bool {
         SUPPRESS_SLEEP_FEEDBACK.load(SeqCst)
@@ -651,19 +662,16 @@ pub mod fake {
     pub fn configure_sleep_pins() {
         super::configure_sleep_pins();
     }
-    pub fn check_pmu_should_wake(pmu_int: i32, last_powered: bool) {
-        super::check_pmu_should_wake(pmu_int, last_powered);
+    pub async fn check_early_wake(wdt: &Wdt) {
+        super::check_early_wake(wdt).await;
     }
-    pub fn enter_sleep_internal(shipping: bool) {
-        super::enter_sleep_internal(shipping)
+    pub async fn check_pmu_should_wake(pmu_int: i32, last_powered: bool, wdt: &Wdt) {
+        super::check_pmu_should_wake(pmu_int, last_powered, wdt).await;
     }
-    pub fn handle_shipping_request() {
-        super::handle_shipping_request();
+    pub async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) {
+        super::enter_sleep_internal(shipping, wdt).await
     }
-    pub fn init_without_task() {
-        start_power_management();
-    }
-    pub fn power_management_task() {
-        super::power_management_task()
+    pub async fn handle_shipping_request(wdt: &Wdt) {
+        super::handle_shipping_request(wdt).await;
     }
 }

@@ -6,7 +6,9 @@
 //! firmware runs.
 use pm_board::POWER_ON_HOLD_MS;
 use pm_hal::{
-    EspErr, EspResult, task, time, ulp,
+    EspErr, EspResult,
+    task::{self, Wdt},
+    time, ulp,
     ulp_fsm::{R0, R3, RTC_GPIO_IN_NEXT_S, RTC_GPIO_IN_REG, addi, bl, bx, end, halt, ld, movi, rd_reg, st, subi},
 };
 
@@ -71,14 +73,15 @@ pub fn wake_button_sampler_result() -> WakeButtonSample {
 }
 
 /// Keeps RTC input ownership until sampling finishes, before digital GPIO init.
-pub fn wake_button_sampler_finish() {
+/// For early boot: it blocks the calling thread.
+pub fn wake_button_sampler_finish(wdt: &Wdt) {
     if !ulp::started() {
         return;
     }
     let deadline = time::now_us() + POWER_ON_HOLD_MS as i64 * 1000 + 100_000;
     while wake_button_sampler_result() == WakeButtonSample::Pending && time::now_us() < deadline {
-        task::wdt_reset();
-        task::delay_ms(5);
+        wdt.feed();
+        task::block_on(time::delay_ticks(5));
     }
     ulp::stop();
     if wake_button_sampler_result() == WakeButtonSample::Pending {
