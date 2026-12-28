@@ -77,11 +77,10 @@ pub fn set_retained(word: Retained, value: u32) {
     STATE.lock().unwrap().retained[word as usize] = value;
 }
 pub mod fake {
-    use super::*;
     pub use super::Op;
+    use super::*;
     pub fn reset() {
-        *STATE.lock().unwrap() =
-            State { causes: wakeup::UNDEFINED, ext1_pins: 0, retained: [0; 2], ops: Vec::new() };
+        *STATE.lock().unwrap() = State { causes: wakeup::UNDEFINED, ext1_pins: 0, retained: [0; 2], ops: Vec::new() };
     }
     /// The next boot is a wake from deep sleep by `causes`.
     pub fn set_wakeup(causes: u32, ext1_pins: u64) {

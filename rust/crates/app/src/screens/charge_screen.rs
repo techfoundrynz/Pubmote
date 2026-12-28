@@ -12,9 +12,7 @@ use crate::{
         display::{display_set_bl_level, display_set_hbm},
         imu::{ImuGesture, imu_register_gesture_callback, imu_unregister_gesture_callback},
         led::{LedChargingState, led_set_effect_charging},
-        powermanagement::{
-            enter_sleep, power_management_is_power_connected, power_management_woke_for_charging,
-        },
+        powermanagement::{enter_sleep, power_management_is_power_connected, power_management_woke_for_charging},
         sleep_timer::reset_sleep_timer,
     },
     ui::{screen_status::is_charge_screen_active, slint_window::get_slint_window},
