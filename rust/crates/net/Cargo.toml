@@ -5,12 +5,14 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+pm-core.workspace = true
 pm-hal.workspace = true
+pm-storage.workspace = true
 # IP: embassy-net. It is built on smoltcp, which is only listed to raise the number of DNS servers to 3, as with lwIP.
-embassy-futures = "0.1"
+embassy-futures.workspace = true
 embassy-net = { version = "0.9.1", default-features = false, features = ["auto-icmp-echo-reply", "dhcpv4-hostname", "dns", "medium-ethernet", "proto-ipv4", "tcp"] }
-embassy-sync = "0.8"
-embassy-time = "0.5"
+embassy-sync.workspace = true
+embassy-time.workspace = true
 smoltcp = { version = "0.13", default-features = false, features = ["dns-max-server-count-3"] }
 # TLS. All pure Rust, no C and no assembly files.
 rustls = { version = "0.23.49", default-features = false, features = ["tls12"] }
@@ -26,7 +28,6 @@ sha2 = { version = "0.11", default-features = false, features = ["oid"] }
 hmac = { version = "0.13", default-features = false }
 
 [dev-dependencies]
-critical-section = { version = "1", features = ["std"] }
 embassy-net-driver = "0.2"
 rcgen = "0.14"
 # The test servers use the unmodified rustls with ring, not our own crypto.

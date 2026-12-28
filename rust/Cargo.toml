@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/board", "crates/hal", "crates/net", "crates/ui", "crates/app"]
+members = ["crates/*"]
 exclude = ["crates/firmware", "simulator"]
 
 [workspace.package]
@@ -11,9 +11,16 @@ publish = false
 [workspace.dependencies]
 pm-board = { path = "crates/board" }
 pm-hal = { path = "crates/hal" }
-pm-net = { path = "crates/net" }
 pm-ui = { path = "crates/ui" }
 pm-app = { path = "crates/app" }
+pm-core = { path = "crates/core" }
+pm-drivers = { path = "crates/drivers" }
+pm-storage = { path = "crates/storage" }
+pm-net = { path = "crates/net" }
+embassy-futures = "0.1"
+embassy-sync = "0.9"
+embassy-time = "0.5"
+embedded-hal-async = "1.0"
 libm = "0.2"
 # The user's Slint fork, same tag as platformio.ini. Do not move to another tag.
 slint = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.19.6", default-features = false }

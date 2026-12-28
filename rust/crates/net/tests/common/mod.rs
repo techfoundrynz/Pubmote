@@ -1,7 +1,6 @@
 //! Servers for the tests: TLS in memory with stock rustls and ring, plain scripts, and the real network.
 #![allow(dead_code, reason = "every test file uses a part")]
 #![allow(deprecated, reason = "the test server needs no post-quantum key exchange")]
-use critical_section as _;
 use pm_hal::{EspErr, EspResult};
 use pm_net::stream::{Connector, Stream, StreamErr};
 use pm_net::tls::TlsStream;

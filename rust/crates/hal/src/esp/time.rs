@@ -1,3 +1,4 @@
+pub use crate::ticks::{Periodic, delay_ticks};
 use esp_hal::time::{Duration, Instant};
 
 /// Microseconds since boot.
