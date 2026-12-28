@@ -56,12 +56,15 @@ fn splash_waits_for_the_minimum_time_and_for_boot() {
 
     // Finishing boot preserves the charger routing and ignores later exit requests.
     let mut deps = powermanagement::fake::real_deps();
-    deps.get_power_state = || RemotePowerState {
-        voltage: 4000,
-        charge_state: RemoteChargeState::Charging,
-        current: 500,
-        is_powered: true,
-        is_fault: false,
+    deps.get_power_state = || {
+        let state = RemotePowerState {
+            voltage: 4000,
+            charge_state: RemoteChargeState::Charging,
+            current: 500,
+            is_powered: true,
+            is_fault: false,
+        };
+        Box::pin(async move { state })
     };
     deps.buzzer_set_tone = |_, _| {};
     deps.stats_publish_power = |_, _, _, _| {};

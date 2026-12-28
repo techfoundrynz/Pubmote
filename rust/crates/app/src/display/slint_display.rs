@@ -33,7 +33,7 @@ use pm_drivers::{
     touch::TOUCH,
 };
 use pm_hal::{
-    EspResult, Exec, Pool, exec, heap,
+    Pool, heap,
     sync::Critical,
     task,
     time::{delay_ticks, now_ms},
@@ -65,13 +65,6 @@ static PREPARED: AtomicBool = AtomicBool::new(false);
 /// Waits here from [`display_prepare`] until the UI task takes them.
 static CHUNK_BUFFERS: Critical<Option<ChunkBuffers>> = Critical::new(None);
 
-/// `ESP_ERROR_CHECK`: stops the firmware, which restarts it.
-#[track_caller]
-fn must(result: EspResult, what: &str) {
-    if let Err(e) = result {
-        panic!("ESP_ERROR_CHECK failed: {e:?} in {what}");
-    }
-}
 fn mem_mark(label: &str) {
     if DEBUG_MEMORY {
         pm_hal::logw!(
@@ -304,15 +297,13 @@ pub fn display_prepare() {
             panic!("no memory for the chunk buffers");
         }
     }
-    must(exec::spawn_local(Exec::System, panel_task), "panel_task");
+    crate::tasks::start_panel();
 }
 /// Starts the UI and waits for the first frame. The first frame and the Wi-Fi start both need much internal
 /// heap, so they must come one after the other.
 pub async fn display_init() {
     display_prepare();
-    let init = |spawner: exec::LocalSpawner| must(spawner.spawn(ui_task()), "ui_task");
-    must(exec::start(Exec::Ui, init), "the UI executor");
-    must(exec::spawn(Exec::Control, stick_navigation_task()), "stick_navigation_task");
+    crate::tasks::start_ui();
     with_timeout(START_TIMEOUT, FIRST_FRAME_COMPLETE.wait()).await.expect("no frame within 5 s");
 }
 #[cfg(not(target_os = "none"))]

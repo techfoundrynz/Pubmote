@@ -4,6 +4,7 @@
 //! start here, and nothing allocates a stack later.
 use crate::{
     boot::check,
+    display::slint_display::{panel_task, stick_navigation_task, ui_task},
     remote::{
         connection::connection_task,
         console::{ConsoleHooks, console_task},
@@ -25,13 +26,22 @@ fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
 }
 
-/// Starts the executors of core 0. `Ui` starts with the display.
+/// Starts the executors of core 0. `Ui` starts in [`start_ui`].
 pub fn start_executors() {
     for executor in [Exec::System, Exec::Control, Exec::Worker] {
         check(exec::start(executor, |_| ()));
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+}
+/// During `display_prepare`: starts the panel, then reads the touch controller.
+pub fn start_panel() {
+    spawn(Exec::System, panel_task);
+}
+/// During `display_init`.
+pub fn start_ui() {
+    check(exec::start(Exec::Ui, |spawner| check(spawner.spawn(ui_task()))));
+    spawn(Exec::Control, stick_navigation_task);
 }
 /// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {

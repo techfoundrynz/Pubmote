@@ -123,8 +123,6 @@ impl Gc9a01 {
         if let Err(e) = self.tx(0x2A, &columns).and_then(|()| self.tx(0x2B, &rows)) {
             return Err((e, pixels));
         }
-        self.bus
-            .tx_color(0x2C, pixels, window.bytes())
-            .inspect_err(|_| pm_hal::loge!(TAG, "send color failed"))
+        self.bus.tx_color(0x2C, pixels, window.bytes()).inspect_err(|_| pm_hal::loge!(TAG, "send color failed"))
     }
 }

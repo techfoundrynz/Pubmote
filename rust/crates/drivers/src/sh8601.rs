@@ -123,9 +123,7 @@ impl Sh8601 {
             }
             self.last.1 = Some(rows);
         }
-        self.bus
-            .tx_color(0x2C, pixels, window.bytes())
-            .inspect_err(|_| pm_hal::loge!(TAG, "send color data failed"))
+        self.bus.tx_color(0x2C, pixels, window.bytes()).inspect_err(|_| pm_hal::loge!(TAG, "send color data failed"))
     }
     pub fn set_brightness(&mut self, level: u8) -> EspResult {
         // The SH8601 has 10 bits. The upper two stay 0: the module defines the brightness curve,
