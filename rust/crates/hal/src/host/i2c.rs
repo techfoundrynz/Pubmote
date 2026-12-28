@@ -21,7 +21,7 @@ pub fn transfer(addr: u8, write: &[u8], read: &mut [u8], _timeout_ms: i32) -> Es
     }
     match DEVICES.lock().unwrap().get_mut(&addr) {
         Some(device) => device(write, read),
-        None => Err(EspErr::INVALID_STATE), // The IDF driver's error for a NACK.
+        None => Err(EspErr::INVALID_RESPONSE), // The error of IDF 6.1 for every failed transfer.
     }
 }
 pub mod fake {

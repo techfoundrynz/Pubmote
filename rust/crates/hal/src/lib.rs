@@ -11,6 +11,7 @@ extern crate std;
 
 mod err;
 pub use err::{Code, EspErr, EspResult};
+pub mod adc_curve;
 
 #[macro_use]
 mod log_macros;
