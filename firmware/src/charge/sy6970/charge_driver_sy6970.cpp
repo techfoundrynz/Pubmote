@@ -155,16 +155,17 @@ static esp_err_t sy6970_init() {
   PPM.setSysPowerDownVoltage(3500); // Default
   // XPowersLib 0.3.x shifts the whole register in the call above, which turns the 5V boost on
   PPM.disableOTG();
-  PPM.setInputCurrentLimit(1500);
-  PPM.setChargeTargetVoltage(4224); // Increased from 4208 to push resting voltage closer to 4.20V
-  PPM.setPrechargeCurr(128);
-  PPM.setChargerConstantCurr(1024);
+  // Before the input limit: a detection that starts in between would replace it
 #if SY6970_DPDM_DETECT
   PPM.enableAutoDetectionDPDM(); // Enable DPDM auto-detection
 #else
   // On by default in the charger, so it has to be turned off explicitly
   PPM.disableAutoDetectionDPDM();
 #endif
+  PPM.setInputCurrentLimit(1500);
+  PPM.setChargeTargetVoltage(4224); // Increased from 4208 to push resting voltage closer to 4.20V
+  PPM.setPrechargeCurr(128);
+  PPM.setChargerConstantCurr(1024);
   PPM.disableHVDCP();
   PPM.enableMeasure(); // ADC must be enabled before reading voltages
   PPM.enableCharge();

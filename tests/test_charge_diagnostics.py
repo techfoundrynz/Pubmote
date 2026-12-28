@@ -34,6 +34,7 @@ using portMUX_TYPE = int;
 int64_t esp_timer_get_time() { return 123000; }
 static int regs[21] = {}, fault_reads = 0, write_count = 0, failed_write = -1;
 static int fault_first = 0, fault_second = 0, transport_fault_reads = 0;
+static bool detecting_at_limit = false;
 struct PowersSY6970 {
   enum ChargeStatus { CHARGE_STATE_NO_CHARGE, CHARGE_STATE_PRE_CHARGE,
                       CHARGE_STATE_FAST_CHARGE, CHARGE_STATE_DONE };
@@ -48,10 +49,12 @@ struct XPowersPPM {
   template<class... T> bool begin(T...) { return true; }
   void init() {} void enableWatchdog(int) {} void disableWatchdog() {}
   void feedWatchdog() {} void shutdown() {}
-  void setSysPowerDownVoltage(int) {} void setInputCurrentLimit(int) {}
+  // XPowersLib 0.3.x shifts the whole register, which sets the boost bit
+  void setSysPowerDownVoltage(int mv) { regs[3] = (((regs[3] & 0xF1) | (mv - 3000) / 100) << 1) & 0xFF; }
+  void setInputCurrentLimit(int) { detecting_at_limit = regs[2] & 1; }
   void setChargeTargetVoltage(int) {} void setPrechargeCurr(int) {}
   void setChargerConstantCurr(int) {} void enableAutoDetectionDPDM() { regs[2] |= 1; }
-  void disableHVDCP() {} void disableOTG() {} void enableMeasure() {} void disableADCMeasure() {}
+  void disableHVDCP() {} void disableOTG() { regs[3] = (regs[3] & ~0x20) | 0x10; } void enableMeasure() {} void disableADCMeasure() {}
   void enableCharge() {}
   int getBattVoltage() { return 3800; } int getChargeCurrent() { return 0; }
   void disableAutoDetectionDPDM() { regs[2] &= ~1; }
@@ -137,9 +140,13 @@ class ChargeDiagnosticsTest(unittest.TestCase):
         """Run the init sequence from the given registers and check the result."""
         scenario = r'''
 int main() {
-  regs[2] = START_02; regs[8] = START_08;
+  regs[2] = START_02; regs[3] = 0x1A; regs[8] = START_08;
   assert(sy6970_charge_driver_init() == ESP_OK);
   assert(regs[2] == WANT_02 && regs[8] == WANT_08);
+  // Boost off, charging on, and the 3.5V system minimum intact
+  assert(regs[3] == 0x1A);
+  // Detection must already be in its final state when the input limit is set
+  assert(detecting_at_limit == (WANT_02 & 1));
 }
 '''
         values = {"START_02": reg02[0], "WANT_02": reg02[1], "START_08": reg08[0], "WANT_08": reg08[1]}
