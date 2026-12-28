@@ -1,6 +1,5 @@
 [build]
 target = "xtensa-esp32s3-none-elf"
-jobs = 12
 
 [target.xtensa-esp32s3-none-elf]
 linker = "xtensa-esp32s3-elf-gcc"
@@ -8,3 +7,14 @@ rustflags = ["-C", "link-arg=-Tlinkall.x", "-C", "link-arg=-nostartfiles"]
 
 [unstable]
 build-std = ["core", "alloc"]
+
+# Same settings as `firmware/sdkconfig.defaults`.
+[env]
+ESP_HAL_CONFIG_INSTRUCTION_CACHE_SIZE = "32KB"
+ESP_HAL_CONFIG_DATA_CACHE_SIZE = "32KB"
+ESP_HAL_CONFIG_DATA_CACHE_LINE_SIZE = "64B"
+ESP_RTOS_CONFIG_TICK_RATE_HZ = "1000"
+ESP_ALLOC_CONFIG_MAX_REGIONS = "5"
+# Calibrate the radio partly, with the stored data, and not at all after deep sleep.
+ESP_PHY_CONFIG_PHY_FULL_CALIBRATION = "false"
+ESP_PHY_CONFIG_PHY_SKIP_CALIBRATION_AFTER_DEEP_SLEEP = "true"
