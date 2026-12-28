@@ -72,6 +72,12 @@ const fn pin(pin: Option<i32>) -> i32 {
     }
 }
 /// The panel of this build.
+impl PanelConfig {
+    /// The AMOLED controllers have a high brightness mode, the LCD of the Avaspark does not.
+    pub const fn supports_hbm(&self) -> bool {
+        !matches!(self.kind, PanelKind::Gc9a01)
+    }
+}
 pub const PANEL: PanelConfig = PanelConfig {
     kind: if board::DISP_GC9A01 {
         PanelKind::Gc9a01

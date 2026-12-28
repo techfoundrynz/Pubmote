@@ -4,21 +4,31 @@ use super::{
         connection_set_auto_reconnect, connection_update_pairing_state, connection_update_state,
     },
     receiver::receiver_lock_channel,
-    settings::save_pairing_data,
+    boards::save_pairing_data,
+    control_events::{self, PairingEvent},
 };
-use crate::{
-    modules::{
-        comms::*,
-        protocol::*,
-        settings_state::{settings_get_pairing, settings_set_pairing_secret, settings_set_peer},
-    },
-    ui::pairing_feedback::{pairing_ui_completed, pairing_ui_incompatible_receiver, pairing_ui_secret_received},
+use crate::modules::{
+    comms::*,
+    protocol::*,
+    settings_state::{settings_get_pairing, settings_set_pairing_secret, settings_set_peer},
 };
-use core::ffi::CStr;
+use core::{
+    ffi::CStr,
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
+};
 use pm_board::MIN_RCV_API_VERSION;
 use pm_hal::{EspErr, loge, logi, logw};
 
 const TAG: &CStr = c"PUBREMOTE-PAIRING";
+
+/// A board is only paired while the user has the pairing screen open.
+static SCREEN_OPEN: AtomicBool = AtomicBool::new(false);
+pub fn pairing_set_screen_open(open: bool) {
+    SCREEN_OPEN.store(open, SeqCst);
+}
+pub fn pairing_is_screen_open() -> bool {
+    SCREEN_OPEN.load(SeqCst)
+}
 
 pub fn pairing_process_init_event(data: &[u8], event: &CommsEvent) -> bool {
     let ble = comms_get_active_type() == CommsType::Ble;
@@ -55,7 +65,7 @@ pub fn pairing_process_bond_event(data: &[u8]) -> bool {
     let Some(secret) = protocol_decode_pair_secret(data) else { return false };
     settings_set_pairing_secret(secret);
     logi!(TAG, "Code received; waiting for pairing confirmation");
-    pairing_ui_secret_received(secret);
+    control_events::pairing(PairingEvent::SecretReceived(secret));
     connection_update_pairing_state(PairingState::Pending);
     true
 }
@@ -73,7 +83,7 @@ pub fn pairing_process_completion_event(data: &[u8]) -> bool {
     logi!(TAG, "Pairing confirmed");
     save_pairing_data();
     connection_connect_to_default_peer();
-    pairing_ui_completed();
+    control_events::pairing(PairingEvent::Completed);
     true
 }
 pub fn handle_receiver_api_version_too_low(version: u8) {
@@ -81,5 +91,5 @@ pub fn handle_receiver_api_version_too_low(version: u8) {
     connection_set_auto_reconnect(false);
     connection_update_state(ConnectionState::Disconnected);
     let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
-    pairing_ui_incompatible_receiver(version, MIN_RCV_API_VERSION as u8);
+    control_events::pairing(PairingEvent::IncompatibleReceiver { version, minimum: MIN_RCV_API_VERSION as u8 });
 }

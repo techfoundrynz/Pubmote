@@ -1,9 +1,9 @@
 //! Input pins and stick calibration in NVS.
-use super::adc::{STICK_DEADBAND, STICK_MAX_VAL, STICK_MID_VAL, STICK_MIN_VAL};
 use crate::modules::{
     settings_store::{nvs_read_blob, nvs_write_blob},
     settings_types::*,
 };
+use pm_core::stick::{STICK_DEADBAND, STICK_MAX_VAL, STICK_MID_VAL, STICK_MIN_VAL};
 use pm_hal::{EspErr, EspResult};
 
 /// Minimum, maximum and center of an axis that was never calibrated.

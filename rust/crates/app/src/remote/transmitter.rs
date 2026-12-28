@@ -138,7 +138,7 @@ pub fn transmitter_start() -> EspResult {
     SERVICE.start()
 }
 pub fn transmitter_init() {
-    crate::boot::check(transmitter_start());
+    pm_hal::check(transmitter_start());
 }
 pub async fn transmitter_deinit() -> EspResult {
     if SERVICE.is_running() && SERVICE.stop().await.is_err() {

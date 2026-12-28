@@ -1,5 +1,5 @@
 use super::slint_window::get_slint_window;
-use crate::display::event_loop::invoke_from_event_loop;
+use crate::{display::event_loop::invoke_from_event_loop, remote::control_events::PairingEvent};
 use alloc::format;
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
@@ -14,7 +14,15 @@ fn close_dialog() {
     with_state(|state| state.set_show_confirm_dialog(false));
 }
 
-pub fn pairing_ui_secret_received(secret: u32) {
+/// Shows what the control path reports. Any task.
+pub fn pairing_feedback(event: PairingEvent) {
+    match event {
+        PairingEvent::SecretReceived(secret) => secret_received(secret),
+        PairingEvent::Completed => with_state(|state| state.set_screen(Screen::Stats)),
+        PairingEvent::IncompatibleReceiver { version, minimum } => incompatible_receiver(version, minimum),
+    }
+}
+fn secret_received(secret: u32) {
     // Shown as a signed number, like the receiver prints it.
     let code = format!("{}", secret as i32);
     with_state(move |state| {
@@ -22,10 +30,7 @@ pub fn pairing_ui_secret_received(secret: u32) {
         state.set_pairing_status("Code received! Waiting for confirmation...".into());
     });
 }
-pub fn pairing_ui_completed() {
-    with_state(|state| state.set_screen(Screen::Stats));
-}
-pub fn pairing_ui_incompatible_receiver(version: u8, minimum: u8) {
+fn incompatible_receiver(version: u8, minimum: u8) {
     let message = format!(
         "The pubmote API version ({version}) on the receiver is below the minimum required version ({minimum}).\n\n\
          Please update your receiver."

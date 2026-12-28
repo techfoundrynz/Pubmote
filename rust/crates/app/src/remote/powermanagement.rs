@@ -5,7 +5,6 @@
 use super::{
     buzzer::{buzzer_deinit, buzzer_set_tone},
     connection::{ConnectionState, connection_update_state},
-    display::display_off,
     haptic::{haptic_deinit, haptic_vibrate},
     imu::imu_deinit,
     led::{led_deinit, led_set_effect_none},
@@ -19,7 +18,6 @@ use super::{
     wake_button_sampler::{WakeButtonSample, wake_button_sampler_prepare, wake_button_sampler_result},
 };
 use crate::{
-    boot::check,
     charge::{
         charge_driver::{
             RemotePowerState, battery_mv_to_percent, charge_driver_deinit, charge_driver_enter_shipping_mode,
@@ -36,7 +34,9 @@ use crate::{
         telemetry_types::{BoardState, RemoteChargeState},
     },
 };
+use alloc::boxed::Box;
 use core::{
+    pin::Pin,
     sync::atomic::{AtomicBool, Ordering::SeqCst},
     task::Poll,
 };
@@ -45,7 +45,7 @@ use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal}
 use embassy_time::{Duration, with_timeout};
 use pm_board as board;
 use pm_hal::{
-    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, exec, gpio, logd, loge, logi, logw, pwm, sleep, system,
+    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, check, exec, gpio, logd, loge, logi, logw, pwm, sleep, sync::Critical, system,
     task::Wdt, time, wakeup,
 };
 
@@ -122,6 +122,18 @@ deps! {
         imu_deinit() -> ();
         led_deinit() -> ();
         settings_flush() -> ();
+    }
+}
+
+/// Turns the panel off and returns when that is done. The display belongs to a higher layer, so boot passes it in.
+pub type DisplayOff = fn() -> Pin<Box<dyn Future<Output = ()>>>;
+static DISPLAY_OFF: Critical<Option<DisplayOff>> = Critical::new(None);
+pub fn power_management_set_display_off(display_off: DisplayOff) {
+    DISPLAY_OFF.set(Some(display_off));
+}
+async fn display_off() {
+    if let Some(display_off) = DISPLAY_OFF.get() {
+        display_off().await;
     }
 }
 

@@ -12,6 +12,12 @@ extern crate std;
 
 pub use err::{Code, EspErr, EspResult};
 
+/// `ESP_ERROR_CHECK`: a failure here means the remote cannot work, so it restarts.
+#[track_caller]
+pub fn check<T>(result: EspResult<T>) -> T {
+    result.unwrap_or_else(|error| panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0))
+}
+
 #[macro_use]
 mod log_macros;
 pub mod adc_curve;

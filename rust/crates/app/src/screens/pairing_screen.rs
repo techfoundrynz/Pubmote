@@ -4,9 +4,9 @@ use crate::{
     display::event_loop::invoke_from_event_loop,
     modules::{comms::*, settings_state::settings_get_pairing, settings_types::Mac},
     remote::{
+        boards::{get_default_device_index, settings_get_active_comms_mode},
         connection::*,
         led::{led_apply_mode, led_set_effect_rainbow},
-        settings::{get_default_device_index, settings_get_active_comms_mode},
     },
     ui::{screen_status::is_pairing_screen_active, ui_local::ui_local},
     utilities::ui_operation::ui_operation_start,

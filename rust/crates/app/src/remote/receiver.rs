@@ -1,9 +1,9 @@
 use super::{
+    boards::save_pairing_data,
     commands::process_board_data,
     connection::{PairingState, connection_get_pairing_state, connection_get_state},
     pairing::*,
     service::Service,
-    settings::save_pairing_data,
     time::get_current_time_ms,
 };
 use crate::{
@@ -14,7 +14,6 @@ use crate::{
         settings_types::Mac,
         stats::*,
     },
-    ui::screen_status::is_pairing_screen_active,
 };
 use core::{
     ffi::CStr,
@@ -60,15 +59,8 @@ fn on_comms_data_recv(src_mac: &Mac, data: &[u8], channel: u8, rssi: i32) {
     }
 }
 
-fn on_pairing_screen() -> bool {
-    #[cfg(not(target_os = "none"))]
-    if let Some(active) = fake::PAIRING_SCREEN.get() {
-        return active;
-    }
-    is_pairing_screen_active()
-}
 fn is_pairing_start() -> bool {
-    connection_get_pairing_state() == PairingState::Unpaired && on_pairing_screen()
+    connection_get_pairing_state() == PairingState::Unpaired && pairing_is_screen_open()
 }
 fn process_data(event: &CommsEvent) {
     let is_pairing_start = is_pairing_start();
@@ -119,13 +111,13 @@ fn process_data(event: &CommsEvent) {
             }
         }
         REM_PAIR_BOND => {
-            if connection_get_pairing_state() == PairingState::Pairing && on_pairing_screen() {
+            if connection_get_pairing_state() == PairingState::Pairing && pairing_is_screen_open() {
                 logi!(TAG, "Process: Pairing bond");
                 pairing_process_bond_event(data);
             }
         }
         REM_PAIR_COMPLETE => {
-            if connection_get_pairing_state() == PairingState::Pending && on_pairing_screen() {
+            if connection_get_pairing_state() == PairingState::Pending && pairing_is_screen_open() {
                 logi!(TAG, "Process: Pairing complete");
                 pairing_process_completion_event(data);
             }
@@ -210,7 +202,7 @@ fn close() {
     RX_QUEUE.clear();
 }
 pub fn receiver_init() {
-    crate::boot::check(receiver_start());
+    pm_hal::check(receiver_start());
 }
 pub async fn receiver_deinit() -> EspResult {
     // First stop the driver from filling the queue.

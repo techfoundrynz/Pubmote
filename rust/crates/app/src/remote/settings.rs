@@ -1,22 +1,11 @@
 //! Loads the settings from NVS at boot and saves changes. The values in use are in `settings_state`.
-use super::{
-    adc::*, connection::*, display::display_supports_hbm, input_settings::*, radio_session::radio_session_run,
-    remoteinputs::input_pins_validate, settings_api, sleep_timer::reset_sleep_timer,
-};
-use crate::{
-    imu::pose_brightness::pose_brightness_mode_supported,
-    modules::{
-        comms::{CommsType, comms_bind_channel_config},
-        settings_state::*,
-        settings_store::*,
-        settings_types::*,
-        stats::{stats_set_vehicle_type, stats_update},
-    },
-};
-use alloc::{boxed::Box, string::String};
+use super::{input_settings::*, settings_api};
+use crate::modules::{settings_state::*, settings_store::*, settings_types::*};
+use alloc::string::String;
 use core::ffi::CStr;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_board as board;
+use pm_core::stick::STICK_EXPO;
 use pm_hal::{EspErr, EspResult, exec, loge, logi, nvs, sync::Mutex};
 
 const TAG: &CStr = c"PUBREMOTE-SETTINGS";
@@ -44,71 +33,11 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     led_mode: LedMode::Solid,
 };
 
-/// Forgets an ESP-NOW peer. Fails without an effect while ESP-NOW is off.
-fn esp_now_del_peer(mac: &Mac) {
-    let _ = pm_hal::espnow::del_peer(mac);
-}
-
-fn paired_device(pairing: &PairingSettings, index: i8) -> Option<PairedDevice> {
+/// The board at `index` of the list, if there is one.
+pub fn paired_device(pairing: &PairingSettings, index: i8) -> Option<PairedDevice> {
     let index = usize::try_from(index).ok().filter(|i| *i < pairing.device_count as usize)?;
     Some(pairing.devices[index])
 }
-pub fn is_paired_mac(mac: &Mac) -> bool {
-    let pairing = settings_get_pairing();
-    pairing.devices[..pairing.device_count as usize].iter().any(|d| d.mac == *mac)
-}
-/// Selects a paired device: its address, channel and secret become the active ones.
-pub fn set_default_device_index(index: i8) {
-    if settings_select_device(index) {
-        if let Some(device) = paired_device(&settings_get_pairing(), index) {
-            stats_set_vehicle_type(device.vehicle_type);
-        }
-        stats_update();
-    }
-}
-fn publish_default_vehicle() {
-    let pairing = settings_get_pairing();
-    if let Some(device) = paired_device(&pairing, pairing.default_index) {
-        stats_set_vehicle_type(device.vehicle_type);
-        stats_update();
-    }
-}
-pub fn delete_paired_device_index(index: u8) -> bool {
-    let Some(device) = get_paired_device(index) else { return false };
-    if !settings_remove_device(index) {
-        return false;
-    }
-    esp_now_del_peer(&device.mac);
-    if get_paired_device_count() == 0 {
-        connection_update_pairing_state(PairingState::Unpaired);
-        connection_update_state(ConnectionState::Disconnected);
-    } else {
-        publish_default_vehicle();
-    }
-    save_pairing_data();
-    true
-}
-pub fn get_paired_device_count() -> u8 {
-    settings_get_pairing().device_count
-}
-pub fn get_default_device_index() -> i8 {
-    settings_get_pairing().default_index
-}
-pub fn get_paired_device(index: u8) -> Option<PairedDevice> {
-    paired_device(&settings_get_pairing(), i8::try_from(index).ok()?)
-}
-pub fn set_active_paired_device(index: u8) -> bool {
-    if get_paired_device(index).is_none() {
-        return false;
-    }
-    set_default_device_index(index as i8);
-    save_pairing_data();
-    true
-}
-pub fn set_current_default_device_secret(secret: u32) -> bool {
-    settings_set_saved_secret(secret)
-}
-
 /// 0: never.
 pub fn get_auto_off_ms() -> u64 {
     let minutes = match settings_get_device().auto_off_time {
@@ -151,10 +80,6 @@ pub fn settings_startup_sound_options() -> SettingOptions {
     &LABELS
 }
 
-pub fn save_device_settings() -> EspResult {
-    reset_sleep_timer();
-    settings_api::settings_save_device_preferences().inspect_err(|e| loge!(TAG, "Failed to save device settings: {e}"))
-}
 pub fn save_wifi_ssid(ssid: &str) -> EspResult {
     settings_api::settings_save_string("wifi_ssid", ssid)
 }
@@ -221,22 +146,18 @@ fn decode_devices(stored: &[u8]) -> [PairedDevice; MAX_PAIRED_DEVICES] {
         }
     })
 }
-/// What [`save_pairing_data`] saves next. A newer request replaces one that has not started.
+/// What [`settings_queue_pairing_save`] saves next. A newer request replaces one that has not started.
 static UNSAVED_PAIRING: Mutex<Option<PairingSettings>> = Mutex::new(None);
 static SAVE_PAIRING: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 /// Saves the paired devices and the current peer soon. Never waits: [`settings_save_task`] writes the flash and
 /// logs its errors.
-pub fn save_pairing_data() {
-    logi!(TAG, "Saving pairing data...");
-    // The device list must contain the current peer.
-    settings_remember_active_peer();
-    publish_default_vehicle();
+pub fn settings_queue_pairing_save() {
     *UNSAVED_PAIRING.lock() = Some(settings_get_pairing());
     SAVE_PAIRING.signal(());
 }
-/// Writes what [`save_pairing_data`] left. Runs on `Worker`, where all settings are written.
-fn write_unsaved_pairing() -> EspResult {
+/// Writes what [`settings_queue_pairing_save`] left. Runs on `Worker`, where all settings are written.
+pub fn write_unsaved_pairing() -> EspResult {
     let pairing = UNSAVED_PAIRING.lock().take();
     pairing.map_or(Ok(()), |pairing| write_pairing(&pairing))
 }
@@ -303,50 +224,8 @@ pub fn settings_apply_imu_calibration(imu: &ImuCalibrationSettings) {
     }
 }
 
-/// Saves new paired boards and reconnects to the default one. Call it on `Worker`. The reconnect goes on after the
-/// return, because it waits for the radio.
-pub fn settings_replace_pairing(devices: &[PairedDevice], default_index: i8) -> EspResult {
-    let count = devices.len();
-    if count > MAX_PAIRED_DEVICES || !(-1..count as i8).contains(&default_index) {
-        return Err(EspErr::INVALID_ARG);
-    }
-    let mut pairing = settings_get_pairing();
-    for old in &pairing.devices[..pairing.device_count as usize] {
-        if !devices.iter().any(|d| d.mac == old.mac) {
-            esp_now_del_peer(&old.mac);
-        }
-    }
-    pairing.devices = Default::default();
-    pairing.devices[..count].copy_from_slice(devices);
-    pairing.device_count = count as u8;
-    select_loaded_device(&mut pairing, default_index);
-    if !settings_publish_pairing(&pairing) {
-        return Err(EspErr::INVALID_ARG);
-    }
-    if let Some(device) = paired_device(&pairing, default_index) {
-        stats_set_vehicle_type(device.vehicle_type);
-    }
-    save_pairing_data();
-    let result = write_unsaved_pairing();
-    connection_refresh_pairing_state();
-    if connection_get_pairing_state() == PairingState::Paired {
-        let reconnect = radio_session_run(Box::pin(reconnect()), Box::new(|_| ()));
-        if let Err(e) = reconnect {
-            loge!(TAG, "Failed to reconnect: {e}");
-        }
-    } else {
-        connection_update_state(ConnectionState::Disconnected);
-    }
-    result
-}
-async fn reconnect() -> EspResult {
-    let result = connection_switch_comms_mode(settings_get_active_comms_mode()).await;
-    // Also after a failure, as in C. It reports the state to the user.
-    connection_connect_to_default_peer();
-    result
-}
 /// Makes a device the active peer, or none if the index is not valid.
-fn select_loaded_device(pairing: &mut PairingSettings, index: i8) {
+pub fn select_loaded_device(pairing: &mut PairingSettings, index: i8) {
     match paired_device(pairing, index) {
         Some(device) => {
             pairing.default_index = index;
@@ -454,8 +333,8 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
 fn load_input(checks: &SettingsChecks) -> (InputPinSettings, CalibrationSettings) {
     let mut calibration = CalibrationSettings {
         expo: STICK_EXPO,
-        invert_x: INVERT_X_AXIS,
-        invert_y: INVERT_Y_AXIS,
+        invert_x: board::INVERT_X_AXIS,
+        invert_y: board::INVERT_Y_AXIS,
         ..SettingsSnapshot::ZERO.calibration
     };
     settings_reset_calibration(&mut calibration, true, true);
@@ -532,32 +411,8 @@ pub fn settings_load(checks: &SettingsChecks) -> SettingsSnapshot {
 }
 
 /// Starts NVS and publishes the stored settings.
-pub fn settings_init() -> EspResult {
-    comms_bind_channel_config(Some(|| settings_get_pairing().channel), Some(settings_set_channel));
+pub fn settings_init(checks: &SettingsChecks) {
     logi!(TAG, "Initializing settings...");
     init_nvs();
-    let initial = settings_load(&SettingsChecks {
-        dimming_mode_supported: |mode| pose_brightness_mode_supported(mode, board::IMU_ENABLED, display_supports_hbm()),
-        validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
-    });
-    if let Some(device) = paired_device(&initial.pairing, initial.pairing.default_index) {
-        stats_set_vehicle_type(device.vehicle_type);
-    }
-    settings_state_init(&initial);
-    Ok(())
-}
-
-/// Bit 7 of the channel marks a Bluetooth board.
-fn comms_mode(pairing: &PairingSettings, index: i8) -> CommsType {
-    match paired_device(pairing, index) {
-        Some(device) if device.channel & 0x80 != 0 => CommsType::Ble,
-        _ => CommsType::Espnow,
-    }
-}
-pub fn settings_get_board_comms_mode(index: i8) -> CommsType {
-    comms_mode(&settings_get_pairing(), index)
-}
-pub fn settings_get_active_comms_mode() -> CommsType {
-    let pairing = settings_get_pairing();
-    comms_mode(&pairing, pairing.default_index)
+    settings_state_init(&settings_load(checks));
 }

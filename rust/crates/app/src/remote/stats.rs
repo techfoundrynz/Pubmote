@@ -1,4 +1,4 @@
-use super::settings::{get_default_device_index, get_paired_device};
+use super::boards::{get_default_device_index, get_paired_device};
 use crate::modules::stats::{VehicleType, stats_reset, stats_update};
 
 /// Boot and disconnect policy: resets board data to the selected vehicle.

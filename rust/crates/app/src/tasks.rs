@@ -3,7 +3,6 @@
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
 use crate::{
-    boot::check,
     remote::{
         connection::connection_task,
         console::{ConsoleHooks, console_task},
@@ -21,7 +20,7 @@ use crate::{
     ui::{device_preferences::ui_refresh_device_settings, screen_status::is_splash_screen_active},
 };
 use alloc::vec::Vec;
-use pm_hal::{Exec, exec, log};
+use pm_hal::{Exec, check, exec, log};
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));

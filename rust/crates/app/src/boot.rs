@@ -1,5 +1,6 @@
 //! `firmware/src/main.c`: starts all modules in order.
 use crate::{
+    imu::pose_brightness::pose_brightness_mode_supported,
     modules::{diagnostic_log::diagnostic_log_init, game_store::game_store_mount},
     remote::{
         adc::init_adcs,
@@ -12,16 +13,26 @@ use crate::{
         powermanagement::*,
         radio_session::radio_start,
         remoteinputs::{buttons_init, thumbstick_init},
-        settings::settings_init,
+        boards::boards_init,
+        control_events::{ControlEvents, control_set_listener},
+        display::display_off,
+        input_pins::input_pins_validate,
+        settings::{SettingsChecks, settings_init},
+        sleep_timer::reset_sleep_timer,
         startup::startup_cb,
         wake_button_sampler::wake_button_sampler_finish,
     },
     tasks,
-    ui::navigation::ui_navigation_finish_boot,
+    ui::{
+        device_preferences::ui_refresh_input_support, navigation::ui_navigation_finish_boot,
+        pairing_feedback::pairing_feedback,
+    },
 };
+use alloc::boxed::Box;
 use pm_board as board;
+use pm_drivers::panel::PANEL;
 use pm_hal::{
-    EspErr, EspResult, exec,
+    EspErr, check, exec,
     log::{Level, set_level},
     logi, logw,
     sync::Semaphore,
@@ -32,12 +43,6 @@ use pm_hal::{
 const TAG: &core::ffi::CStr = c"PUBREMOTE-MAIN";
 /// Rails and sensors need this long after the accessory power is on.
 const PERIPHERAL_POWER_MS: i64 = 50;
-
-/// `ESP_ERROR_CHECK`: a failure here means the remote cannot work, so it restarts.
-#[track_caller]
-pub fn check<T>(result: EspResult<T>) -> T {
-    result.unwrap_or_else(|error| panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0))
-}
 
 fn configure_log_levels() {
     // Third-party drivers, noisy on I2C NACKs during sleep.
@@ -54,6 +59,16 @@ fn configure_log_levels() {
         set_level(tag, Level::Error);
     }
     set_level(c"NimBLE", Level::Warn);
+}
+
+/// Lower layers never call upward. Here they learn whom to tell.
+fn connect_layers() {
+    control_set_listener(ControlEvents {
+        activity: reset_sleep_timer,
+        pairing: pairing_feedback,
+        inputs_changed: ui_refresh_input_support,
+    });
+    power_management_set_display_off(|| Box::pin(display_off()));
 }
 
 /// Starts the display and the IMU at the same time.
@@ -78,6 +93,7 @@ fn init_display_and_imu() {
 /// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
 pub fn app_main() {
     configure_log_levels();
+    connect_layers();
     if !diagnostic_log_init() {
         logw!(TAG, "Diagnostic capture unavailable (PSRAM or mutex allocation failed)");
     }
@@ -97,7 +113,13 @@ pub fn app_main() {
     let power_started = time::now_ms();
     let _ = pm_hal::gpio::install_isr_service();
     init_i2c();
-    let _ = settings_init();
+    settings_init(&SettingsChecks {
+        dimming_mode_supported: |mode| {
+            pose_brightness_mode_supported(mode, board::IMU_ENABLED, PANEL.supports_hbm())
+        },
+        validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
+    });
+    boards_init();
     wake_button_sampler_finish(&watchdog);
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();

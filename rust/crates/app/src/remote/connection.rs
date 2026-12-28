@@ -1,7 +1,7 @@
 use super::{
     receiver::{receiver_deinit, receiver_lock_channel, receiver_start},
     service::Service,
-    settings::{get_default_device_index, save_pairing_data, set_default_device_index},
+    boards::{get_default_device_index, save_pairing_data, set_default_device_index},
     stats::stats_init,
     time::get_current_time_ms,
     transmitter::{transmitter_deinit, transmitter_start},
@@ -185,7 +185,7 @@ pub fn connection_start() -> EspResult {
     SERVICE.start()
 }
 pub fn connection_init() {
-    crate::boot::check(connection_start());
+    pm_hal::check(connection_start());
     connection_connect_to_default_peer();
 }
 pub async fn connection_deinit() -> EspResult {

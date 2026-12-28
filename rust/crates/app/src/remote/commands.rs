@@ -1,6 +1,6 @@
 use super::{
     connection::{ConnectionState, connection_get_state},
-    sleep_timer::reset_sleep_timer,
+    control_events,
     time::get_current_time_ms,
 };
 use crate::modules::{
@@ -19,7 +19,7 @@ pub fn process_board_data(data: &[u8]) -> bool {
         logd!(c"PUBREMOTE-COMMANDS", "Ignoring invalid board telemetry");
         return false;
     };
-    reset_sleep_timer();
+    control_events::activity();
     stats_publish_board(&reading, get_current_time_ms());
     stats_update();
     true

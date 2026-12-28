@@ -32,8 +32,8 @@ pub fn ui_dimming_mode_label(mode: DimmingMode) -> &'static str {
         DimmingMode::HbmAlways => "HBM always",
     }
 }
-/// Any task.
-pub fn ui_set_input_support(supported: bool) {
+/// Any task: the inputs may be on other pins, or gone.
+pub fn ui_refresh_input_support() {
     if !ui_window_exists() {
         // UI not up yet - connect_callbacks() picks the values up on init
         return;
@@ -44,7 +44,7 @@ pub fn ui_set_input_support(supported: bool) {
     invoke_from_event_loop(move || {
         let Some(window) = get_slint_window() else { return };
         let state = window.global::<UiState>();
-        state.set_joystick_supported(supported);
+        state.set_joystick_supported(x_supported || y_supported);
         state.set_joystick_x_supported(x_supported);
         state.set_joystick_y_supported(y_supported);
         state.set_button_supported(button_supported);

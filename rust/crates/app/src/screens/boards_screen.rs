@@ -2,7 +2,7 @@
 use super::ui_access::{global, on_ui, open_screen, set_screen};
 use crate::{
     modules::comms::CommsType,
-    remote::{connection::*, settings::*},
+    remote::{boards::*, connection::*},
     utilities::ui_operation::ui_operation_start,
 };
 use alloc::{boxed::Box, string::String, vec::Vec};

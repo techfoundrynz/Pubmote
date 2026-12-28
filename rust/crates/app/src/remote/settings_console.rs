@@ -1,14 +1,33 @@
 //! The `settings` and `save_settings` commands: one JSON line for each reply.
 use super::{
     console::console_write,
-    settings_api::{PLATFORM, SettingsPlatform, settings_apply_json, settings_describe_json},
+    settings_api::{SettingsPlatform, settings_apply_json, settings_describe_json},
+};
+use super::{
+    input_pins::*, led::led_is_supported, radio_session::settings_replace_pairing, remoteinputs::input_pins_apply,
+    settings::settings_apply_imu_calibration, sleep_timer,
 };
 use crate::modules::settings_types::SETTINGS_VERSION;
+use pm_drivers::panel::PANEL;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::fmt;
 use pm_core::json::JsonWriter;
 use pm_hal::exec;
+
+pub const PLATFORM: SettingsPlatform = SettingsPlatform {
+    supports_hbm: || PANEL.supports_hbm(),
+    supports_led: led_is_supported,
+    axis_pins: || input_pins_adc_capable_mask() & input_pins_assignable_mask(),
+    button_pins: input_pins_button_capable_mask,
+    pin_warnings: input_pins_warnings,
+    validate_pins: input_pins_validate,
+    // DEADLOCK: this runs on Worker and waits for a Worker job. Area console makes the caller async.
+    apply_pins: |pins| pm_hal::exec::block_on(input_pins_apply(pins)),
+    apply_imu_calibration: settings_apply_imu_calibration,
+    replace_pairing: settings_replace_pairing,
+    reset_sleep_timer: sleep_timer::reset_sleep_timer,
+};
 
 /// Replies echo the id of the request, so that a late one is never taken for a
 /// newer request.

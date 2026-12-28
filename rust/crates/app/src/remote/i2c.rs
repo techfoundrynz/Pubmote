@@ -74,7 +74,7 @@ pub fn init_i2c() {
         return;
     }
     logi!(TAG, "Initializing I2C for display touch");
-    crate::boot::check(i2c::init(board::I2C_SDA, board::I2C_SCL));
+    pm_hal::check(i2c::init(board::I2C_SDA, board::I2C_SCL));
     DEVICES.lock().clear();
     READY.store(true, SeqCst);
 }

@@ -2,13 +2,19 @@
 use super::{
     connection::*,
     receiver::*,
-    settings::{settings_flush, settings_get_active_comms_mode},
+    boards::{replace_paired_devices, settings_get_active_comms_mode},
+    settings::settings_flush,
     transmitter::*,
     wifi::*,
 };
 use crate::{
     charge::charge_time::charge_time_set_persistence_enabled,
-    modules::{comms::*, settings_store::reset_all_settings},
+    modules::{
+        comms::*,
+        settings_state::{settings_get_pairing, settings_set_channel},
+        settings_store::reset_all_settings,
+        settings_types::PairedDevice,
+    },
 };
 use alloc::boxed::Box;
 use core::{ffi::CStr, pin::Pin};
@@ -141,11 +147,27 @@ pub async fn radio_session_reset_settings() -> EspResult {
     result
 }
 
+/// Saves new paired boards and reconnects to the default one. Call it on `Worker`. The reconnect goes on after the
+/// return, because it waits for the radio.
+pub fn settings_replace_pairing(devices: &[PairedDevice], default_index: i8) -> EspResult {
+    let (result, must_reconnect) = replace_paired_devices(devices, default_index);
+    if must_reconnect && let Err(e) = radio_session_run(Box::pin(reconnect()), Box::new(|_| ())) {
+        loge!(c"PUBREMOTE-SETTINGS", "Failed to reconnect: {e}");
+    }
+    result
+}
+async fn reconnect() -> EspResult {
+    let result = connection_switch_comms_mode(settings_get_active_comms_mode()).await;
+    // Also after a failure, as in C. It reports the state to the user.
+    connection_connect_to_default_peer();
+    result
+}
 /// Starts the board link at boot, in the order of main.c. The permanent tasks of
 /// the link and the `Worker` executor must run.
 pub async fn radio_start() {
+    comms_bind_channel_config(Some(|| settings_get_pairing().channel), Some(settings_set_channel));
     let _ = comms_select_driver(settings_get_active_comms_mode()).await; // comms_init reports it
-    crate::boot::check(comms_init().await);
+    pm_hal::check(comms_init().await);
     connection_init();
     receiver_init();
     transmitter_init();

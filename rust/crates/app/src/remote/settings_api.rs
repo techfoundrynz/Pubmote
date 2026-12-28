@@ -2,14 +2,7 @@
 //! limits and storage, its description as JSON, and patches.
 //!
 //! Functions here write flash. Call them on the `Worker` executor.
-use super::{
-    display::display_supports_hbm,
-    input_settings::{settings_reset_calibration, settings_store_input_state},
-    led::led_is_supported,
-    remoteinputs::*,
-    settings::*,
-    sleep_timer,
-};
+use super::{input_settings::settings_store_input_state, settings::*};
 use crate::{
     imu::pose_brightness::pose_brightness_mode_supported,
     modules::{settings_state::*, settings_store::*, settings_types::*},
@@ -44,20 +37,6 @@ pub struct SettingsPlatform {
     pub replace_pairing: fn(&[PairedDevice], i8) -> EspResult,
     pub reset_sleep_timer: fn(),
 }
-pub const PLATFORM: SettingsPlatform = SettingsPlatform {
-    supports_hbm: display_supports_hbm,
-    supports_led: led_is_supported,
-    axis_pins: || input_pins_adc_capable_mask() & input_pins_assignable_mask(),
-    button_pins: input_pins_button_capable_mask,
-    pin_warnings: input_pins_warnings,
-    validate_pins: input_pins_validate,
-    // DEADLOCK: this runs on Worker and waits for a Worker job. Area console makes the caller async.
-    apply_pins: |pins| pm_hal::exec::block_on(input_pins_apply(pins)),
-    apply_imu_calibration: settings_apply_imu_calibration,
-    replace_pairing: settings_replace_pairing,
-    reset_sleep_timer: sleep_timer::reset_sleep_timer,
-};
-
 static CHANGED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// The preferences before the oldest change that nobody has handled yet.
 static CHANGED_FROM: Mutex<Option<DeviceSettings>> = Mutex::new(None);
@@ -538,21 +517,6 @@ pub fn settings_save_device_preferences() -> EspResult {
         nvs_write_int(key, value)?;
     }
     Ok(())
-}
-
-/// Saves the pins. Axes that moved to another pin lose their calibration.
-pub fn settings_save_input_pins(pins: &InputPinSettings) -> EspResult {
-    if input_pins_validate(pins).is_err() {
-        return Err(EspErr::INVALID_ARG);
-    }
-    store_input_pins(pins)
-}
-#[doc(hidden)]
-pub fn store_input_pins(pins: &InputPinSettings) -> EspResult {
-    let SettingsSnapshot { pins: old, mut calibration, .. } = settings_snapshot();
-    let (x_moved, y_moved) = (pins.js_x_gpio != old.js_x_gpio, pins.js_y_gpio != old.js_y_gpio);
-    settings_reset_calibration(&mut calibration, x_moved, y_moved);
-    settings_store_input_state(pins, &calibration)
 }
 
 /// The paired boards, and the index of the default one or -1.

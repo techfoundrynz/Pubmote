@@ -1,19 +1,23 @@
 //! `firmware/src/remote` in the C++ firmware.
 pub mod adc;
+pub mod boards;
 pub mod buzzer;
 pub mod commands;
 pub mod connection;
 pub mod console;
+pub mod control_events;
 pub mod display;
 pub mod gpio_detection;
 pub mod haptic;
 pub mod i2c;
 pub mod imu;
+pub mod input_pins;
 pub mod input_router;
 pub mod input_settings;
 pub mod led;
 pub mod pairing;
 pub mod powermanagement;
+pub mod preferences;
 pub mod radio_session;
 pub mod receiver;
 pub mod remoteinputs;

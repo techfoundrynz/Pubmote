@@ -5,6 +5,7 @@ use crate::{
     remote::{
         display::{display_set_bl_level, display_set_rotation},
         led::{led_apply_mode, led_set_effect_solid},
+        preferences::save_device_settings,
         settings::*,
     },
     ui::{

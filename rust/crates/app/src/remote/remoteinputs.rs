@@ -1,7 +1,8 @@
 //! The stick and the button. The stick is part of the vehicle control path.
 use super::{
     input_router::{InputAction, input_router_dispatch, input_router_is_claimed},
-    settings_api::settings_save_input_pins,
+    control_events,
+    input_pins::{input_pins_validate, settings_save_input_pins},
 };
 use crate::{
     haptic::haptic_patterns::HapticFeedbackPattern,
@@ -10,9 +11,8 @@ use crate::{
         settings_types::{INPUT_PIN_DISABLED, InputPinSettings},
     },
     remote::input_settings::settings_reset_calibration,
-    ui::device_preferences::ui_set_input_support,
 };
-use alloc::{format, string::ToString};
+use alloc::format;
 use core::{
     ffi::CStr,
     future::pending,
@@ -24,16 +24,11 @@ use embassy_time::{Duration, Instant, Ticker, Timer};
 use pm_board as board;
 use pm_core::{
     button::{Button, Event, SHORT_PRESS_MS, TICK_MS},
-    input_pins::{self, Pins, Warnings},
     stick::{AxisCalibration, convert_adc_to_axis},
 };
 use pm_hal::{AdcUnit, Edge, EspErr, Mode, Pull, adc, exec, gpio, loge, logi, logw, sleep, sync::Critical, task::Wdt, time};
 
 pub use alloc::string::String;
-pub use pm_core::input_pins::{
-    adc_capable_mask as input_pins_adc_capable_mask, assignable_mask as input_pins_assignable_mask,
-    button_capable_mask as input_pins_button_capable_mask, reserved_mask as input_pins_reserved_mask,
-};
 pub use pm_core::input_types::RemoteData;
 
 const TAG: &CStr = c"PUBREMOTE-REMOTEINPUTS";
@@ -394,17 +389,6 @@ pub async fn buttons_deinit() {
 
 // ─── Runtime input pin mapping ───────────────────────────────────────────────
 
-fn core_pins(pins: &InputPinSettings) -> Pins {
-    Pins { x: pins.js_x_gpio, y: pins.js_y_gpio, button: pins.btn1_gpio, button_level: pins.btn1_active_level }
-}
-/// The error text is shown to the user.
-pub fn input_pins_validate(pins: &InputPinSettings) -> Result<(), (EspErr, String)> {
-    input_pins::validate(&core_pins(pins)).map_err(|e| (EspErr::INVALID_ARG, e.to_string()))
-}
-/// Non-fatal notes about an assignment; empty if there are none.
-pub fn input_pins_warnings(pins: &InputPinSettings) -> String {
-    Warnings(&core_pins(pins)).to_string()
-}
 /// Releases a pad an input no longer uses.
 fn release_unused_pin(gpio: i8, pins: &InputPinSettings) {
     if gpio <= INPUT_PIN_DISABLED || [pins.js_x_gpio, pins.js_y_gpio, pins.btn1_gpio].contains(&gpio) {
@@ -458,7 +442,7 @@ pub async fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, St
 
     buttons_init();
     thumbstick_start();
-    ui_set_input_support(input_pins_joystick_enabled());
+    control_events::inputs_changed();
     Ok(())
 }
 /// Test controls.

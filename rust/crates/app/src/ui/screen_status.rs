@@ -1,4 +1,5 @@
 //! Cached navigation state; safe to query from any task.
+use crate::remote::pairing::pairing_set_screen_open;
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use pm_ui::Screen;
 
@@ -14,6 +15,7 @@ pub fn cached_active_screen() -> Screen {
 }
 pub(crate) fn set_cached_active_screen(screen: Screen) {
     CACHED_ACTIVE_SCREEN.store(screen as u8, SeqCst);
+    pairing_set_screen_open(screen == Screen::Pairing);
 }
 /// Every screen, in the order of the `.slint` enum.
 pub const ALL_SCREENS: [Screen; 16] = [

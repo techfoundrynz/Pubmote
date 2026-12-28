@@ -10,7 +10,7 @@ use core::{
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
-use pm_drivers::panel::{LcdPanel, PANEL, PanelKind};
+use pm_drivers::panel::{LcdPanel, PANEL};
 
 const TAG: &CStr = c"PUBREMOTE-PANEL";
 /// Longest wait for the panel.
@@ -63,7 +63,7 @@ pub fn display_get_hbm() -> bool {
     HBM_ACTIVE.load(SeqCst)
 }
 pub fn display_supports_hbm() -> bool {
-    PANEL.kind != PanelKind::Gc9a01
+    PANEL.supports_hbm()
 }
 pub fn display_set_hbm(active: bool) {
     if active && !display_supports_hbm() {

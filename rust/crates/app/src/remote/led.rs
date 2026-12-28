@@ -114,7 +114,7 @@ pub fn led_clear_alert() {
 pub async fn led_init() {
     let Some(pin) = LED_DATA.filter(|_| LED_ENABLED) else { return };
     logi!(TAG, "Initializing LED strip");
-    let strip = crate::boot::check(LedStrip::new(pin));
+    let strip = pm_hal::check(LedStrip::new(pin));
     logi!(TAG, "Created LED strip object with RMT backend");
     *STRIP.lock().await = Some(strip);
     START.signal(());
