@@ -555,7 +555,13 @@ fn ble_host_task() {
     ble::run();
 }
 
-fn ble_driver_init() -> EspResult {
+pub(super) async fn ble_driver_init() -> EspResult {
+    pm_hal::exec::on_worker(ble_driver_init_blocking).await
+}
+pub(super) async fn ble_driver_deinit() -> EspResult {
+    pm_hal::exec::on_worker(ble_driver_deinit_blocking).await
+}
+fn ble_driver_init_blocking() -> EspResult {
     if IS_INITIALIZED.load(SeqCst) {
         return if shutting_down() { Err(EspErr::INVALID_STATE) } else { Ok(()) };
     }
@@ -636,7 +642,7 @@ fn ble_driver_init() -> EspResult {
 
 /// After an error the driver stays initialized and refuses to work. Call it again
 /// to continue the shutdown.
-fn ble_driver_deinit() -> EspResult {
+fn ble_driver_deinit_blocking() -> EspResult {
     if !IS_INITIALIZED.load(SeqCst) {
         return Ok(());
     }
@@ -815,18 +821,6 @@ pub struct BleDriver;
 pub static BLE_DRIVER: BleDriver = BleDriver;
 
 impl CommsDriver for BleDriver {
-    fn comms_type(&self) -> CommsType {
-        CommsType::Ble
-    }
-    fn name(&self) -> &'static str {
-        "BLE"
-    }
-    fn init(&self) -> EspResult {
-        ble_driver_init()
-    }
-    fn deinit(&self) -> EspResult {
-        ble_driver_deinit()
-    }
     fn is_initialized(&self) -> bool {
         IS_INITIALIZED.load(SeqCst)
     }

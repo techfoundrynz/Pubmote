@@ -1,8 +1,10 @@
 //! The device backend, on `esp-hal` and `esp-rtos`.
 pub mod adc;
+pub mod ble_port;
 pub mod boot;
 mod code_ram;
 pub mod coredump;
+pub mod espnow;
 pub mod exec;
 pub mod flash_io;
 pub mod gpio;
@@ -25,3 +27,4 @@ pub mod timer;
 pub mod ulp;
 mod wdt;
 pub mod wifi_core;
+pub use crate::ble_host as ble;

@@ -1,14 +1,9 @@
 //! `firmware/src/main.c`: starts all modules in order.
 use crate::{
-    modules::{
-        comms::{comms_init, comms_select_driver},
-        diagnostic_log::diagnostic_log_init,
-        game_store::game_store_mount,
-    },
+    modules::{diagnostic_log::diagnostic_log_init, game_store::game_store_mount},
     remote::{
         adc::init_adcs,
         buzzer::buzzer_init,
-        connection::connection_init,
         display::{display_init, display_prepare},
         haptic::haptic_init,
         i2c::init_i2c,
@@ -16,20 +11,17 @@ use crate::{
         led::led_init,
         orchestrator::orchestrator_init,
         powermanagement::*,
-        radio_session::radio_session_init,
-        receiver::receiver_init,
+        radio_session::radio_start,
         remoteinputs::{buttons_init, thumbstick_init},
-        settings::{settings_get_active_comms_mode, settings_init},
+        settings::settings_init,
         startup::startup_cb,
-        transmitter::transmitter_init,
-        vehicle_state::vehicle_monitor_init,
         wake_button_sampler::wake_button_sampler_finish,
     },
     ui::navigation::ui_navigation_finish_boot,
 };
 use pm_board as board;
 use pm_hal::{
-    EspErr, EspResult,
+    EspErr, EspResult, exec,
     log::{Level, set_level},
     logi, logw,
     sync::Semaphore,
@@ -134,15 +126,9 @@ pub fn app_main() {
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
     init_display_and_imu();
-    vehicle_monitor_init();
     watchdog.feed();
 
-    let _ = comms_select_driver(settings_get_active_comms_mode());
-    check(radio_session_init());
-    check(comms_init());
-    connection_init();
-    receiver_init();
-    transmitter_init();
+    exec::block_on(radio_start());
 
     orchestrator_init();
 
