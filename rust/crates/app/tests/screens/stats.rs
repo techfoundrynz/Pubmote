@@ -134,7 +134,7 @@ fn a_raise_keeps_the_remote_awake_only_while_dimming_is_on() {
         let before = deadline();
         act();
         app.ui.run_pending();
-        deadline() > before
+        deadline() != before
     };
     assert!(!moved(&|| handle_imu_gesture(Raised)));
     settings_set_dimming_mode(DimmingMode::Dim);

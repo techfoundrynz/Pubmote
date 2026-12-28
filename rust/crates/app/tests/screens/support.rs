@@ -149,6 +149,7 @@ impl App {
         receiver::fake::reset();
         transmitter::fake::reset();
         transmitter::fake::INPUT.set(Some((RemoteData::default(), false)));
+        assert_eq!(fake::exec::task_count(), 0, "drop the last App first");
         fake::exec::spawn(connection_task());
         fake::exec::spawn(receiver_task());
         fake::exec::spawn(transmitter_task());

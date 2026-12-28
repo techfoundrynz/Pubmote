@@ -24,3 +24,6 @@ embassy-time.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+miniz_oxide = { workspace = true, features = ["with-alloc"] } # To pack test pictures.
