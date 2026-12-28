@@ -1,6 +1,6 @@
 //! Starts the chip: clocks, heap, PSRAM, scheduler on both cores, and then the application task.
 pub use super::panic::panicked;
-use super::{code_ram, console, coredump, heap, idle as idle_count, system, task, timer, wdt};
+use super::{code_ram, console, coredump, heap, idle as idle_count, sleep, system, task, timer, wdt};
 use crate::{ConsolePort, Pool};
 use core::mem::MaybeUninit;
 use esp_hal::{
@@ -49,6 +49,7 @@ pub fn start(config: Config, main: fn()) -> ! {
     enable_fpu();
     console::set_port(config.log_port);
     system::init_reset_reason();
+    sleep::save_ext1_wakeup_status();
     let p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     system::init_brownout();
     // SAFETY: nothing else uses this memory, and this function runs once.

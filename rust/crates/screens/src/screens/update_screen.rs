@@ -2,6 +2,8 @@
 //!
 //! Entering the page hands the radio to Wi-Fi, leaving it gives the radio back. In
 //! between [`update_screen_task`] does the work of the current step.
+use crate::screens::ui_access::{global, on_ui, screen_from_raw, set_screen};
+use crate::{screens::wifi_screen::wifi_return_to_update, ui_operation::*};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::{
     ffi::CStr,
@@ -15,8 +17,6 @@ use pm_hal::{
     sync::{Critical, Mutex},
 };
 use pm_net::{update::*, wifi::*};
-use pm_screens::screens::ui_access::{global, on_ui, screen_from_raw, set_screen};
-use pm_screens::{screens::wifi_screen::wifi_return_to_update, ui_operation::*};
 use pm_services::radio_session::{radio_session_begin, radio_session_end};
 use pm_settings::records::{get_wifi_password, get_wifi_ssid};
 use pm_ui::{

@@ -34,7 +34,7 @@ fn start_control() {
     settings.pairing.channel = 1;
     settings_state_init(&settings);
     settings_remember_active_peer();
-    receiver::fake::PAIRING_SCREEN.set(Some(false));
+    pm_control::pairing::pairing_set_screen_open(false);
     transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
     fake::exec::spawn(receiver_task());
     fake::exec::spawn(transmitter_task());
@@ -67,7 +67,7 @@ fn disturb(seed: &mut u32) {
         0 => connection_update_pairing_state(PairingState::Pairing),
         1 => connection_update_pairing_state(PairingState::Pending),
         2 => connection_update_pairing_state(PairingState::Paired),
-        3 => receiver::fake::PAIRING_SCREEN.set(Some(random(seed) % 2 == 0)),
+        3 => pm_control::pairing::pairing_set_screen_open(random(seed) % 2 == 0),
         4 => connection_connect_to_default_peer(),
         5 => {
             let _ = settings_set_saved_secret(SECRET);

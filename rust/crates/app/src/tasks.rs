@@ -18,6 +18,7 @@ use pm_screens::{
         display_get_frame_count,
         slint_display::{panel_task, stick_navigation_task, ui_task},
     },
+    screens::{update_screen::update_screen_task, wifi_screen::wifi_screen_task},
     ui::{
         device_preferences::ui_refresh_device_settings,
         navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
@@ -91,7 +92,11 @@ pub fn start_vehicle_monitor() {
 pub fn start_radio() {
     // Both wait until the Wi-Fi station starts.
     spawn(Exec::System, pm_net::wifi::wifi_task);
+    // Apart from `net_task`: each access to a socket wakes this one.
+    spawn(Exec::System, pm_net::wifi::net_driver_task);
     spawn(Exec::System, pm_net::wifi::net_task);
+    spawn(Exec::System, update_screen_task);
+    spawn(Exec::System, wifi_screen_task);
     spawn(Exec::System, radio_session_task);
     spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);

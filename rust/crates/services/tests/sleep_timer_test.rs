@@ -64,4 +64,11 @@ fn a_cancelled_or_rearmed_timer_never_shuts_down() {
     set_minutes(1);
     exec::run_for_ms(60_000);
     assert_eq!(SHUTDOWNS.load(SeqCst), 4);
+    // Off just before the deadline, before `reset_sleep_timer` runs. The task must not find the old deadline again
+    // and again.
+    set_minutes(1);
+    timer::AUTO_OFF_MS.set(Some(0));
+    exec::run_for_ms(120_000);
+    assert_eq!(SHUTDOWNS.load(SeqCst), 4);
+    assert!(!timer::is_active());
 }

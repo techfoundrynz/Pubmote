@@ -10,12 +10,16 @@ selftest = []
 
 [dependencies]
 pm-board.workspace = true
+pm-core.workspace = true
 pm-hal.workspace = true
+pm-storage.workspace = true
 pm-settings.workspace = true
 pm-control.workspace = true
 pm-net.workspace = true
 pm-services.workspace = true
 pm-screens.workspace = true
+pm-ui.workspace = true
+libm.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
 

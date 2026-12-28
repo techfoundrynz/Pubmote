@@ -5,16 +5,28 @@ mod https;
 #[path = "../../net/tests/common/router.rs"]
 mod router;
 
-use pm_screens::{display::event_loop::fake::Ui, screens::{update_screen::{self, *}, wifi_screen::{self, *}}, ui_operation::{TEST_HOOKS, ui_processing_active}};
-use pm_control::{comms::{self, *}, connection::{self, *}, receiver::{self, *}, transmitter::{self, *}};
-use pm_settings::{state::*, records::*};
-use pm_services::radio_session::*;
-use pm_net::wifi::{self, *};
+use pm_control::{
+    comms::{self, *},
+    connection::{self, *},
+    receiver::{self, *},
+    transmitter::{self, *},
+};
 use pm_hal::{
     ApRecord, EspErr, StationEvent,
     fake::{self, exec, flash, nvs, wifi_core, wifi_sta, wifi_sta::Call},
     time::now_ms,
 };
+use pm_net::wifi::{self, *};
+use pm_screens::{
+    display::event_loop::fake::Ui,
+    screens::{
+        update_screen::{self, *},
+        wifi_screen::{self, *},
+    },
+    ui_operation::{TEST_HOOKS, ui_processing_active},
+};
+use pm_services::radio_session::*;
+use pm_settings::{records::*, state::*};
 use pm_ui::{Screen, slint::Model};
 use std::{
     cell::{Cell, RefCell},

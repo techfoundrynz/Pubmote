@@ -4523,13 +4523,17 @@ version = "0.0.0"
 dependencies = [
  "embassy-sync 0.9.0",
  "embassy-time",
+ "libm",
  "pm-board",
  "pm-control",
+ "pm-core",
  "pm-hal",
  "pm-net",
  "pm-screens",
  "pm-services",
  "pm-settings",
+ "pm-storage",
+ "pm-ui",
 ]
 
 [[package]]
@@ -4655,6 +4659,7 @@ dependencies = [
  "pm-drivers",
  "pm-hal",
  "pm-lua",
+ "pm-net",
  "pm-services",
  "pm-settings",
  "pm-ui",

@@ -3,10 +3,7 @@ use super::support::*;
 use pm_control::stats::stats_publish_power;
 use pm_core::telemetry_types::RemoteChargeState;
 use pm_hal::{EspErr, exec::block_on, fake};
-use pm_services::{
-    charge::sy6970::{fake_reboot, sy6970_get_power_state},
-    i2c::init_i2c,
-};
+use pm_services::{charge::charge_driver::get_power_state, i2c::init_i2c};
 use pm_ui::{
     Screen,
     slint::{Model, ModelRc},
@@ -87,13 +84,12 @@ fn charger_rows_survive_a_change_of_the_current_row() {
     static FAULT_READS: AtomicUsize = AtomicUsize::new(0);
     let _g = fake::start();
     let app = App::new();
-    fake_reboot();
     init_i2c();
     let set = |changes: &[(usize, Option<u8>)]| {
         for (register, value) in changes {
             REGISTERS.lock().unwrap()[*register] = *value;
         }
-        block_on(sy6970_get_power_state());
+        block_on(get_power_state());
         app.state().invoke_about_refresh();
     };
     let answer = |write: &[u8], read: &mut [u8]| {
