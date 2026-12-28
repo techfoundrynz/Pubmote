@@ -45,11 +45,11 @@ pub fn reset() {
 pub use super::adc::fake as adc;
 pub use super::ble::fake as ble;
 pub use super::ble_port::fake as ble_port;
+pub use super::console::fake as console;
+pub use super::coredump::fake as coredump;
 pub use super::espnow::fake as espnow;
 pub use super::exec::fake as exec;
 pub use super::flash_io::fake as flash;
-pub use super::console::fake as console;
-pub use super::coredump::fake as coredump;
 pub use super::gpio::fake as gpio;
 pub use super::heap::fake as heap;
 pub use super::i2c::fake as i2c;
