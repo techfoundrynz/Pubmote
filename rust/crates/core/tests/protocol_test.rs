@@ -1,12 +1,11 @@
 //! Port of `tests/protocol_test.c`. A too small output buffer and null pointers
 //! cannot be expressed: the encoders return arrays of the exact size.
-use pm_app::modules::{input_types::RemoteData, protocol::*};
+use pm_core::{input_types::RemoteData, protocol::*};
 
 const SECRET: u32 = 0x8123_4567;
 
 #[test]
 fn encoding() {
-    let _g = pm_hal::fake::start();
     let input = RemoteData { js_y: -1.0, js_x: 0.5, bt_c: true, bt_z: false, is_rev: true };
     let golden = [150, 0x67, 0x45, 0x23, 0x81, 0, 0, 0x80, 0xbf, 0, 0, 0, 0x3f, 1, 0, 1, 0];
     assert_eq!(protocol_encode_input(SECRET, &input), golden);
@@ -22,7 +21,6 @@ fn packet() -> [u8; 34] {
 }
 #[test]
 fn board_data() {
-    let _g = pm_hal::fake::start();
     let mut packet = packet();
     assert!(protocol_decode_board(&packet[..32], SECRET).is_none());
     assert!(protocol_decode_board(&packet, SECRET).is_none());
@@ -51,7 +49,6 @@ fn board_data() {
 }
 #[test]
 fn receiver_version() {
-    let _g = pm_hal::fake::start();
     let version = [0, 0, 0, 0, 0x34, 0x12, 4];
     let decode = |len: usize| protocol_decode_receiver_version(&version[..len]);
     assert_eq!(decode(4), None);
@@ -61,7 +58,6 @@ fn receiver_version() {
 }
 #[test]
 fn pairing() {
-    let _g = pm_hal::fake::start();
     let sender = [1, 2, 3, 4, 5, 6];
     let mut pair = [1, 2, 3, 4, 5, 6, 11];
     assert_eq!(protocol_decode_pair_init(&pair, &sender, false, 6), Some(11));

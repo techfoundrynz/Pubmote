@@ -1,24 +1,36 @@
 use super::{comms_ble, comms_ble::BLE_DRIVER, espnow, espnow::ESPNOW_DRIVER, settings_types::Mac};
-use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use pm_hal::{EspErr, EspResult, sync::Critical};
-c_enum! { pub enum CommsType { Espnow = 0, Ble = 1, } }
+pub use pm_core::transport::*;
+use pm_hal::{EspResult, exec, sync::Critical};
+
+/// Longest packet that the receiver looks at. The board sends at most 36 bytes. A
+/// longer packet is cut: every length check fails for it as for the full one.
+const MAX_EVENT_BYTES: usize = 64;
+/// A received packet.
 pub struct CommsEvent {
     pub mac_addr: Mac,
-    pub data: Vec<u8>,
+    data: [u8; MAX_EVENT_BYTES],
+    len: u8,
     pub chan: u8,
     pub rssi: i32,
+}
+impl CommsEvent {
+    pub fn new(mac_addr: &Mac, data: &[u8], chan: u8, rssi: i32) -> Self {
+        let len = data.len().min(MAX_EVENT_BYTES);
+        let mut event = CommsEvent { mac_addr: *mac_addr, data: [0; MAX_EVENT_BYTES], len: len as u8, chan, rssi };
+        event.data[..len].copy_from_slice(&data[..len]);
+        event
+    }
+    pub fn data(&self) -> &[u8] {
+        &self.data[..self.len as usize]
+    }
 }
 /// Runs on the radio task: source, data, channel (BLE: address type), RSSI.
 pub type RecvCb = fn(&Mac, &[u8], u8, i32);
 pub type SendCb = fn(&Mac, bool);
 pub type DiscoveryCb = fn(&Mac, &str, i32);
-/// A transport. `comms` calls the selected one.
+/// A transport. `comms` calls the selected one. None of these functions waits.
 pub trait CommsDriver: Sync {
-    fn comms_type(&self) -> CommsType;
-    fn name(&self) -> &'static str;
-    fn init(&self) -> EspResult;
-    fn deinit(&self) -> EspResult;
     fn is_initialized(&self) -> bool;
     fn register_recv_cb(&self, cb: Option<RecvCb>) -> EspResult;
     fn register_send_cb(&self, cb: Option<SendCb>) -> EspResult;
@@ -48,7 +60,28 @@ fn driver(kind: CommsType) -> &'static dyn CommsDriver {
     }
 }
 fn active() -> &'static dyn CommsDriver {
+    #[cfg(not(target_os = "none"))]
+    if let Some(driver) = fake::DRIVER.get() {
+        return driver;
+    }
     driver(comms_get_active_type())
+}
+/// Lets a test record what goes to the driver.
+#[cfg(not(target_os = "none"))]
+#[doc(hidden)]
+pub mod fake {
+    use super::*;
+    pub(super) static DRIVER: Critical<Option<&'static dyn CommsDriver>> = Critical::new(None);
+    /// Replaces both drivers, `None` restores them. Init and deinit do nothing then.
+    pub fn set_driver(driver: Option<&'static dyn CommsDriver>) {
+        DRIVER.set(driver);
+    }
+    pub fn reset() {
+        set_driver(None);
+        CALLBACKS.set(Callbacks { recv: None, send: None, discovery: None });
+        BLE_ACTIVE.store(false, SeqCst);
+        espnow::reset();
+    }
 }
 
 /// Bind once during boot, before any transport starts. The callbacks run during
@@ -58,9 +91,17 @@ fn active() -> &'static dyn CommsDriver {
 pub fn comms_bind_channel_config(get: Option<fn() -> u8>, set: Option<fn(u8)>) {
     espnow::bind_channel_config(get, set);
 }
-pub fn comms_init() -> EspResult {
+pub async fn comms_init() -> EspResult {
+    #[cfg(not(target_os = "none"))]
+    if fake::DRIVER.get().is_some() {
+        return Ok(());
+    }
+    // Starting the radio takes long, so it runs on `Worker`.
+    match comms_get_active_type() {
+        CommsType::Espnow => exec::on_worker(espnow::espnow_driver_init).await?,
+        CommsType::Ble => comms_ble::ble_driver_init().await?,
+    }
     let driver = active();
-    driver.init()?;
     let callbacks = CALLBACKS.get();
     // As in C, a failed registration does not fail the init.
     if callbacks.recv.is_some() {
@@ -74,14 +115,21 @@ pub fn comms_init() -> EspResult {
     }
     Ok(())
 }
-pub fn comms_deinit() -> EspResult {
-    active().deinit()
+pub async fn comms_deinit() -> EspResult {
+    #[cfg(not(target_os = "none"))]
+    if fake::DRIVER.get().is_some() {
+        return Ok(());
+    }
+    match comms_get_active_type() {
+        CommsType::Espnow => exec::on_worker(espnow::espnow_driver_deinit).await,
+        CommsType::Ble => comms_ble::ble_driver_deinit().await,
+    }
 }
 /// Stops the active transport for IP networking, keeping ESP-NOW's Wi-Fi buffers.
-pub fn comms_prepare_wifi() -> EspResult {
+pub async fn comms_prepare_wifi() -> EspResult {
     match comms_get_active_type() {
-        CommsType::Espnow => espnow::espnow_prepare_wifi(),
-        CommsType::Ble => comms_deinit(),
+        CommsType::Espnow => exec::on_worker(espnow::espnow_prepare_wifi).await,
+        CommsType::Ble => comms_deinit().await,
     }
 }
 pub fn comms_is_initialized() -> bool {
@@ -119,45 +167,22 @@ pub fn comms_set_channel(channel: u8) -> EspResult {
 }
 /// Switches the transport. A running one is stopped first and the new one
 /// started; if the stop fails, the old one stays selected.
-pub fn comms_select_driver(kind: CommsType) -> EspResult {
+pub async fn comms_select_driver(kind: CommsType) -> EspResult {
     if comms_get_active_type() == kind {
         return Ok(());
     }
     let was_init = comms_is_initialized();
     if was_init {
-        comms_deinit()?;
+        comms_deinit().await?;
     }
     BLE_ACTIVE.store(kind == CommsType::Ble, SeqCst);
-    if was_init { comms_init() } else { Ok(()) }
+    if was_init { comms_init().await } else { Ok(()) }
 }
 pub fn comms_get_active_type() -> CommsType {
     if BLE_ACTIVE.load(SeqCst) { CommsType::Ble } else { CommsType::Espnow }
 }
 pub fn comms_is_same_mac(a: &Mac, b: &Mac) -> bool {
     a == b
-}
-pub const VESC_COMM_CUSTOM_APP_DATA: u8 = 36;
-pub const PUBMOTE_MAGIC: u8 = 169;
-
-fn header(kind: CommsType) -> &'static [u8] {
-    match kind {
-        CommsType::Ble => &[VESC_COMM_CUSTOM_APP_DATA, PUBMOTE_MAGIC],
-        CommsType::Espnow => &[PUBMOTE_MAGIC],
-    }
-}
-/// Transport headers + payload. Returns the length, or 0 if `out` is too small.
-pub fn comms_write_headers(out: &mut [u8], data: &[u8], kind: CommsType) -> usize {
-    let header = header(kind);
-    let total = header.len() + data.len();
-    let Some(out) = out.get_mut(..total) else { return 0 };
-    let (start, rest) = out.split_at_mut(header.len());
-    start.copy_from_slice(header);
-    rest.copy_from_slice(data);
-    total
-}
-/// The payload after the transport headers, or `None` if they are missing.
-pub fn comms_strip_headers(data: &[u8], kind: CommsType) -> Option<&[u8]> {
-    data.strip_prefix(header(kind))
 }
 pub fn ble_is_connected() -> bool {
     comms_ble::ble_is_connected()

@@ -19,5 +19,6 @@ pub mod imu;
 pub mod modules;
 pub mod remote;
 pub mod screens;
+pub mod tasks;
 pub mod ui;
 pub mod utilities;

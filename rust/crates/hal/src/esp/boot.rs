@@ -42,6 +42,7 @@ pub fn start(config: Config, main: fn()) -> ! {
     console::set_port(config.log_port);
     system::init_reset_reason();
     let p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
+    system::init_brownout();
     // SAFETY: nothing else uses this memory, and this function runs once.
     unsafe { heap::add_region((&raw mut HEAP_CACHE).cast(), CACHE_FREE, Pool::Internal) };
     let mode = if config.octal_psram { PsramMode::OctalSpi } else { PsramMode::QuadSpi };

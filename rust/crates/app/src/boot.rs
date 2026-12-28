@@ -1,35 +1,27 @@
 //! `firmware/src/main.c`: starts all modules in order.
 use crate::{
-    modules::{
-        comms::{comms_init, comms_select_driver},
-        diagnostic_log::diagnostic_log_init,
-        game_store::game_store_mount,
-    },
+    modules::{diagnostic_log::diagnostic_log_init, game_store::game_store_mount},
     remote::{
         adc::init_adcs,
         buzzer::buzzer_init,
-        connection::connection_init,
         display::{display_init, display_prepare},
         haptic::haptic_init,
         i2c::init_i2c,
         imu::imu_init,
         led::led_init,
-        orchestrator::orchestrator_init,
         powermanagement::*,
-        radio_session::radio_session_init,
-        receiver::receiver_init,
+        radio_session::radio_start,
         remoteinputs::{buttons_init, thumbstick_init},
-        settings::{settings_get_active_comms_mode, settings_init},
+        settings::settings_init,
         startup::startup_cb,
-        transmitter::transmitter_init,
-        vehicle_state::vehicle_monitor_init,
         wake_button_sampler::wake_button_sampler_finish,
     },
+    tasks,
     ui::navigation::ui_navigation_finish_boot,
 };
 use pm_board as board;
 use pm_hal::{
-    EspErr, EspResult,
+    EspErr, EspResult, exec,
     log::{Level, set_level},
     logi, logw,
     sync::Semaphore,
@@ -85,7 +77,7 @@ fn init_display_and_imu() {
     }
 }
 
-/// Runs on the main task.
+/// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
 pub fn app_main() {
     configure_log_levels();
     if !diagnostic_log_init() {
@@ -108,17 +100,19 @@ pub fn app_main() {
     let _ = pm_hal::gpio::install_isr_service();
     init_i2c();
     let _ = settings_init();
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&watchdog);
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();
     if left > 0 {
         task::delay_ms(left as u32);
     }
-    power_management_check_early_wake();
+    power_management_check_early_wake(&watchdog);
+    tasks::start_executors();
     init_adcs();
     buzzer_init();
     led_init();
-    power_management_init();
+    exec::block_on(power_management_init(&watchdog));
+    tasks::start_power();
     watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.
@@ -134,17 +128,12 @@ pub fn app_main() {
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
     init_display_and_imu();
-    vehicle_monitor_init();
+    tasks::start_vehicle_monitor();
     watchdog.feed();
 
-    let _ = comms_select_driver(settings_get_active_comms_mode());
-    check(radio_session_init());
-    check(comms_init());
-    connection_init();
-    receiver_init();
-    transmitter_init();
-
-    orchestrator_init();
+    tasks::start_radio();
+    exec::block_on(radio_start());
+    tasks::start_console();
 
     // The runtime tasks take over the watchdog.
     drop(watchdog);
