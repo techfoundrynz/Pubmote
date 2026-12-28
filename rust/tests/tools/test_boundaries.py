@@ -32,7 +32,7 @@ class BoundariesTest(unittest.TestCase):
         self.assertTrue(any(text in error for error in new), new)
 
     def test_current_architecture_passes(self):
-        self.assertEqual(self.before, [])
+        self.assertEqual([e for e in self.before if not check_boundaries.still_to_convert(e)], [])
 
     def test_driver_cannot_reach_application_settings(self):
         self.append("app/src/modules/espnow.rs", "use crate::remote::settings;")
@@ -107,6 +107,54 @@ class BoundariesTest(unittest.TestCase):
         # New rule: only pm-hal has an esp and a host version, so chip code elsewhere breaks the tests.
         self.append("app/src/remote/led.rs", "fn f() { esp_hal::system::software_reset(); }")
         self.assertNewError("chip crate esp_hal belongs to pm-hal")
+
+    def test_layers_do_not_reach_upward(self):
+        # Every crate may use only crates that come before it in the list.
+        seen = set()
+        for name, allowed in check_boundaries.CRATES.items():
+            self.assertLessEqual(allowed, seen, name)
+            seen.add(name)
+
+    def test_only_exec_makes_threads(self):
+        for line in ("fn f() { std::thread::spawn(|| {}); }", "use pm_hal::{task::{self, spawn}};",
+                     "use std::thread::{self, Builder};", "static S: PsramStack = PsramStack::new();"):
+            with self.subTest(line):
+                path = self.root / "crates/app/src/remote/led.rs"
+                original = path.read_text(encoding="utf-8")
+                self.append("app/src/remote/led.rs", line)
+                self.assertNewError("remote/led.rs: threads belong to pm_hal::exec")
+                path.write_text(original, encoding="utf-8")
+        exec_file = self.root / "crates/hal/src/host/exec.rs"
+        exec_file.write_text("pub fn f() { std::thread::spawn(|| {}); }", encoding="utf-8")
+        self.assertFalse(any("exec.rs: threads" in e for e in check(self.root)))
+
+    def test_only_one_file_starts_tasks(self):
+        self.append("app/src/remote/led.rs", "#[embassy_executor::task]\nasync fn led() {}")
+        self.append("app/src/remote/imu.rs", "use pm_hal::exec::{self, Exec}; fn f() { exec::spawn(Exec::Ui, g()); }")
+        self.assertNewError("remote/led.rs: tasks are started in")
+        self.assertNewError("remote/imu.rs: tasks are started in")
+        (self.root / "crates/app/src/tasks.rs").write_text("#[embassy_executor::task]\nasync fn led() {}", encoding="utf-8")
+        self.assertFalse(any("tasks.rs: tasks" in e for e in check(self.root)))
+
+    def test_control_path_cannot_use_embassy_timers(self):
+        for file, line in (("transmitter", "async fn f() { embassy_time::Timer::after_millis(1).await; }"),
+                           ("receiver", "use embassy_time::{Duration, Ticker};"),
+                           ("connection", "use embassy_time::*;")):
+            self.append(f"app/src/remote/{file}.rs", line)
+            self.assertNewError(f"remote/{file}.rs: the control path waits with pm_hal::time")
+        self.append("app/src/remote/led.rs", "use embassy_time::Timer;")
+        self.assertFalse(any("led.rs: the control path" in e for e in check(self.root)))
+        control = self.root / "crates/control/src/link.rs"
+        control.parent.mkdir(parents=True)
+        control.write_text("use embassy_time::Timer;", encoding="utf-8")
+        self.assertNewError("control/src/link.rs: the control path waits")
+
+    def test_core_has_no_clock(self):
+        manifest = self.root / "crates/core/Cargo.toml"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text('[package]\nname = "pm-core"\n[dependencies]\nembassy-time = "0.5"\nslint = "1"\n', encoding="utf-8")
+        self.assertNewError("pm-core: pure logic does not wait")
+        self.assertNewError("pm-core: Slint belongs to")
 
     def test_comments_and_strings_are_not_paths(self):
         found = paths('// use crate::screens::a;\nconst A: &str = "crate::ui::b"; /* slint::c */ use crate::x::{y, z as w};', [])

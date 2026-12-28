@@ -10,7 +10,7 @@ Tick a box only when the behaviour is ported and a test or a review backs it.
 
 | Part | Rows |
 | --- | --- |
-| 1. Tasks | 26 |
+| 1. Tasks and timers | 50 |
 | 2. Boot | 24 |
 | 3. Board configuration | 9 |
 | 4. Partitions and flash | 6 |
@@ -45,40 +45,82 @@ Tick a box only when the behaviour is ported and a test or a review backs it.
 | 33. Every wait and timer with a number | 66 |
 | 34. Every UI timer and animation | 35 |
 | 35. Log tags | 52 |
-| Total | 833 |
+| Total | 857 |
 
-## 1. Tasks
+## 1. Tasks and timers
 
-Name, stack in bytes, priority, core. "PSRAM" means the stack is static and lives in PSRAM.
+Every loop, timer and interrupt of the C++ firmware, with its timing. The audit checks each one against the
+Rust code. "PSRAM" means that the stack is static and lives in PSRAM. "Watchdog" means that the task is
+subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the call; one tick is 1 ms.
+"New home" is the executor of `ARCHITECTURE.md` where the work runs. It is the plan, not a finding.
 
-| Done | ID | Feature | C++ | Rust location / status |
-| --- | --- | --- | --- | --- |
-| [ ] | 1.1 | `main` (app_main): 8192 (CONFIG_ESP_MAIN_TASK_STACK_SIZE), core 0; deletes itself from the task watchdog at the end | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2131` |  |
-| [ ] | 1.2 | `imu_init`: 4096, prio 1, any core, runs once in parallel with the display bring-up; falls back to a direct call when it cannot be created | `src/main.c:117` |  |
-| [ ] | 1.3 | `panel_init`: 4096, prio 1, any core, runs once; falls back to a direct call | `src/display/slint_display.cpp:322` |  |
-| [ ] | 1.4 | `slint_event_loop`: 32 KiB internal RAM, prio 20, core 1; on the task watchdog, fed by a Slint timer | `src/display/slint_display.cpp:335` |  |
-| [ ] | 1.5 | `slint_input_task`: 2048, prio 20, core 0; polls the stick for navigation every 30 ms | `src/display/slint_display.cpp:344` |  |
-| [ ] | 1.6 | `orchestrator`: PSRAM 4096, prio 1; starts the console after the splash, then polls USB every 250 ms | `src/remote/orchestrator.c:36` |  |
-| [ ] | 1.7 | `power_management_task`: 3072, prio 2; on the task watchdog | `src/remote/powermanagement.c:678` |  |
-| [ ] | 1.8 | `radio-session`: 4096, prio 4; queue of 4 requests | `src/remote/radio_session.c:160` |  |
-| [ ] | 1.9 | `connection_task`: 3072, prio 20, core 0; on the task watchdog; 20 ms period | `src/remote/connection.c:246` |  |
-| [ ] | 1.10 | `transmitter_task`: 4096, prio 20, core 0; on the task watchdog | `src/remote/transmitter.c:260` |  |
-| [ ] | 1.11 | `receiver_task`: 4096, prio 20, core 0; on the task watchdog; 5 ms period | `src/remote/receiver.c:315` |  |
-| [ ] | 1.12 | `thumbstick_task`: 3072, prio 20, core 0; on the task watchdog; INPUT_RATE_MS period | `src/remote/remoteinputs.c:260` |  |
-| [ ] | 1.13 | `led_task`: PSRAM 2048, prio 2; 10 ms steps | `src/remote/led.c:440` |  |
-| [ ] | 1.14 | `buzzer_task`: PSRAM 1024, prio 2; 50 ms, or 10 ms while a sequence plays | `src/remote/buzzer.c:334` |  |
-| [ ] | 1.15 | `monitor_task`: PSRAM 4096, prio 5; vehicle alerts every 100 ms | `src/remote/vehicle_state.c:129` |  |
-| [ ] | 1.16 | `imu_task`: PSRAM 4096, prio 2; 50 ms | `src/remote/imu.c:140` |  |
-| [ ] | 1.17 | `ble_rssi_poll`: PSRAM 3072, prio 2; only while BLE is up | `modules/transport/src/comms_ble.c:675` |  |
-| [ ] | 1.18 | NimBLE host task `nimble_host`: 4096, core 0 | `modules/transport/src/comms_ble.c:671` |  |
-| [ ] | 1.19 | `calibration_task`: 4096, prio 2; only on the Inputs screen; 30 ms | `src/screens/input_calibration_screen.cpp:208` |  |
-| [ ] | 1.20 | `imu_calibration_task`: 3072, prio 2; only on the IMU screen; 50 ms | `src/screens/imu_calibration_screen.cpp:204` |  |
-| [ ] | 1.21 | `update-task`: 8192, prio 5; only on the Update screen; 100 ms | `src/screens/update_screen.cpp:366` |  |
-| [ ] | 1.22 | `wifi-page`: 6144, prio 4; only after a scan or connect on the Wi-Fi screen | `src/screens/wifi_screen.cpp:220` |  |
-| [ ] | 1.23 | `test_mode_task`: 4096, prio 5; only with TEST_MODE | `src/remote/test_mode.c:77` |  |
-| [ ] | 1.24 | Console REPL task: stack 6144, command line up to 2048 bytes; created only with a USB host | `src/remote/console.c:383` |  |
-| [ ] | 1.25 | Background operations (saves, scans, game loading) run on the radio-session worker, not on a task of their own | `src/utilities/ui_operation.cpp:47` |  |
-| [ ] | 1.26 | PSRAM stacks fall back to an internal stack when PSRAM is short | `modules/support/include/utilities/psram_task.h:26` |  |
+| Done | ID | Task or timer | C++ | Period or wake-up | Priority, core, stack in bytes | Start and stop | New home | Rust location / status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [ ] | 1.1 | `main` (`app_main`) | `src/main.c:65` | runs once; feeds the watchdog between steps | prio 1, core 0, 8192. Watchdog | Starts at boot. Leaves the watchdog, logs "Boot complete", ends | boot code before and at the start of the executors (`boot::app_main`) |  |
+| [ ] | 1.2 | `imu_init` | `src/main.c:117` | runs once | prio 1, any core, 4096 | Runs next to `display_init`. `app_main` waits up to 5000 ms, else restart. Direct call if the task cannot be created | `System`, joined with the display start |  |
+| [ ] | 1.3 | `panel_init` | `src/display/slint_display.cpp:322` | runs once | prio 1, any core, 4096 | Runs next to `haptic_init`. `display_init` waits up to 5000 ms, else restart. Direct call as fallback | `System` or `Ui`, joined with the haptic start |  |
+| [ ] | 1.4 | `slint_event_loop` | `src/display/slint_display.cpp:335` | waits for an event, a timer or a frame; at most 60 FPS | prio 20, core 1, 32768 internal. Watchdog, fed by a Slint timer every 500 ms | `display_init` starts it and waits up to 5000 ms for the first frame, else restart. Never ends in normal use | `Ui` |  |
+| [ ] | 1.5 | `slint_input_task` | `src/display/slint_display.cpp:344` | `vTaskDelay(30)` | prio 20, core 0, 2048 | Starts after the event loop. Never ends | `Control`: `input_router_poll_stick` also opens the gate that lets the stick reach the board. FPS overlay: `System` or `Ui` |  |
+| [ ] | 1.6 | `orchestrator` | `src/remote/orchestrator.c:36` | 20 ms until the splash is gone, then `console_init`, then 250 ms | prio 1, any core, 4096 PSRAM | Last step of the boot. Never ends | `System` |  |
+| [ ] | 1.7 | `power_management_task` | `src/remote/powermanagement.c:678` | `vTaskDelay(100)`; reads the charger every 1000 ms and on each interrupt of the PMU | prio 2, any core, 3072. Watchdog | End of `power_management_init`. Never ends; it runs the power-off itself | `System` |  |
+| [ ] | 1.8 | `radio-session` | `src/remote/radio_session.c:160` | waits for a request; queue of 4, a full queue refuses the request | prio 4, any core, 4096 internal (flash writes) | `radio_session_init`. Never ends | `Worker` |  |
+| [ ] | 1.9 | `connection_task` | `src/remote/connection.c:246` | `vTaskDelay(20)` | prio 20, core 0, 3072. Watchdog | `connection_start`. `connection_deinit` sets a flag and waits up to 200 x 5 ms; after that `ESP_ERR_TIMEOUT`, never killed | `Control` |  |
+| [ ] | 1.10 | `transmitter_task` | `src/remote/transmitter.c:260` | 20 ms from loop start to loop start: `vTaskDelay(20 - elapsed)`, else 1 tick. 5 ms after a failed ESP-NOW send while connected | prio 20, core 0, 4096. Watchdog | `transmitter_start`. `transmitter_deinit`: flag, up to 200 x 5 ms, never killed; then the send callback is removed | `Control` |  |
+| [ ] | 1.11 | `receiver_task` | `src/remote/receiver.c:315` | `vTaskDelay(5)` after every turn, also after a packet: at most one packet per 5 ms | prio 20, core 0, 4096. Watchdog | `receiver_start`. `receiver_deinit`: receive callback off, flag, up to 200 x 5 ms, never killed; then the queue is emptied and deleted | `Control` |  |
+| [ ] | 1.12 | `thumbstick_task` | `src/remote/remoteinputs.c:260` | 10 ms from loop start to loop start: `vTaskDelay(10 - elapsed)`, else 1 tick | prio 20, core 0, 3072. Watchdog | `thumbstick_init`, only with a stick axis. `thumbstick_stop` (new input pins): flag, up to 100 x 10 ms, then killed; both axes become 0 | `Control` |  |
+| [ ] | 1.13 | `led_task` | `src/remote/led.c:440` | `vTaskDelay(10)` | prio 2, any core, 2048 PSRAM | `led_init`. `led_deinit` kills it, switches the LEDs off, waits 10 ms, frees the RMT channel | `System` |  |
+| [ ] | 1.14 | `buzzer_task` | `src/remote/buzzer.c:334` | `vTaskDelay(50)`, or 10 while a sequence plays | prio 2, any core, 1024 PSRAM | `buzzer_init`. `buzzer_deinit` stops the tone, kills it, stops the tone again | `System` |  |
+| [ ] | 1.15 | `monitor_task` | `src/remote/vehicle_state.c:129` | `vTaskDelay(100)`; no wait in the turn that changes the alert level | prio 5, any core, 4096 PSRAM | `vehicle_monitor_init`. Never ends (`vehicle_monitor_deinit` has no caller) | `System` |  |
+| [ ] | 1.16 | `imu_task` | `src/remote/imu.c:140` | `vTaskDelay(50)` after each read | prio 2, any core, 4096 PSRAM | `imu_init`. `imu_deinit`: flag, up to 100 x 10 ms, then killed; then the driver is closed | `System` |  |
+| [ ] | 1.17 | `ble_rssi_poll` | `modules/transport/src/comms_ble.c:675` | 1000 ms, slept as 10 x 100 ms | prio 2, any core, 3072 PSRAM | Only while BLE is up. Flag, up to 100 x 10 ms, never killed; stops before the host does | `System` |  |
+| [ ] | 1.18 | `nimble_host` | `modules/transport/src/comms_ble.c:671` | waits for events | prio 21, core 0, 4096 | `ble_driver_init` / `ble_driver_deinit` | `System` (`trouble-host`) |  |
+| [ ] | 1.19 | `calibration_task` | `src/screens/input_calibration_screen.cpp:208` | `vTaskDelay(30)` | prio 2, any core, 4096 | Enter hook of the Inputs screen; ends when the screen is not active | `System`, results to `Ui` |  |
+| [ ] | 1.20 | `imu_calibration_task` | `src/screens/imu_calibration_screen.cpp:204` | `vTaskDelay(50)` | prio 2, any core, 3072 | Enter hook of the IMU screen; ends when the screen is not active | `System`, results to `Ui` |  |
+| [ ] | 1.21 | `update-task` | `src/screens/update_screen.cpp:366` | `vTaskDelay(100)` between steps | prio 5, any core, 8192 | Starts when the radio session has begun; leaves when the screen closes; then `restore_radio` | `System` for the steps, `exec::run_blocking` for TLS and flash |  |
+| [ ] | 1.22 | `wifi-page` | `src/screens/wifi_screen.cpp:220` | waits for a request, 1000 ms at most, then refreshes the status | prio 4, any core, 6144 | Starts after the first scan or connect; leaves when the session changes; then `restore_radio` | `System`; saving on `Worker` |  |
+| [ ] | 1.23 | `test_mode_task` | `src/remote/test_mode.c:77` | 5000 ms once, then `vTaskDelay(15)` | prio 5, any core, 4096 | Only with `TEST_MODE`. Never ends | `System` |  |
+| [ ] | 1.24 | Console REPL | `src/remote/console.c:383` | waits for input; command line up to 2048 bytes | prio 2, any core, 6144 | Only with a USB host and 9216 bytes of free heap in one block; tried again every 250 ms | `System`; commands that write flash on `Worker` |  |
+| [ ] | 1.25 | Background operations (saves, scans, game loading) | `src/utilities/ui_operation.cpp:47` | one at a time, in order | on the `radio-session` task | Started by the UI | `Worker` |  |
+| [ ] | 1.26 | PSRAM stacks fall back to an internal stack when PSRAM is short | `modules/support/include/utilities/psram_task.h:26` |  |  |  | not needed: async tasks have no stack of their own |  |
+| [ ] | 1.27 | Button driver timer (`esp_timer`) | `components/button/iot_button.c:699` | 5 ms, periodic; debounce 2 turns, short press 180 ms, long press 1000 ms, hold repeat 20 ms | `esp_timer` task: prio 22, core 0 | `buttons_init`; stopped by `buttons_deinit` when no button is left | `System` |  |
+| [ ] | 1.28 | `double_hold` (`esp_timer`) | `src/remote/remoteinputs.c:348` | 400 ms, once | `esp_timer` task | Armed on a press within 180 ms after a release; the release disarms it | part of the button task |  |
+| [ ] | 1.29 | `led_startup_off` (`esp_timer`) | `src/remote/led.c:287` | 3000 ms, once | `esp_timer` task | Startup callback; deletes itself | part of the LED task |  |
+| [ ] | 1.30 | DRV2605 calibration (`esp_timer`) | `src/haptic/drv2605/haptic_driver_drv2605.cpp:142` | 100 ms, once. `haptic_driver_init` polls the result every 20 ms, 300 ms at most | `esp_timer` task | `drv2605_init` | part of the haptic start |  |
+| [ ] | 1.31 | `SleepTimer` (`esp_timer`) | `src/remote/sleep_timer.c:53` | auto-off time, once; 0 means off | `esp_timer` task | Every `reset_sleep_timer` arms it again. It only sets the shutdown flag; the power task acts on it | `System` |  |
+| [ ] | 1.32 | `ble_reconnect` (`esp_timer`) | `modules/transport/src/comms_ble.c:88` | 500 ms after a lost link, 2000 ms for later tries, once | `esp_timer` task, then the BLE host | Stopped first in `ble_driver_deinit`, deleted after the host has stopped | part of the BLE task |  |
+| [ ] | 1.33 | `reconnect_timer` (`xTimer`) | `src/remote/wifi.c:183` | 5000 ms, once | FreeRTOS timer task: prio 1 | Armed after a lost or failed join with auto-reconnect; stopped on an IP address and in `wifi_uninit` | part of the Wi-Fi manager |  |
+| [ ] | 1.34 | `wdt_feed_timer` (Slint) | `src/display/slint_display.cpp:178` | 500 ms | UI task | While the event loop runs | `Ui` |  |
+| [ ] | 1.35 | `dispatch_timer` (Slint) | `src/utilities/ui_operation.cpp:111` | 100 ms, once: the overlay is drawn before the work starts | UI task | `ui_operation_start` | `Ui` |  |
+| [ ] | 1.36 | `dismiss_timer` (Slint) | `src/utilities/ui_operation.cpp:94` | rest of 500 ms, once: shortest time of the overlay | UI task | `ui_processing_end` | `Ui` |  |
+| [ ] | 1.37 | `quiet_timer` (Slint) | `src/utilities/ui_operation.cpp:121` | 750 ms after the last change, once | UI task | `ui_save_quietly`; flushed before an operation and a shutdown | `Ui`, the save on `Worker` |  |
+| [ ] | 1.38 | PMU interrupt | `src/remote/powermanagement.c:92` | falling edge; queue of 1, a full queue drops the event | interrupt, read by the power task every 100 ms | End of `power_management_init` | `System`: `gpio::wait_for_edge` |  |
+| [ ] | 1.39 | Touch interrupt | `components/slint/src/slint-esp.cpp:58` | each edge; while touched also each turn of the loop; every 20 ms on boards without the line | interrupt, wakes the UI task | Start of the event loop | `System` or `Ui` |  |
+| [ ] | 1.40 | End of a panel transfer | `src/display/slint_display.cpp:278` | counts up to the number of chunk buffers | interrupt | `panel_init` | `Ui` |  |
+| [ ] | 1.41 | Received radio packet | `src/remote/receiver.c:38` | queue of 10; when full the oldest packet is dropped | Wi-Fi task (prio 23, core 0) or BLE host | From `receiver_start` to `receiver_deinit` | radio driver to `Control` |  |
+
+### Order of shutdown and restart
+
+| Done | ID | Sequence | C++ | Steps in this order | Rust location / status |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | 1.42 | Power off (`enter_sleep_internal`, power task) | `src/remote/powermanagement.c:425` | 1. connection state to DISCONNECTED, so the transmitter stops sending (stick and radio tasks go on running). 2. power button unbound. 3. 750 ms haptic alert, unless feedback is suppressed. 4. `display_off`. 5. LED effect off. 6. wait for the button release, polled every 10 ms. 7. 1000 ms, unless feedback is suppressed. 8. `imu_deinit`. 9. `haptic_deinit`. 10. `led_deinit`. 11. `buzzer_deinit`. 12. last charger read (boards with a PMU interrupt). 13. `charge_driver_deinit`. 14. shipping mode only: write, 500 ms, restart if still powered. 15. ACC1 off, ACC2 off. 16. wake sources, pad holds, wake sampler. 17. deep sleep. |  |
+| [ ] | 1.43 | Board radio pause (`stop_workers`) | `src/remote/radio_session.c:27` | 1. `connection_deinit`. 2. `transmitter_deinit`. 3. `receiver_deinit`. The first error ends the sequence. |  |
+| [ ] | 1.44 | Board radio start (`start_workers`) | `src/remote/radio_session.c:36` | 1. `receiver_start`. 2. `transmitter_start`. 3. `connection_start`. |  |
+| [ ] | 1.45 | Wi-Fi begins (`begin_session`) | `src/remote/radio_session.c:63` | 1. remember transport and reconnect wish. 2. `stop_workers`. 3. auto-reconnect off, state DISCONNECTED. 4. `comms_prepare_wifi`. 5. 20 ms. 6. `wifi_init` (it waits 100 ms first). |  |
+| [ ] | 1.46 | Wi-Fi ends (`end_session`) | `src/remote/radio_session.c:83` | 1. `stop_workers`. 2. auto-reconnect off, state DISCONNECTED. 3. `wifi_uninit`. 4. `comms_deinit` if still up. 5. Wi-Fi driver stopped and freed if still up. 6. 20 ms. 7. transport selected again. 8. `comms_init`. 9. `start_workers`. 10. auto-reconnect restored, reconnect if it was connected. |  |
+| [ ] | 1.47 | Transport change (`connection_switch_comms_mode`) | `src/remote/connection.c:198` | 1. `connection_deinit`. 2. state DISCONNECTED. 3. `transmitter_deinit`. 4. `receiver_deinit`. 5. `comms_select_driver`. 6. `comms_init`, once more after a cleanup. 7. receiver, transmitter, connection start. |  |
+| [ ] | 1.48 | BLE off (`ble_driver_deinit`) | `modules/transport/src/comms_ble.c:686` | 1. shutdown flag, new session number, no target. 2. reconnect timer stopped. 3. wait for the host queue lock, 1000 ms at most. 4. wait for the send lock, 1000 ms at most. 5. RSSI poll ends. 6. link terminated, 100 ms. 7. connection attempt and scan cancelled. 8. host stopped, 3 tries 100 ms apart. 9. controller freed. 10. timer deleted. |  |
+| [ ] | 1.49 | Factory reset (`radio_session_reset_settings`) | `src/remote/radio_session.c:45` | 1. `stop_workers`. 2. charge profile saves off. 3. settings erased. 4. on an error: saves on, 20 ms, `start_workers`. 5. restart. |  |
+| [ ] | 1.50 | New input pins | `src/remote/remoteinputs.c:785` | 1. `thumbstick_stop`. 2. `buttons_deinit`. 3. pins that are no longer used are released. 4. calibration of a moved axis reset, new values published. 5. `buttons_init`. 6. `thumbstick_start`. |  |
+
+### Where the C code blocks a control task
+
+These places need care, because the new `Control` executor must not wait for flash:
+
+- `connection_task` calls `save_pairing_data()` after a connect on a new channel (`src/remote/connection.c:119`, `:138`).
+- `receiver_task` calls it for a new vehicle type and at the end of pairing (`src/remote/receiver.c:145`, `src/remote/pairing.c:66`).
+- `connection_task`, `receiver_task` and `transmitter_task` wait for the channel lock, 1000 ms at most
+  (`src/remote/receiver.c:200`). When it stays busy the C code goes on without the lock or skips the step.
+- `thumbstick_task` calls `reset_sleep_timer()`, which takes a lock (`src/remote/remoteinputs.c:224`).
 
 ## 2. Boot
 

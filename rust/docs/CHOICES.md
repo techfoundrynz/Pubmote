@@ -59,12 +59,43 @@ same data as before:
 - **Host tests use a different Rust.** They run with the normal stable toolchain on x86-64. They cannot
   find errors in the hardware layer, in timing or in stack use. Only a device can.
 
+## Why async tasks (Embassy) and not threads
+
+The first version of the port copied each FreeRTOS task as a thread. The user then decided that the port is
+also a re-architecture and that it uses Embassy "wherever a new project would".
+
+What speaks for it:
+
+- **Memory.** The stacks of the permanent C++ tasks take 61 KB of internal RAM with the console running, 32 KB of
+  it for the user interface. Bluetooth adds 4 KB. Internal RAM is what the remote runs out of first. Async tasks
+  share the stack of their executor.
+- **No waste of time.** A task waits for an event and is woken by it. Several C++ tasks wake up 10 to 100 times
+  per second only to look at a flag.
+- **Drivers.** esp-hal, the network stack (`embassy-net`) and the Bluetooth host (`trouble-host`) are made for it.
+- **Tests.** All tasks run on one thread with a clock that the test controls. Tests of timeouts are exact and
+  need no real waiting.
+
+What it costs:
+
+- A task that does not reach its next `.await` holds up all others on its executor. FreeRTOS would switch away.
+  That is why flash writes have their own executor, and why there is a time limit for one step.
+- Two tasks with the same priority took turns every millisecond in FreeRTOS. On one executor they run one after
+  the other. The order is now fixed, which is easier to test, but it is a difference. The control path tests
+  compare the send times with the C code.
+- A cancelled wait can lose data if the code is careless. The rules in [ARCHITECTURE.md](ARCHITECTURE.md) and the
+  reviews look for that.
+- The Slint event loop draws a frame in one go, for up to 16 ms and more. It has a core and an executor of its own.
+
+Interrupt executors would let the control path interrupt everything else. They are not used: the stick curve
+needs floating point numbers, and those are not safe in interrupts on this chip.
+
 ## Decisions inside the port
 
 - One crate, `pm-hal`, touches the hardware. It has a device and a host version with the same functions,
   so the tests and the simulator run the real application code.
-- The application keeps the file layout and function names of the C++ firmware. A reader can compare both
-  side by side, and the feature list points into both.
+- The code is split into layers that only use lower layers. See [ARCHITECTURE.md](ARCHITECTURE.md). The C++
+  names stay in comments and in the feature list, so a reader can still compare both.
 - The user interface files (`.slint`) are the ones of the C++ firmware, unchanged and not copied.
+- Delays on the control path count FreeRTOS ticks, not microseconds, so packets leave at the same times.
 
 What each area does differently, and why, is in `docs/areas/`.

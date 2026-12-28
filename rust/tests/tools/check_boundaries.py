@@ -6,21 +6,51 @@ checks the rules that neither of them knows: which crate may touch the hardware,
 application may use which other part, and that every source file is really compiled.
 """
 from pathlib import Path
+import os
 import re
 import sys
 import tomllib
 
-# First-party crates each crate may use.
+# First-party crates each crate may use: the layers of docs/ARCHITECTURE.md, lowest first.
+_BASE = {"pm-board", "pm-core", "pm-hal"}
+_SETTINGS = _BASE | {"pm-storage", "pm-settings"}
+_SERVICES = _SETTINGS | {"pm-drivers", "pm-control", "pm-net"}
+_SCREENS = _SERVICES | {"pm-services", "pm-lua", "pm-ui"}
 CRATES = {
     "pm-board": set(),
-    "pm-hal": {"pm-board"},
+    "pm-core": {"pm-board"},
+    "pm-hal": {"pm-board", "pm-core"},
+    "pm-drivers": _BASE,
+    "pm-storage": _BASE,
+    "pm-settings": _BASE | {"pm-storage"},
+    "pm-control": _SETTINGS | {"pm-drivers"},
+    "pm-net": _SETTINGS,  # Not pm-control: updates must not touch the control path
+    "pm-services": _SERVICES,
+    "pm-lua": set(),
     "pm-ui": {"pm-board"},
-    "pm-lua": set(),  # Binding to the Lua interpreter
-    "pm-app": {"pm-board", "pm-hal", "pm-ui", "pm-lua"},
+    "pm-screens": _SCREENS,
+    "pm-app": _SCREENS | {"pm-screens"},
 }
+SLINT = {"pm-ui", "pm-screens", "pm-app"}  # Only these may depend on Slint
 # Only these may name the chip crates.
 HARDWARE = {"pm-hal", "pubmote"}
 CHIP_CRATE = re.compile(r"\b(esp_(?!err\b|now\b)[a-z_]+|xtensa_lx\w*|esp32s3)::")
+
+# The control path. Its delays must count ticks like FreeRTOS does, so embassy's timers are not allowed.
+CONTROL_CRATE = "crates/control/src/"
+CONTROL_FILES = {"remote/connection.rs", "remote/input_router.rs", "remote/pairing.rs", "remote/receiver.rs",
+                 "remote/remoteinputs.rs", "remote/transmitter.rs", "modules/comms.rs", "modules/espnow.rs"}
+EMBASSY_TIMER = re.compile(r"^embassy_time::(Timer|Ticker|\*)")
+# Threads are made in one place, and async tasks are started in one place.
+EXEC = re.compile(r"^crates/hal/src/(esp|host)/exec(\.rs|/.*)$")
+TASKS = "crates/app/src/tasks.rs"
+THREAD = re.compile(r"\bthread::(?:spawn|scope|Builder)\b|\bThreadSpawner\b|\bPsramStack\b|\btask::spawn\b|\bxTaskCreate\w*")
+# Files that were written before the change to async tasks. Remove a line once its file is converted.
+TO_CONVERT = {
+    "crates/app/src/boot.rs", "crates/app/src/display/slint_display.rs", "crates/app/src/remote/orchestrator.rs",
+    "crates/app/src/remote/powermanagement.rs", "crates/hal/src/esp/boot.rs", "crates/hal/src/esp/task.rs",
+    "crates/hal/src/esp/timer.rs", "crates/hal/src/host/task.rs", "crates/hal/src/host/timer.rs",
+}
 
 # Component of each file in crates/app/src/modules, and what a component may use. This is the
 # REQUIRES and PRIV_REQUIRES graph of firmware/modules. `json` stands in for the cJSON component.
@@ -114,8 +144,11 @@ def check_files_are_compiled(root, crate, errors):
     source = crate / "src"
     seen = set()
 
+    def new(path):
+        return path.is_file() and os.path.normpath(path) not in seen
+
     def visit(path):
-        seen.add(path)
+        seen.add(os.path.normpath(path))
         directory = path.parent if path.name in ("lib.rs", "main.rs", "mod.rs") else path.parent / path.stem
         text = path.read_text(encoding="utf-8")
         code = strip(text)
@@ -123,23 +156,45 @@ def check_files_are_compiled(root, crate, errors):
             custom = re.search(r'#\[(?:cfg_attr\([^"]*|)path\s*=\s*"([^"]+)"\)?\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+' + name + r"\s*;", text)
             options = [path.parent / custom[1]] if custom else [directory / f"{name}.rs", directory / name / "mod.rs"]
             for option in options:
-                if option.is_file() and option.resolve() not in {p.resolve() for p in seen}:
+                if new(option):
                     visit(option)
         # `#[cfg_attr(..., path = "...")] mod x;` can name several files.
         for name in re.findall(r'\bpath\s*=\s*"([^"]+\.rs)"', text):
             option = path.parent / name
-            if option.is_file() and option.resolve() not in {p.resolve() for p in seen}:
+            if new(option):
                 visit(option)
         for name in re.findall(r'\binclude!\(\s*"([^"]+\.rs)"', text):
-            seen.add(path.parent / name)
+            seen.add(os.path.normpath(path.parent / name))
 
     for name in ("lib.rs", "main.rs"):
         if (source / name).is_file():
             visit(source / name)
-    reached = {p.resolve() for p in seen}
     for path in sorted(source.rglob("*.rs")):
-        if path.resolve() not in reached and "bin" not in path.relative_to(source).parts:
+        if os.path.normpath(path) not in seen and "bin" not in path.relative_to(source).parts:
             errors.append(f"{path.relative_to(root).as_posix()}: file is not part of the crate, no `mod` line leads to it")
+
+
+def check_tasks(root, errors):
+    """Who may make threads and start tasks, and which timers the control path may use."""
+    for path in sorted((root / "crates").glob("*/src/**/*.rs")):
+        label = path.relative_to(root).as_posix()
+        source = strip(path.read_text(encoding="utf-8"))
+        used = paths(source, [])
+        if not EXEC.match(label):
+            if THREAD.search(source) or any(THREAD.search(p) for p in used):
+                errors.append(f"{label}: threads belong to pm_hal::exec")
+            # On top of that, pm-hal may start its own driver tasks.
+            starts = re.search(r"#\[\s*(?:embassy_executor::)?task\b", source) or re.search(r"\bexec::spawn\b", source) or any(
+                p.startswith("pm_hal::exec::spawn") for p in used)
+            if starts and label != TASKS and not label.startswith("crates/hal/"):
+                errors.append(f"{label}: tasks are started in {TASKS} only")
+        control = label.startswith(CONTROL_CRATE) or label.removeprefix("crates/app/src/") in CONTROL_FILES
+        if control and any(EMBASSY_TIMER.match(p) for p in used):
+            errors.append(f"{label}: the control path waits with pm_hal::time, not with embassy_time")
+
+
+def still_to_convert(error):
+    return error.endswith("threads belong to pm_hal::exec") and error.split(":")[0] in TO_CONVERT
 
 
 def check(root):
@@ -158,6 +213,10 @@ def check(root):
                 errors.append(f"{name}: undeclared dependency on {dependency}")
         elif name != "pubmote":
             errors.append(f"{name}: unknown crate, add it to CRATES in {Path(__file__).name}")
+        if name not in SLINT and used & {"slint", "slint-build"}:
+            errors.append(f"{name}: Slint belongs to {', '.join(sorted(SLINT))}")
+        if name == "pm-core" and any(d.startswith("embassy-") for d in used):
+            errors.append("pm-core: pure logic does not wait and has no clock, embassy does not belong here")
         check_files_are_compiled(root, path, errors)
         if name not in HARDWARE:
             for dependency in sorted(d for d in used if d.startswith(("esp-", "esp32", "xtensa-"))):
@@ -165,6 +224,8 @@ def check(root):
             for source in sorted((path / "src").rglob("*.rs")):
                 for chip in sorted(set(CHIP_CRATE.findall(strip(source.read_text(encoding="utf-8"))))):
                     errors.append(f"{source.relative_to(root).as_posix()}: chip crate {chip} belongs to pm-hal")
+
+    check_tasks(root, errors)
 
     visited, active = set(), []
 
@@ -222,9 +283,13 @@ def check(root):
 
 
 if __name__ == "__main__":
-    problems = check(Path(__file__).resolve().parents[2])
+    found = check(Path(__file__).resolve().parents[2])
+    problems = [p for p in found if not still_to_convert(p)]
     for problem in problems:
         print(problem, file=sys.stderr)
+    for problem in found:
+        if still_to_convert(problem):
+            print(f"still to convert: {problem}")
     if problems:
         sys.exit(1)
     print("Rust module boundaries: OK")
