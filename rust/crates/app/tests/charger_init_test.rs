@@ -1,9 +1,6 @@
 //! Port of `tests/charger_init_test.cpp`: charger start-up when I2C transfers
 //! fail. Dispatcher and chip drivers are the real code, only the bus is a fake.
-use pm_app::{
-    charge::charge_driver::{Charger, charge_driver_init_for},
-    remote::i2c::init_i2c,
-};
+use pm_app::{charge::charge_driver::*, remote::i2c::init_i2c};
 use pm_hal::{
     EspErr, EspResult,
     fake::{self, exec},
@@ -84,6 +81,10 @@ fn retries(charger: Charger, good_id: u8, bad_id: u8) {
 #[test]
 fn sy6970() {
     retries(Charger::Sy6970, 0x00, 0x03);
+    // Source detection as in platformio.ini: the first write of REG02 sets bit 0.
+    assert_eq!(start(Charger::Sy6970, 0, 0x00), (Ok(()), 0));
+    let detection = setup().iter().find(|(register, _)| *register == 2).map_or(0, |w| w.1 & 1);
+    assert_eq!(detection as i32, pm_board::SY6970_DPDM_DETECT);
 }
 #[test]
 fn axp2101() {
@@ -100,4 +101,30 @@ fn adc() {
         assert_eq!(exec::block_on(charge_driver_init_for(Charger::Adc)), Ok(()));
     }
     assert!(pm_hal::time::now_ms() == 0 && retries_logged() == 0);
+}
+
+/// From `test_charge_diagnostics.py`: UI reads only request/coalesce work; they
+/// do not touch hardware.
+#[test]
+fn the_ui_gets_a_snapshot_without_waiting() {
+    let _g = fake::start();
+    if !pm_board::PMU_SY6970 {
+        assert!(charge_driver_get_diagnostics().is_none());
+        return;
+    }
+    assert_eq!(start(Charger::Sy6970, 0, 0), (Ok(()), 0));
+    fake::time::set_us(123_000);
+    let diagnostics = charge_driver_get_diagnostics().unwrap();
+    assert_eq!((diagnostics.sample_ms, diagnostics.registers), (0, [-1; 0x15]));
+    let before = transfers();
+    for _ in 0..10 {
+        charge_driver_get_diagnostics();
+    }
+    assert_eq!(transfers(), before);
+    // The power task takes one sample for all requests: 20 more reads.
+    exec::block_on(get_power_state());
+    let with_sample = transfers() - before;
+    exec::block_on(get_power_state());
+    assert_eq!(transfers() - before - with_sample, with_sample - 20);
+    assert_eq!(charge_driver_get_diagnostics().unwrap().sample_ms, 123);
 }
