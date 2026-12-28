@@ -276,6 +276,19 @@ fn initial_settings(a: &[&str]) -> PairingSettings {
         default_index: if vehicle >= 0 { 0 } else { -1 },
     }
 }
+/// The board is the paired device. Without one it is the sender of most packets.
+fn board_mac(scenario: &[&str], events: &[&str]) -> Mac {
+    if scenario[8] != "-1" || scenario[5] != "ffffffffffff" {
+        return mac(scenario[5]);
+    }
+    let mut senders = std::collections::BTreeMap::new();
+    for event in events {
+        if let ["e", _, "R", from, ..] = event.split(' ').collect::<Vec<_>>()[..] {
+            *senders.entry(from).or_insert(0) += 1;
+        }
+    }
+    senders.into_iter().max_by_key(|s| s.1).map_or([0xff; 6], |s| mac(s.0))
+}
 /// Plays one scenario and compares it.
 fn play(lines: &[&str]) {
     let a: Vec<&str> = lines[0][2..].split(' ').collect();
@@ -321,8 +334,7 @@ fn play(lines: &[&str]) {
     } else {
         connection_init();
     }
-    let mut world =
-        World { ble, input: RemoteData::default(), forwards: true, board: settings_get_pairing().remote_addr };
+    let mut world = World { ble, input: RemoteData::default(), forwards: true, board: board_mac(&a, &of("e ")) };
     for event in of("e ") {
         let a: Vec<&str> = event[2..].split(' ').collect();
         let at: i64 = a[0].parse().unwrap();

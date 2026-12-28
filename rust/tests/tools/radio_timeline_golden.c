@@ -471,7 +471,13 @@ static float stick(void) {
   }
 }
 static void set_input(void) {
-  remote_data = (RemoteData){.js_y = stick(), .js_x = stick(), .bt_c = chance(20), .bt_z = chance(10), .is_rev = chance(5)};
+  // Field by field, as remoteinputs.c does: the transmitter compares the whole
+  // struct, and in the firmware its padding byte is always 0.
+  remote_data.js_y = stick();
+  remote_data.js_x = stick();
+  remote_data.bt_c = chance(20);
+  remote_data.bt_z = chance(10);
+  remote_data.is_rev = chance(5);
   uint32_t y, x;
   memcpy(&y, &remote_data.js_y, 4);
   memcpy(&x, &remote_data.js_x, 4);
