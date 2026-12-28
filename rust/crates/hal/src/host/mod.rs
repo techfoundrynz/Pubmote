@@ -13,3 +13,4 @@ pub mod system;
 pub mod task;
 pub mod time;
 pub mod timer;
+pub mod wifi_core;

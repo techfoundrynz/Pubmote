@@ -1,5 +1,7 @@
 #include "charge_driver.h"
 #include "config.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include <esp_log.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -15,12 +17,31 @@ static const char *TAG = "PUBREMOTE-CHARGE-DRIVER";
   #include "adc/charge_driver_adc.h"
 #endif
 
+#if PMU_SY6970 || PMU_AXP2101
+  #define PMU_INIT_ATTEMPTS 3
+  #define PMU_INIT_RETRY_DELAY_MS 10
+
+// One failed transfer must not reboot the remote. Repeating is safe: both chip
+// drivers only fail on the chip ID read, before they configure anything, and
+// i2c.c keeps the device handle. The I2C driver resets itself after an error and
+// clears a stuck bus before the next transfer, so no bus reset is needed here.
+static esp_err_t init_pmu_with_retry(esp_err_t (*init)(void)) {
+  esp_err_t result = init();
+  for (int attempt = 1; result != ESP_OK && attempt < PMU_INIT_ATTEMPTS; ++attempt) {
+    ESP_LOGW(TAG, "Charger init attempt %d of %d failed, retrying", attempt, PMU_INIT_ATTEMPTS);
+    vTaskDelay(pdMS_TO_TICKS(PMU_INIT_RETRY_DELAY_MS));
+    result = init();
+  }
+  return result;
+}
+#endif
+
 esp_err_t charge_driver_init() {
   ESP_LOGI(TAG, "Init charge driver");
 #if PMU_SY6970
-  return sy6970_charge_driver_init();
+  return init_pmu_with_retry(sy6970_charge_driver_init);
 #elif PMU_AXP2101
-  return axp2101_charge_driver_init();
+  return init_pmu_with_retry(axp2101_charge_driver_init);
 #else
   return adc_charge_driver_init();
 #endif

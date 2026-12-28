@@ -28,6 +28,7 @@ pub fn reset() {
     super::sync::fake::deny_timed_locks(false);
     super::console::fake::reset();
     super::coredump::fake::reset();
+    super::wifi_core::fake::reset();
 }
 
 pub use super::adc::fake as adc;
@@ -42,3 +43,4 @@ pub use super::sync::fake as sync;
 pub use super::system::fake as system;
 pub use super::time::fake as time;
 pub use super::timer::fake as timer;
+pub use super::wifi_core::fake as wifi_core;
