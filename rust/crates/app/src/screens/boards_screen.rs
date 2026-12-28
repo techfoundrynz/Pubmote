@@ -10,7 +10,7 @@ use core::{
     ffi::CStr,
     sync::atomic::{AtomicI32, Ordering::SeqCst},
 };
-use pm_hal::{EspErr, EspResult, exec};
+use pm_hal::{EspErr, EspResult};
 use pm_ui::{PairedBoard, Screen, UiState, slint::ComponentHandle};
 
 const TAG: &CStr = c"PUBREMOTE-BOARDS_SCREEN";
@@ -42,7 +42,7 @@ pub fn setup_boards_properties() {
                 ui_operation_start(
                     "Removing board...",
                     Box::pin(async move {
-                        if !exec::on_worker(move || delete_paired_device_index(index as u8)).await {
+                        if !delete_paired_device_index(index as u8) {
                             return Err(EspErr::INVALID_ARG);
                         }
                         connect_active_board().await
@@ -80,7 +80,7 @@ pub fn handle_select_board(index: i32) {
     ui_operation_start(
         "Connecting to board...",
         Box::pin(async move {
-            if !exec::on_worker(move || set_active_paired_device(index as u8)).await {
+            if !set_active_paired_device(index as u8) {
                 return Err(EspErr::INVALID_ARG);
             }
             connect_active_board().await

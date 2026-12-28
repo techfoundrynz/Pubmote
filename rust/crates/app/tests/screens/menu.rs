@@ -40,16 +40,18 @@ fn the_link_button_follows_the_connection() {
     app.operate("Connecting to board...").unwrap();
     app.assert_screen(Screen::Stats);
     assert!(connection_get_auto_reconnect());
-    assert_eq!(radio_calls(), ["connect a001020bcd11 6"]);
+    // The receiver task may already look on the next channel.
+    assert_eq!(radio_calls()[0], "connect a001020bcd11 6");
     assert_eq!(connection_get_state(), ConnectionState::Connecting);
 
     app.open(Screen::Menu);
+    radio_calls();
     state.invoke_menu_connect();
     app.operate("Disconnecting...").unwrap();
     app.assert_screen(Screen::Stats);
     assert!(!connection_get_auto_reconnect());
     assert_eq!(connection_get_state(), ConnectionState::Disconnected);
-    assert_eq!(radio_calls(), ["disconnect a001020bcd11"]);
+    assert_eq!(radio_calls().last().unwrap(), "disconnect a001020bcd11");
 
     // Unpaired remotes have nothing to connect to.
     connection_update_pairing_state(PairingState::Unpaired);

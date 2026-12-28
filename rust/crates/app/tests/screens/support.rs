@@ -17,15 +17,9 @@ use pm_app::{
         transmitter::{self, transmitter_task},
     },
     screens::stats_screen,
-    ui::navigation::ui_navigation_prepare_shutdown,
     utilities::ui_operation::{TEST_HOOKS, TestHooks},
 };
-use pm_hal::{
-    EspResult,
-    exec::block_on,
-    fake,
-    sync::Critical,
-};
+use pm_hal::{EspResult, exec::block_on, fake, sync::Critical};
 use pm_ui::{
     Screen, UiState,
     slint::{Model, ModelRc},
@@ -105,8 +99,7 @@ pub fn pair(settings: &mut SettingsSnapshot, boards: &[PairedDevice], selected: 
     pairing.device_count = boards.len() as u8;
     pairing.default_index = selected;
     if let Some(device) = usize::try_from(selected).ok().and_then(|i| boards.get(i)) {
-        (pairing.remote_addr, pairing.channel, pairing.secret_code) =
-            (device.mac, device.channel, device.secret_code);
+        (pairing.remote_addr, pairing.channel, pairing.secret_code) = (device.mac, device.channel, device.secret_code);
     }
 }
 
@@ -139,7 +132,11 @@ impl App {
         let mut settings = SettingsSnapshot::ZERO;
         settings.device.bl_level = 200;
         settings.pins = input_pins_load_defaults();
+        if settings.pins.btn1_gpio >= 0 {
+            fake::gpio::drive(settings.pins.btn1_gpio.into(), settings.pins.btn1_active_level == 0); // Released
+        }
         settings.pairing.default_index = -1;
+        settings.pairing.secret_code = DEFAULT_PAIRING_SECRET_CODE;
         change(&mut settings);
         settings_state_init(&settings);
 
@@ -151,7 +148,7 @@ impl App {
         connection::fake::reset();
         receiver::fake::reset();
         transmitter::fake::reset();
-        transmitter::fake::INPUT.set(Some(RemoteData::default()));
+        transmitter::fake::INPUT.set(Some((RemoteData::default(), false)));
         fake::exec::spawn(connection_task());
         fake::exec::spawn(receiver_task());
         fake::exec::spawn(transmitter_task());
@@ -196,8 +193,17 @@ impl App {
         self.ui.advance_ms(100);
         assert_eq!(work_count(), 1);
         let result = run_work();
-        self.ui.advance_ms(500);
+        self.finish(message);
         result
+    }
+    /// Runs until the overlay is gone, or until the completion shows the next one.
+    fn finish(&self, message: &str) {
+        for _ in 0..500 {
+            self.ui.advance_ms(1);
+            if !self.state().get_processing() || self.state().get_processing_message() != message {
+                return;
+            }
+        }
     }
     /// Same, but the work is lost and gives `result`.
     #[track_caller]
@@ -207,7 +213,7 @@ impl App {
         let (work, done) = take_work();
         drop(work);
         done(result);
-        self.ui.advance_ms(500);
+        self.finish(message);
     }
     #[track_caller]
     pub fn assert_idle(&self) {
@@ -231,7 +237,9 @@ impl App {
 }
 impl Drop for App {
     fn drop(&mut self) {
-        ui_navigation_prepare_shutdown();
+        if self.state().get_screen() == Screen::Stats {
+            stats_screen::teardown_stats_properties();
+        }
         fake::exec::reset();
         TEST_HOOKS.set(None);
         comms::fake::reset();
