@@ -41,8 +41,8 @@ use embassy_futures::{poll_once, select::select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_board as board;
 use pm_hal::{
-    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, gpio, logd, loge, logi, logw, pwm, sleep, system,
-    task::{self, Wdt},
+    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, exec, gpio, logd, loge, logi, logw, pwm, sleep, system,
+    task::Wdt,
     time, wakeup,
 };
 
@@ -388,7 +388,7 @@ fn has_pin(mask: u64, pin: i32) -> bool {
 /// May go straight back to sleep before the charger or accessories start. For
 /// early boot: it blocks the calling thread.
 pub fn power_management_check_early_wake(wdt: &Wdt) {
-    task::block_on(check_early_wake(wdt));
+    exec::block_on(check_early_wake(wdt));
 }
 async fn check_early_wake(wdt: &Wdt) {
     let causes = sleep::wakeup_causes();
