@@ -64,7 +64,7 @@ fn open(key: &[u8], signature: &[u8]) -> Option<Encoded> {
     let out = &mut encoded.bytes;
     match key_bits {
         ..=2048 => power::<{ U2048::LIMBS }>(modulus, signature, exponent, out)?,
-        ..=3072 => power::<{ U3072::LIMBS }>(modulus, signature, exponent, out)?,
+        2049..=3072 => power::<{ U3072::LIMBS }>(modulus, signature, exponent, out)?,
         _ => power::<{ U4096::LIMBS }>(modulus, signature, exponent, out)?,
     }
     Some(encoded)

@@ -121,6 +121,9 @@ pub(super) fn without_watchdog<R>(f: impl FnOnce() -> R) -> R {
     }
     result
 }
+/// Below `Worker`: these jobs calculate for seconds, and saves and the watchdog of `Worker` go first. They must
+/// still sleep now and then for the idle context.
+const BLOCKING_PRIORITY: u32 = 1;
 /// Runs `f`, which may block, on a thread of its own with `stack` bytes of internal RAM.
 pub async fn run_blocking<R: Send + 'static>(
     name: &'static core::ffi::CStr,
@@ -128,7 +131,7 @@ pub async fn run_blocking<R: Send + 'static>(
     f: impl FnOnce() -> R + Send + 'static,
 ) -> EspResult<R> {
     let (job, result) = jobs::pack(f);
-    task::spawn(TaskConfig { name, stack, priority: 3, core: Some(0) }, job)?;
+    task::spawn(TaskConfig { name, stack, priority: BLOCKING_PRIORITY, core: Some(0) }, job)?;
     Ok(result.await)
 }
 /// [`run_blocking`] with a stack in PSRAM, for jobs that never touch the flash.
@@ -139,7 +142,7 @@ pub async fn run_blocking_on<R: Send + 'static>(
     f: impl FnOnce() -> R + Send + 'static,
 ) -> EspResult<R> {
     let (job, result) = jobs::pack(f);
-    stack.spawn(TaskConfig { name, stack: bytes, priority: 3, core: Some(0) }, job)?;
+    stack.spawn(TaskConfig { name, stack: bytes, priority: BLOCKING_PRIORITY, core: Some(0) }, job)?;
     Ok(result.await)
 }
 

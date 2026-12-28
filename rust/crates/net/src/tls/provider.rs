@@ -426,6 +426,12 @@ tls12!(TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, Aes128Gcm, SHA256, HMAC_SHA256, RS
 tls12!(TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, Aes256Gcm, SHA384, HMAC_SHA384, ECDSA_SCHEMES, GCM_RECORDS);
 tls12!(TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, Aes256Gcm, SHA384, HMAC_SHA384, RSA_SCHEMES, GCM_RECORDS);
 
+/// Each of the calculations below can take 1 s. Before each one the idle context gets a turn, because its watchdog
+/// waits for no more than 5 s. Numbers are in `docs/areas/net.md`.
+pub(super) fn pause() {
+    pm_hal::task::delay_ms(1);
+}
+
 // ---- Key exchange -----------------------------------------------------------
 
 #[derive(Debug)]
@@ -438,6 +444,7 @@ struct X25519Exchange {
 
 impl SupportedKxGroup for X25519 {
     fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, Error> {
+        pause();
         let secret = x25519_dalek::EphemeralSecret::random_from_rng(&mut CryptoRandom);
         let public = x25519_dalek::PublicKey::from(&secret);
         Ok(Box::new(X25519Exchange { secret, public }))
@@ -450,6 +457,7 @@ impl SupportedKxGroup for X25519 {
 impl ActiveKeyExchange for X25519Exchange {
     fn complete(self: Box<Self>, peer: &[u8]) -> Result<SharedSecret, Error> {
         let peer = <[u8; 32]>::try_from(peer).map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
+        pause();
         let shared = self.secret.diffie_hellman(&x25519_dalek::PublicKey::from(peer));
         // A low-order point would give a secret everybody knows (RFC 8446, 7.4.2).
         if !shared.was_contributory() {
@@ -478,6 +486,7 @@ macro_rules! nist_kx {
 
         impl SupportedKxGroup for $group {
             fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, Error> {
+                pause();
                 let secret = $curve::ecdh::EphemeralSecret::generate_from_rng(&mut CryptoRandom);
                 let public = secret.public_key().to_sec1_point(false).as_bytes().to_vec();
                 Ok(Box::new($exchange { secret, public }))
@@ -495,6 +504,7 @@ macro_rules! nist_kx {
                     return Err(PeerMisbehaved::InvalidKeyShare.into());
                 }
                 let peer = $curve::PublicKey::from_sec1_bytes(peer).map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
+                pause();
                 let shared = self.secret.diffie_hellman(&peer);
                 Ok(SharedSecret::from(&shared.raw_secret_bytes()[..]))
             }
@@ -528,6 +538,7 @@ impl fmt::Debug for Verifier {
 
 impl SignatureVerificationAlgorithm for Verifier {
     fn verify_signature(&self, public_key: &[u8], message: &[u8], signature: &[u8]) -> Result<(), InvalidSignature> {
+        pause();
         if (self.verify)(public_key, message, signature) { Ok(()) } else { Err(InvalidSignature) }
     }
     fn public_key_alg_id(&self) -> AlgorithmIdentifier {

@@ -127,7 +127,7 @@ pub async fn install(connector: &impl Connector, url: &str, progress: fn(&str), 
     let result = match downloaded {
         Ok(writer) if !control.cancelled() && control.begin_commit() => {
             progress("Download complete\nValidating...");
-            exec::on_worker(move || writer.finish()).await
+            writer.finish().await
         }
         Ok(_) => Err(EspErr::INVALID_STATE),
         Err(error) => Err(error),
