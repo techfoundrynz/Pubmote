@@ -5,7 +5,10 @@ use super::{
     sync::{Critical, IPC},
 };
 use crate::psram_timing::{PsramTuning, SETTINGS, Setting};
-use core::ptr::{self, null, null_mut};
+use core::{
+    ptr::{self, null, null_mut},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed},
+};
 use esp_hal::{
     peripherals::PSRAM,
     psram::{Psram, PsramConfig, PsramMode},
@@ -26,10 +29,17 @@ pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize)
     let (start, size) = psram.raw_parts();
     core::mem::forget(psram);
     if size == 0 {
-        crate::loge!(TAG, "PSRAM chip not found");
+        crate::loge!(TAG, "PSRAM chip is not connected, or wrong PSRAM line mode");
         return (start, 0);
     }
     if octal {
+        let vendor = VENDOR.load(Relaxed);
+        let name = match vendor {
+            VENDOR_AP => "AP",
+            VENDOR_UNILC => "UnilC",
+            _ => "UNKNOWN",
+        };
+        crate::logi!(TAG, "vendor id    : {vendor:#04x} ({name})");
         // SAFETY: PSRAM works, nothing uses it yet, and `measure` and `apply` are in RAM.
         let tuning = IPC.lock(|| unsafe {
             let tuning = PsramTuning::choose(measure());
@@ -207,7 +217,9 @@ struct RomFlashData {
 }
 unsafe extern "C" {
     static rom_spiflash_legacy_data: *mut RomFlashData;
-    fn esp_rom_opiflash_exec_cmd(
+    /// The function in ROM. Without `__real_` it is the one below, see `build.rs` of the firmware.
+    #[link_name = "__real_esp_rom_opiflash_exec_cmd"]
+    fn rom_command(
         block: i32,
         mode: u32,
         command: u32,
@@ -228,15 +240,20 @@ const PART: usize = 8;
 const PARTS: usize = 2;
 const TEST_WORD: u32 = 0xa5ff_005a;
 
+const OPI_DTR_MODE: u32 = 7;
+const PSRAM_CHIP: u32 = 1 << 1;
+const SYNC_READ: u32 = 0x0000;
+const SYNC_WRITE: u32 = 0x8080;
+const READ_DUMMY: i32 = 2 * (10 - 1);
+const WRITE_DUMMY: i32 = 2 * (5 - 1);
+
 #[inline(always)]
 unsafe fn command(command: u32, part: usize, dummy: i32, send: *const u32, receive: *mut u32) {
-    const OPI_DTR_MODE: u32 = 7;
-    const PSRAM_CHIP: u32 = 1 << 1;
     const BITS: i32 = PART as i32 * 32;
     let bits = |data: bool| if data { BITS } else { 0 };
     // SAFETY: the caller passes pointers to `PART` words, or null.
     unsafe {
-        esp_rom_opiflash_exec_cmd(
+        rom_command(
             1,
             OPI_DTR_MODE,
             command,
@@ -254,6 +271,80 @@ unsafe fn command(command: u32, part: usize, dummy: i32, send: *const u32, recei
     }
 }
 
+const VENDOR_AP: u8 = 0x0D;
+const VENDOR_UNILC: u8 = 0x1A;
+const VENDOR_BITS: u8 = 0x1F;
+/// What the chip says. `NO_CHIP` if it does not keep data.
+static VENDOR: AtomicU8 = AtomicU8::new(NO_CHIP);
+const NO_CHIP: u8 = 0xFF;
+
+/// The linker gives this function the commands that `esp-hal` sends to PSRAM. `esp-hal` only accepts chips from AP.
+/// ESP-IDF accepts any chip that keeps data, for example those from UnilC. So this does ESP-IDF's
+/// check, and tells `esp-hal` that a good chip is from AP. It treats all the same otherwise, as ESP-IDF does.
+///
+/// # Safety
+/// As for the function in ROM.
+#[unsafe(no_mangle)]
+#[esp_hal::ram]
+unsafe extern "C" fn __wrap_esp_rom_opiflash_exec_cmd(
+    block: i32,
+    mode: u32,
+    command_word: u32,
+    command_bits: i32,
+    address: u32,
+    address_bits: i32,
+    dummy_bits: i32,
+    send: *const u32,
+    send_bits: i32,
+    receive: *mut u32,
+    receive_bits: i32,
+    chip_selects: u32,
+    is_write_erase: bool,
+) {
+    const REGISTER_READ: u32 = 0x4040;
+    const REGISTER_WRITE: u32 = 0xC0C0;
+    /// The chip gets its settings, so from now on data commands work.
+    static CONFIGURED: AtomicBool = AtomicBool::new(false);
+    // SAFETY: the arguments of the caller.
+    unsafe {
+        rom_command(
+            block,
+            mode,
+            command_word,
+            command_bits,
+            address,
+            address_bits,
+            dummy_bits,
+            send,
+            send_bits,
+            receive,
+            receive_bits,
+            chip_selects,
+            is_write_erase,
+        );
+    }
+    if command_word == REGISTER_WRITE {
+        CONFIGURED.store(true, Relaxed);
+    }
+    if command_word != REGISTER_READ || address != 0 || !CONFIGURED.load(Relaxed) {
+        return;
+    }
+    // `s_check_psram_connected`
+    let sent = [0x5a6b_7c8d_u32; PART];
+    let mut received = [0; PART];
+    // SAFETY: nothing uses PSRAM before `esp-hal` has set it up. The caller reads the mode registers 0 and 1 here,
+    // one byte each.
+    unsafe {
+        command(SYNC_WRITE, 0, WRITE_DUMMY, sent.as_ptr(), null_mut());
+        command(SYNC_READ, 0, READ_DUMMY, null(), received.as_mut_ptr());
+        let works = received.as_ptr().read_volatile() == sent[0];
+        let register = receive.cast::<u8>().add(1);
+        let value = register.read();
+        VENDOR.store(if works { value & VENDOR_BITS } else { NO_CHIP }, Relaxed);
+        register.write(value & !VENDOR_BITS | if works { VENDOR_AP } else { 0 });
+    }
+}
+
 /// `mspi_timing_psram_tuning`: writes a pattern at low speed and reads it at high speed with each setting.
 /// Returns the settings that worked, as bits.
 ///
@@ -261,10 +352,6 @@ unsafe fn command(command: u32, part: usize, dummy: i32, send: *const u32, recei
 /// The first 64 bytes of PSRAM must be unused. Interrupts must be off, and the other core must not run.
 #[esp_hal::ram]
 unsafe fn measure() -> u16 {
-    const SYNC_READ: u32 = 0x0000;
-    const SYNC_WRITE: u32 = 0x8080;
-    const READ_DUMMY: i32 = 2 * (10 - 1);
-    const WRITE_DUMMY: i32 = 2 * (5 - 1);
     // SAFETY: promised by the caller. The ROM function runs from ROM, and all data is in internal RAM.
     unsafe {
         without_caches(|| {
