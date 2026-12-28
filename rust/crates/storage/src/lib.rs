@@ -1,4 +1,5 @@
-//! Formats on flash, byte-compatible with ESP-IDF: LittleFS and the file system of the remote.
+//! Formats on flash, byte-compatible with ESP-IDF: LittleFS and the file system of the remote, image check and
+//! core dump.
 //!
 //! NVS, the partition table and the OTA selection are in `pm-hal` (`nvs_flash`, `flash`), because the radio
 //! driver there keeps its calibration in NVS.
@@ -7,4 +8,6 @@
 extern crate alloc;
 
 pub mod fs;
+pub mod image;
 pub mod littlefs;
+pub mod ota;

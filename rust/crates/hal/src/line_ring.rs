@@ -42,6 +42,13 @@ impl LineRing {
         self.len -= count;
         count
     }
+    /// [`take`](Self::take), but nothing after the first line feed.
+    pub fn take_line(&mut self, out: &mut [u8]) -> usize {
+        let count = self.len.min(out.len());
+        let queued = |n| self.buffer[(self.start + n) % self.buffer.len()];
+        let end = (0..count).find(|n| queued(*n) == b'\n').map_or(count, |n| n + 1);
+        self.take(&mut out[..end])
+    }
     /// How many lines were dropped since the last call.
     pub fn take_dropped(&mut self) -> u32 {
         core::mem::take(&mut self.dropped)

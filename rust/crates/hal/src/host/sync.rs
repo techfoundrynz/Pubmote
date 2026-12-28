@@ -18,6 +18,9 @@ impl<T> Mutex<T> {
         MutexGuard(self.0.lock().unwrap_or_else(|e| e.into_inner()))
     }
     pub fn try_lock(&self) -> Option<MutexGuard<'_, T>> {
+        if fake::DENY.get() {
+            return None;
+        }
         match self.0.try_lock() {
             Ok(g) => Some(MutexGuard(g)),
             Err(sync::TryLockError::Poisoned(e)) => Some(MutexGuard(e.into_inner())),
@@ -75,7 +78,10 @@ impl<T: Copy> Critical<T> {
 /// Waits on `condvar` until `ready` yields a value. A timed wait on a manual
 /// clock moves the clock and checks once more.
 fn wait<S, R>(
-    state: &sync::Mutex<S>, condvar: &Condvar, timeout_ms: u32, mut ready: impl FnMut(&mut S) -> Option<R>,
+    state: &sync::Mutex<S>,
+    condvar: &Condvar,
+    timeout_ms: u32,
+    mut ready: impl FnMut(&mut S) -> Option<R>,
 ) -> Option<R> {
     let mut guard = state.lock().unwrap();
     if let Some(r) = ready(&mut guard) {
@@ -176,5 +182,14 @@ impl Semaphore {
     /// True if the semaphore was taken in time.
     pub fn take(&self, timeout_ms: u32) -> bool {
         wait(&self.given, &self.changed, timeout_ms, |g| core::mem::take(g).then_some(())).is_some()
+    }
+}
+
+pub mod fake {
+    use core::cell::Cell;
+    std::thread_local! { pub(super) static DENY: Cell<bool> = const { Cell::new(false) }; }
+    /// On this thread, every lock attempt with a time limit fails.
+    pub fn deny_timed_locks(deny: bool) {
+        DENY.set(deny);
     }
 }

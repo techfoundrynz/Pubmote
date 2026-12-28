@@ -37,10 +37,6 @@ pub fn on_ui_task() -> bool {
     let current = task::current();
     UI_TASK.with(|t| t.as_ref() == Some(&current))
 }
-/// The task to wake for new events.
-pub(crate) fn ui_task() -> Option<TaskHandle> {
-    UI_TASK.with(|t| t.clone())
-}
 /// Makes the calling task the UI task, or releases it.
 pub(crate) fn set_ui_task(task: Option<TaskHandle>) {
     UI_TASK.with(|t| core::mem::replace(t, task));

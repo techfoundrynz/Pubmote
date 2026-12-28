@@ -37,14 +37,14 @@ fn setup() -> Ui {
 fn run_worker() {
     let (work, done) = PENDING.lock().unwrap().take().expect("no work was submitted");
     ON_WORKER.store(true, SeqCst);
-    std::thread::spawn(move || done(work())).join().unwrap();
+    std::thread::spawn(move || done(pm_hal::exec::block_on(work))).join().unwrap();
     ON_WORKER.store(false, SeqCst);
 }
 fn submitted() -> bool {
     PENDING.lock().unwrap().is_some()
 }
 fn must_not_run() -> Work {
-    Box::new(|| panic!("this work must not run"))
+    Box::pin(async { panic!("this work must not run") })
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn work_runs_on_the_worker_and_completion_waits_for_the_overlay() {
     ui.state().set_show_confirm_dialog(true);
     assert!(ui_operation_start(
         "Switching radio...",
-        Box::new(|| {
+        Box::pin(async {
             assert!(ON_WORKER.load(SeqCst) && ui_processing_active());
             WORK.fetch_add(1, SeqCst);
             Ok(())
@@ -94,7 +94,7 @@ fn failed_work_shows_an_error_and_skips_completion() {
     let _g = pm_hal::fake::start();
     let ui = setup();
     let never = || panic!("completion after a failure");
-    assert!(ui_operation_start("Saving...", Box::new(|| Err(EspErr::TIMEOUT)), Some(Box::new(never))));
+    assert!(ui_operation_start("Saving...", Box::pin(async { Err(EspErr::TIMEOUT) }), Some(Box::new(never))));
     ui.advance_ms(100);
     run_worker();
     ui.advance_ms(400);
@@ -140,7 +140,7 @@ fn restart_waits_for_the_worker_and_the_overlay() {
 fn slow_work_is_dismissed_at_once() {
     let _g = pm_hal::fake::start();
     let ui = setup();
-    assert!(ui_operation_start("Slow...", Box::new(|| Ok(())), None));
+    assert!(ui_operation_start("Slow...", Box::pin(async { Ok(()) }), None));
     ui.advance_ms(100);
     ui.advance_ms(510);
     run_worker();
@@ -179,7 +179,7 @@ fn quiet_saves_collapse_and_run_before_an_operation() {
     assert_eq!(SAVES.load(SeqCst), 2);
     // An operation sends a waiting save first.
     ui_save_quietly(|| Err(EspErr::FAIL));
-    assert!(ui_operation_start("Working...", Box::new(|| Ok(())), None));
+    assert!(ui_operation_start("Working...", Box::pin(async { Ok(()) }), None));
     assert!(submitted());
     run_worker();
     ui.run_pending();

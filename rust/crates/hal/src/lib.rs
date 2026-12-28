@@ -51,6 +51,8 @@ pub use esp::boot;
 
 pub use backend::adc;
 pub use backend::ble;
+pub use backend::console;
+pub use backend::coredump;
 pub use backend::espnow;
 pub use backend::exec;
 pub use backend::gpio;
@@ -211,6 +213,16 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// What a firmware image is checked against. Revisions are major * 100 + minor.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ChipVersion {
+        pub revision: u16,
+        /// Version of the factory data in the fuses.
+        pub block_revision: u16,
+        /// Fuses that turn off the check of an image's maximum revisions.
+        pub ignore_max_revision: bool,
+        pub ignore_max_block_revision: bool,
     }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

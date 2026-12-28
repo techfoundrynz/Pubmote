@@ -253,6 +253,8 @@ fn same_answers_and_flash_content_as_the_c_library() {
                 let (used, total): (u32, u32) = (word[0].parse().unwrap(), word[1].parse().unwrap());
                 answer == format!("{} {}", used.min(total), word[1..].join(" "))
             }
+            // mklittlefs stores the time in 4 bytes and the firmware in 8. `modified` does not tell the length.
+            4 if command.starts_with("time ") => answer.split(' ').skip(1).eq(word[1..].iter().copied()),
             -999..0 if command == "used" => answer.split(' ').skip(2).eq(word[2..].iter().copied()),
             // The original also shows what it read before the error.
             -999..0 => answer == format!("{} - {}", word[0], word[2..].join(" ")),

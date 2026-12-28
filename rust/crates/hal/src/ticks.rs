@@ -9,11 +9,7 @@ async fn until_tick(tick: u64) {
 }
 /// `vTaskDelay(ticks)`: ends at the start of tick now + `ticks`, so up to 1 ms early. 0 only yields.
 pub async fn delay_ticks(ticks: u32) {
-    if ticks == 0 {
-        embassy_futures::yield_now().await
-    } else {
-        until_tick(now_tick() + ticks as u64).await
-    }
+    if ticks == 0 { embassy_futures::yield_now().await } else { until_tick(now_tick() + ticks as u64).await }
 }
 /// `xTaskDelayUntil`: a loop with a fixed rate.
 pub struct Periodic {

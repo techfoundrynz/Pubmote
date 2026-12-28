@@ -1,6 +1,7 @@
-use crate::ResetReason;
+use crate::{ChipVersion, ResetReason};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use esp_hal::{
+    efuse::{self, DISABLE_BLK_VERSION_MAJOR, DISABLE_WAFER_VERSION_MAJOR},
     peripherals::LPWR,
     rtc_cntl::SocResetReason,
     system::{Cpu, software_reset},
@@ -10,7 +11,7 @@ static REASON: AtomicU32 = AtomicU32::new(ResetReason::Unknown as u32);
 
 /// `esp_restart`. The last log lines go out first.
 pub fn restart() -> ! {
-    super::log::flush();
+    super::log::flush_polling();
     software_reset()
 }
 /// For the panic handler: resets without anything else.
@@ -37,6 +38,19 @@ pub fn reset_reason() -> ResetReason {
 /// Hardware random number.
 pub fn random() -> u32 {
     esp_hal::rng::Rng::new().random()
+}
+/// `efuse_hal_chip_revision` and `efuse_hal_blk_version`.
+pub fn chip_version() -> ChipVersion {
+    let chip = efuse::chip_revision();
+    let (block_major, block_minor) = efuse::block_version();
+    // On chips v0.0 with fuse data v1.1 the bits of the revision have another use.
+    let first_silicon = chip.minor & 7 == 0 && (block_major, block_minor) == (1, 1);
+    ChipVersion {
+        revision: if first_silicon { 0 } else { chip.major as u16 * 100 + chip.minor as u16 },
+        block_revision: block_major as u16 * 100 + block_minor as u16,
+        ignore_max_revision: efuse::read_bit(DISABLE_WAFER_VERSION_MAJOR),
+        ignore_max_block_revision: efuse::read_bit(DISABLE_BLK_VERSION_MAJOR),
+    }
 }
 
 const REASONS: [ResetReason; 16] = [
@@ -109,4 +123,31 @@ pub(super) fn init_reset_reason() {
         // SAFETY: as above.
         store.write(|w| unsafe { w.bits(0) });
     }
+}
+
+/// `esp_brownout_init` at level 7: a system reset when the supply falls below about 2.44 V. ESP-IDF resets
+/// from an interrupt and passes the reason in the hint. Here the hardware does it, as ESP-IDF does without
+/// that interrupt, so it also works when the program hangs. The reason comes from the reset cause.
+pub(super) fn init_brownout() {
+    unsafe extern "C" {
+        fn rom_i2c_writeReg_Mask(block: u8, host: u8, register: u8, high: u8, low: u8, data: u8);
+    }
+    const LEVEL: u8 = 7;
+    /// The analog detector resets the whole chip, which looks like a power-on. The bootloader turns it on.
+    const ANALOG_RESET: u32 = 1 << 1;
+    let rtc = LPWR::regs();
+    // SAFETY: the values of `brownout_hal_config`. All fields are wide enough.
+    unsafe {
+        rtc.fib_sel().modify(|r, w| w.bits(r.bits() & !ANALOG_RESET));
+        rtc.brown_out().modify(|_, w| {
+            w.brown_out_ana_rst_en().clear_bit().brown_out_int_wait().bits(2);
+            w.brown_out_close_flash_ena().set_bit().brown_out_pd_rf_ena().set_bit().brown_out_cnt_clr().set_bit()
+        });
+        rtc.brown_out().modify(|_, w| {
+            w.brown_out_cnt_clr().clear_bit().brown_out_rst_wait().bits(0x3FF);
+            w.brown_out_rst_ena().set_bit().brown_out_rst_sel().set_bit()
+        });
+        rom_i2c_writeReg_Mask(0x61, 1, 5, 2, 0, LEVEL);
+    }
+    rtc.brown_out().modify(|_, w| w.brown_out_ena().set_bit());
 }

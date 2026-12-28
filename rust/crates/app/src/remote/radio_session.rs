@@ -1,5 +1,11 @@
 //! Hands the radio from the board link to Wi-Fi and back, one request at a time.
-use super::{connection::*, receiver::*, settings::settings_get_active_comms_mode, transmitter::*, wifi::*};
+use super::{
+    connection::*,
+    receiver::*,
+    settings::{settings_flush, settings_get_active_comms_mode},
+    transmitter::*,
+    wifi::*,
+};
 use crate::{
     charge::charge_time::charge_time_set_persistence_enabled,
     modules::{comms::*, settings_store::reset_all_settings},
@@ -119,6 +125,8 @@ pub async fn radio_session_reset_settings() -> EspResult {
     let mut result = stop_workers().await;
     if result.is_ok() {
         charge_time_set_persistence_enabled(false);
+        // After the erase there is no NVS to write to.
+        settings_flush().await;
         result = exec::on_worker(reset_all_settings).await;
         if result.is_err() {
             charge_time_set_persistence_enabled(true);
