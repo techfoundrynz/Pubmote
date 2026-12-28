@@ -4567,6 +4567,7 @@ name = "pm-core"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "pm-board",
 ]
 
 [[package]]
@@ -4576,7 +4577,9 @@ dependencies = [
  "embassy-time",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "pm-board",
  "pm-core",
+ "pm-hal",
 ]
 
 [[package]]
@@ -4645,6 +4648,7 @@ version = "0.0.0"
 dependencies = [
  "pm-core",
  "pm-hal",
+ "sha2",
 ]
 
 [[package]]
