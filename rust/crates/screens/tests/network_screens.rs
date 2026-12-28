@@ -72,6 +72,7 @@ fn start() -> Test {
         handler(request)
     });
     exec::spawn(radio_session_task());
+    exec::spawn(pm_services::restart::restart_task());
     exec::spawn(connection_task());
     exec::spawn(receiver_task());
     exec::spawn(transmitter_task());

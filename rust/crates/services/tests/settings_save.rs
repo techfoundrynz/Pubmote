@@ -1,9 +1,11 @@
 //! Loading the settings of other firmware versions, and saving them on `Worker`.
+use pm_control::boards::*;
 use pm_hal::{EspErr, NvsValue, espnow, fake, nvs};
+use pm_services::{preferences::save_device_settings, radio_session::settings_replace_pairing};
 use pm_settings::{input_state::*, records::*, state::*, store::*, types::*};
 
 fn init() {
-    settings_init_with(&SettingsChecks { dimming_mode_supported: |_| true, validate_pins: |_| Ok(()) }).unwrap();
+    settings_init(&SettingsChecks { dimming_mode_supported: |_| true, validate_pins: |_| Ok(()) });
 }
 fn put(key: &str, value: u32) {
     nvs::set("nvs", key, &NvsValue::U32(value)).unwrap();
