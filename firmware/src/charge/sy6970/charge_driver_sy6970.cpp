@@ -227,9 +227,12 @@ extern "C" RemotePowerState sy6970_get_power_state() {
   RemotePowerState state = {
       .voltage = 0, .chargeState = CHARGE_STATE_UNKNOWN, .current = 0, .isPowered = false, .isFault = false};
   state.voltage = PPM.getBattVoltage();
-  state.current = PPM.getChargeCurrent();
 
   PowersSY6970::ChargeStatus status = PPM.chargeStatus();
+  // Read directly: getChargeCurrent() turns a failed read into 6350mA. The
+  // register keeps its last value when charging stops.
+  const int charge_current = status == PowersSY6970::CHARGE_STATE_NO_CHARGE ? 0 : PPM.readRegister(0x12);
+  state.current = charge_current > 0 ? (charge_current & 0x7F) * 50 : 0;
 
   switch (status) {
   case PowersSY6970::CHARGE_STATE_NO_CHARGE: // No charge
