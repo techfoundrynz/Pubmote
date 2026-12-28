@@ -12,6 +12,7 @@
 //!   else has to happen within an erase time.
 use crate::{EspErr, EspResult, backend::flash_io, nvs_flash::Flash, sync::Mutex};
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 /// Erase unit.
 pub const SECTOR_SIZE: u32 = 4096;
@@ -121,10 +122,17 @@ impl Flash for Partition {
 }
 
 static TABLE: Mutex<Option<Vec<Partition>>> = Mutex::new(None);
+/// Counts how often a host test got a new flash chip. Always 0 on the device.
+static CHIP: AtomicU32 = AtomicU32::new(0);
+#[doc(hidden)]
+pub fn chip_generation() -> u32 {
+    CHIP.load(Relaxed)
+}
 /// Host tests change the flash behind the cache.
 #[cfg(not(target_os = "none"))]
 pub(crate) fn forget_table() {
     *TABLE.lock() = None;
+    CHIP.fetch_add(1, Relaxed);
 }
 
 /// All partitions in the order of the table. The table is read once.

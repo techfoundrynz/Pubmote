@@ -1,7 +1,2 @@
-pub mod brightness_switch;
-pub mod imu_datatypes;
-pub mod imu_driver;
-pub mod movement_detector;
 pub mod pose_brightness;
-pub mod qmi8658;
-pub mod raise_detector;
+pub use pm_core::imu::{brightness_switch, movement_detector, raise_detector, types as imu_datatypes};

@@ -97,6 +97,9 @@ pub struct Client<'c, C: Connector> {
     status: i32,
     location: Option<String>,
     body: Body,
+    /// Why the last `read` stopped early, with the codes of `perform`. ESP-IDF 6.1.1 tells these apart, 6.1.0 always
+    /// gave `HTTP_INCOMPLETE_DATA`.
+    failure: Option<EspErr>,
 }
 
 impl<'c, C: Connector> Client<'c, C> {
@@ -118,6 +121,7 @@ impl<'c, C: Connector> Client<'c, C> {
             status: 0,
             location: None,
             body: Body::Complete,
+            failure: None,
         })
     }
     pub fn set_header(&mut self, name: &'static str, value: &str) {
@@ -334,11 +338,13 @@ impl<'c, C: Connector> Client<'c, C> {
         let mut done = buf.len().min(self.cached.len() - self.cached_pos);
         buf[..done].copy_from_slice(&self.cached[self.cached_pos..][..done]);
         self.cached_pos += done;
+        self.failure = None;
         while done < buf.len() && !self.is_complete_data_received() {
             let space = (buf.len() - done).min(self.buffer.len());
             let stream = self.stream.as_mut().ok_or(EspErr::FAIL)?;
             let failed = match stream.read(&mut buf[done..done + space], self.timeout_ms).await {
                 Ok(0) => {
+                    self.failure = Some(EspErr::HTTP_CONNECTION_CLOSED);
                     if matches!(self.body, Body::UntilClose) {
                         self.body = Body::Complete;
                     }
@@ -351,8 +357,12 @@ impl<'c, C: Connector> Client<'c, C> {
                     }
                     None => EspErr::FAIL,
                 },
-                Err(StreamErr::Timeout) => EspErr::HTTP_EAGAIN,
+                Err(StreamErr::Timeout) => {
+                    self.failure = Some(EspErr::HTTP_READ_TIMEOUT);
+                    EspErr::HTTP_EAGAIN
+                }
                 Err(StreamErr::Failed) => {
+                    self.failure = Some(EspErr::HTTP_INCOMPLETE_DATA);
                     loge!(TAG, "transport_read: error - {} | {}", EspErr::FAIL.0, EspErr::FAIL.name());
                     EspErr::FAIL
                 }
@@ -401,15 +411,17 @@ impl<'c, C: Connector> Client<'c, C> {
         }
         let mut piece = alloc::vec![0; self.buffer.len()];
         loop {
-            match self.read(&mut piece).await {
-                Ok(0) => return Ok(()),
-                Ok(count) => on_data(&piece[..count]),
-                Err(_) => {
-                    loge!(TAG, "Incomplete data received");
-                    // Also after a timeout: esp_http_client compares with the wrong
-                    // constants there and always ends up here.
-                    return Err(EspErr::HTTP_INCOMPLETE_DATA);
+            let result = self.read(&mut piece).await;
+            if let Ok(count) = result {
+                if count == 0 {
+                    return Ok(());
                 }
+                on_data(&piece[..count]);
+            }
+            // `read` first hands out the bytes in front of a failure.
+            if !self.is_complete_data_received() && (result.is_err() || self.failure.is_some()) {
+                loge!(TAG, "Incomplete data received");
+                return Err(self.failure.unwrap_or(EspErr::HTTP_INCOMPLETE_DATA));
             }
         }
     }

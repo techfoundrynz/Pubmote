@@ -3,12 +3,9 @@
 //! The renderer calls back once per dirty rectangle and line, so lines of rectangles that overlap
 //! vertically alternate. One accumulator per rectangle keeps every chunk contiguous, which gives
 //! few and even-aligned panel windows. While one chunk is on its way, rendering goes on in another.
-use super::panel::LcdPanel;
 use core::ffi::CStr;
-use pm_hal::{
-    lcd::{self, Chunk},
-    time::now_us,
-};
+use pm_drivers::panel::{LcdPanel, Window};
+use pm_hal::{lcd::Chunk, time::now_us};
 use pm_ui::slint::platform::software_renderer::Rgb565BigEndianPixel;
 
 pub(super) const TAG: &CStr = c"slint_platform";
@@ -71,7 +68,7 @@ pub struct FrameStats {
     pub render_us: i64,
     /// Waiting for the panel.
     pub wait_us: i64,
-    /// Inside `draw_bitmap`.
+    /// Starting transfers.
     pub draw_us: i64,
     pub draw_calls: u32,
 }
@@ -94,7 +91,7 @@ impl<'a> ChunkWriter<'a> {
     fn retire(&mut self) {
         let Some(slot) = self.in_flight.take() else { return };
         let start = now_us();
-        let Some((chunk, done)) = lcd::take_done(RETIRE_MS) else {
+        let Some((chunk, done)) = self.panel.take_done(RETIRE_MS) else {
             panic!("the panel bus lost a chunk");
         };
         if !done {
@@ -111,7 +108,7 @@ impl<'a> ChunkWriter<'a> {
         self.retire();
         let chunk = self.buffers.slots[slot].take().expect("chunk is on the bus");
         let start = now_us();
-        let result = self.panel.draw_bitmap(acc.x0, acc.y0, acc.x1, acc.next_line(), chunk);
+        let result = self.panel.draw(Window { x0: acc.x0, y0: acc.y0, x1: acc.x1, y1: acc.next_line() }, chunk);
         self.stats.draw_us += now_us() - start;
         self.stats.draw_calls += 1;
         match result {

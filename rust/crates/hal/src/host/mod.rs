@@ -2,6 +2,8 @@
 pub mod adc;
 pub mod ble;
 pub mod ble_port;
+pub mod console;
+pub mod coredump;
 pub mod espnow;
 pub mod exec;
 pub mod fake;
@@ -11,6 +13,7 @@ pub mod heap;
 pub mod i2c;
 pub mod idle;
 pub mod lcd;
+pub mod led_strip;
 pub mod log;
 pub mod nvs;
 pub mod pwm;

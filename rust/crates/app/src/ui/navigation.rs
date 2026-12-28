@@ -9,7 +9,6 @@ use crate::{
     display::event_loop::invoke_from_event_loop,
     modules::settings_state::settings_snapshot,
     remote::{
-        imu::imu_unregister_gesture_callback,
         input_router::*,
         input_settings::settings_calibration_needed,
         powermanagement::power_management_take_shipping_error,
@@ -224,7 +223,7 @@ fn connect_callbacks(window: &AppWindow) {
     window.global::<ColorSliderGenerator>().on_generate_track(generate_color_slider_track);
 }
 
-/// UI task only, except `ui_navigation_prepare_shutdown`.
+/// UI task only.
 pub fn ui_navigation_init(reset_reason: ResetReason) {
     let Some(window) = get_slint_window() else { return };
     let state = window.global::<UiState>();
@@ -258,12 +257,4 @@ pub fn ui_navigation_finish_boot() {
         pm_hal::logi!(c"PUBREMOTE-BOOT", "All initialization complete");
         handle_splash_exit();
     });
-}
-pub fn ui_navigation_prepare_shutdown() {
-    let _ = imu_unregister_gesture_callback(handle_imu_gesture);
-    let _ = imu_unregister_gesture_callback(handle_charge_imu_gesture);
-}
-pub fn ui_navigation_shutdown() {
-    teardown_about_properties();
-    teardown_extras_properties();
 }

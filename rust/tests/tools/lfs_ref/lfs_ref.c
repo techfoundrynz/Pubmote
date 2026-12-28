@@ -159,7 +159,7 @@ static int run(int n, char **w, char *out, size_t out_size) {
       memset(image, 0xff, sizeof(image));
       blocks = (uint32_t)(fread(image, 1, sizeof(image), f) / BLOCK);
       memset(dirty, 1, sizeof(dirty));
-      cut_after = -1, dead = false, mounted = false, kept_open = false;
+      ops = 0, cut_after = -1, dead = false, mounted = false, kept_open = false;
     } else
       fwrite(image, BLOCK, blocks, f);
     fclose(f);
@@ -189,8 +189,10 @@ static int run(int n, char **w, char *out, size_t out_size) {
     return -1000;
   if (IS("mkdir", 1))
     return lfs_mkdir(&lfs, w[1]);
-  if (IS("rm", 1))
-    return lfs_remove(&lfs, w[1]);
+  if (IS("rm", 1)) { // unlink or rmdir of esp_littlefs
+    err = lfs_stat(&lfs, w[1], &info);
+    return err ? err : lfs_remove(&lfs, w[1]);
+  }
   if (IS("mv", 2))
     return lfs_rename(&lfs, w[1], w[2]);
   if (IS("stat", 1)) {

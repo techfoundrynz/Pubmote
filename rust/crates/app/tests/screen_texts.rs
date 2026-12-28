@@ -5,7 +5,7 @@ use pm_app::{
     modules::{settings_types::*, stats::RemoteStats, telemetry_types::RemoteChargeState},
     screens::{about_screen::format_charger_rows, game_screen::game_score_key, stats_screen::stats_format},
 };
-use pm_lua::cformat::{Value, printf};
+use pm_core::cformat::{Value, printf};
 
 fn golden(kind: &str) -> impl Iterator<Item = Vec<&'static str>> {
     include_str!("../../../tests/golden/screens.txt")
@@ -80,10 +80,12 @@ fn stats_texts_equal_the_cpp_screen() {
             ..telemetry()
         };
         let text = stats_format(&telemetry, &preferences);
-        let got = [&text.speed, &text.board_battery, &text.secondary_value, text.secondary_label];
+        let got = [&*text.speed, &*text.board_battery, &*text.secondary_value, text.secondary_label];
         assert_eq!(got, line[8..12], "{telemetry:?} {modes:?}");
         assert_eq!(text.speed_unit, ["KPH", "MPH"][modes[0] as usize]);
-        assert!(!got.iter().any(|t| t.starts_with("-0") && !t.contains(|c: char| ('1'..='9').contains(&c))));
+        // "-0.0" is never shown, but the voltage may be "-0.0V", as in the C++ firmware.
+        let zero = |t: &str| t.starts_with("-0") && !t.contains(|c: char| ('1'..='9').contains(&c));
+        assert!(!zero(&text.speed) && !zero(&text.secondary_value));
         count += 1;
     }
     assert_eq!(count, 1600);
@@ -120,7 +122,7 @@ fn remote_voltage_equals_the_cpp_screen() {
     let _g = pm_hal::fake::start();
     for line in golden("V") {
         let volts = f32::from(line[0].parse::<u16>().unwrap()) / 1000.0;
-        assert_eq!(printf("%.2f V", Value::Float(volts.into()), 16), line[1]);
+        assert_eq!(&*printf::<16>("%.2f V", Value::Float(volts.into())), line[1]);
     }
 }
 

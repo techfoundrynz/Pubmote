@@ -19,3 +19,6 @@ slint = { workspace = true, features = ["std"] }
 [build-dependencies]
 pm-board.workspace = true
 slint-build = { workspace = true, features = ["compat-1-18", "renderer-software"] }
+
+[lints]
+workspace = true

@@ -7,3 +7,7 @@ publish.workspace = true
 [dependencies]
 pm-core.workspace = true
 pm-hal.workspace = true
+sha2 = { version = "0.11", default-features = false }
+
+[lints]
+workspace = true

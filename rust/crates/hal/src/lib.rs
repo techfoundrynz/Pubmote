@@ -22,6 +22,7 @@ mod err;
 pub mod flash;
 mod jobs;
 pub mod lcd_types;
+mod led_pulses;
 mod ledc_clock;
 pub mod line_ring;
 pub mod nvs_flash;
@@ -29,6 +30,7 @@ mod ticks;
 pub mod ulp_fsm;
 pub mod wake_sampler;
 pub mod watchdog_table;
+#[cfg_attr(not(target_os = "none"), allow(dead_code))]
 
 #[cfg(target_os = "none")]
 mod esp;
@@ -51,6 +53,8 @@ pub use esp::boot;
 
 pub use backend::adc;
 pub use backend::ble;
+pub use backend::console;
+pub use backend::coredump;
 pub use backend::espnow;
 pub use backend::exec;
 pub use backend::gpio;
@@ -58,6 +62,7 @@ pub use backend::heap;
 pub use backend::i2c;
 pub use backend::idle;
 pub use backend::lcd;
+pub use backend::led_strip;
 pub use backend::log;
 pub use backend::nvs;
 pub use backend::pwm;
@@ -211,6 +216,16 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// What a firmware image is checked against. Revisions are major * 100 + minor.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ChipVersion {
+        pub revision: u16,
+        /// Version of the factory data in the fuses.
+        pub block_revision: u16,
+        /// Fuses that turn off the check of an image's maximum revisions.
+        pub ignore_max_revision: bool,
+        pub ignore_max_block_revision: bool,
     }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

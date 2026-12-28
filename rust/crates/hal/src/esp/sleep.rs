@@ -1,6 +1,6 @@
 //! Deep sleep and its wake sources. `esp-hal` does the sleep itself; the pads
 //! and wake sources are set here, because it does not let us choose EXT0 or EXT1.
-use super::{gpio, system, ulp};
+use super::{gpio, log, system, ulp};
 use crate::{
     EspErr, EspResult, Pull, ResetReason, Retained,
     wake_sampler::{Bus, EXT_EVENT0_TRIG, EXT_EVENT1_TRIG, SENS_IOMUX_CLK_EN, SENS_SAR_PERI_CLK_GATE_CONF_REG, pad},
@@ -136,6 +136,7 @@ const DBG_ATTEN_DEEPSLEEP_DEFAULT: u8 = 14;
 /// Sleeps until an enabled wake source, then starts the firmware from the
 /// beginning.
 pub fn deep_sleep() -> ! {
+    log::flush_polling();
     ulp::install_wake_stub();
     let keep_peripherals = arm_wake_sources();
     let rtc = LPWR::regs();

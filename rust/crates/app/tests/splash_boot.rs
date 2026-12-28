@@ -56,12 +56,16 @@ fn splash_waits_for_the_minimum_time_and_for_boot() {
 
     // Finishing boot preserves the charger routing and ignores later exit requests.
     let mut deps = powermanagement::fake::real_deps();
-    deps.get_power_state = || RemotePowerState {
-        voltage: 4000,
-        charge_state: RemoteChargeState::Charging,
-        current: 500,
-        is_powered: true,
-        is_fault: false,
+    deps.get_power_state = || {
+        Box::pin(async {
+            RemotePowerState {
+                voltage: 4000,
+                charge_state: RemoteChargeState::Charging,
+                current: 500,
+                is_powered: true,
+                is_fault: false,
+            }
+        })
     };
     deps.buzzer_set_tone = |_, _| {};
     deps.stats_publish_power = |_, _, _, _| {};
@@ -69,7 +73,8 @@ fn splash_waits_for_the_minimum_time_and_for_boot() {
     deps.battery_mv_to_percent = |_| 50;
     deps.charge_time_sample = |_| {};
     powermanagement::fake::reset(deps);
-    powermanagement::fake::check_pmu_should_wake(14, false);
+    let watchdog = pm_hal::task::Wdt::new(c"test");
+    pm_hal::exec::block_on(powermanagement::fake::check_pmu_should_wake(14, false, &watchdog));
     let ui = window(true);
     ui_navigation_finish_boot();
     ui.run_pending();
