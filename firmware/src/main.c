@@ -76,6 +76,9 @@ void app_main(void) {
   MEM_MARK("app_main entry");
   power_management_preinit();
 
+  // ACC2 may be fed from the ACC1 rail and active low (button LED), so its pin
+  // must be at the off level first or the LED flashes until startup sets it
+  acc2_power_set_level(0);
   // The early charger probe needs powered, settled peripheral/I2C rails.
   acc1_power_set_level(1);
   TickType_t peripheral_power_started = xTaskGetTickCount();
