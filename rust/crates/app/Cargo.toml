@@ -24,3 +24,6 @@ bt-hci-transport = "0.1"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+miniz_oxide = { workspace = true, features = ["with-alloc"] } # To pack test pictures.

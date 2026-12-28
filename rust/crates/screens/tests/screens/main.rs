@@ -3,6 +3,7 @@
 mod about;
 mod boards;
 mod extras;
+mod games;
 mod menu;
 mod pairing;
 mod settings;
