@@ -12,6 +12,7 @@ Rust build cannot tell the crates apart.
 """
 import argparse
 from collections import defaultdict
+from pathlib import Path
 import re
 import struct
 import sys
@@ -25,8 +26,13 @@ REGIONS = [
     ("RTC fast", 0x600FE000, 0x60100000),
     ("RTC slow", 0x50000000, 0x50002000),
 ]
-CLASSES = ["flash code", "flash data", "IRAM", "DRAM data", "DRAM bss", "stack", "PSRAM bss", "RTC fast", "RTC slow"]
+CLASSES = ["flash code", "flash data", "IRAM", "DRAM data", "DRAM bss", "heap arenas", "stack", "PSRAM bss", "RTC fast", "RTC slow"]
 STATIC = ("IRAM", "DRAM data", "DRAM bss")
+
+
+# The Rust firmware gives its heap internal RAM through statics with these names (hal/src/esp/boot.rs).
+# They are free memory, not memory in use. ESP-IDF finds the free RAM at run time instead.
+HEAP_ARENA = re.compile(r"_RN.*\d+HEAP_[A-Z0-9_]+$")
 
 
 def region(address):
@@ -49,7 +55,7 @@ def classify(name, address, nobits):
 
 def read_elf(path):
     """Allocated sections as (name, address, size, nobits), and sized symbols as (name, address, size)."""
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     if data[:6] != b"\x7fELF\x01\x01":
         raise ValueError(f"{path} is not a 32-bit little-endian ELF")
     offset, = struct.unpack_from("<I", data, 32)
@@ -72,17 +78,20 @@ def read_elf(path):
     return sections, symbols
 
 
-def totals(sections):
+def totals(sections, symbols=()):
     result = dict.fromkeys(CLASSES, 0)
     for name, address, size, nobits in sections:
         kind = classify(name, address, nobits)
         if kind:
             result[kind] += size
+    arenas = sum(size for name, address, size in symbols if HEAP_ARENA.match(name) and region(address) == "DRAM")
+    result["heap arenas"] = arenas
+    result["DRAM bss"] -= arenas
     return result
 
 
 def static_end(sections):
-    """First DRAM address after the static data: the heap can start here."""
+    """First DRAM address after .data and .bss. In the C++ firmware the heap starts here."""
     return max((address + size for name, address, size, nobits in sections
                 if classify(name, address, nobits) in ("DRAM data", "DRAM bss")), default=0)
 
@@ -103,7 +112,7 @@ def by_library(map_path, sections):
     kind = kind_at(sections)
     use = defaultdict(lambda: defaultdict(int))
     # A long section name stands alone and the numbers follow on the next line.
-    pattern = re.compile(r"^ (?:\*fill\*|[.\w$*]\S*)?\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)(?:\s+(\S.*))?$")
+    pattern = re.compile(r"^ (?:\*fill\*|[.\w$*]\S*)?\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)(?:\s+(\S.*?))?\s*$")
     started = False
     with open(map_path, encoding="utf-8", errors="replace") as lines:
         for line in lines:
@@ -141,6 +150,8 @@ def by_crate(symbols, sections):
     use = defaultdict(lambda: defaultdict(int))
     seen = set()
     for name, address, size in symbols:
+        if HEAP_ARENA.match(name):
+            continue
         # Identical functions are folded: several names, one address.
         if (address, size) in seen:
             continue
@@ -165,8 +176,8 @@ def table(headings, rows, markdown):
     print()
 
 
-def summary_rows(sections):
-    use = totals(sections)
+def summary_rows(sections, symbols):
+    use = totals(sections, symbols)
     rows = [(name, use[name]) for name in CLASSES]
     rows.append(("static internal RAM (IRAM + DRAM data + DRAM bss)", sum(use[k] for k in STATIC)))
     # What the application image carries: everything with contents, without headers and padding.
@@ -185,14 +196,14 @@ def main():
     args = parser.parse_args()
 
     sections, symbols = read_elf(args.elf)
-    rows = summary_rows(sections)
+    rows = summary_rows(sections, symbols)
     if args.compare:
-        old = dict(summary_rows(read_elf(args.compare)[0]))
+        old = dict(summary_rows(*read_elf(args.compare)))
         table(["Memory (bytes)", "before", "now", "change"],
               [(name, old[name], size, f"{size - old[name]:+,}") for name, size in rows], args.markdown)
     else:
         table(["Memory", "bytes"], rows, args.markdown)
-    print(f"First free DRAM address after the static data: {static_end(sections):#x}\n")
+    print(f"End of .data and .bss: {static_end(sections):#x}\n")
 
     if args.sections:
         table(["Section", "address", "bytes", "kind"],

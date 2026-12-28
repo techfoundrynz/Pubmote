@@ -88,26 +88,26 @@ No existing test. The board values are covered by the new tests of `tools`.
 | --- | --- | --- | --- | --- | --- |
 | [ ] | display.1 | **page_cache**, whole target (3 checks) | `tests/page_cache_test.cpp` | pass |  |
 | [ ] | display.2 | **dma_accumulator**, whole target (15 checks) | `tests/dma/dma_accumulator_test.cpp` | does not compile (old test, new cache code) |  |
-| [ ] | display.3 | ui_cache / stationary_snapshots_match_translated_ui_and_keep_incoming_content_live | `tests/ui_cache.rs:74` | not run yet |  |
-| [ ] | display.4 | ui_cache / rotation_replaces_old_native_pixels_then_resumes_incremental_rendering | `tests/ui_cache.rs:265` | not run yet |  |
-| [ ] | display.5 | ui_cache / slide_end_repaints_the_whole_panel_over_the_last_composed_frame | `tests/ui_cache.rs:307` | not run yet |  |
-| [ ] | display.6 | ui_gestures / navigation_focus_waits_for_first_input | `tests/ui_gestures.rs:179` | not run yet |  |
-| [ ] | display.7 | ui_gestures / navigation_focus_resets_on_screen_changes_and_returning_to_pages | `tests/ui_gestures.rs:238` | not run yet |  |
-| [ ] | display.8 | ui_gestures / menu_restores_selected_item_after_returning | `tests/ui_gestures.rs:276` | not run yet |  |
-| [ ] | display.9 | ui_gestures / returning_to_stats_resets_menu_selection_and_scroll | `tests/ui_gestures.rs:321` | not run yet |  |
-| [ ] | display.10 | ui_gestures / gameplay_input_bypasses_ui_focus_and_preserves_exit | `tests/ui_gestures.rs:351` | not run yet |  |
-| [ ] | display.11 | ui_gestures / stats_double_press_defaults_to_menu_and_respects_none | `tests/ui_gestures.rs:389` | not run yet |  |
-| [ ] | display.12 | ui_gestures / initial_focus_skips_disabled_controls_and_handles_empty_pages | `tests/ui_gestures.rs:413` | not run yet |  |
-| [ ] | display.13 | ui_gestures / dual_axis_navigation_edits_values_and_changes_pages_without_wrapping | `tests/ui_gestures.rs:451` | not run yet |  |
-| [ ] | display.14 | ui_gestures / keyboard_arrows_follow_rows_columns_and_footer_without_wrapping | `tests/ui_gestures.rs:519` | not run yet |  |
-| [ ] | display.15 | ui_gestures / single_axis_edits_controls_then_returns_to_focus_navigation | `tests/ui_gestures.rs:580` | not run yet |  |
-| [ ] | display.16 | ui_gestures / page_selector_reaches_every_settings_page_and_back | `tests/ui_gestures.rs:625` | not run yet |  |
-| [ ] | display.17 | ui_gestures / modal_traps_focus_and_processing_blocks_activation | `tests/ui_gestures.rs:667` | not run yet |  |
-| [ ] | display.18 | ui_gestures / navigation_continues_after_closing_a_dialog | `tests/ui_gestures.rs:745` | not run yet |  |
-| [ ] | display.19 | ui_gestures / stick_opens_connects_and_deletes_boards | `tests/ui_gestures.rs:777` | not run yet |  |
-| [ ] | display.20 | ui_gestures / single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key | `tests/ui_gestures.rs:840` | not run yet |  |
-| [ ] | display.21 | ui_gestures / reversing_swipes_cancels_page_and_menu_navigation | `tests/ui_gestures.rs:961` | not run yet |  |
-| [ ] | display.22 | ui_gestures / dropdown_drag_does_not_select_and_next_tap_still_works | `tests/ui_gestures.rs:1037` | not run yet |  |
+| [ ] | display.3 | ui_cache / stationary_snapshots_match_translated_ui_and_keep_incoming_content_live | `tests/ui_cache.rs:74` | pass |  |
+| [ ] | display.4 | ui_cache / rotation_replaces_old_native_pixels_then_resumes_incremental_rendering | `tests/ui_cache.rs:265` | pass |  |
+| [ ] | display.5 | ui_cache / slide_end_repaints_the_whole_panel_over_the_last_composed_frame | `tests/ui_cache.rs:307` | pass |  |
+| [ ] | display.6 | ui_gestures / navigation_focus_waits_for_first_input | `tests/ui_gestures.rs:179` | pass |  |
+| [ ] | display.7 | ui_gestures / navigation_focus_resets_on_screen_changes_and_returning_to_pages | `tests/ui_gestures.rs:238` | pass |  |
+| [ ] | display.8 | ui_gestures / menu_restores_selected_item_after_returning | `tests/ui_gestures.rs:276` | pass |  |
+| [ ] | display.9 | ui_gestures / returning_to_stats_resets_menu_selection_and_scroll | `tests/ui_gestures.rs:321` | pass |  |
+| [ ] | display.10 | ui_gestures / gameplay_input_bypasses_ui_focus_and_preserves_exit | `tests/ui_gestures.rs:351` | pass |  |
+| [ ] | display.11 | ui_gestures / stats_double_press_defaults_to_menu_and_respects_none | `tests/ui_gestures.rs:389` | pass |  |
+| [ ] | display.12 | ui_gestures / initial_focus_skips_disabled_controls_and_handles_empty_pages | `tests/ui_gestures.rs:413` | pass |  |
+| [ ] | display.13 | ui_gestures / dual_axis_navigation_edits_values_and_changes_pages_without_wrapping | `tests/ui_gestures.rs:451` | pass |  |
+| [ ] | display.14 | ui_gestures / keyboard_arrows_follow_rows_columns_and_footer_without_wrapping | `tests/ui_gestures.rs:519` | pass |  |
+| [ ] | display.15 | ui_gestures / single_axis_edits_controls_then_returns_to_focus_navigation | `tests/ui_gestures.rs:580` | pass |  |
+| [ ] | display.16 | ui_gestures / page_selector_reaches_every_settings_page_and_back | `tests/ui_gestures.rs:625` | pass |  |
+| [ ] | display.17 | ui_gestures / modal_traps_focus_and_processing_blocks_activation | `tests/ui_gestures.rs:667` | pass |  |
+| [ ] | display.18 | ui_gestures / navigation_continues_after_closing_a_dialog | `tests/ui_gestures.rs:745` | pass |  |
+| [ ] | display.19 | ui_gestures / stick_opens_connects_and_deletes_boards | `tests/ui_gestures.rs:777` | pass |  |
+| [ ] | display.20 | ui_gestures / single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key | `tests/ui_gestures.rs:840` | pass |  |
+| [ ] | display.21 | ui_gestures / reversing_swipes_cancels_page_and_menu_navigation | `tests/ui_gestures.rs:961` | pass |  |
+| [ ] | display.22 | ui_gestures / dropdown_drag_does_not_select_and_next_tap_still_works | `tests/ui_gestures.rs:1037` | pass |  |
 
 ## power
 
@@ -262,16 +262,16 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [ ] | tools.45 | test_slint_headers / test_firmware_searches_the_staged_headers | `tests/test_slint_headers.py:35` | pass (gcc only) |  |
 | [ ] | tools.46 | test_slint_headers / test_expired_control_blocks_are_bounded_without_model_notifications | `tests/test_slint_headers.py:42` | pass (gcc only) |  |
 | [ ] | tools.47 | test_slint_headers / test_rejects_changed_pinned_model_header | `tests/test_slint_headers.py:89` | pass (gcc only) |  |
-| [ ] | tools.48 | simulator.py test / every UiState callback is handled without a panic | `simulator/main.rs:1066` | not run yet |  |
-| [ ] | tools.49 | simulator.py test / extras, games and about navigation | `simulator/main.rs:1087` | not run yet |  |
-| [ ] | tools.50 | simulator.py test / charge telemetry, label and current | `simulator/main.rs:1097` | not run yet |  |
-| [ ] | tools.51 | simulator.py test / dimming label cycle | `simulator/main.rs:1114` | not run yet |  |
-| [ ] | tools.52 | simulator.py test / connect and disconnect | `simulator/main.rs:1120` | not run yet |  |
-| [ ] | tools.53 | simulator.py test / speed text rounding and MPH | `simulator/main.rs:1130` | not run yet |  |
-| [ ] | tools.54 | simulator.py test / Wi-Fi keypad cycling, delete, name then password | `simulator/main.rs:1141` | not run yet |  |
-| [ ] | tools.55 | simulator.py test / Boards list actions by touch (verify_boards_actions) | `simulator/main.rs:917` | not run yet |  |
-| [ ] | tools.56 | simulator.py test / display test page colours, rings, contrast, exit (verify_display_test) | `simulator/main.rs:719` | not run yet |  |
-| [ ] | tools.57 | simulator.py test / 14 screens and the controls window render | `simulator/main.rs:1182` | not run yet |  |
+| [ ] | tools.48 | simulator.py test / every UiState callback is handled without a panic | `simulator/main.rs:1066` | pass |  |
+| [ ] | tools.49 | simulator.py test / extras, games and about navigation | `simulator/main.rs:1087` | pass |  |
+| [ ] | tools.50 | simulator.py test / charge telemetry, label and current | `simulator/main.rs:1097` | pass |  |
+| [ ] | tools.51 | simulator.py test / dimming label cycle | `simulator/main.rs:1114` | pass |  |
+| [ ] | tools.52 | simulator.py test / connect and disconnect | `simulator/main.rs:1120` | pass |  |
+| [ ] | tools.53 | simulator.py test / speed text rounding and MPH | `simulator/main.rs:1130` | pass |  |
+| [ ] | tools.54 | simulator.py test / Wi-Fi keypad cycling, delete, name then password | `simulator/main.rs:1141` | pass |  |
+| [ ] | tools.55 | simulator.py test / Boards list actions by touch (verify_boards_actions) | `simulator/main.rs:917` | pass |  |
+| [ ] | tools.56 | simulator.py test / display test page colours, rings, contrast, exit (verify_display_test) | `simulator/main.rs:719` | pass |  |
+| [ ] | tools.57 | simulator.py test / 14 screens and the controls window render | `simulator/main.rs:1182` | pass |  |
 | [ ] | tools.58 | simulator_browser_test.py (whole script) | `tests/simulator_browser_test.py` | not run: needs Playwright and a browser |  |
 | [ ] | tools.59 | simulator_publish / publishes the current PR and skips a superseded revision | `tests/simulator_publish_test.cjs:28` | pass |  |
 | [ ] | tools.60 | simulator_publish / rejects forged release payloads and tag SHA mismatches | `tests/simulator_publish_test.cjs:42` | pass |  |
