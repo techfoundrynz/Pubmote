@@ -4,6 +4,7 @@
 //! start here, and nothing allocates a stack later.
 use crate::{
     boot::check,
+    modules::game_store::game_store_console_command,
     remote::{
         connection::connection_task,
         console::{ConsoleHooks, console_task},
@@ -19,7 +20,7 @@ use crate::{
     },
     ui::screen_status::is_splash_screen_active,
 };
-use alloc::vec::Vec;
+use alloc::vec;
 use pm_hal::{Exec, exec, log};
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
@@ -60,7 +61,7 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: Vec::new(),
+            commands: vec![game_store_console_command()],
         })
     });
 }
