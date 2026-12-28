@@ -51,6 +51,8 @@ pub use esp::boot;
 
 pub use backend::adc;
 pub use backend::ble;
+pub use backend::console;
+pub use backend::coredump;
 pub use backend::espnow;
 pub use backend::exec;
 pub use backend::gpio;

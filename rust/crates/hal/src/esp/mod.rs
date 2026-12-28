@@ -3,6 +3,7 @@ pub mod adc;
 pub mod ble_port;
 pub mod boot;
 mod code_ram;
+pub mod console;
 pub mod coredump;
 pub mod espnow;
 pub mod exec;

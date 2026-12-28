@@ -40,6 +40,7 @@ fn with<R>(f: impl FnOnce(&mut Flash<'static, Blocking>, &mut [u32; CHUNK / 4]) 
         // SAFETY: only this module uses the flash peripheral, and only once.
         None => flash.insert(Flash::new(unsafe { FLASH::steal() }, Config::default()).map_err(|_| EspErr::NOT_FOUND)?),
     };
+    super::wdt::before_flash_operation();
     f(flash, buffer)
 }
 fn bytes(words: &mut [u32]) -> &mut [u8] {

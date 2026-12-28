@@ -13,8 +13,6 @@ static WRITES: Mutex<Vec<(u8, Vec<u8>)>> = Mutex::new(Vec::new());
 pub fn init(_sda: i32, _scl: i32) -> EspResult {
     Ok(())
 }
-/// Deletes the bus and all cached devices.
-pub fn deinit() {}
 /// Writes `write`, then reads into `read` with a repeated start. Either may be empty. Finishes at once.
 pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
     transfer_blocking(addr, write, read, timeout_ms)
