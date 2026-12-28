@@ -20,7 +20,8 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["allo
 webpki-roots = "1"
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh"] }
-rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
+crypto-bigint = { version = "0.7", default-features = false }
+pkcs1 = { version = "0.8", default-features = false }
 x25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 chacha20poly1305 = { version = "0.11", default-features = false }
 aes-gcm = { version = "0.11", default-features = false, features = ["aes"] }
@@ -30,5 +31,7 @@ hmac = { version = "0.13", default-features = false }
 [dev-dependencies]
 embassy-net-driver = "0.2"
 rcgen = "0.14"
+# Reference for our own RSA check, and it makes the good and bad signatures.
+rsa = { version = "0.10", default-features = false, features = ["encoding", "hazmat", "pkcs1v15"] }
 # The test servers use the unmodified rustls with ring, not our own crypto.
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
