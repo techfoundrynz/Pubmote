@@ -36,6 +36,8 @@ pub use esp::boot;
 pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 
 pub mod flash;
+pub mod fs;
+pub mod littlefs;
 pub mod nvs_flash;
 
 /// Wait without a time limit.
