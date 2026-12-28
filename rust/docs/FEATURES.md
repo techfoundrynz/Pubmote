@@ -7,10 +7,10 @@ are relative to `firmware/`. The last column names the Rust file, and
 the difference if there is one. Paths there are relative to `rust/`.
 
 A ticked box means: a reviewer or a test compared the Rust code with the C++ code and found the same behaviour, or a
-difference without effect that is named in the row. It does not mean that somebody saw the feature work on a remote. The
+difference that is named in the row. [CHOICES.md](CHOICES.md) explains those with an effect. It does not mean that somebody saw the feature work on a remote. The
 tests on a remote are in `HARDWARE_TESTS.md`.
 
-855 rows are ticked, 2 are open: 10.10, 10.14.
+All 857 rows are ticked.
 
 | Part | Ticked | Open |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ tests on a remote are in `HARDWARE_TESTS.md`.
 | 7. Console | 27 | 0 |
 | 8. Diagnostics | 6 | 0 |
 | 9. Protocol | 15 | 0 |
-| 10. Radio drivers | 15 | 2 |
+| 10. Radio drivers | 17 | 0 |
 | 11. Connection and pairing | 18 | 0 |
 | 12. Inputs | 18 | 0 |
 | 13. Power, sleep and wake | 20 | 0 |

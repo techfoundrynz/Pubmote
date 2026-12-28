@@ -144,6 +144,7 @@ time after which the remote sees a lost connection.
 | A damaged file system that stops the C++ firmware gives an error, and the games are not available | A restart would not help |
 | A restart from the console or after an update waits up to 2 s for saves, and so does sleep | Saves run in the background |
 | If the chip does not go to sleep within 1 s, it restarts, also in the first steps of the start | As ESP-IDF does, but written again |
+| Damaged Bluetooth packets are dropped without an answer. C++ answers "not supported" | They would crash the Bluetooth library, so a filter in front of it removes them |
 | A game that runs out of memory while the firmware looks for one of its functions stops with an error | C++ restarted the remote |
 | After a restart, the first line of the ROM can name another reason (`rst:0x3`, before `rst:0xc`). The USB port may disappear for a moment | The chip is reset with its USB part. Not tried on a remote |
 
@@ -151,12 +152,14 @@ time after which the remote sees a lost connection.
 
 | Difference | Reason |
 | --- | --- |
-| Async tasks on four executors, not FreeRTOS tasks with a stack each | Less internal RAM, see above |
+| Async tasks on five executors, not FreeRTOS tasks with a stack each | Less internal RAM, see above |
 | **A write to the flash also holds back the interrupts of the radio**, for 45 ms typically. C++ only holds back the tasks. The control packets stop for that time in both | `esp-hal` has no interrupts that run while the flash is busy. Has to be measured, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md) |
 | Settings are written by the task `Worker` | A flash write must not hold up the control tasks |
 | Touch has its own task and no longer waits for the end of a frame | Faster reaction |
 | No lock around the display. If the brightness changes several times during a frame, the last value counts | One task owns the display |
-| A Bluetooth scan starts only when the old connection has ended, and sending starts when all parts of the service are found | Rules of the Bluetooth library |
+| A Bluetooth scan starts only when the old connection has ended, and sending starts when all parts of the service are found, a moment later than in C++ | Rules of the Bluetooth library |
+| The stack of 8 KB for Bluetooth stays reserved after Bluetooth was used once. C++ used 4 KB and gave it back | An executor cannot end. Remotes that only use ESP-NOW never reserve it |
+| The stick is not read while the radio changes its channel. This never happens while connected | Both run on `Control` |
 | Small blocks of memory for core 0 may use the reserve of internal RAM | Some counters of the radio driver do not work in PSRAM |
 | TLS runs on its own thread with 32 KB in PSRAM. C++ used 8 KB of internal RAM | The Rust library needs a larger stack |
 | The image of an update is checked once, C++ checks it twice | The second check read the same bytes again |
