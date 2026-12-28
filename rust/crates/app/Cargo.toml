@@ -18,12 +18,12 @@ pm-control.workspace = true
 pm-net.workspace = true
 pm-services.workspace = true
 pm-screens.workspace = true
-pm-ui.workspace = true
 libm.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
 
 [dev-dependencies]
+pm-ui.workspace = true
 # The test network of the Wi-Fi and update screens, shared with the tests of pm-net.
 embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
 rcgen = "0.14"

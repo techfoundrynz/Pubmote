@@ -89,17 +89,20 @@ pub fn start_power() {
 pub fn start_vehicle_monitor() {
     spawn(Exec::System, vehicle_monitor_task);
 }
-/// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
-pub fn start_radio() {
+/// The drivers of the radio. They do nothing until something starts them.
+pub fn start_radio_drivers() {
     // Both wait until the Wi-Fi station starts.
     spawn(Exec::System, pm_net::wifi::wifi_task);
     // Apart from `net_task`: each access to a socket wakes this one.
     spawn(Exec::System, pm_net::wifi::net_driver_task);
     spawn(Exec::System, pm_net::wifi::net_task);
+    spawn(Exec::System, ble_task);
+}
+/// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
+pub fn start_radio() {
     spawn(Exec::System, update_screen_task);
     spawn(Exec::System, wifi_screen_task);
     spawn(Exec::System, radio_session_task);
-    spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);
     spawn(Exec::Control, receiver_task);
     spawn(Exec::Control, transmitter_task);
@@ -125,7 +128,6 @@ pub fn start_console() {
         spawn(Exec::System, mem_debug_task);
     }
     if SELFTEST {
-        spawn(Exec::System, ble_task); // waits for the Bluetooth check, and has no board to connect to
         spawn(Exec::System, selftest_task);
     }
     spawn(Exec::Ui, || async {

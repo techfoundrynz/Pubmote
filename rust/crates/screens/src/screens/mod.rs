@@ -2,6 +2,7 @@
 pub mod about_screen;
 pub mod boards_screen;
 pub mod charge_screen;
+pub mod display_test;
 pub mod extras_screen;
 mod game_api;
 pub mod game_screen;
