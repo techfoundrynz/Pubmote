@@ -69,7 +69,7 @@ pub fn charge_time_sample(power: &RemotePowerState) {
     }
     let save = move || if PERSISTENCE_ENABLED.load(SeqCst) { nvs_write_blob(KEY, &copy) } else { Ok::<(), EspErr>(()) };
     // The worker calls `saved_profile` with the result of a queued save.
-    if let Err(e) = radio_session_run(Box::new(save), Some(Box::new(saved_profile))) {
+    if let Err(e) = radio_session_run(Box::pin(pm_hal::exec::on_worker(save)), Box::new(saved_profile)) {
         saved_profile(Err(e));
     }
 }

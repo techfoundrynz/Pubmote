@@ -8,6 +8,8 @@ publish.workspace = true
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
+embedded-hal.workspace = true
+embedded-hal-async.workspace = true
 libm.workspace = true
 sha2.workspace = true
 
@@ -29,3 +31,6 @@ esp-sync = "0.4.0"
 esp-wifi-sys-esp32s3 = "0.4.0"
 xtensa-lx = "0.13.0"
 xtensa-lx-rt = "0.24.0"
+
+[lints]
+workspace = true

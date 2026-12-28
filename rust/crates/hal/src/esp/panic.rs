@@ -3,7 +3,7 @@
 //! Every way to crash ends in [`handle`] with the registers of the crashed code: CPU exceptions, the
 //! stack watchpoint, both watchdogs, and Rust panics, which cause an illegal instruction on purpose, as
 //! `abort()` does in ESP-IDF.
-use super::{coredump, log, system, task, time, wdt};
+use super::{console, coredump, log, system, task, time, wdt};
 use crate::{
     ResetReason,
     coredump_format::{Registers, backtrace, is_memory},
@@ -147,7 +147,7 @@ pub(super) fn handle(frame: &Context, reason: Reason) -> ! {
         loop {}
     }
     if ENTRIES[core].fetch_add(1, SeqCst) >= MAX_ENTRIES {
-        log::write_polling(b"Panic handler entered multiple times. Abort panic handling. Rebooting ...\n");
+        console::write_polling(b"Panic handler entered multiple times. Abort panic handling. Rebooting ...\n");
         system::reset();
     }
     // First the watchdog that also resets the RTC domain: a stalled core stays stalled in other resets.
@@ -196,7 +196,7 @@ fn stall(core: usize) {
 struct Console;
 impl Write for Console {
     fn write_str(&mut self, s: &str) -> fmt::Result {
-        log::write_polling(s.as_bytes());
+        console::write_polling(s.as_bytes());
         Ok(())
     }
 }

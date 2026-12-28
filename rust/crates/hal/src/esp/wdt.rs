@@ -165,6 +165,16 @@ fn alive(core: usize) {
     });
 }
 
+/// Call before each flash operation. It holds interrupts back on both cores, for up to 400 ms, and several
+/// may follow each other closely. ESP-IDF's watchdog stays fed, because its tick runs from RAM meanwhile.
+pub(super) fn before_flash_operation() {
+    STATE.with(|s| {
+        s.alive = [false; 2];
+        s.strikes = 0;
+        feed!(TIMG1::regs());
+    });
+}
+
 /// CPU interrupt 24, on both cores. Must be in RAM: the vectors call it directly.
 #[unsafe(no_mangle)]
 #[esp_hal::ram]

@@ -4567,6 +4567,7 @@ name = "pm-core"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "pm-board",
 ]
 
 [[package]]
@@ -4574,8 +4575,11 @@ name = "pm-drivers"
 version = "0.0.0"
 dependencies = [
  "embassy-time",
+ "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "pm-board",
  "pm-core",
+ "pm-hal",
 ]
 
 [[package]]
@@ -4588,6 +4592,8 @@ dependencies = [
  "embassy-sync 0.9.0",
  "embassy-time",
  "embassy-time-driver",
+ "embedded-hal 1.0.0",
+ "embedded-hal-async",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
@@ -4642,6 +4648,7 @@ version = "0.0.0"
 dependencies = [
  "pm-core",
  "pm-hal",
+ "sha2",
 ]
 
 [[package]]

@@ -35,3 +35,6 @@ rcgen = "0.14"
 rsa = { version = "0.10", default-features = false, features = ["encoding", "hazmat", "pkcs1v15"] }
 # The test servers use the unmodified rustls with ring, not our own crypto.
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+
+[lints]
+workspace = true

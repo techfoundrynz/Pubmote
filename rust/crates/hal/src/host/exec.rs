@@ -136,12 +136,16 @@ pub fn start(exec: Exec, init: impl FnOnce(LocalSpawner) + Send + 'static) -> Es
 }
 /// Spawns a permanent task on an executor that runs.
 pub fn spawn(exec: Exec, future: impl Future<Output = ()> + Send + 'static) -> EspResult {
+    spawn_local(exec, move || future)
+}
+/// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon.
+pub fn spawn_local<F: Future<Output = ()> + 'static>(exec: Exec, make: impl FnOnce() -> F + Send + 'static) -> EspResult {
     if time::fake::is_manual() {
-        return local_spawner().spawn(future);
+        return local_spawner().spawn(make());
     }
     let mut inboxes = INBOXES.lock().unwrap();
     let (new, bell) = inboxes[exec as usize].as_mut().ok_or(EspErr::INVALID_STATE)?;
-    new.push(Box::new(move || Box::pin(future)));
+    new.push(Box::new(move || Box::pin(make())));
     bell.ring();
     Ok(())
 }

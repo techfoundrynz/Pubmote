@@ -1,15 +1,14 @@
 //! `esp_log`: ESP-IDF's line format, a level for each tag and a replaceable output.
-use super::sync::Critical;
-use crate::{ConsolePort as Port, line_ring::LineRing};
+use super::{console, sync::Critical};
+use crate::line_ring::LineRing;
 use alloc::{boxed::Box, vec::Vec};
 use core::{
     ffi::CStr,
     fmt::{self, Write},
-    sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
+    sync::atomic::{AtomicBool, Ordering::Relaxed},
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::Timer;
-use esp_hal::peripherals::{UART0, USB_DEVICE};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Level {
@@ -29,7 +28,6 @@ struct Levels {
 }
 static LEVELS: Critical<Levels> = Critical::new(Levels { default: Level::Info, tags: [None; 24] });
 static OUTPUT: Critical<Output> = Critical::new(sink);
-static PORT: Critical<Port> = Critical::new(Port::UsbSerialJtag);
 
 /// After a crash, lines go straight to the port and no lock is taken.
 static CRASHED: AtomicBool = AtomicBool::new(false);
@@ -67,9 +65,6 @@ pub fn set_level(tag: &CStr, level: Level) {
 pub fn set_output(new: Output) -> Output {
     OUTPUT.with(|o| core::mem::replace(o, new))
 }
-pub(super) fn set_port(port: Port) {
-    PORT.set(port);
-}
 
 /// A line that starts on the stack and moves to the heap if it gets long. It is cut when there is
 /// no memory, so logging never fails.
@@ -105,7 +100,7 @@ impl Write for Line {
 }
 fn emit(line: &Line) {
     if CRASHED.load(Relaxed) {
-        write_polling(line.bytes());
+        console::write_polling(line.bytes());
     } else if super::task::in_isr() {
         sink(line.bytes());
     } else {
@@ -135,137 +130,95 @@ pub fn print(args: fmt::Arguments) {
 
 /// Room for the output of a slow console. In PSRAM, because it is large.
 const RING_SIZE: usize = 16 * 1024;
-static RING: Critical<Option<LineRing>> = Critical::new(None);
+struct Queue {
+    ring: LineRing,
+    /// Counters of bytes since boot.
+    queued: u32,
+    written: u32,
+}
+static QUEUE: Critical<Option<Queue>> = Critical::new(None);
 static LINES: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 /// The default output. Never waits once [`writer`] runs. Before that it writes to the port directly.
 fn sink(line: &[u8]) {
-    let queued = RING.with(|ring| ring.as_mut().map(|ring| ring.push(line)).is_some());
+    let queued = QUEUE.with(|queue| {
+        let Some(queue) = queue else { return false };
+        if queue.ring.push(line) {
+            queue.queued = queue.queued.wrapping_add(line.len() as u32);
+        }
+        true
+    });
     if queued {
         LINES.signal(());
     } else {
-        write_polling(line);
+        console::write_polling(line);
     }
 }
 /// Writes the queued lines to the console. Run it once, on the `System` executor.
 pub async fn writer() -> ! {
     if let Some(ring) = LineRing::new(RING_SIZE) {
-        RING.with(|r| *r = Some(ring));
+        QUEUE.with(|q| *q = Some(Queue { ring, queued: 0, written: 0 }));
     }
-    let port = PORT.get();
-    let mut last_ok = super::time::now_us();
+    let mut part = [0; 128];
     loop {
         LINES.wait().await;
-        loop {
-            let mut part = [0; 64];
-            let (len, dropped) = RING.with(|r| {
-                let Some(ring) = r else { return (0, 0) };
-                (ring.take(&mut part), ring.take_dropped())
-            });
-            for &byte in &part[..len] {
-                if byte == b'\n' {
-                    put(port, b'\r', &mut last_ok).await;
+        while let Some((len, dropped)) = QUEUE.with(|q| {
+            let queue = q.as_mut()?;
+            Some((queue.ring.take_line(&mut part), queue.ring.take_dropped())).filter(|taken| *taken != (0, 0))
+        }) {
+            // Other output waits until the line is complete.
+            let mut out = console::lock().await;
+            let mut len = len;
+            loop {
+                out.write(&part[..len]).await;
+                let line_ended = len == 0 || part[len - 1] == b'\n';
+                len = QUEUE.with(|q| {
+                    let Some(queue) = q else { return 0 };
+                    queue.written = queue.written.wrapping_add(len as u32);
+                    if line_ended { 0 } else { queue.ring.take_line(&mut part) }
+                });
+                if len == 0 {
+                    break;
                 }
-                put(port, byte, &mut last_ok).await;
             }
-            finish(port);
+            drop(out);
             if dropped > 0 {
                 crate::logw!(c"log", "{dropped} lines lost");
-            } else if len == 0 {
-                break;
             }
         }
     }
 }
-async fn put(port: Port, byte: u8, last_ok: &mut i64) {
-    while !try_put(port, byte) {
-        finish(port);
-        if gave_up(port, *last_ok) {
+/// Waits until the lines queued before the call are written, but at most 100 ms.
+pub async fn flush() {
+    let Some(target) = QUEUE.with(|q| q.as_ref().map(|q| q.queued)) else { return };
+    for _ in 0..50 {
+        if QUEUE.with(|q| q.as_ref().is_none_or(|q| q.written.wrapping_sub(target) as i32 >= 0)) {
             return;
         }
-        // The FIFO of the UART takes 11 ms to empty.
-        Timer::after_millis(if port == Port::Uart0 { 5 } else { 1 }).await;
+        Timer::after_millis(2).await;
     }
-    *last_ok = super::time::now_us();
 }
 /// Writes the queued lines now, and waits for the port. For a restart and before deep sleep.
-pub fn flush() {
+pub(super) fn flush_polling() {
     let mut part = [0; 64];
     loop {
-        let len = RING.with(|r| r.as_mut().map_or(0, |ring| ring.take(&mut part)));
+        let len = QUEUE.with(|q| q.as_mut().map_or(0, |queue| queue.ring.take(&mut part)));
         if len == 0 {
             return;
         }
-        write_polling(&part[..len]);
+        console::write_polling(&part[..len]);
     }
 }
-/// [`flush`] for the panic handler. The crash may have happened while the queue was locked.
+/// [`flush_polling`] for the panic handler. The crash may have happened while the queue was locked.
 pub(super) fn flush_after_crash() {
     CRASHED.store(true, Relaxed);
     let mut part = [0; 64];
     // SAFETY: only this core still runs, and it never goes back to the code that may hold the lock.
-    while let Some(ring) = unsafe { RING.after_crash() } {
-        let len = ring.take(&mut part);
+    while let Some(queue) = unsafe { QUEUE.after_crash() } {
+        let len = queue.ring.take(&mut part);
         if len == 0 {
             return;
         }
-        write_polling(&part[..len]);
-    }
-}
-
-/// Writes to the port directly, and waits for it. For early boot and the panic handler. Drops output
-/// when no USB host reads it for 50 ms, as the ESP-IDF console does.
-pub fn write_polling(bytes: &[u8]) {
-    static LAST_OK: AtomicU32 = AtomicU32::new(0);
-    // SAFETY: a plain value, and only its age matters.
-    let port = unsafe { *PORT.after_crash() };
-    let put = |byte| {
-        while !try_put(port, byte) {
-            finish(port);
-            let now = super::time::now_ms() as u32;
-            if port == Port::UsbSerialJtag && now.wrapping_sub(LAST_OK.load(Relaxed)) > 50 {
-                return;
-            }
-        }
-        LAST_OK.store(super::time::now_ms() as u32, Relaxed);
-    };
-    for &byte in bytes {
-        if byte == b'\n' {
-            put(b'\r');
-        }
-        put(byte);
-    }
-    finish(port);
-}
-fn gave_up(port: Port, last_ok: i64) -> bool {
-    port == Port::UsbSerialJtag && super::time::now_us() - last_ok > 50_000
-}
-/// False when the port has no room now.
-fn try_put(port: Port, byte: u8) -> bool {
-    match port {
-        Port::Uart0 => {
-            let uart = UART0::regs();
-            let room = uart.status().read().txfifo_cnt().bits() < 126;
-            if room {
-                // SAFETY: any byte is a valid FIFO entry.
-                uart.fifo().write(|w| unsafe { w.rxfifo_rd_byte().bits(byte) });
-            }
-            room
-        }
-        Port::UsbSerialJtag => {
-            let usb = USB_DEVICE::regs();
-            let room = usb.ep1_conf().read().serial_in_ep_data_free().bit();
-            if room {
-                // SAFETY: any byte is a valid FIFO entry.
-                usb.ep1().write(|w| unsafe { w.rdwr_byte().bits(byte) });
-            }
-            room
-        }
-    }
-}
-/// Sends a USB packet that is not full.
-fn finish(port: Port) {
-    if port == Port::UsbSerialJtag {
-        USB_DEVICE::regs().ep1_conf().modify(|_, w| w.wr_done().set_bit());
+        console::write_polling(&part[..len]);
     }
 }
