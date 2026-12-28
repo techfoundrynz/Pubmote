@@ -4,8 +4,8 @@
 //! Files are open for reading or for writing from the start or the end, and there is no seek. So the code of the
 //! original for changes in the middle of a file is not here.
 use super::{Core, FsError, FsResult, LOOKAHEAD_SIZE, Lfs, dir::*, disk::*, ensure, is_last, name_len};
-use crate::nvs_flash::Flash;
 use alloc::{boxed::Box, string::String};
+use pm_hal::nvs_flash::Flash;
 
 pub const FILE_MAX: u32 = i32::MAX as u32;
 /// Attribute with the time of the last change, as `esp_littlefs` writes it.

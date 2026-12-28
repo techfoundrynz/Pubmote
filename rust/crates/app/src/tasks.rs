@@ -12,6 +12,7 @@ use crate::{
         radio_session::radio_session_task,
         receiver::receiver_task,
         settings_api::settings_device_changed,
+        settings::settings_save_task,
         sleep_timer::sleep_timer_task,
         test_mode::test_mode_task,
         transmitter::transmitter_task,
@@ -33,6 +34,7 @@ pub fn start_executors() {
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+    spawn(Exec::Worker, settings_save_task);
 }
 /// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {
