@@ -425,3 +425,12 @@ pub fn handle_stats_swiped_down() {
     pm_hal::logi!(TAG, "Stats swiped down");
     open_screen(Screen::Menu);
 }
+
+/// Forgets the scale of the dials, for a test with a new window.
+#[cfg(not(target_os = "none"))]
+#[doc(hidden)]
+pub fn reset() {
+    MAX_SPEED.set(40.0);
+    LAST_SPEED_FRACTION.set(-1.0);
+    LAST_UTILIZATION_FRACTION.set(-1.0);
+}
