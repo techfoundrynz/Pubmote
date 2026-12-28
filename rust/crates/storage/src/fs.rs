@@ -3,10 +3,10 @@
 //! 3 KB of stack.
 pub use crate::littlefs::{DirEntry, FsError, FsResult, OpenMode};
 use crate::littlefs::{File as Slot, LittleFs};
-use crate::{
+use pm_hal::{
     EspErr, EspResult,
     flash::{self, Partition},
-    sync::Mutex,
+    sync::{Mutex, MutexGuard},
     time,
 };
 
@@ -14,13 +14,24 @@ const PARTITION: &str = "littlefs";
 struct State {
     /// `None` until the partition was found.
     fs: Option<LittleFs<Partition>>,
-    /// Counts mounts, so a [`File`] of an earlier mount is not mistaken for a new one.
+    /// Counts formats, so a [`File`] from before is not mistaken for a new one.
     generation: u32,
+    /// Host tests: which flash chip this belongs to.
+    chip: u32,
 }
-static STATE: Mutex<State> = Mutex::new(State { fs: None, generation: 0 });
+static STATE: Mutex<State> = Mutex::new(State { fs: None, generation: 0, chip: 0 });
+
+fn lock() -> MutexGuard<'static, State> {
+    let mut state = STATE.lock();
+    let chip = flash::chip_generation();
+    if state.chip != chip {
+        *state = State { fs: None, generation: state.generation + 1, chip };
+    }
+    state
+}
 
 fn with<R>(f: impl FnOnce(&mut LittleFs<Partition>) -> FsResult<R>) -> FsResult<R> {
-    f(STATE.lock().fs.as_mut().ok_or(FsError::NOT_MOUNTED)?)
+    f(lock().fs.as_mut().ok_or(FsError::NOT_MOUNTED)?)
 }
 fn create(state: &mut State) -> EspResult<&mut LittleFs<Partition>> {
     if state.fs.is_none() {
@@ -33,11 +44,11 @@ fn create(state: &mut State) -> EspResult<&mut LittleFs<Partition>> {
 /// `esp_vfs_littlefs_register` without formatting: fails if there is no valid file system. Does nothing if
 /// already mounted.
 pub fn mount() -> EspResult {
-    create(&mut STATE.lock())?.mount().map_err(|_| EspErr::FAIL)
+    create(&mut lock())?.mount().map_err(|_| EspErr::FAIL)
 }
 /// `esp_littlefs_format`: erases all files. A mounted file system stays mounted, but open files are gone.
 pub fn format() -> EspResult {
-    let mut state = STATE.lock();
+    let mut state = lock();
     state.generation += 1;
     create(&mut state)?.format().map_err(|_| EspErr::FAIL)
 }
@@ -71,13 +82,13 @@ pub struct File {
 }
 impl File {
     pub fn open(path: &str, mode: OpenMode) -> FsResult<File> {
-        let mut state = STATE.lock();
+        let mut state = lock();
         let generation = state.generation;
         let slot = state.fs.as_mut().ok_or(FsError::NOT_MOUNTED)?.open(path, mode)?;
         Ok(File { slot: Some(slot), generation })
     }
     fn with<R>(&self, f: impl FnOnce(&mut LittleFs<Partition>, Slot) -> FsResult<R>) -> FsResult<R> {
-        let mut state = STATE.lock();
+        let mut state = lock();
         if self.generation != state.generation {
             return Err(FsError::BAD_FILE);
         }
@@ -108,12 +119,4 @@ impl Drop for File {
             let _ = self.with(|fs, slot| fs.close(slot));
         }
     }
-}
-
-/// Forgets the mount, as a restart does. Host tests only.
-#[cfg(not(target_os = "none"))]
-pub(crate) fn restart() {
-    let mut state = STATE.lock();
-    state.generation += 1;
-    state.fs = None;
 }

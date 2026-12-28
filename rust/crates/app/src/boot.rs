@@ -35,10 +35,8 @@ const PERIPHERAL_POWER_MS: i64 = 50;
 
 /// `ESP_ERROR_CHECK`: a failure here means the remote cannot work, so it restarts.
 #[track_caller]
-pub fn check(result: EspResult) {
-    if let Err(error) = result {
-        panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0);
-    }
+pub fn check<T>(result: EspResult<T>) -> T {
+    result.unwrap_or_else(|error| panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0))
 }
 
 fn configure_log_levels() {
@@ -64,7 +62,7 @@ fn init_display_and_imu() {
     let imu_task = board::IMU_ENABLED && {
         let config = TaskConfig { name: c"imu_init", stack: 4096, priority: 1, core: None };
         let body = || {
-            imu_init();
+            exec::block_on(imu_init());
             IMU_READY.give();
         };
         task::spawn(config, body).is_ok()
@@ -73,7 +71,7 @@ fn init_display_and_imu() {
     if imu_task {
         check(if IMU_READY.take(5000) { Ok(()) } else { Err(EspErr::TIMEOUT) });
     } else {
-        imu_init();
+        exec::block_on(imu_init());
     }
 }
 
@@ -110,14 +108,14 @@ pub fn app_main() {
     tasks::start_executors();
     init_adcs();
     buzzer_init();
-    led_init();
+    exec::block_on(led_init());
     exec::block_on(power_management_init(&watchdog));
     tasks::start_power();
     watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.
     display_prepare();
-    haptic_init();
+    exec::block_on(haptic_init());
 
     // Boot is confirmed now.
     startup_cb();

@@ -11,12 +11,12 @@ mod dir;
 mod disk;
 mod file;
 
-use crate::nvs_flash::Flash;
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::fmt;
 use dir::{Data, Match, Mdir, Tortoise};
 use disk::*;
 use file::{FILE_MAX, Lookahead, Mode, Open, TIME};
+use pm_hal::nvs_flash::Flash;
 
 const LOOKAHEAD_SIZE: usize = 128;
 /// Erases of a directory block before the directory moves.

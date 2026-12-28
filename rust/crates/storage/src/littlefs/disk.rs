@@ -1,6 +1,6 @@
 //! Blocks, caches, tags and the global state of littlefs.
 use super::{FsError, FsResult, ensure};
-use crate::nvs_flash::Flash;
+use pm_hal::nvs_flash::Flash;
 
 pub const BLOCK_SIZE: u32 = 4096;
 pub const CACHE_SIZE: u32 = 512;

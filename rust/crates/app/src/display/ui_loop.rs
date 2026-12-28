@@ -228,6 +228,10 @@ impl UiLoop {
         if let Some(rotation) = ROTATION_REQUEST.with(|r| r.take()) {
             self.apply_rotation(rotation);
         }
+        if perf::measure_wanted() {
+            self.pages.reset(&self.window);
+            self.window.forget_panel();
+        }
         update_timers_and_animations();
         if event_loop::run_one_event() {
             return;

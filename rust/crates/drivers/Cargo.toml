@@ -11,3 +11,6 @@ pm-hal.workspace = true
 embassy-time.workspace = true
 embedded-hal.workspace = true
 embedded-hal-async.workspace = true
+
+[lints]
+workspace = true

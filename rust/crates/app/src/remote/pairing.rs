@@ -71,7 +71,7 @@ pub fn pairing_process_completion_event(data: &[u8]) -> bool {
     }
     connection_update_pairing_state(PairingState::Paired);
     logi!(TAG, "Pairing confirmed");
-    let _ = save_pairing_data(); // logs its errors
+    save_pairing_data();
     connection_connect_to_default_peer();
     pairing_ui_completed();
     true

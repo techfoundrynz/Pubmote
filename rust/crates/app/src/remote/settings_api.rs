@@ -51,7 +51,8 @@ pub const PLATFORM: SettingsPlatform = SettingsPlatform {
     button_pins: input_pins_button_capable_mask,
     pin_warnings: input_pins_warnings,
     validate_pins: input_pins_validate,
-    apply_pins: input_pins_apply,
+    // DEADLOCK: this runs on Worker and waits for a Worker job. Area console makes the caller async.
+    apply_pins: |pins| pm_hal::exec::block_on(input_pins_apply(pins)),
     apply_imu_calibration: settings_apply_imu_calibration,
     replace_pairing: settings_replace_pairing,
     reset_sleep_timer: sleep_timer::reset_sleep_timer,

@@ -89,7 +89,7 @@ fn check() {
             connection_update_state(ConnectionState::Connected);
             // Remember a new channel, or every wake would sweep for it again.
             if peer.channel != LAST_SAVED_CHANNEL.load(SeqCst) {
-                let _ = save_pairing_data(); // logs its errors
+                save_pairing_data();
                 LAST_SAVED_CHANNEL.store(peer.channel, SeqCst);
             }
         }
