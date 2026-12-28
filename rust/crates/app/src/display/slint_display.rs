@@ -26,8 +26,7 @@ use core::{
 };
 use pm_board::{DEBUG_MEMORY, HOR_RES, SHOW_FPS, VER_RES};
 use pm_hal::{
-    EspResult,
-    heap::{self, Pool},
+    EspResult, Pool, heap,
     sync::{Critical, Semaphore},
     task::{self, TaskConfig, delay_ms},
     time::now_ms,

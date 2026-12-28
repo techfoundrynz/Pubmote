@@ -220,6 +220,7 @@ impl UiLoop {
         self.pages.reset(&self.window);
         self.rotation = rotation;
         self.window.renderer.set_rendering_rotation(rotation);
+        self.window.forget_panel();
     }
 
     /// Draws a frame if something changed. False if the panel was busy: the frame stays pending.
@@ -267,8 +268,7 @@ impl UiLoop {
             frame.prepare_us = frame.stats.first_line_us - start;
         }
         if self.window.full_repaint_pending.get() && frame.dirty_px != 0 {
-            self.window.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
-            self.window.full_repaint_pending.set(false);
+            self.window.repaint_done();
         }
         frame.total_us = now_us() - start;
         perf::SLINT_ESP_LAST_FRAME_US.store(frame.total_us as u32, SeqCst);

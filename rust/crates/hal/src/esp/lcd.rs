@@ -11,7 +11,7 @@ use crate::{
 use alloc::boxed::Box;
 use esp_hal::{
     Blocking,
-    dma::{DmaAlignedMut, DmaDescriptor, DmaRxBuf, DmaTxBuf},
+    dma::{DmaDescriptor, DmaRxBuf, DmaTxBuf, aligned::DmaAlignedMut},
     gpio::AnyPin,
     interrupt::{InterruptHandler, Priority},
     peripherals::{DMA_CH0, SPI2},

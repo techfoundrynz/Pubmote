@@ -9,10 +9,13 @@ extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
+pub mod ble_host;
 mod err;
 mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
 
+mod jobs;
+mod ticks;
 #[macro_use]
 mod log_macros;
 
@@ -35,15 +38,57 @@ pub use host::ram_flash::RamFlash;
 #[cfg(target_os = "none")]
 pub use esp::boot;
 pub mod lcd_types;
-pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
+pub use backend::{adc, ble, espnow, exec, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
 pub mod nvs_flash;
-pub use backend::{sleep, ulp};
+
 pub mod ulp_fsm;
 pub mod wake_sampler;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
+
+/// The four executors. Which work belongs where: see `docs/ARCHITECTURE.md`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Exec {
+    /// The vehicle control path. No poll may take longer than 500 us.
+    Control,
+    /// Services and drivers. No poll may take longer than 5 ms.
+    System,
+    /// Blocking work: flash and the start of the radio.
+    Worker,
+    /// Slint and the screens, on the second core.
+    Ui,
+}
+impl Exec {
+    pub const COUNT: usize = 4;
+    pub const fn name(self) -> &'static core::ffi::CStr {
+        match self {
+            Exec::Control => c"control",
+            Exec::System => c"system",
+            Exec::Worker => c"worker",
+            Exec::Ui => c"ui",
+        }
+    }
+    pub const fn stack(self) -> u32 {
+        match self {
+            Exec::Control => 6 * 1024,
+            Exec::System => 8 * 1024,
+            Exec::Worker => 8 * 1024,
+            Exec::Ui => 32 * 1024,
+        }
+    }
+    pub const fn priority(self) -> u32 {
+        match self {
+            Exec::Control | Exec::Ui => 20,
+            Exec::System => 5,
+            Exec::Worker => 2,
+        }
+    }
+    pub const fn core(self) -> u32 {
+        if matches!(self, Exec::Ui) { 1 } else { 0 }
+    }
+}
 
 pub mod types {
     //! Types shared by both backends.

@@ -152,7 +152,7 @@ impl PageCache {
         }
     }
     /// Goes back to ordinary rendering and repaints everything.
-    pub fn reset(&mut self, window: &UiWindowAdapter) {
+    pub(crate) fn reset(&mut self, window: &UiWindowAdapter) {
         self.select(-1);
         self.composing = false;
         self.origin_valid = false;
@@ -160,7 +160,7 @@ impl PageCache {
         window.repaint_all();
     }
     /// Restores the live layout before a new touch is hit-tested.
-    pub fn prepare_pointer(&mut self, window: &UiWindowAdapter) {
+    pub(crate) fn prepare_pointer(&mut self, window: &UiWindowAdapter) {
         if self.composing {
             self.reset(window);
             self.suppressed = true;
@@ -190,7 +190,7 @@ impl PageCache {
     }
     /// Prepares the snapshots. True when this frame is composed from them; `state` is then current.
     /// Call it while no transfer is in progress.
-    pub fn prepare(
+    pub(crate) fn prepare(
         &mut self,
         state: &mut PageSlideState,
         window: &UiWindowAdapter,

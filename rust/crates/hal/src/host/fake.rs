@@ -16,7 +16,8 @@ pub fn start() -> MutexGuard<'static, ()> {
 }
 
 pub fn reset() {
-    super::time::fake::use_manual_clock();
+    super::time::fake::reset();
+    super::exec::fake::reset();
     super::timer::fake::reset();
     super::gpio::fake::reset();
     super::nvs::fake::reset();
@@ -30,9 +31,16 @@ pub fn reset() {
     super::sleep::fake::reset();
     super::ulp::fake::reset();
     super::wifi_core::fake::reset();
+    super::espnow::fake::reset();
+    super::ble::fake::reset();
+    super::ble_port::fake::reset();
 }
 
 pub use super::adc::fake as adc;
+pub use super::ble::fake as ble;
+pub use super::ble_port::fake as ble_port;
+pub use super::espnow::fake as espnow;
+pub use super::exec::fake as exec;
 pub use super::gpio::fake as gpio;
 pub use super::i2c::fake as i2c;
 pub use super::idle::fake as idle;
