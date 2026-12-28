@@ -4,8 +4,10 @@
 //! The difference to other libraries: a float is printed with at most 17
 //! digits, and never with more than its shortest exact-round-trip form has.
 //! `%.20f` of 0.1 is `0.10000000000000000000`.
-use alloc::string::String;
-use core::fmt::{self, Write};
+use core::{
+    fmt::{self, Write},
+    ops::Deref,
+};
 
 /// A value for [`format`].
 #[derive(Clone, Copy)]
@@ -28,12 +30,60 @@ pub fn snprintf(out: &mut [u8], format: &[u8], value: Value) -> usize {
     len
 }
 
-/// `snprintf` into a buffer of `size` bytes, as text: at most `size - 1` bytes.
-pub fn printf(format: &str, value: Value, size: usize) -> String {
-    let mut out = alloc::vec![0; size];
-    let len = snprintf(&mut out, format.as_bytes(), value).min(size.saturating_sub(1));
-    out.truncate(len);
-    String::from_utf8_lossy(&out).into_owned()
+/// `snprintf` into a `char[N]`.
+pub fn printf<const N: usize>(format: &str, value: Value) -> Text<N> {
+    let mut text = Text::default();
+    text.len = snprintf(&mut text.bytes, format.as_bytes(), value).min(N.saturating_sub(1));
+    text
+}
+
+/// The text in a `char[N]`: at most `N - 1` bytes, and the rest is cut off. Needs no allocation.
+#[derive(Clone, Copy)]
+pub struct Text<const N: usize> {
+    bytes: [u8; N],
+    len: usize,
+}
+impl<const N: usize> Text<N> {
+    /// `snprintf` with Rust's formatting, for integers and text.
+    pub fn new(args: fmt::Arguments) -> Self {
+        let mut text = Self::default();
+        let _ = text.write_fmt(args);
+        text
+    }
+}
+impl<const N: usize> Default for Text<N> {
+    fn default() -> Self {
+        Text { bytes: [0; N], len: 0 }
+    }
+}
+impl<const N: usize> Write for Text<N> {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        let count = s.len().min(N.saturating_sub(1) - self.len);
+        self.bytes[self.len..self.len + count].copy_from_slice(&s.as_bytes()[..count]);
+        self.len += count;
+        Ok(())
+    }
+}
+impl<const N: usize> Deref for Text<N> {
+    type Target = str;
+    /// Without a character that was cut in half.
+    fn deref(&self) -> &str {
+        let bytes = &self.bytes[..self.len];
+        match core::str::from_utf8(bytes) {
+            Ok(text) => text,
+            Err(e) => core::str::from_utf8(&bytes[..e.valid_up_to()]).unwrap_or_default(),
+        }
+    }
+}
+impl<const N: usize> fmt::Display for Text<N> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self)
+    }
+}
+impl<const N: usize> fmt::Debug for Text<N> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        fmt::Debug::fmt(&**self, f)
+    }
 }
 
 struct Sink<'a> {
@@ -134,7 +184,9 @@ impl Sink<'_> {
                 let len = v.len().min(spec.precision.unwrap_or(usize::MAX));
                 self.text(spec.width, spec.left, &v[..len]);
             }
-            (b'd' | b'i' | b'u' | b'o' | b'x' | b'p', Value::Int(v)) => self.integer(spec, kind, v.into(), v as u32 as u64),
+            (b'd' | b'i' | b'u' | b'o' | b'x' | b'p', Value::Int(v)) => {
+                self.integer(spec, kind, v.into(), v as u32 as u64)
+            }
             (b'p', Value::Pointer(v)) => self.integer(spec, kind, 0, v as u64),
             _ => {
                 self.put(b'%');
@@ -289,7 +341,8 @@ impl Sink<'_> {
                 exponent_digits = digits;
             }
         }
-        let mut len = if fixed { d.exponent.max(0) as usize + 1 } else { 3 + exponent_digits + if hex { 2 } else { 0 } };
+        let mut len =
+            if fixed { d.exponent.max(0) as usize + 1 } else { 3 + exponent_digits + if hex { 2 } else { 0 } };
         len += sign_len + if precision > 0 { precision + 1 } else { usize::from(spec.alternate) };
         let pad = spec.width.saturating_sub(len);
         if !spec.left && !spec.zero_fill {
