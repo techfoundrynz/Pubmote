@@ -25,6 +25,12 @@ public:
     return readReg(QMI8658Regs::REG_STATUS1);
   }
 
+  // The sensor ignores a reset while it is suspended, and the library then sees the
+  // result of the previous reset. Without this the IMU stays off after deep sleep.
+  bool reset() override {
+    return setOperationMode(OperationMode::NORMAL) && SensorQMI8658::reset();
+  }
+
   // The sensor stays powered in deep sleep. If the I2C pull-ups are on a switched
   // rail, its internal 200k SDA/SCL pull-ups back-feed that rail. Must be called
   // before suspending; undone by the reset in begin().
