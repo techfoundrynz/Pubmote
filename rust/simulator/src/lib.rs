@@ -1,4 +1,5 @@
 //! Runs the firmware on a computer. See `rust/docs/areas/tools.md`.
+pub mod access_point;
 pub mod commands;
 pub mod devices;
 pub mod firmware;

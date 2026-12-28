@@ -1,6 +1,6 @@
 //! Deep sleep and its wake sources. `esp-hal` does the sleep itself; the pads
 //! and wake sources are set here, because it does not let us choose EXT0 or EXT1.
-use super::{gpio, log, system, ulp};
+use super::{gpio, log, psram, system, ulp};
 use crate::{
     EspErr, EspResult, Pull, ResetReason, Retained,
     wake_sampler::{Bus, EXT_EVENT0_TRIG, EXT_EVENT1_TRIG, SENS_IOMUX_CLK_EN, SENS_SAR_PERI_CLK_GATE_CONF_REG, pad},
@@ -8,13 +8,15 @@ use crate::{
 };
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use esp_hal::{
-    peripherals::{LPWR, RTC_IO, RTC_TIMER},
+    peripherals::{CPU_CTRL, LPWR, RTC_IO, RTC_TIMER},
     rtc_cntl::{
         Rtc, RwdtStage,
         sleep::{LowPower, RtcSleepConfig},
     },
+    system::{Cpu, CpuControl},
     time::Duration,
 };
+use esp_sync::raw::{RawLock, SingleCoreInterruptLock};
 
 /// Bits of [`wakeup`], as `esp_sleep_get_wakeup_causes`.
 pub fn wakeup_causes() -> u32 {
@@ -148,8 +150,10 @@ fn arm_wake_sources() -> bool {
 const DBG_ATTEN_DEEPSLEEP_DEFAULT: u8 = 14;
 
 /// Sleeps until an enabled wake source, then starts the firmware from the
-/// beginning.
+/// beginning. Call it on core 0: the other core stays stopped until the firmware starts it again, and only core 0
+/// starts on its own.
 pub fn deep_sleep() -> ! {
+    assert_eq!(Cpu::current(), Cpu::ProCpu);
     log::flush_polling();
     ulp::install_wake_stub();
     let keep_peripherals = arm_wake_sources();
@@ -169,6 +173,18 @@ pub fn deep_sleep() -> ! {
     config.set_rtc_regulator_fpu(true);
     config.set_dbg_atten_slp(DBG_ATTEN_DEEPSLEEP_DEFAULT);
     config.set_rtc_peri_pd_en(!keep_peripherals);
+
+    // `sleep_deep` switches the CPU to the crystal, and that also changes the clock of flash and PSRAM, where the
+    // code runs. ESP-IDF stops the other core and slows the memory down first.
+    // SAFETY: nothing else uses this driver any more.
+    let cores = CpuControl::new(unsafe { CPU_CTRL::steal() });
+    // This waits until core 1 holds no lock. The next start releases it.
+    cores.park_other_core().keep_parked();
+    // SAFETY: interrupts stay off for good, and the other core does not run.
+    unsafe {
+        let _ = SingleCoreInterruptLock.enter();
+        psram::slow_down();
+    }
     // SAFETY: as above.
     LowPower::new(unsafe { LPWR::steal() }).sleep_deep(config)
 }

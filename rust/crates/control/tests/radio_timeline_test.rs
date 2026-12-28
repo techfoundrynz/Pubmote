@@ -5,8 +5,10 @@ use pm_board as board;
 use pm_control::{
     comms::{self, *},
     connection::{self, *},
+    input_router::*,
     pairing::pairing_set_screen_open,
     receiver::{self, *},
+    remoteinputs::fake::set_remote_data,
     stats::{self, stats_publish_board, stats_snapshot},
     transmitter::{self, *},
 };
@@ -94,7 +96,13 @@ struct World {
 }
 impl World {
     fn publish_input(&self) {
-        transmitter::fake::INPUT.set(Some((self.input, self.forwards)));
+        set_remote_data(self.input);
+        if !self.forwards {
+            input_router_restore_defaults(); // as every change of the page
+        } else if !input_router_forwards_to_board() {
+            input_router_claim_board_forwarding();
+            input_router_poll_stick(0.0, 0.0); // the router waits for a released stick
+        }
     }
     fn apply(&mut self, a: &[&str]) {
         let flag = |i: usize| a[i] == "1";
@@ -303,7 +311,7 @@ fn play(lines: &[&str]) {
     settings.pairing = initial_settings(&a);
     settings_state_init(&settings);
     pairing_set_screen_open(false);
-    transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
+    World { ble, input: RemoteData::default(), forwards: true, board: [0; 6] }.publish_input();
     for channel in (0..15).filter(|c| refused >> c & 1 != 0) {
         fake::wifi_core::with(|s| {
             s.fail.push((fake::wifi_core::Call::SetChannel(channel), EspErr::INVALID_ARG));

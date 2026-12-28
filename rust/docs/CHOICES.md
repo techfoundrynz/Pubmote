@@ -100,3 +100,66 @@ needs floating point numbers, and those are not safe in interrupts on this chip.
 - Delays on the control path count FreeRTOS ticks, not microseconds, so packets leave at the same times.
 
 What each area does differently, and why, is in `docs/areas/`.
+
+## What differs from the C++ firmware
+
+Every difference that is on purpose. Everything else is meant to be the same, and [FEATURES.md](FEATURES.md) lists it.
+The bugs of the C++ firmware have [their own page](CPP_BUGS.md). None of the rows changes the stick, the packets to the board or the
+time after which the remote sees a lost connection.
+
+### You can notice it
+
+| Difference | Reason |
+| --- | --- |
+| **A Wi-Fi network that allows only WPA3 cannot be used.** Networks with WPA2, or with WPA2 and WPA3, can | Espressif's Wi-Fi driver for Rust does not support WPA3 |
+| The Update and Wi-Fi pages, "Cancel" and switching off react at once, not after up to 200 ms | Tasks wait for an event and do not look at a flag again and again |
+| Deleting or choosing a board does not wait until it is saved | The save runs in the background. Sleep and restart wait for it |
+| After new paired boards from the web tool, the answer comes before the remote has connected again | The radio is switched by one task only, so that this cannot collide with Wi-Fi |
+| The IMU page shows the last reading of the firmware, not one of its own | In C++ two tasks read the sensor, and the page could swallow a tap |
+| A game file with a damaged end is in the list, and fails when it starts | The list reads only the first 256 bytes of each game, so it opens faster |
+| The numbers in a game can differ in the last digit (binary) | Mathematical functions come from another library |
+| Invalid characters in names and texts show as a replacement character | Rust texts are always valid UTF-8 |
+| After going back from a newer firmware, a setting that this version does not know gets a harmless value | C++ used the unknown number, and could then no longer save the settings |
+| Colours of the slider for the theme can differ by 1 of 255 | Each column is computed once, which is faster |
+| The build date in `version` is in UTC | Two builds of the same source give the same file |
+| Some lines are missing in the log: those of ESP-IDF parts that no longer exist (NVS, LittleFS, network), and "Console waiting for memory" | The parts are new, and the console needs no memory at its start |
+| A build also gives a `.merged.bin` for address 0, and there is an image for the self-test | For the first flash and for tests of the hardware |
+
+### Only in failures
+
+| Difference | Reason |
+| --- | --- |
+| **A task that hangs is ended by a restart** after 5 s at most. C++ ended the stick task and the task of the motion sensor after 1 s while switching off | An async task cannot be ended from outside |
+| **If one of the small tasks hangs, holding the power button for 10 s does not switch the remote off.** The watchdog restarts it after 5 s | Power management shares its executor with these tasks |
+| **Interrupts blocked for 300 ms** give a warning, and a second time in a row a restart. After 3 s the hardware restarts the remote. C++ restarts after 300 ms (FEATURES 30.4) | A slow erase of the flash blocks interrupts for up to 400 ms |
+| The console has no answer "Out of memory". The remote restarts (FEATURES 6.10) | Rust ends the program when a small block of memory is not available. The largest answer is far below the free memory |
+| A core dump has registers and stacks, but no other memory. Async tasks show as their executor (FEATURES 30.2) | The dump of the C++ firmware does not fit into its partition |
+| With a supply voltage that is too low, the line "Brownout detector was triggered" is missing. The next start still reports the reason | The hardware restarts the chip directly |
+| A battery measurement that gets no answer from the chip restarts the remote after 1 ms, not after 300 ms | It has its own time limit |
+| A scan for networks that never ends fails after 20 s | C++ waited for ever |
+| An address from the network that arrives after "Cancel" is ignored | Bug in C++ |
+| An update refuses a redirect from HTTPS to HTTP, certificates that only have the old "common name", and wildcards for a whole ending such as `*.com`. The trusted issuers are those of Mozilla | Rules of the TLS library |
+| Log and console output is dropped when its buffer is full, or when the computer takes nothing for 50 ms. The number of lost lines is shown | The log must never hold up the control tasks |
+| A display driver that cannot start restarts the remote | In C++ the remote ran on with a dark display |
+| A damaged file system that stops the C++ firmware gives an error, and the games are not available | A restart would not help |
+| A restart from the console or after an update waits up to 2 s for saves, and so does sleep | Saves run in the background |
+| If the chip does not go to sleep within 1 s, it restarts, also in the first steps of the start | As ESP-IDF does, but written again |
+| A game that runs out of memory while the firmware looks for one of its functions stops with an error | C++ restarted the remote |
+| After a restart, the first line of the ROM can name another reason (`rst:0x3`, before `rst:0xc`). The USB port may disappear for a moment | The chip is reset with its USB part. Not tried on a remote |
+
+### Internal, and speed
+
+| Difference | Reason |
+| --- | --- |
+| Async tasks on four executors, not FreeRTOS tasks with a stack each | Less internal RAM, see above |
+| **A write to the flash also holds back the interrupts of the radio**, for 45 ms typically. C++ only holds back the tasks. The control packets stop for that time in both | `esp-hal` has no interrupts that run while the flash is busy. Has to be measured, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md) |
+| Settings are written by the task `Worker` | A flash write must not hold up the control tasks |
+| Touch has its own task and no longer waits for the end of a frame | Faster reaction |
+| No lock around the display. If the brightness changes several times during a frame, the last value counts | One task owns the display |
+| A Bluetooth scan starts only when the old connection has ended, and sending starts when all parts of the service are found | Rules of the Bluetooth library |
+| Small blocks of memory for core 0 may use the reserve of internal RAM | Some counters of the radio driver do not work in PSRAM |
+| TLS runs on its own thread with 32 KB in PSRAM. C++ used 8 KB of internal RAM | The Rust library needs a larger stack |
+| The image of an update is checked once, C++ checks it twice | The second check read the same bytes again |
+| The LED strip uses three memory blocks of its hardware, C++ one | No interrupt in the middle of a frame |
+| The auto-off timer notes a time and is not restarted for each input | The same result with less work |
+| NVS, LittleFS, JSON, Bluetooth, TLS and the core dump are new code. The formats are the same | No ESP-IDF |

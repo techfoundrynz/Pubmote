@@ -32,7 +32,12 @@ IDs are those of [TESTS.md](../TESTS.md). Paths are relative to `rust/`. Run the
 | tools.43 `test_compiler_embeds_pixels_for_each_wordmark_letter` | `crates/ui/tests/fonts.rs` |
 | tools.44 to tools.47, `test_slint_headers` | None. They patch a C++ header of Slint. The Rust interface does not use it. |
 | tools.48 every `UiState` callback is handled | `test_ui_callbacks.py` checks that each callback has a handler in `pm-screens`. The compiler checks names and types. The tests of the screens call most of them. |
-| tools.49 to tools.54, navigation, charge texts, dimming label, connect, speed text, keypad | They test the stand-in logic of the old simulator, not the firmware. The firmware's own logic is tested in `screen_texts.rs`, `keypad.rs` and `charge_screen_state_test.rs`. |
+| tools.49 back from Games and Extras | `crates/screens/tests/screens/extras.rs: extras_and_games_lead_back_the_way_they_came` |
+| tools.50 charge texts | `crates/screens/tests/screens/charge.rs: battery_label_and_current_follow_the_charger` |
+| tools.51 dimming label | `crates/screens/tests/screens/menu.rs: quick_settings_change_at_once_and_are_saved_later` |
+| tools.52 connect and disconnect | `crates/screens/tests/screens/menu.rs: the_link_button_follows_the_connection` |
+| tools.53 speed, rounding and miles | `crates/screens/tests/screen_texts.rs: speed_is_rounded_and_shown_in_miles` |
+| tools.54 keypad | `crates/core/tests/keypad.rs: multi_tap_modes_and_delete`, and for the pages with a keypad `crates/screens/tests/network_screens.rs: password_rules` |
 | tools.55 Boards list by touch | `simulator/tests/ui.rs: boards_list_actions_by_touch` |
 | tools.56 display test page | `simulator/tests/ui.rs: display_test_colours_rings_contrast_and_exit` |
 | tools.57 every screen renders | `simulator/tests/ui.rs: every_scenario_draws_something`. The controls window is opened only by hand. |
@@ -50,5 +55,5 @@ IDs are those of [TESTS.md](../TESTS.md). Paths are relative to `rust/`. Run the
 | `test_boards.py` (6 tests) | Pins, sizes and settings of all boards equal those of the C++ headers and `platformio.ini` |
 | `test_size_report.py` (5 tests) | The memory report on small hand-made ELF files |
 | `simulator/src/*` (unit tests) | The simulated chips, the simulated board (`vesc_express/pubmote.lisp`), the commands and the link to the window |
-| `simulator/tests/remote.rs` (7 tests) | The whole firmware on the real clock: stick, button and lost link, pairing, a refused pairing, sleep and wake, settings over the console and a restart, a Lua game, and the connection to the window. For all three panels. |
+| `simulator/tests/remote.rs` (8 tests) | The whole firmware on the real clock: stick, button and lost link, pairing, a refused pairing, sleep and wake, settings over the console and a restart, a Lua game, the hand-over of the radio to Wi-Fi and back, and the connection to the window. For all three panels. |
 | `compare_ui.py` (a program, not a test) | 36 pictures on three panels against the C++ project's simulator. Results: [areas/tools.md](../areas/tools.md) |

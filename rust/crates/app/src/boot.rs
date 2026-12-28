@@ -132,6 +132,7 @@ pub fn app_main() {
     tasks::start_vehicle_monitor();
     watchdog.feed();
 
+    tasks::start_radio_drivers();
     // The self-test must not control a vehicle, so the tasks of the board link never exist there.
     if !tasks::SELFTEST {
         tasks::start_radio();

@@ -39,6 +39,7 @@ radio protocol and the Lua games. Only the hardware is simulated:
 | Panel | The picture memory of the panel, filled by the real display commands |
 | Stick, button, interrupt lines | Levels on the pins. "Up" and "right" are the same on every board |
 | Board | The receiver script `vesc_express/pubmote.lisp`, with pairing, telemetry, and silence when it is out of range (`receiver.rs`) |
+| Wi-Fi | Three networks: "Workshop" with the password `pubmote-1234`, "Guest" without one, and "Neighbour", which refuses every password. They give an address, but there is no internet, so the search for updates ends with an error (`access_point.rs`) |
 | Flash | Settings and games, kept in the directory given with `--state` |
 | Deep sleep and restart | The program of the remote ends and starts again. In the window, Enter or "Charging" wakes it |
 
@@ -66,24 +67,14 @@ What is missing, and why:
 - **Browser version**: still the old UI-only one (`web-build` calls `scripts/simulator.py`). The firmware needs threads and its own event loop, and a second
   set of host functions for the browser would have to be written.
 - **Bluetooth boards**: the simulated board speaks ESP-NOW only. The host version of `pm-hal` has no radio partner for Bluetooth that a program can use on the real clock.
-- **Wi-Fi and updates**: the pages open, but there is no simulated access point or update server.
+- **Updates**: there is no update server. The tests of `pm-net` install an update from one.
 - **Other panel sizes** than those of the boards.
 - **Timing**: Windows wakes a sleeping thread only every 1 to 16 ms. So the simulator says nothing about speed or about the timing of the control path. The tests with the manual clock do that.
 - The vibration, sound, LED and brightness are not shown. The log names them.
 
-## Bugs in the C++ project that this work found
+## Bugs in the C++ project
 
-The port keeps the behaviour of the firmware. None of these is fixed.
-
-- `buzzer.c` keeps the last frequency of one timer in two places, so after a switch between the two ways to make a sound the
-  timer can keep the wrong frequency.
-- `remoteinputs.c`: after a failed ADC read the stick keeps its last value. This is the control path, so the user decides.
-- Pairing keeps only the low byte of the receiver's API version. Pairing codes above 2^31 are printed as negative numbers.
-- The input calibration task reads the state of the UI from another task.
-- GPIO detection leaves out pins 0 and 3, which some boards could use.
-- `wifi_screen.cpp:365` shows "8-63 password bytes" with an en dash (U+2013) that the bitmap fonts do not have: a gap appears.
-- `docs/simulator.md` says that the keypad letters change within 800 ms. The code uses 1 s.
-- `tests/dma` does not compile, and `tests/test_stats_dimming.py` fails, because the sources have changed since. No CI job runs them.
+All bugs found by all areas are in [CPP_BUGS.md](../CPP_BUGS.md).
 
 ## Atomics and PSRAM
 

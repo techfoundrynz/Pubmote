@@ -7,7 +7,11 @@ same protocols.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, tasks, rules
 - [docs/CHOICES.md](docs/CHOICES.md): why it is built this way
 - [docs/FEATURES.md](docs/FEATURES.md), [docs/TESTS.md](docs/TESTS.md): every feature and test of the C++ firmware
-- [docs/areas](docs/areas): differences to the C++ firmware, for each part
+- [docs/CPP_BUGS.md](docs/CPP_BUGS.md): bugs found in the C++ firmware. Some need a decision
+- [docs/HARDWARE_TESTS.md](docs/HARDWARE_TESTS.md): how to try it on a remote, step by step. **It has not run on one yet**
+- [docs/areas](docs/areas): details of each part
+
+All commands start in the main folder of the repository, unless a `cd` says otherwise.
 
 ## Tools
 
@@ -55,17 +59,49 @@ For a quick check without packing, start Cargo in the firmware crate, because on
     cd rust/crates/firmware
     PUBMOTE_BOARD=pingumote_esp32s3_touch_amoled_132 cargo +esp check --release
 
-Flash only the application and keep all settings. This selects the first application slot:
+## Flash
 
-    python -m esptool --chip esp32s3 -p <port> write-flash 0xE000 ota_data_initial.bin 0x10000 firmware.bin
+**The first time, follow [HARDWARE_TESTS.md](docs/HARDWARE_TESTS.md).** It starts with a copy of the whole flash, which is the way back
+to the C++ firmware with all settings. It also begins with the self-test image, which cannot move a board.
 
-`ota_data_initial.bin` is 8,192 bytes of 0xFF. Leave it out if the remote never had an update over the air.
+To replace only the application and keep bootloader, settings and games:
+
+    python -m esptool --chip esp32s3 -p <port> erase-region 0xE000 0x2000
+    python -m esptool --chip esp32s3 -p <port> write-flash 0x10000 rust/dist/<board>-v<version>.<variant>.bin
+
+The first command makes the remote start the first of its two application slots. The `.zip` also works with the web tool.
+
+## Self-test
+
+    python rust/tools/build.py --selftest pingumote_esp32s3_touch_amoled_132
+
+This image checks the parts of the remote and prints `PASS` or `FAIL` for each on the console. It never sends control packets.
+[docs/areas/console.md](docs/areas/console.md) lists its commands.
+
+## Simulator
+
+The whole firmware in a window on the PC, with a simulated board, charger, sensors and Wi-Fi networks:
+
+    python rust/simulator/simulator.py run
+    python rust/simulator/simulator.py run --width 240 --height 240    # another display
+
+The window has controls for the stick, the button and the board. More options:
+
+| Option | |
+| --- | --- |
+| `--state <folder>` | keeps settings and games there. Without it, each run starts with a paired and calibrated remote |
+| `--new` | starts a remote from the factory |
+| `--console` | connects the terminal to the USB console of the remote |
+| `--script <file>` | runs commands from a file, without a window |
+
+[docs/areas/tools.md](docs/areas/tools.md) tells what is simulated and what is not.
 
 ## Tests
 
     cd rust
     cargo test --workspace                                        # on a PC
     python -m unittest discover -s tests/tools -p 'test_*.py'     # boards, fonts, package tools
+    python simulator/simulator.py test                            # the whole firmware in the simulator
 
 - `tests/tools/check_coredump.py` lets Espressif's `esp-coredump` and GDB read a core dump of this firmware.
 - `tests/tools/boot_qemu.py` boots a packed avaspark image in Espressif's QEMU and prints the console. Read its header for what
