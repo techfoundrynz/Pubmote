@@ -7,8 +7,8 @@
 | `hal/src/{esp,host}/lcd.rs` | `spi_master` and `esp_lcd` panel IO |
 | `drivers/src/{panel,sh8601,gc9a01}.rs` | `display/panel.cpp`, `display/{gc9a01,sh8601}`, `components/esp_lcd_{gc9a01,sh8601}` |
 | `drivers/src/{touch,cst816s,ft5x06,cst9217}.rs` | `components/esp_lcd_touch_*` |
-| `app/src/display/{chunks,page_cache,ui_loop,event_loop,perf}.rs` | `components/slint/src/slint-esp.cpp`, `page_cache.h` |
-| `app/src/display/{panel,touch,slint_display}.rs` | `display/panel.cpp` (brightness, lock), `slint_display.cpp` |
+| `screens/src/display/{chunks,page_cache,ui_loop,event_loop,perf}.rs` | `components/slint/src/slint-esp.cpp`, `page_cache.h` |
+| `screens/src/display/{panel,touch,slint_display}.rs` | `display/panel.cpp` (brightness, lock), `slint_display.cpp` |
 
 ## Tasks
 

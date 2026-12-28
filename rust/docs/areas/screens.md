@@ -1,6 +1,6 @@
 # Screens and games
 
-Files: `app/src/screens/{stats,menu,settings,boards,pairing,about,extras,games,game}_screen.rs`, `game_api.rs` (the functions
+Files: `screens/src/screens/{stats,menu,settings,boards,pairing,about,extras,games,game}_screen.rs`, `game_api.rs` (the functions
 a game can call), `ui_access.rs` (short forms), and the crate `lua`.
 
 ## The Lua interpreter is C
