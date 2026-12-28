@@ -29,12 +29,31 @@ use host as backend;
 pub use host::fake;
 
 pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
+pub use backend::{sleep, ulp};
+pub mod ulp_fsm;
+pub mod wake_sampler;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
 
 pub mod types {
     //! Types shared by both backends.
+    /// Why the chip woke, as bits of `1 << ESP_SLEEP_WAKEUP_*`.
+    pub mod wakeup {
+        /// Not a wake from deep sleep.
+        pub const UNDEFINED: u32 = 1 << 0;
+        pub const EXT0: u32 = 1 << 2;
+        pub const EXT1: u32 = 1 << 3;
+    }
+    /// Words in RTC memory that survive deep sleep.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Retained {
+        /// Any other reset clears it (`RTC_DATA_ATTR`).
+        PowerConnected,
+        /// Also survives a restart by software (`RTC_NOINIT_ATTR`). Anything
+        /// after power-on.
+        ShippingError,
+    }
     #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
     pub enum Pull {
         #[default]

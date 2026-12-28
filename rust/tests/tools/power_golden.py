@@ -46,6 +46,43 @@ def estimator():
          [module / "include"], "/std:c17", "/fp:contract", "/arch:AVX2")
 
 
+def ulp():
+    """The wake button program, put together by ESP-IDF's macro assembler."""
+    source = (ROOT / "firmware/src/remote/wake_button_sampler.c").read_text(encoding="utf-8")
+    begin = source.index("  const ulp_insn_t program[] = {")
+    program = source[begin:source.index("};", begin) + 2]
+    components = IDF / "components"
+    with tempfile.TemporaryDirectory() as directory:
+        for name, text in {
+            "wake_ulp_program.inc": program,
+            "sdkconfig.h": "#define CONFIG_ULP_COPROC_RESERVE_MEM 512\n#define CONFIG_IDF_TARGET_ESP32S3 1\n",
+            "esp_attr.h": "",
+            "gcc.h": "#define __attribute__(x)\n",
+            "esp_log.h": "#define ESP_LOGE(...) ((void)0)\n#define ESP_LOGW(...) ((void)0)\n",
+            "ulp_common.h": "#include <stdint.h>\ntypedef union ulp_insn ulp_insn_t;\nextern uint32_t rtc_slow_memory[128];\n"
+                            "#undef RTC_SLOW_MEM\n#define RTC_SLOW_MEM rtc_slow_memory\n",
+            "ulp_fsm_common.h": '#include "esp_err.h"\n#define ESP_ERR_ULP_BASE 0x1200\n'
+                                + "".join(f"#define ESP_ERR_ULP_{n} {i + 0x1201}\n" for i, n in enumerate(
+                                    ["SIZE_TOO_BIG", "INVALID_LOAD_ADDR", "DUPLICATE_LABEL", "UNDEFINED_LABEL",
+                                     "BRANCH_OUT_OF_RANGE"])),
+        }.items():
+            (Path(directory) / name).write_text(text)
+        # ulp_macro.c includes headers that define RTC_SLOW_MEM again: use a copy.
+        macro = (components / "ulp/ulp_fsm/ulp_macro.c").read_text(encoding="utf-8")
+        macro = macro.replace('#include "sdkconfig.h"', '#include "sdkconfig.h"\n#undef RTC_SLOW_MEM\n'
+                              '#define RTC_SLOW_MEM rtc_slow_memory\n')
+        (Path(directory) / "ulp_macro.c").write_text(macro, encoding="utf-8")
+        host("wake_ulp_program.txt", [TOOLS / "ulp_golden.c", Path(directory) / "ulp_macro.c"],
+             [directory, components / "ulp/ulp_fsm/include", components / "ulp/ulp_fsm/include/esp32s3",
+              components / "esp_common/include", components / "soc/esp32s3/include",
+              components / "soc/esp32s3/register", ROOT / "firmware/src"], "/std:c17", "/W0", "/FIgcc.h")
+        pads = components / "esp_hal_gpio"
+        host("rtc_pads.txt", [TOOLS / "rtc_pads_golden.c", pads / "esp32s3/rtc_io_periph.c"],
+             [directory, components / "esp_common/include", pads / "include", pads / "esp32s3/include",
+              components / "esp_rom/include", components / "soc/include",
+              components / "soc/esp32s3/include", components / "soc/esp32s3/register"], "/std:c17", "/W0", "/FIgcc.h")
+
+
 def pmu():
     """The charger drivers and XPowersLib, unchanged, on a fake I2C bus."""
     charge = ROOT / "firmware/src/charge"
