@@ -68,7 +68,8 @@ about 1 KB). Compare the same moments on a device with the memory report of the 
   `esp-coredump` cannot show thread names, because it looks for a FreeRTOS type.
 - **Panics** are Rust panics with file, line and text, and a backtrace in the ESP-IDF format.
 - **App description.** The compile time is UTC. The project name, version, ESP-IDF version and ELF hash are where ESP-IDF puts them.
-- **ADC.** A reading waits at most 1 ms for the hardware and then fails with a timeout. ESP-IDF waits without a limit.
+- **ADC.** If the hardware does not answer within 1 ms, the remote restarts. ESP-IDF waits with interrupts off until its
+  interrupt watchdog restarts the remote after 300 ms.
 - **Log.** A line goes to a buffer and is written by a `System` task. When the buffer is full, lines are dropped and counted.
 
 ## Bugs found in the C++ firmware

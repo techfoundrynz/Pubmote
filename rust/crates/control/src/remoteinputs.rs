@@ -1,5 +1,8 @@
 //! The stick and the button. The stick is part of the vehicle control path.
-use crate::{events, input_router::{InputAction, input_router_dispatch, input_router_is_claimed}};
+use crate::{
+    events,
+    input_router::{InputAction, input_router_dispatch, input_router_is_claimed},
+};
 use alloc::format;
 use core::{
     ffi::CStr,

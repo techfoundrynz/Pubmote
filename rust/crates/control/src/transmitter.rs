@@ -1,6 +1,15 @@
 //! Sends the stick and button state to the board.
-use crate::{comms::*, stats::{VehicleType, stats_snapshot}};
-use crate::{connection::{ConnectionState, connection_get_state}, input_router::input_router_forwards_to_board, receiver::receiver_lock_channel, remoteinputs::remote_data, service::Service};
+use crate::{
+    comms::*,
+    stats::{VehicleType, stats_snapshot},
+};
+use crate::{
+    connection::{ConnectionState, connection_get_state},
+    input_router::input_router_forwards_to_board,
+    receiver::receiver_lock_channel,
+    remoteinputs::remote_data,
+    service::Service,
+};
 use core::ffi::CStr;
 use pm_board as board;
 use pm_core::control::transmitter::{Pass, Send, Transmitter};
