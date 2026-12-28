@@ -1,9 +1,6 @@
 //! The Wi-Fi station on top of `wifi_core`: scan, join and network frames. No call
 //! here waits for the radio. What happens comes later as a [`StationEvent`].
-use crate::{
-    EspErr, EspResult,
-    types::{ApRecord, StationEvent},
-};
+use crate::{EspErr, EspResult, types::{ApRecord, StationEvent}};
 use alloc::vec::Vec;
 use core::task::{Context, Poll, Waker};
 use embassy_net_driver::{Capabilities, Driver, HardwareAddress, LinkState, RxToken, TxToken};
@@ -186,7 +183,9 @@ pub mod fake {
     pub fn emit(event: StationEvent) {
         with(|s| {
             s.events.push_back(event);
-            s.event_waker.take().map(Waker::wake);
+            if let Some(waker) = s.event_waker.take() {
+                waker.wake();
+            }
         });
     }
     /// The access point has let the station in, or has thrown it out.

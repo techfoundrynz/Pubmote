@@ -217,7 +217,7 @@ fn a_silent_server_is_a_timeout_and_can_go_on() {
 fn large_transfers_in_small_pieces() {
     let _g = pm_hal::fake::start();
     let ca = trusted_ca();
-    let data: Vec<u8> = (0..300_000u32).map(|i| (i * 31 >> 3) as u8).collect();
+    let data: Vec<u8> = (0..300_000u32).map(|i| ((i * 31) >> 3) as u8).collect();
     for suite in ring::ALL_CIPHER_SUITES.iter().filter(|s| !format!("{:?}", s.suite()).contains("_RSA_")) {
         let mut provider = ring::default_provider();
         provider.cipher_suites = vec![*suite];
