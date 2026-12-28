@@ -1,10 +1,10 @@
 //! A Bluetooth controller with a VESC Express in range, at the level of HCI packets.
 #![allow(dead_code)] // not every test uses all of it
-use pm_control::{
-    comms::{self, *},
-    comms_ble::ble_task,
+use pm_control::{comms, comms::*, comms_ble::ble_task};
+use pm_hal::{
+    fake::{self, ble_port, exec::run_for_ms},
+    time::now_ms,
 };
-use pm_hal::fake::{self, ble_port, exec::run_for_ms};
 use pm_settings::types::Mac;
 use std::sync::{Mutex, MutexGuard};
 
@@ -31,9 +31,13 @@ pub struct Sim {
     pub commands: Vec<(u16, Vec<u8>)>,
     /// ATT packets from the remote.
     pub att: Vec<Vec<u8>>,
+    /// L2CAP signalling packets from the remote.
+    pub signals: Vec<Vec<u8>>,
     /// Contents of the writes without response.
     pub writes: Vec<Vec<u8>>,
     pub connected: bool,
+    /// When the last link ended.
+    ended_at: i64,
     pub connecting: bool,
     /// The board answers a connect call.
     pub in_range: bool,
@@ -66,8 +70,10 @@ impl Sim {
         Sim {
             commands: Vec::new(),
             att: Vec::new(),
+            signals: Vec::new(),
             writes: Vec::new(),
             connected: false,
+            ended_at: 0,
             connecting: false,
             in_range: true,
             connect_status: 0,
@@ -108,6 +114,7 @@ impl Sim {
     pub fn cut(&mut self, reason: u8) {
         if core::mem::take(&mut self.connected) {
             self.uncompleted = 0;
+            self.ended_at = now_ms();
             event(0x05, &[0, HANDLE as u8, 0, reason]);
         }
     }
@@ -187,16 +194,29 @@ impl Sim {
         }
     }
     fn data(&mut self, packet: &[u8]) {
-        assert!(self.connected, "data without a link");
-        assert_eq!(packet[4..8], [(packet.len() - 8) as u8, 0, 4, 0], "one ATT packet per ACL packet");
+        if !self.connected {
+            // The host may not have read the end of the link yet.
+            assert!(now_ms() - self.ended_at <= 1, "data without a link");
+            return;
+        }
+        assert_eq!(packet[4..6], ((packet.len() - 8) as u16).to_le_bytes(), "a whole packet");
         self.uncompleted += 1;
         assert!(self.uncompleted <= self.buffers as u16, "more packets than buffers");
+        let is_att = packet[6..8] == [4, 0];
         let att = packet[8..].to_vec();
-        self.att.push(att.clone());
+        if is_att {
+            self.att.push(att.clone());
+        }
         if self.completes {
             self.complete_all();
         }
         let answers = self.on_air();
+        if !is_att {
+            // NimBLE answers there as well: connection parameters and unknown requests.
+            assert_eq!(packet[6..8], [5, 0], "only ATT and signalling");
+            self.signals.push(att);
+            return;
+        }
         if att[0] == 0x52 {
             assert_eq!(att[1..3], WRITE.to_le_bytes());
             self.writes.push(att[3..].to_vec());
@@ -311,6 +331,13 @@ pub fn take<T>(list: &Mutex<Vec<T>>) -> Vec<T> {
     core::mem::take(&mut *list.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
+/// Connects a new simulated controller, and starts the task of the driver.
+pub fn attach() {
+    comms::fake::reset();
+    *sim() = Sim::new();
+    ble_port::state().on_send = Some(on_send);
+    fake::exec::spawn(ble_task());
+}
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 /// Resets everything and selects BLE. Keep the guard.
 pub fn setup() -> MutexGuard<'static, ()> {
@@ -318,13 +345,10 @@ pub fn setup() -> MutexGuard<'static, ()> {
     fake::reset();
     fake::exec::reset();
     fake::time::use_manual_clock();
-    comms::fake::reset();
-    *sim() = Sim::new();
     take(&SENT);
     take(&RECEIVED);
     take(&FOUND);
-    ble_port::state().on_send = Some(on_send);
-    fake::exec::spawn(ble_task());
+    attach();
     fake::exec::block_on(comms_select_driver(CommsType::Ble)).unwrap();
     comms_register_send_cb(Some(|_, ok| SENT.lock().unwrap().push(ok))).unwrap();
     comms_register_recv_cb(Some(|mac, data, kind, rssi| {

@@ -47,20 +47,16 @@ const AUTOMATIC: [&str; 19] = [
 /// The board in range.
 const BOARD: [u8; 6] = ble_sim::BOARD;
 
-struct Test {
-    _bluetooth: MutexGuard<'static, ()>,
-    _guard: MutexGuard<'static, ()>,
-}
 /// The remote after its start: a board in range, and the drivers of the radio wait.
-fn start() -> Test {
-    let _guard = fake::start();
-    let _bluetooth = ble_sim::setup();
+fn start() -> MutexGuard<'static, ()> {
+    let guard = fake::start();
     settings_init(&CHECKS);
+    ble_sim::attach();
     pm_net::wifi::reset();
     exec::spawn(pm_net::wifi::wifi_task());
     exec::spawn(pm_net::wifi::net_driver_task());
     exec::spawn(pm_net::wifi::net_task());
-    Test { _bluetooth, _guard }
+    guard
 }
 /// Access points for the Wi-Fi scan, which takes 2 s.
 fn networks(found: &'static [(&str, i8)]) {
@@ -150,6 +146,7 @@ fn every_check_ends_and_nothing_is_sent() {
 
     assert!(espnow::with(|s| s.sent.is_empty() && s.peers.is_empty() && !s.ready));
     no_board_was_contacted();
+    assert!(!fake::ble_port::state().open);
     assert!(sim().count(ble_sim::SCAN_ENABLE) > 0);
     let joined = |call: &wifi_sta::Call| matches!(call, wifi_sta::Call::SetConfig(..) | wifi_sta::Call::Connect);
     assert!(wifi_sta::with(|s| !s.calls.iter().any(joined)) && !wifi_core::with(|s| s.init));

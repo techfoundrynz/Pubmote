@@ -1,17 +1,17 @@
 //! Random packets for the ESP-NOW and BLE receive paths, with the real control tasks behind
 //! them. Nothing from outside may stop the firmware: a panic restarts the remote during a
-//! ride. `PM_FUZZ_SECONDS` sets the time per test, 2 s by default.
+//! ride. `PM_FUZZ_SECONDS` sets the time per test, 2 s by default, `PM_FUZZ_SEED` the start.
 mod ble_sim;
 use ble_sim::*;
 use pm_control::{
     comms::*,
     connection::{self, *},
+    pairing::pairing_set_screen_open,
     receiver::{self, *},
     stats,
     transmitter::{self, *},
 };
-use pm_core::input_types::RemoteData;
-use pm_core::vesc_utils::vesc_wrap_packet;
+use pm_core::{input_types::RemoteData, vesc_utils::vesc_wrap_packet};
 use pm_hal::fake::{self, ble_port, exec::run_for_ms};
 use pm_settings::state::*;
 use std::time::{Duration, Instant};
@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 fn end() -> Instant {
     let seconds = std::env::var("PM_FUZZ_SECONDS").map_or(2, |s| s.parse().unwrap());
     Instant::now() + Duration::from_secs(seconds)
+}
+fn first_seed() -> u32 {
+    std::env::var("PM_FUZZ_SEED").map_or(0x1357_9bdf, |s| s.parse().unwrap())
 }
 const SECRET: u32 = 0x1234_5678;
 
@@ -34,7 +37,7 @@ fn start_control() {
     settings.pairing.channel = 1;
     settings_state_init(&settings);
     settings_remember_active_peer();
-    pm_control::pairing::pairing_set_screen_open(false);
+    pairing_set_screen_open(false);
     transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
     fake::exec::spawn(receiver_task());
     fake::exec::spawn(transmitter_task());
@@ -67,7 +70,7 @@ fn disturb(seed: &mut u32) {
         0 => connection_update_pairing_state(PairingState::Pairing),
         1 => connection_update_pairing_state(PairingState::Pending),
         2 => connection_update_pairing_state(PairingState::Paired),
-        3 => pm_control::pairing::pairing_set_screen_open(random(seed) % 2 == 0),
+        3 => pairing_set_screen_open(random(seed) % 2 == 0),
         4 => connection_connect_to_default_peer(),
         5 => {
             let _ = settings_set_saved_secret(SECRET);
@@ -84,7 +87,7 @@ fn esp_now_survives_random_packets() {
     fake::exec::block_on(comms_init()).unwrap();
     start_tasks();
     let tasks = fake::exec::task_count();
-    let (end, mut seed, mut count) = (end(), 0x1357_9bdf, 0u64);
+    let (end, mut seed, mut count) = (end(), first_seed(), 0u64);
     while Instant::now() < end {
         for _ in 0..1000 {
             disturb(&mut seed);
@@ -112,7 +115,7 @@ fn send_l2cap(seed: &mut u32, att: &[u8]) {
     match random(seed) % 12 {
         0 => len = random(seed) as u16,
         1 => len = len.wrapping_add(random(seed) as u16 % 5),
-        2 => cid = random(seed) as u16 % 8,
+        2 => cid = 5 + random(seed) as u16 % 2,
         3 => cid = random(seed) as u16,
         _ => {}
     }
@@ -160,18 +163,23 @@ fn ble_survives_random_packets_and_a_malicious_board() {
     comms_register_discovery_cb(Some(|_, name, _| assert!(name.len() < 64))).unwrap();
     start_tasks();
     let tasks = fake::exec::task_count();
-    sim().malicious = Some(0x2468_ace1);
-    let (end, mut seed, mut count, mut links) = (end(), 0x1357_9bdf, 0u64, 0);
+    let (end, mut seed, mut count, mut links) = (end(), first_seed(), 0u64, 0);
     while Instant::now() < end {
         for _ in 0..500 {
             disturb(&mut seed);
             if sim().connected {
-                let data = att(&mut seed);
-                send_l2cap(&mut seed, &data);
-                count += 1;
+                for _ in 0..random(&mut seed) % 40 {
+                    let data = att(&mut seed);
+                    send_l2cap(&mut seed, &data);
+                    count += 1;
+                }
             } else {
+                // Half of the links have an honest discovery, so that they live longer.
+                let nonsense = random(&mut seed) | 1;
+                sim().malicious = (nonsense % 4 < 2).then_some(nonsense);
                 let data = random_bytes(&mut seed, 31);
                 advertise(&BOARD, random(&mut seed) as u8 % 4, random(&mut seed) as u8 % 5, -50, &data);
+                run_for_ms(50);
             }
             match random(&mut seed) % 3000 {
                 0 => sim().cut(0x08),

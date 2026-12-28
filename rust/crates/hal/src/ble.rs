@@ -22,6 +22,7 @@ const MAX_PACKET: usize = 259;
 /// Largest ATT packet that we announce, as CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU.
 pub const ATT_MTU: u16 = 256;
 const CID_ATT: u16 = 4;
+const CID_SIGNAL: u16 = 5;
 
 /// What the stack does not report. HCI status codes, 0 is success.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -54,6 +55,8 @@ pub enum Outgoing {
     SendWrite,
     /// Do not send it. Tell the stack that it was sent and refused.
     RefuseMtu,
+    /// Send it with this identifier in the byte after the opcode.
+    SetId(u8),
 }
 
 /// What to do with data from the peer.
@@ -145,13 +148,20 @@ pub struct Filter {
     /// The rest of a discovery answer is still coming.
     checking: bool,
     check: HandleCheck,
+    /// Identifier of the last request for other connection parameters.
+    update_id: u8,
 }
 impl Filter {
     /// `head`: the first bytes of an ACL packet, up to the range of a discovery request.
     pub fn outgoing(&mut self, head: &[u8]) -> Outgoing {
         let &[_, flags, _, _, _, _, cid0, cid1, opcode, ref rest @ ..] = head else { return Outgoing::Send };
         let continued = flags >> 4 & 3 == 1;
-        if continued || u16::from_le_bytes([cid0, cid1]) != CID_ATT {
+        let cid = u16::from_le_bytes([cid0, cid1]);
+        // The stack answers with an identifier of its own, which the board may ignore.
+        if cid == CID_SIGNAL && opcode == 0x13 && !continued {
+            return Outgoing::SetId(self.update_id);
+        }
+        if continued || cid != CID_ATT {
             return Outgoing::Send;
         }
         match opcode {
@@ -211,14 +221,29 @@ impl Filter {
         if payload.is_empty() || len > ATT_MTU || payload.len() > len as usize {
             return false;
         }
-        if u16::from_le_bytes([cid0, cid1]) != CID_ATT {
+        let cid = u16::from_le_bytes([cid0, cid1]);
+        if let (CID_SIGNAL, &[0x12, id, ..]) = (cid, payload) {
+            self.update_id = id;
+        }
+        if cid != CID_ATT {
             return true;
         }
+        // The stack reads the parameters of most packets without a look at the length.
         match payload[0] {
             0x1b | 0x1d => len >= 3,
+            0x01 if len != 5 => false, // the error answer
             // Other odd numbers are answers.
             opcode if opcode & 1 != 0 => core::mem::take(&mut self.request_pending),
-            _ => true,
+            0x02 | 0x0a => len == 3,
+            0x04 | 0x0c => len == 5,
+            0x06 => len >= 7,
+            0x08 => len == 7 || len == 21,
+            // With a UUID of 16 bytes the stack reads one byte too many.
+            0x10 => len == 7,
+            0x0e | 0x16 => len >= 5,
+            0x12 | 0x52 => len >= 3,
+            0x18 => len == 2,
+            _ => false,
         }
     }
     /// `packet`: event code, length and data. Returns what to report, and false if the
@@ -271,9 +296,24 @@ impl<'a> PacketToHost<'a> for Raw<'a> {
     }
 }
 
-/// Keeps the first bytes of a packet.
+/// An ACL packet as bytes.
+struct Data<'a>(&'a [u8]);
+impl PacketToController for Data<'_> {
+    const KIND: PacketKind = PacketKind::AclData;
+    fn size(&self) -> usize {
+        self.0.len()
+    }
+    fn write_hci<W: Write>(&self, mut writer: W) -> Result<(), W::Error> {
+        writer.write_all(self.0)
+    }
+    async fn write_hci_async<W: embedded_io_async::Write>(&self, mut writer: W) -> Result<(), W::Error> {
+        writer.write_all(self.0).await
+    }
+}
+
+/// Keeps the first bytes of a packet. An answer about connection parameters has 14.
 struct Head {
-    bytes: [u8; 13],
+    bytes: [u8; 14],
     len: usize,
 }
 impl ErrorType for Head {
@@ -394,9 +434,13 @@ impl Transport for &Controller {
     async fn write<P: PacketToController>(&self, tx: &P) -> Result<(), TransportError> {
         let mut verdict = Outgoing::Send;
         if P::KIND == PacketKind::AclData {
-            let mut head = Head { bytes: [0; 13], len: 0 };
+            let mut head = Head { bytes: [0; 14], len: 0 };
             let _ = tx.write_hci(&mut head);
             verdict = self.filter.with(|f| f.outgoing(&head.bytes[..head.len]));
+            if let Outgoing::SetId(id) = verdict {
+                head.bytes[9] = id;
+                return self.port.write(&Data(&head.bytes[..head.len])).await.map_err(|_| TransportError);
+            }
             if verdict == Outgoing::RefuseMtu {
                 let handle = [head.bytes[0], head.bytes[1] & 0x0f];
                 self.replies.send(Reply::Completed(handle)).await;

@@ -300,6 +300,34 @@ fn a_setup_error_drops_the_link_and_tries_again() {
     }
 }
 
+/// A signalling packet of the board.
+fn board_signals(data: &[u8]) {
+    let len = data.len() as u8;
+    ble_port::push(&[&[2, HANDLE as u8, 0x20, len + 4, 0, len, 0, 5, 0], data].concat());
+    run_until_idle();
+}
+/// As NimBLE: `ble_l2cap_sig_update_req_rx` and `ble_l2cap_sig_reject_tx`.
+#[test]
+fn answers_requests_of_the_board_about_the_link() {
+    let _guard = setup();
+    connect();
+    let updates = sim().count(UPDATE);
+    // 20 to 40 ms, latency 1, 5 s: accepted.
+    board_signals(&[0x12, 7, 8, 0, 16, 0, 32, 0, 1, 0, 0xf4, 1]);
+    assert_eq!(sim().signals, [[0x13, 7, 2, 0, 0, 0]]);
+    assert_eq!(sim().count(UPDATE), updates + 1);
+    let update = sim().commands.iter().rfind(|c| c.0 == UPDATE).unwrap().1.clone();
+    assert_eq!(update[2..10], [16, 0, 32, 0, 1, 0, 0xf4, 1]);
+    // The shortest interval is above the longest: refused.
+    board_signals(&[0x12, 8, 8, 0, 32, 0, 16, 0, 1, 0, 0xf4, 1]);
+    assert_eq!(sim().signals[1..], [[0x13, 8, 2, 0, 1, 0]]);
+    assert_eq!(sim().count(UPDATE), updates + 1);
+    // An unknown request.
+    board_signals(&[0x44, 9, 0, 0]);
+    assert_eq!(sim().signals[2..], [[0x01, 9, 2, 0, 0, 0]]);
+    assert!(ble_is_connected());
+    comms_send(&BOARD, &[1]).unwrap();
+}
 #[test]
 fn reconnects_after_the_delays_of_the_c_code() {
     let _guard = setup();
