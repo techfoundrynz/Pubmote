@@ -29,7 +29,7 @@ const ISR_STACK: u32 = 1024;
 const PAINT: u8 = 0xA5;
 /// Bytes at the low end that belong to the stack guard of `esp-rtos`.
 const GUARD: usize = 64;
-const SLOTS: usize = 40;
+pub(super) const SLOTS: usize = 40;
 
 /// How to create a task. Stack sizes are in bytes.
 #[derive(Clone, Copy)]
@@ -82,8 +82,7 @@ impl Slot {
         mutexes: 0,
     };
     fn claim(&mut self, name: &'static CStr) {
-        // 24 bits, so that a handle fits into the data of a waker.
-        let generation = self.generation.wrapping_add(1) & 0xff_ffff;
+        let generation = self.generation.wrapping_add(1);
         // The wait queue is reused: the slot has no waiter now.
         let notified = core::mem::replace(&mut self.notified, Waiters::new());
         *self = Slot { used: true, generation, name, notified, ..Slot::FREE };
@@ -154,13 +153,9 @@ impl TaskHandle {
     fn with<R>(self, f: impl FnOnce(&mut Slot) -> R) -> Option<R> {
         with(|slots| slots[self.slot as usize].alive(self).map(f))
     }
-    /// The handle as a number, for wakers. The upper bits of the generation are lost: a clash needs a
-    /// waker that outlives 16 million tasks in the same slot.
-    pub(super) fn to_raw(self) -> u32 {
-        self.generation << 8 | self.slot as u32
-    }
-    pub(super) fn from_raw(raw: u32) -> Self {
-        TaskHandle { slot: raw as u8, generation: raw >> 8 }
+    /// Number of the thread, below [`SLOTS`]. A later thread can get the same one.
+    pub(super) fn slot(self) -> usize {
+        self.slot as usize
     }
     pub fn notify(&self) {
         self.with(|s| {
