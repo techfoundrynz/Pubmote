@@ -20,8 +20,8 @@ struct Remote {
     stream: Option<TcpStream>,
     /// Commands that describe the surroundings. A remote that starts again needs them all.
     controls: Vec<(&'static str, String)>,
-    /// The person wants to wake the remote.
-    wake: bool,
+    /// What the person did to wake the remote: "button" or "charger".
+    wake: Option<&'static str>,
 }
 type SharedRemote = Arc<(Mutex<Remote>, Condvar)>;
 
@@ -30,11 +30,11 @@ fn send(remote: &SharedRemote, line: &str) {
     match &mut state.stream {
         // The process may have ended just now; the thread below notices.
         Some(stream) => drop(writeln!(stream, "{line}")),
-        None if line.contains("click") => {
-            state.wake = true;
+        None => {
+            let charger = (line == "charging on").then_some("charger");
+            state.wake = line.contains("click").then_some("button").or(charger).or(state.wake);
             remote.1.notify_all();
         }
-        None => {}
     }
 }
 /// Outside of a round panel the window shows its background.
@@ -67,16 +67,16 @@ fn show(remote: &SharedRemote, stream: TcpStream, window: &Weak<RemoteWindow>, r
     }
     remote.0.lock().unwrap().stream = None;
 }
-fn run(program: &[String], remote: SharedRemote, window: Weak<RemoteWindow>, round: bool) {
+fn run(mut program: Vec<String>, remote: SharedRemote, window: Weak<RemoteWindow>, round: bool) {
     let status = |text: &'static str| {
         let _ = window.upgrade_in_event_loop(move |w| w.set_status(text.into()));
     };
     let listener = TcpListener::bind("127.0.0.1:0").expect("no local connection");
     let address = listener.local_addr().unwrap().to_string();
-    let mut woken = false;
+    let mut woken: Option<&str> = None;
     loop {
         let mut command = Command::new(&program[0]);
-        command.args(&program[1..]).args(["--connect", &address]).args(woken.then_some("--woken"));
+        command.args(&program[1..]).args(["--connect", &address]).args(woken.iter().flat_map(|by| ["--woken", *by]));
         let mut child = command.spawn().expect("cannot start the remote");
         // The remote connects first of all. If it cannot even do that, its own message says why.
         listener.set_nonblocking(true).unwrap();
@@ -98,14 +98,15 @@ fn run(program: &[String], remote: SharedRemote, window: Weak<RemoteWindow>, rou
             status("");
             show(&remote, stream, &window, round);
         }
+        // From now on there is a saved state.
+        program.retain(|argument| argument != "--new");
         match child.wait().ok().and_then(|status| status.code()) {
-            Some(RESTART) => woken = false,
+            Some(RESTART) => woken = None,
             Some(ASLEEP) => {
                 status("Asleep. Click to wake.");
                 let mut state = remote.0.lock().unwrap();
-                state.wake = false;
-                drop(remote.1.wait_while(state, |s| !s.wake).unwrap());
-                woken = true;
+                state.wake = None;
+                woken = remote.1.wait_while(state, |s| s.wake.is_none()).unwrap().wake;
             }
             code => {
                 eprintln!("The remote ended: {code:?}");
@@ -199,7 +200,7 @@ fn main() -> ExitCode {
         send_changes(&weak.unwrap(), &shared);
     });
     let weak = window.as_weak();
-    std::thread::spawn(move || run(&program, remote, weak, width == height));
+    std::thread::spawn(move || run(program, remote, weak, width == height));
     controls.show().unwrap();
     window.run().unwrap();
     // Ends the remote too: its connection closes.

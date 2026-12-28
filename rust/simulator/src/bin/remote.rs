@@ -1,7 +1,7 @@
 //! The firmware as a program on a computer: all of its tasks, on the real clock, with simulated chips.
 //!
 //! ```text
-//! remote [--new] [--state <directory>] [--script <file>] [--connect <address>] [--woken] [--console]
+//! remote [--new] [--state <directory>] [--script <file>] [--connect <address>] [--woken button|charger] [--console]
 //! ```
 //! Commands (see `commands.rs`) come from the script and from the connection, which also gets the pictures.
 //! The log goes to the standard output. With `--console` the firmware's console is there too, and it reads the
@@ -39,7 +39,10 @@ const FIRST_CODE: i32 = 1234;
 fn state_file(name: &str) -> Option<PathBuf> {
     Some(STATE.lock().unwrap().as_ref()?.join(name))
 }
-/// Keeps the settings of the remote and the pairing of the board for the next start.
+/// Address and size of the partition with the games.
+const GAMES: (u32, u32) = (0xDF_0000, 0x20_0000);
+
+/// Keeps the settings and games of the remote and the pairing of the board for the next start.
 fn save_state() {
     let write = |name, data: &[u8]| {
         let Some(path) = state_file(name) else { return Ok(()) };
@@ -47,7 +50,10 @@ fn save_state() {
         std::fs::write(path, data)
     };
     let code = CODE.load(SeqCst).to_string();
-    if let Err(error) = write("nvs.bin", &fake::nvs::image()).and_then(|()| write("board.txt", code.as_bytes())) {
+    let result = write("nvs.bin", &fake::nvs::image())
+        .and_then(|()| write("littlefs.bin", &fake::flash::content(GAMES.0, GAMES.1)))
+        .and_then(|()| write("board.txt", code.as_bytes()));
+    if let Err(error) = result {
         eprintln!("cannot save the state: {error}");
     }
 }
@@ -57,9 +63,13 @@ fn load_state(new: bool, receiver: &mut Receiver) {
         fake::nvs::load_image(&image).expect("nvs.bin is damaged");
         let code = read("board.txt").and_then(|text| String::from_utf8(text).ok()?.trim().parse().ok());
         receiver.secret = code.unwrap_or(-1);
+        if let Some(games) = read("littlefs.bin") {
+            fake::flash::load(GAMES.0, &games);
+        }
     } else if !new {
         receiver.secret = FIRST_CODE;
         firmware::prepare(receiver.mac, receiver.channel, FIRST_CODE as u32, receiver.vehicle).expect("cannot save settings");
+        firmware::install_games().expect("cannot install the games");
     }
     receiver.remote = (receiver.secret >= 0).then_some(hardware::REMOTE_MAC);
 }
@@ -104,7 +114,7 @@ const PICTURE_MS: i64 = 16;
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let (mut script, mut connection, mut new, mut woken, mut console) = (None, None, false, false, false);
+    let (mut script, mut connection, mut woken, mut new, mut console) = (None, None, None, false, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| panic!("{arg} needs a value"));
         match arg.as_str() {
@@ -112,7 +122,7 @@ fn main() {
             "--script" => script = Some(value()),
             "--connect" => connection = Some(TcpStream::connect(value()).expect("no connection to the window")),
             "--new" => new = true,
-            "--woken" => woken = true,
+            "--woken" => woken = Some(value()),
             "--console" => console = true,
             _ => panic!("unknown argument {arg}"),
         }
@@ -121,9 +131,8 @@ fn main() {
     let mut simulation = Simulation::default();
     load_state(new, &mut simulation.receiver); // Before the clock runs, so that no executor is needed.
     fake::time::use_real_clock();
-    if woken {
-        let pin = pm_board::PRIMARY_BUTTON.unwrap_or(0);
-        fake::sleep::set_wakeup(pm_hal::wakeup::EXT0, 1 << pin);
+    if let Some(by) = woken {
+        hardware::wake(&by, &mut simulation, now_ms());
     }
     end_with_the_firmware();
     pm_hal::log::set_output(print);
@@ -153,10 +162,6 @@ fn main() {
     if let Some(path) = script {
         let file = std::fs::File::open(&path).unwrap_or_else(|e| panic!("cannot open {path}: {e}"));
         read_commands(BufReader::new(file), sender);
-    }
-    if woken {
-        // The press that woke the remote goes on for a moment.
-        simulation.apply(&Command::LongPress, now_ms());
     }
     simulation.advance(now_ms());
     hardware::drive_pins(&simulation);
@@ -202,6 +207,7 @@ fn run(command: &Command, simulation: &mut Simulation, now: i64, wait_until: &mu
             save_state();
             exit(0);
         }
+        Command::Console(line) => fake::console::send(&format!("{line}\n")),
         Command::Status => {
             let board = &simulation.receiver;
             let input = board.input.unwrap_or_default();

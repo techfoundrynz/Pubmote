@@ -101,7 +101,8 @@ impl Simulation {
             Command::Gyro(gyro) => self.gyro = gyro,
             Command::Pair(code) => self.receiver.pair(code, now),
             Command::FinishPairing(accept) => self.receiver.finish_pairing(accept),
-            Command::Screen(_) | Command::Screenshot(_) | Command::Status | Command::Wait(_) | Command::Quit => {}
+            Command::Screen(_) | Command::Screenshot(_) | Command::Status | Command::Console(_) => {}
+            Command::Wait(_) | Command::Quit => {}
         }
     }
     /// Moves everything on to `now` (milliseconds).

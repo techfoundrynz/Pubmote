@@ -4615,6 +4615,7 @@ dependencies = [
  "pm-board",
  "pm-hal",
  "pm-simulator-link",
+ "pm-storage",
  "pm-ui",
 ]
 

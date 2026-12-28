@@ -1,0 +1,147 @@
+//! Runs the whole firmware as `remote` does, on the real clock: the scripts are what a person would do.
+use pm_board as board;
+use pm_simulator_link::{ASLEEP, Picture, RESTART};
+use std::{io::Write, path::PathBuf, process::Command};
+
+/// A place for the state and pictures of one test.
+struct Remote(PathBuf);
+struct Run {
+    code: Option<i32>,
+    output: String,
+}
+impl Remote {
+    fn new(test: &str) -> Self {
+        let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(test);
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        Remote(directory)
+    }
+    fn run(&self, options: &[&str], script: &str) -> Run {
+        std::fs::write(self.0.join("script"), format!("{script}\nquit\n")).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_remote"));
+        command.current_dir(&self.0).args(["--state", "state", "--script", "script"]).args(options);
+        let result = command.stdin(std::process::Stdio::null()).output().unwrap();
+        let output = [result.stdout, result.stderr].concat();
+        let output = String::from_utf8_lossy(&output).into_owned();
+        std::fs::write(self.0.join("log"), &output).unwrap();
+        assert!(!output.contains("panicked"), "{output}");
+        Run { code: result.status.code(), output }
+    }
+    fn picture(&self, name: &str) -> Vec<u8> {
+        std::fs::read(self.0.join(name)).unwrap()
+    }
+}
+impl Run {
+    #[track_caller]
+    fn logged(&self, text: &str) {
+        assert!(self.output.contains(text), "no \"{text}\" in\n{}", self.output);
+    }
+    /// The answers to `status`: name and value in turn.
+    fn status(&self, number: usize) -> impl Fn(&str) -> String {
+        let line = self.output.lines().filter_map(|line| line.strip_prefix("status: ")).nth(number);
+        let words: Vec<String> = line.expect("no status").split(' ').map(String::from).collect();
+        move |name| words[words.iter().position(|word| word == name).unwrap() + 1].clone()
+    }
+}
+
+#[test]
+fn stick_and_button_reach_the_board_until_the_link_breaks() {
+    let run = Remote::new("ride").run(
+        &[],
+        "wait 2500\nstick 0 1\nwait 250\nstatus\nstick 0 -1\nwait 250\nstatus\nstick 0 0\nbutton down\nwait 250\nstatus\n\
+         button up\nwait 250\nstatus\nconnected off\nwait 1500\nstatus\nconnected on\nwait 2000\nstatus",
+    );
+    assert_eq!(run.code, Some(0));
+    run.logged("Receiver API version: 2");
+    let stick = board::JOYSTICK_Y.is_some();
+    for (number, (y, button)) in [(1.0, false), (-1.0, false), (0.0, true), (0.0, false)].into_iter().enumerate() {
+        let status = run.status(number);
+        assert_eq!(status("connected"), "true");
+        assert_eq!(status("y").parse::<f32>().unwrap(), if stick { y } else { 0.0 }, "{number}");
+        assert_eq!(status("button"), button.to_string(), "{number}");
+    }
+    assert_eq!(run.status(4)("connected"), "false");
+    assert_eq!(run.status(5)("connected"), "true");
+    run.logged("CONNECTED -> RECONNECTING");
+    run.logged("RECONNECTING -> CONNECTED");
+}
+
+#[test]
+fn a_new_remote_pairs_and_remembers_the_board() {
+    let remote = Remote::new("pairing");
+    // The welcome dialog covers the pages, but the pairing goes on below it.
+    let run = remote.run(&["--new"], "wait 1500\nstatus\nscreen pairing\nwait 500\npair 4711\nwait 1000\naccept\nwait 2500\nstatus");
+    assert_eq!(run.status(0)("paired"), "false");
+    assert_eq!(run.status(1)("paired"), "true");
+    run.logged("Pairing data saved successfully.");
+    let run = remote.run(&[], "wait 2500\nstatus");
+    assert_eq!((run.status(0)("paired"), run.status(0)("connected")), ("true".into(), "true".into()));
+}
+
+#[test]
+fn a_rejected_remote_stays_unpaired() {
+    let remote = Remote::new("rejected");
+    let run = remote.run(&["--new"], "wait 1500\nscreen pairing\nwait 500\npair 4711\nwait 1000\nreject\nwait 1500\nstatus");
+    assert_eq!(run.status(0)("paired"), "false");
+}
+
+#[test]
+fn a_long_press_switches_off_only_a_stopped_board() {
+    let remote = Remote::new("sleep");
+    let hold = "button down\nwait 3500\nbutton up\nwait 3000";
+    let run = remote.run(&[], &format!("wait 2500\n{hold}\nstatus"));
+    assert_eq!(run.code, Some(0));
+    run.logged("Power button long press hold detected. Ignoring.");
+    let run = remote.run(&[], &format!("wait 2500\nleft-pad off\nright-pad off\nwait 500\n{hold}"));
+    assert_eq!(run.code, Some(ASLEEP));
+    run.logged("Entering deep sleep mode");
+    let run = remote.run(&["--woken", "button"], "wait 2500\nstatus");
+    run.logged("ULP wake-button hold: confirmed");
+    assert_eq!(run.status(0)("connected"), "true");
+}
+
+#[test]
+fn the_console_changes_settings_that_survive_a_restart() {
+    let remote = Remote::new("console");
+    let save = r#"console save_settings "{\"auto_off_time\":3}" a1"#;
+    let run = remote.run(&["--console"], &format!("wait 2500\n{save}\nwait 1000\nconsole reboot\nwait 2000"));
+    assert_eq!(run.code, Some(RESTART));
+    run.logged(r#""id":"a1""#);
+    let run = remote.run(&["--console"], "wait 2500\nconsole settings b2\nwait 1000");
+    let answer = run.output.lines().find(|line| line.contains(r#""id":"b2""#)).expect("no settings");
+    assert!(answer.contains(r#""auto_off_time":3"#), "{answer}");
+}
+
+#[test]
+fn a_game_runs() {
+    let remote = Remote::new("game");
+    let touch = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, 13 * board::VER_RES / 47);
+    remote.run(&[], &format!("wait 1500\nscreen games\nwait 800\nscreenshot list.png\n{touch}\nwait 1500\nscreenshot a.png\n{touch}\nwait 1000\nscreenshot b.png"));
+    let pictures = ["list.png", "a.png", "b.png"].map(|name| remote.picture(name));
+    assert!(pictures[0] != pictures[1] && pictures[1] != pictures[2]);
+}
+
+/// What the window does: commands in one direction, pictures in the other.
+#[test]
+fn a_connected_window_gets_pictures_and_sends_commands() {
+    let remote = Remote::new("window");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_remote"));
+    let mut child = command.args(["--state", "state", "--connect", &address]).current_dir(&remote.0).spawn().unwrap();
+    let (mut stream, _) = listener.accept().unwrap();
+    stream.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
+    let mut input = std::io::BufReader::new(stream.try_clone().unwrap());
+    let mut next = move |wanted: fn(&Picture) -> bool| {
+        let read = || Picture::read(&mut input).expect("no picture");
+        std::iter::repeat_with(read).find(wanted).unwrap()
+    };
+    let picture = next(|p| p.on && p.pixels.iter().any(|pixel| *pixel != 0));
+    assert_eq!((picture.width as i32, picture.height as i32), (board::HOR_RES, board::VER_RES));
+    // The first picture of the test page is all red.
+    writeln!(stream, "screen display-test").unwrap();
+    next(|p| p.pixels.iter().filter(|pixel| **pixel == 0xF800).count() > p.pixels.len() / 2);
+    stream.shutdown(std::net::Shutdown::Both).unwrap();
+    assert_eq!(child.wait().unwrap().code(), Some(0));
+    assert!(remote.0.join("state/nvs.bin").exists());
+}

@@ -13,6 +13,7 @@
 //! pair 1234           the board starts pairing with this code; accept, reject
 //! screenshot a.png    writes what the panel shows
 //! status              prints what the board knows of the remote
+//! console settings    a line for the console of the firmware, which needs the option --console
 //! wait 500            only in scripts: milliseconds until the next command
 //! quit
 //! ```
@@ -50,6 +51,7 @@ pub enum Command {
     FinishPairing(bool),
     Screenshot(String),
     Status,
+    Console(String),
     Wait(u32),
     Quit,
 }
@@ -117,6 +119,7 @@ impl Command {
             "reject" => Command::FinishPairing(false),
             "screen" if !rest.is_empty() => Command::Screen(rest.into()),
             "screenshot" if !rest.is_empty() => Command::Screenshot(rest.into()),
+            "console" if !rest.is_empty() => Command::Console(rest.into()),
             "status" => Command::Status,
             "wait" => Command::Wait(number()? as u32),
             "quit" => Command::Quit,
