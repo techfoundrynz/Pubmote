@@ -32,6 +32,20 @@ fn a_line_larger_than_the_ring_is_dropped() {
     assert!(!ring.push(b"12345"));
     assert_eq!(ring.take(&mut [0; 8]), 0);
 }
+#[test]
+fn take_line_stops_after_a_line_feed() {
+    // The buffer wraps inside the second line.
+    let mut ring = LineRing::new(8).unwrap();
+    assert!(ring.push(b"abcde\n"));
+    let mut out = [0; 4];
+    assert_eq!((ring.take_line(&mut out), &out), (4, b"abcd"));
+    assert!(ring.push(b"fg\nhi\n"));
+    let mut lines = Vec::new();
+    while let len @ 1.. = ring.take_line(&mut out) {
+        lines.push(out[..len].to_vec());
+    }
+    assert_eq!(lines, [&b"e\n"[..], b"fg\n", b"hi\n"]);
+}
 
 #[test]
 fn hardware_is_fed_once_every_entry_reported() {
