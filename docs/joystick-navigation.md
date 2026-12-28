@@ -51,7 +51,8 @@ the board. Returning from menus resumes joystick forwarding after the stick
 returns to its calibrated neutral position. Touch the ride statistic or battery
 display to cycle its presentation.
 
-Board rows have a Delete action, so deletion does not require a touch hold.
+Deleting a paired board needs touch: hold its row until it shows Delete, then tap
+it. The stick and button can select a board but not delete it.
 About's version area can be clicked five times to open Extras; its diagnostics
 area can be clicked to enter up/down scrolling.
 
