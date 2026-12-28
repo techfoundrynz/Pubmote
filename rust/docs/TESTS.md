@@ -75,7 +75,7 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | radio.5 | protocol / test_decoding: Exhaustive duty bytes and all signed speed values preserve legacy rounding. (2) | `tests/protocol_test.c:37` |  | `crates/core/tests/protocol_test.rs`: `board_data`, `crates/core/tests/radio_codec_golden_test.rs`: `packets_match_the_c_code` |
 | [x] | radio.6 | protocol / test_decoding: Utilization bytes follow duty: signed (negative = braking/regen), clamped to +-100 (19) | `tests/protocol_test.c:44` |  | `crates/core/tests/protocol_test.rs`: `board_data`, `crates/core/tests/radio_codec_golden_test.rs`: `packets_match_the_c_code` |
 | [x] | radio.7 | **pairing**, whole target (27 checks) | `tests/pairing_test.c` | pass | `crates/control/tests/pairing_test.rs`: `pairing_steps`, `crates/settings/tests/settings_state.rs`: `settings_and_pairing` |
-| [x] | radio.8 | **radio/ble**, whole target (35 checks) | `tests/radio/ble_test.c` | pass | `crates/control/tests/ble_test.rs`, 22 tests |
+| [x] | radio.8 | **radio/ble**, whole target (35 checks) | `tests/radio/ble_test.c` | pass | `crates/control/tests/ble_test.rs`, 24 tests |
 | [x] | radio.9 | **radio/wifi**, whole target (31 checks) | `tests/radio/wifi_test.c` | pass | `crates/net/tests/wifi.rs`, 28 tests |
 | [x] | radio.10 | **radio/radio_session**, whole target (30 checks) | `tests/radio/radio_session_test.c` | pass | `crates/services/tests/radio_session_test.rs`, 6 tests |
 | [x] | radio.11 | **radio/espnow**, whole target (15 checks) | `tests/radio/espnow_test.c` | pass | `crates/control/tests/espnow_test.rs`, 5 tests |
