@@ -72,9 +72,9 @@ fn start_ble_scan() {
     });
     ui_operation_start(
         "Starting Bluetooth scan...",
-        Box::new(|| {
+        Box::pin(async {
             let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
-            comms_init()?;
+            comms_init().await?;
             comms_register_discovery_cb(Some(on_device_discovered))
         }),
         Some(Box::new(|| {
@@ -132,10 +132,10 @@ pub fn setup_pairing_properties() {
     }
     ui_operation_start(
         "Starting board search...",
-        Box::new(|| {
+        Box::pin(async {
             match comms_disconnect_peer(&settings_get_pairing().remote_addr) {
                 // First-time pairing has no previous peer to remove.
-                Ok(()) | Err(EspErr::INVALID_STATE | EspErr::NOT_FOUND) => comms_init(),
+                Ok(()) | Err(EspErr::INVALID_STATE | EspErr::NOT_FOUND) => comms_init().await,
                 error => error,
             }
         }),
@@ -165,11 +165,11 @@ pub fn pairing_screen_prepare_exit(destination: i32) -> bool {
     }
     ui_operation_start(
         "Restoring board connection...",
-        Box::new(|| {
+        Box::pin(async {
             let _ = comms_register_discovery_cb(None);
             let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
             if get_default_device_index() >= 0 {
-                connection_switch_comms_mode(settings_get_active_comms_mode())?;
+                connection_switch_comms_mode(settings_get_active_comms_mode()).await?;
             }
             connection_refresh_pairing_state();
             if connection_get_pairing_state() == PairingState::Paired && connection_get_auto_reconnect() {

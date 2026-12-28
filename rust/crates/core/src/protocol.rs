@@ -1,4 +1,5 @@
-use super::{input_types::RemoteData, settings_types::Mac, telemetry_types::BoardTelemetry};
+use crate::{input_types::RemoteData, telemetry_types::BoardTelemetry};
+pub type Mac = [u8; 6];
 pub mod command {
     pub const REM_VERSION: u8 = 0;
     pub const REM_RECEIVER_VERSION: u8 = 5;

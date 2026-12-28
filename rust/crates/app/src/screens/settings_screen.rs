@@ -19,7 +19,7 @@ use core::{
     ffi::CStr,
     sync::atomic::{AtomicU8, AtomicU32, Ordering::SeqCst},
 };
-use pm_hal::EspErr;
+use pm_hal::{EspErr, exec};
 use pm_ui::{
     Screen, Theme, UiState,
     slint::{Color, ComponentHandle, ModelRc, SharedString},
@@ -154,7 +154,7 @@ pub fn handle_settings_save() {
 
         ui_operation_start(
             "Saving settings...",
-            Box::new(move || {
+            Box::pin(exec::on_worker(move || {
                 let fields = SETTINGS_DEVICE_BL_LEVEL
                     | SETTINGS_DEVICE_DOUBLE_PRESS_ACTION
                     | SETTINGS_DEVICE_SCREEN_ROTATION
@@ -170,7 +170,7 @@ pub fn handle_settings_save() {
                 display_set_bl_level(settings_get_device().bl_level);
                 led_apply_mode();
                 Ok(())
-            }),
+            })),
             Some(Box::new(|| {
                 display_set_rotation(settings_get_device().screen_rotation);
                 ui_apply_theme();

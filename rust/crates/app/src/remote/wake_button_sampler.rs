@@ -6,8 +6,9 @@
 //! firmware runs.
 use pm_board::POWER_ON_HOLD_MS;
 use pm_hal::{
+    exec,
     EspErr, EspResult,
-    task::{self, Wdt},
+    task::Wdt,
     time, ulp,
     ulp_fsm::{R0, R3, RTC_GPIO_IN_NEXT_S, RTC_GPIO_IN_REG, addi, bl, bx, end, halt, ld, movi, rd_reg, st, subi},
 };
@@ -81,7 +82,7 @@ pub fn wake_button_sampler_finish(wdt: &Wdt) {
     let deadline = time::now_us() + POWER_ON_HOLD_MS as i64 * 1000 + 100_000;
     while wake_button_sampler_result() == WakeButtonSample::Pending && time::now_us() < deadline {
         wdt.feed();
-        task::block_on(time::delay_ticks(5));
+        exec::block_on(time::delay_ticks(5));
     }
     ulp::stop();
     if wake_button_sampler_result() == WakeButtonSample::Pending {

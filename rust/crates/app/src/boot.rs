@@ -1,14 +1,9 @@
 //! `firmware/src/main.c`: starts all modules in order.
 use crate::{
-    modules::{
-        comms::{comms_init, comms_select_driver},
-        diagnostic_log::diagnostic_log_init,
-        game_store::game_store_mount,
-    },
+    modules::{diagnostic_log::diagnostic_log_init, game_store::game_store_mount},
     remote::{
         adc::init_adcs,
         buzzer::buzzer_init,
-        connection::connection_init,
         display::{display_init, display_prepare},
         haptic::haptic_init,
         i2c::init_i2c,
@@ -16,20 +11,17 @@ use crate::{
         led::led_init,
         orchestrator::orchestrator_init,
         powermanagement::*,
-        radio_session::radio_session_init,
-        receiver::receiver_init,
+        radio_session::radio_start,
         remoteinputs::{buttons_init, thumbstick_init},
-        settings::{settings_get_active_comms_mode, settings_init},
+        settings::settings_init,
         startup::startup_cb,
-        transmitter::transmitter_init,
-        vehicle_state::vehicle_monitor_init,
         wake_button_sampler::wake_button_sampler_finish,
     },
     ui::navigation::ui_navigation_finish_boot,
 };
 use pm_board as board;
 use pm_hal::{
-    EspErr, EspResult,
+    EspErr, EspResult, exec,
     log::{Level, set_level},
     logi, logw,
     sync::Semaphore,
@@ -43,10 +35,8 @@ const PERIPHERAL_POWER_MS: i64 = 50;
 
 /// `ESP_ERROR_CHECK`: a failure here means the remote cannot work, so it restarts.
 #[track_caller]
-pub fn check(result: EspResult) {
-    if let Err(error) = result {
-        panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0);
-    }
+pub fn check<T>(result: EspResult<T>) -> T {
+    result.unwrap_or_else(|error| panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0))
 }
 
 fn configure_log_levels() {
@@ -72,7 +62,7 @@ fn init_display_and_imu() {
     let imu_task = board::IMU_ENABLED && {
         let config = TaskConfig { name: c"imu_init", stack: 4096, priority: 1, core: None };
         let body = || {
-            imu_init();
+            exec::block_on(imu_init());
             IMU_READY.give();
         };
         task::spawn(config, body).is_ok()
@@ -81,7 +71,7 @@ fn init_display_and_imu() {
     if imu_task {
         check(if IMU_READY.take(5000) { Ok(()) } else { Err(EspErr::TIMEOUT) });
     } else {
-        imu_init();
+        exec::block_on(imu_init());
     }
 }
 
@@ -108,22 +98,22 @@ pub fn app_main() {
     let _ = pm_hal::gpio::install_isr_service();
     init_i2c();
     let _ = settings_init();
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&watchdog);
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();
     if left > 0 {
         task::delay_ms(left as u32);
     }
-    power_management_check_early_wake();
+    power_management_check_early_wake(&watchdog);
     init_adcs();
     buzzer_init();
-    led_init();
-    power_management_init();
+    exec::block_on(led_init());
+    pm_hal::exec::block_on(power_management_init(&watchdog));
     watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.
     display_prepare();
-    haptic_init();
+    exec::block_on(haptic_init());
 
     // Boot is confirmed now.
     startup_cb();
@@ -134,15 +124,9 @@ pub fn app_main() {
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
     init_display_and_imu();
-    vehicle_monitor_init();
     watchdog.feed();
 
-    let _ = comms_select_driver(settings_get_active_comms_mode());
-    check(radio_session_init());
-    check(comms_init());
-    connection_init();
-    receiver_init();
-    transmitter_init();
+    exec::block_on(radio_start());
 
     orchestrator_init();
 

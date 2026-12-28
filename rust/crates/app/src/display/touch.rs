@@ -104,10 +104,10 @@ impl Touch {
         }
     }
     fn read(&self, register: u8, data: &mut [u8]) -> EspResult {
-        i2c::transfer(self.kind.address(), &[register], data, NO_TIMEOUT)
+        i2c::transfer_blocking(self.kind.address(), &[register], data, NO_TIMEOUT)
     }
     fn write(&self, bytes: &[u8]) -> EspResult {
-        i2c::transfer(self.kind.address(), bytes, &mut [], NO_TIMEOUT)
+        i2c::transfer_blocking(self.kind.address(), bytes, &mut [], NO_TIMEOUT)
     }
 
     fn ft5x06_init(&self) -> EspResult {
@@ -147,7 +147,7 @@ impl Touch {
     fn cst9217_read(&self, register: u16, data: &mut [u8]) -> EspResult {
         self.cst9217_retry(|| {
             self.cst9217_select(register)?;
-            i2c::transfer(self.kind.address(), &[], data, NO_TIMEOUT)
+            i2c::transfer_blocking(self.kind.address(), &[], data, NO_TIMEOUT)
         })
         .inspect_err(|_| {
             if self.reset.is_some() {

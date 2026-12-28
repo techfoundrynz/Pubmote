@@ -1,6 +1,6 @@
-//! Pure logic of the firmware: no waiting, no hardware, no time source. Everything here is tested on the host.
+//! Pure logic: no waiting, no hardware, no clock. The caller passes the time.
 #![no_std]
-#![deny(unsafe_op_in_unsafe_fn)]
+#![forbid(unsafe_code)]
 extern crate alloc;
 
 #[macro_use]
@@ -9,12 +9,18 @@ mod c_enum;
 pub mod button;
 pub mod buzzer;
 pub mod command_line;
+pub mod control;
 pub mod haptic;
 pub mod imu;
 pub mod input_pins;
+pub mod input_types;
 pub mod json;
 pub mod led;
 pub mod line_editor;
 pub mod log_ring;
+pub mod protocol;
 pub mod stick;
+pub mod telemetry_types;
 pub mod tones;
+pub mod transport;
+pub mod vesc_utils;

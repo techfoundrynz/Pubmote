@@ -1,4 +1,4 @@
-//! UI-task entry points. `work` runs on a worker and must not touch Slint;
+//! UI-task entry points. `work` runs in the radio session task and must not touch Slint;
 //! `completed` runs on the UI task once the overlay is gone.
 use crate::{
     display::event_loop::invoke_from_event_loop,
@@ -11,13 +11,13 @@ use core::{
     sync::atomic::{AtomicBool, Ordering::SeqCst},
     time::Duration,
 };
-use pm_hal::EspResult;
+use pm_hal::{EspResult, exec};
 use pm_ui::{
     UiState,
     slint::{ComponentHandle, Timer, TimerMode},
 };
 
-pub type Work = Box<dyn FnOnce() -> EspResult + Send>;
+pub type Work = SessionWork;
 pub type Completed = Option<Box<dyn FnOnce() + Send>>;
 
 /// Tests can replace the worker and the sleep timer, to control when work runs
@@ -36,7 +36,7 @@ fn radio_session_run(work: SessionWork, done: SessionDone) -> EspResult {
     if let Some(hooks) = TEST_HOOKS.get() {
         return (hooks.radio_session_run)(work, done);
     }
-    crate::remote::radio_session::radio_session_run(work, Some(done))
+    crate::remote::radio_session::radio_session_run(work, done)
 }
 fn reset_sleep_timer() {
     #[cfg(not(target_os = "none"))]
@@ -84,7 +84,7 @@ fn quiet_dispatch() {
     }
     let Some(work) = QUIET_WORK.with(|w| w.take()) else { return };
     QUIET_IN_FLIGHT.with(|q| q.set(true));
-    if let Err(e) = radio_session_run(Box::new(work), Box::new(quiet_done)) {
+    if let Err(e) = radio_session_run(Box::pin(exec::on_worker(work)), Box::new(quiet_done)) {
         quiet_done(Err(e));
     }
 }
@@ -174,7 +174,7 @@ pub fn ui_save_quietly_flush() {
     quiet_dispatch();
 }
 pub fn ui_restart() {
-    ui_operation_start("Restarting...", Box::new(|| Ok(())), Some(Box::new(|| pm_hal::system::restart())));
+    ui_operation_start("Restarting...", Box::pin(async { Ok(()) }), Some(Box::new(|| pm_hal::system::restart())));
 }
 
 /// Forgets a running operation, for the next test on this thread.
