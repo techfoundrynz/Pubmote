@@ -10,3 +10,4 @@ pub mod http;
 pub mod ip;
 pub mod stream;
 pub mod tls;
+pub mod wifi;
