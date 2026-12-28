@@ -4,17 +4,31 @@
 //! used by the tests and the simulator. Everything above this crate is safe Rust
 //! and compiles for both. Tests drive the fakes through [`fake`].
 #![no_std]
+#![cfg_attr(target_os = "none", feature(asm_experimental_arch))]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
-mod err;
-mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
 
 #[macro_use]
 mod log_macros;
+pub mod adc_curve;
+pub mod ble_host;
+pub mod bus;
+pub mod coredump_format;
+mod err;
+pub mod flash;
+mod jobs;
+pub mod lcd_types;
+mod ledc_clock;
+pub mod line_ring;
+pub mod nvs_flash;
+mod ticks;
+pub mod ulp_fsm;
+pub mod wake_sampler;
+pub mod watchdog_table;
 
 #[cfg(target_os = "none")]
 mod esp;
@@ -28,19 +42,79 @@ use host as backend;
 /// Controls for the host fakes. Not available on the device.
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
+#[cfg(not(target_os = "none"))]
+pub use host::ram_flash::RamFlash;
 
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
 
-pub use backend::{
-    adc, gpio, heap, i2c, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core,
-};
-pub mod ulp_fsm;
-pub mod wake_sampler;
+pub use backend::adc;
+pub use backend::ble;
+pub use backend::espnow;
+pub use backend::exec;
+pub use backend::gpio;
+pub use backend::heap;
+pub use backend::i2c;
+pub use backend::idle;
+pub use backend::lcd;
+pub use backend::log;
+pub use backend::nvs;
+pub use backend::pwm;
+pub use backend::rng;
+pub use backend::sleep;
+pub use backend::sync;
+pub use backend::system;
+pub use backend::task;
+pub use backend::time;
+pub use backend::timer;
+pub use backend::ulp;
+pub use backend::wifi_core;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
+
+/// The four executors. Which work belongs where: see `docs/ARCHITECTURE.md`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Exec {
+    /// The vehicle control path. No poll may take longer than 500 us.
+    Control,
+    /// Services and drivers. No poll may take longer than 5 ms.
+    System,
+    /// Blocking work: flash and the start of the radio.
+    Worker,
+    /// Slint and the screens, on the second core.
+    Ui,
+}
+impl Exec {
+    pub const COUNT: usize = 4;
+    pub const fn name(self) -> &'static core::ffi::CStr {
+        match self {
+            Exec::Control => c"control",
+            Exec::System => c"system",
+            Exec::Worker => c"worker",
+            Exec::Ui => c"ui",
+        }
+    }
+    pub const fn stack(self) -> u32 {
+        match self {
+            Exec::Control => 6 * 1024,
+            Exec::System => 8 * 1024,
+            Exec::Worker => 8 * 1024,
+            Exec::Ui => 32 * 1024,
+        }
+    }
+    pub const fn priority(self) -> u32 {
+        match self {
+            Exec::Control | Exec::Ui => 20,
+            Exec::System => 5,
+            Exec::Worker => 2,
+        }
+    }
+    pub const fn core(self) -> u32 {
+        if matches!(self, Exec::Ui) { 1 } else { 0 }
+    }
+}
 
 pub mod types {
     //! Types shared by both backends.
@@ -82,6 +156,20 @@ pub mod types {
         Falling,
         Any,
     }
+    /// Where the console and the log go. Fixed per board.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub enum ConsolePort {
+        #[default]
+        UsbSerialJtag,
+        /// 115200 baud on the default pins.
+        Uart0,
+    }
+    /// Which task crashed and where, from the core dump partition.
+    #[derive(Clone, PartialEq, Eq, Debug, Default)]
+    pub struct CoredumpSummary {
+        pub exc_task: alloc::string::String,
+        pub backtrace: alloc::vec::Vec<u32>,
+    }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum AdcUnit {
         One,
@@ -100,6 +188,20 @@ pub mod types {
         I64(i64),
         Str(alloc::string::String),
         Blob(alloc::vec::Vec<u8>),
+    }
+    /// `nvs_type_t`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum NvsType {
+        U8,
+        I8,
+        U16,
+        I16,
+        U32,
+        I32,
+        U64,
+        I64,
+        Str,
+        Blob,
     }
     /// Heap pools, as in `MALLOC_CAP_*`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

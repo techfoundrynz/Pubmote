@@ -18,6 +18,7 @@ pub mod powermanagement;
 pub mod radio_session;
 pub mod receiver;
 pub mod remoteinputs;
+pub mod service;
 pub mod settings;
 pub mod settings_api;
 pub mod settings_console;

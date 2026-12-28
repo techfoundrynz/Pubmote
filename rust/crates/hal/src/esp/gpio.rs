@@ -3,6 +3,7 @@
 use super::sync::Critical;
 use crate::{Edge, EspErr, EspResult, Mode, Pull};
 use alloc::boxed::Box;
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use esp_hal::{
     interrupt::{self, InterruptHandler, Priority},
     peripherals::{GPIO, IO_MUX, Interrupt, LPWR, RTC_IO},
@@ -246,4 +247,23 @@ pub fn intr_enable(pin: i32, on: bool) {
     }
     // SAFETY: bit 0 is the interrupt of core 0.
     gpio.pin(n).modify(|_, w| unsafe { w.int_ena().bits(if on { CORE0_INTERRUPT } else { 0 }) });
+}
+
+/// Edges that [`wait_for_edge`] has not reported yet.
+static EDGES: [Signal<CriticalSectionRawMutex, ()>; 49] = [const { Signal::new() }; 49];
+/// Waits for an edge on an input pin. From the first call on, an edge between two calls is remembered, so
+/// the next call returns at once. [`isr_remove`] ends that and forgets the edge. Only one task can wait
+/// for a pin.
+pub async fn wait_for_edge(pin: i32, edge: Edge) -> EspResult {
+    if !is_valid(pin) {
+        return Err(EspErr::INVALID_ARG);
+    }
+    let n = pin as usize;
+    if SERVICE.with(|s| s.handlers[n].is_none()) {
+        EDGES[n].reset();
+        set_edge(n, edge);
+        isr_add(pin, move || EDGES[n].signal(()))?;
+    }
+    EDGES[n].wait().await;
+    Ok(())
 }

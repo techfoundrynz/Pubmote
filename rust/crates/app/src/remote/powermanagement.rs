@@ -42,8 +42,7 @@ use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal}
 use pm_board as board;
 use pm_hal::{
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, exec, gpio, logd, loge, logi, logw, pwm, sleep, system,
-    task::Wdt,
-    time, wakeup,
+    task::Wdt, time, wakeup,
 };
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";
