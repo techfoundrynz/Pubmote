@@ -222,4 +222,8 @@ pub mod fake {
         close();
         pairing_set_screen_open(false);
     }
+    /// Somebody holds the lock of `receiver_lock_channel`.
+    pub fn channel_is_locked() -> bool {
+        CHANNEL_MUTEX.try_lock().is_none()
+    }
 }
