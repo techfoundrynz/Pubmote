@@ -23,6 +23,10 @@ def stage_headers(source: Path, output: Path) -> None:
     data = model_header.read_bytes()
     if data.count(ORIGINAL) != 1:
         raise RuntimeError("Pinned Slint model header changed; review listener cleanup")
+    # A header dropped by a newer release must not stay reachable
+    for stale in output.rglob("*"):
+        if stale.is_file() and not (source / stale.relative_to(output)).is_file():
+            stale.unlink()
     for path in source.rglob("*"):
         if not path.is_file():
             continue

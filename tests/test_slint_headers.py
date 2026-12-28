@@ -27,6 +27,16 @@ class SlintHeaderTests(unittest.TestCase):
             stamp = staged.stat().st_mtime_ns
             stage_headers(source, output)
             self.assertEqual(staged.stat().st_mtime_ns, stamp)
+            (source / "slint.h").unlink()
+            stage_headers(source, output)
+            self.assertFalse((output / "slint.h").exists())
+            self.assertTrue(staged.exists())
+
+    def test_firmware_searches_the_staged_headers(self):
+        hook = (Path(__file__).resolve().parents[1] / "prebuild_hook.py").read_text(encoding="utf-8")
+        paths = [line for line in hook.splitlines() if "CPPPATH" in line]
+        self.assertIn('env.AppendUnique(CPPPATH=[str(build_dir / "slint-headers")])', paths)
+        self.assertFalse([line for line in paths if "slint_dir" in line or "slint-prebuilt" in line])
 
     @unittest.skipUnless(shutil.which("c++"), "requires a host C++ compiler")
     def test_expired_control_blocks_are_bounded_without_model_notifications(self):

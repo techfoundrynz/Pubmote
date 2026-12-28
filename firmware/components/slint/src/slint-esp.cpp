@@ -220,16 +220,22 @@ private:
   }
 
   bool prepare_pages(SlintPageSlideState &state) {
-    if (!page_slide_state || !capture_page || page_cache_failed || size.width != size.height)
+    if (!page_slide_state || !capture_page || size.width != size.height)
       return false;
-    if (!state.available && page_storage) {
-      reset_page_cache();
-      heap_caps_free(page_storage);
-      page_storage = nullptr;
-      page_images[0] = page_images[1] = nullptr;
+    if (!state.available) {
+      // Dialogs, games and long operations use memory too: try again after them
+      page_cache_failed = false;
+      if (page_storage) {
+        reset_page_cache();
+        heap_caps_free(page_storage);
+        page_storage = nullptr;
+        page_images[0] = page_images[1] = nullptr;
+      }
       return false;
     }
-    if (!page_images[0] && state.available) {
+    if (page_cache_failed)
+      return false;
+    if (!page_images[0]) {
       const size_t pixels = size_t(size.width) * size.height;
       auto *storage = static_cast<PixelType *>(
           heap_caps_malloc(2 * pixels * sizeof(PixelType), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -243,15 +249,13 @@ private:
       page_images[1] = storage + pixels;
       reset_page_cache();
     }
-    if (!page_images[0])
-      return false;
     if (!state.active) {
       suppress_pages = false;
       if (composing_pages)
         reset_page_cache();
       return false;
     }
-    if (!state.available || suppress_pages || m_window->full_repaint_pending) {
+    if (suppress_pages || m_window->full_repaint_pending) {
       if (composing_pages)
         reset_page_cache();
       return false;

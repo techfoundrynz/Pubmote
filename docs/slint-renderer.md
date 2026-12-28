@@ -115,13 +115,15 @@ The two RGB565 images are allocated lazily in PSRAM: 868,624 bytes at 466 by 466
 or 230,400 bytes at 240 by 240. Allocation failure falls back to ordinary rendering.
 Modal overlays, processing and game screens release the snapshots. Small ordinary
 repaints keep the outgoing snapshot current; large repaints invalidate it instead
-of continually copying full scrolling frames into PSRAM.
+of continually copying full scrolling frames into PSRAM. A failed allocation is retried
+after the next overlay, operation or game.
 
-CMake stages the pinned Slint headers into a build-local directory and removes
-expired model listeners when another listener attaches. Downloaded headers and
-the runtime archive stay unchanged. This bounds retained weak-reference control
-blocks when static models repeatedly gain and lose views without data changes.
-The staging step fails if the pinned header no longer matches the reviewed method.
+CMake stages the pinned Slint headers into a build-local directory, which is the one
+the firmware compiles against, and removes expired model listeners when another
+listener attaches. Downloaded headers and the runtime archive stay unchanged. This
+bounds retained weak-reference control blocks when static models repeatedly gain and
+lose views without data changes. The staging step fails if the pinned header no longer
+matches the reviewed method.
 
 Software checks cover listener lifetime, clipped row composition, translated page
 images, live incoming values and complete repainting across all four rotations.

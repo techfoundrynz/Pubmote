@@ -161,4 +161,6 @@ if needs_generation:
 slint_dir = build_dir / "slint-prebuilt" / "current"
 slint_lib = (slint_dir / "lib/libslint_cpp.a").as_posix()
 env.Append(LINKFLAGS=[f"${{'-Wl,--whole-archive {slint_lib} -Wl,--no-whole-archive' if 'bootloader' not in str(TARGETS[0]) else ''}}"])
-env.AppendUnique(CPPPATH=[str(slint_dir / "include"), str(slint_dir / "include/slint")])
+# CMake's patched copy, not the download: this -I is searched before the -isystem
+# path of the CMake target, so it decides which headers are compiled.
+env.AppendUnique(CPPPATH=[str(build_dir / "slint-headers")])
