@@ -4,9 +4,8 @@
 //! after the charger is quiet, and a rejected wake must not start the charger.
 use crate::charge::{
     charge_driver::{
-        battery_mv_to_percent, charge_driver_deinit, charge_driver_enter_shipping_mode,
-        charge_driver_init, charge_driver_probe_wake_power, charge_driver_supports_shipping_mode,
-        enter_protection_mode, get_power_state,
+        battery_mv_to_percent, charge_driver_deinit, charge_driver_enter_shipping_mode, charge_driver_init,
+        charge_driver_probe_wake_power, charge_driver_supports_shipping_mode, enter_protection_mode, get_power_state,
     },
     charge_time::{charge_time_init, charge_time_sample},
 };

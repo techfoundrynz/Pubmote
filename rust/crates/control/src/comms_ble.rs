@@ -5,8 +5,6 @@
 //! the driver run on any task and never wait: they change [`STATE`], wake the task,
 //! and queue writes in [`TX`]. So a slow HCI command never delays the control input.
 use crate::comms::{CommsDriver, CommsType, DiscoveryCb, RecvCb, SendCb, comms_write_headers};
-use pm_settings::types::Mac;
-use pm_core::vesc_utils::{VescParse, vesc_parse_packet, vesc_wrap_packet};
 use alloc::boxed::Box;
 use bt_hci::{
     cmd::{
@@ -30,11 +28,13 @@ use embassy_futures::{
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, signal::Signal};
 use embassy_time::{Duration, Timer, with_timeout};
+use pm_core::vesc_utils::{VescParse, vesc_parse_packet, vesc_wrap_packet};
 use pm_hal::{
     EspErr, EspResult, Pool, ble, exec, heap, logd, loge, logi, logw,
     sync::{Critical, Mutex},
     time::now_ms,
 };
+use pm_settings::types::Mac;
 use trouble_host::{
     __export::embassy_sync::blocking_mutex::raw::NoopRawMutex, // it uses another version
     gap::GAP_SERVICE_ATTRIBUTE_COUNT,

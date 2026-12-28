@@ -1,7 +1,11 @@
 //! Changing the input pins while the stick and button tasks run.
-use pm_settings::{state::{settings_get_calibration, settings_get_pins, settings_publish_input}, types::{INPUT_PIN_DISABLED, InputPinSettings}, records::*};
 use pm_control::remoteinputs::*;
 use pm_hal::{EspErr, Pull, fake, fake::exec, time};
+use pm_settings::{
+    records::*,
+    state::{settings_get_calibration, settings_get_pins, settings_publish_input},
+    types::{INPUT_PIN_DISABLED, InputPinSettings},
+};
 use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
 static PRESSES: AtomicU32 = AtomicU32::new(0);

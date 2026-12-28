@@ -1,6 +1,18 @@
 //! Starts the display: panel task, UI task and stick navigation task.
-use crate::display::{chunks::{ACCUMULATORS, ChunkBuffers}, event_loop::{self, UiWindowAdapter}, page_cache::{PageSlideState, PageSource}, panel::{self, panel_is_initialized}, perf, touch::run_touch, ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation}};
-use crate::ui::{navigation::ui_navigation_init, slint_window::{get_slint_window, set_slint_window, ui_window_exists}, ui_local::ui_local};
+use crate::display::{
+    chunks::{ACCUMULATORS, ChunkBuffers},
+    event_loop::{self, UiWindowAdapter},
+    page_cache::{PageSlideState, PageSource},
+    panel::{self, panel_is_initialized},
+    perf,
+    touch::run_touch,
+    ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation},
+};
+use crate::ui::{
+    navigation::ui_navigation_init,
+    slint_window::{get_slint_window, set_slint_window, ui_window_exists},
+    ui_local::ui_local,
+};
 use alloc::{format, rc::Rc, string::String};
 use core::{
     ffi::CStr,

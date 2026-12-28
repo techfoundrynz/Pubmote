@@ -1,16 +1,23 @@
 //! The haptic, buzzer, LED and IMU tasks on fake hardware. A board without a part only
 //! checks that nothing happens.
-use pm_core::{haptic::HapticFeedbackPattern, imu::types::{ImuData, ImuEvent}, telemetry_types::BoardTelemetry};
-use pm_settings::{state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color}, types::{ImuCalibrationSettings, LedMode, StartupSound}};
-use pm_control::stats::stats_publish_board;
-use pm_services::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb, vehicle_state::*};
 use pm_board::{
     BUZZER_ENABLED, BUZZER_LEVEL, BUZZER_PWM, HAPTIC_EN, HAPTIC_ENABLED, IMU_ENABLED, LED_COUNT, LED_DATA, LED_ENABLED,
     QMI8658_ADDR,
 };
+use pm_control::stats::stats_publish_board;
 use pm_core::led::Led;
+use pm_core::{
+    haptic::HapticFeedbackPattern,
+    imu::types::{ImuData, ImuEvent},
+    telemetry_types::BoardTelemetry,
+};
 use pm_hal::{EspErr, fake, fake::exec, fake::pwm::Op, time};
 use pm_services::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb};
+use pm_services::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb, vehicle_state::*};
+use pm_settings::{
+    state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
+    types::{ImuCalibrationSettings, LedMode, StartupSound},
+};
 use pm_settings::{
     state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
     types::{ImuCalibrationSettings, LedMode, StartupSound},

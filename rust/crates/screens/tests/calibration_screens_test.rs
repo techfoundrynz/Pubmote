@@ -1,10 +1,17 @@
 //! Both calibration pages, from the first tap to the saved values, with the real window, tasks and settings.
-use pm_screens::{display::event_loop::fake::Ui, ui_operation::{TEST_HOOKS, TestHooks, ui_processing_active}};
-use pm_settings::{state::*, types::{CalibrationSettings, INPUT_PIN_DISABLED, ImuCalibrationSettings, InputPinSettings}, records::settings_init};
-use pm_control::{adc::*, input_router::*, remoteinputs::*};
-use pm_services::imu::*;
 use pm_board::{IMU_ENABLED, QMI8658_ADDR};
+use pm_control::{adc::*, input_router::*, remoteinputs::*};
 use pm_hal::{fake, fake::exec};
+use pm_screens::{
+    display::event_loop::fake::Ui,
+    ui_operation::{TEST_HOOKS, TestHooks, ui_processing_active},
+};
+use pm_services::imu::*;
+use pm_settings::{
+    records::settings_init,
+    state::*,
+    types::{CalibrationSettings, INPUT_PIN_DISABLED, ImuCalibrationSettings, InputPinSettings},
+};
 use pm_ui::Screen;
 use std::sync::{Arc, Mutex};
 

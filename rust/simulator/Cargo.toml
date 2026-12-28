@@ -5,6 +5,9 @@ edition = "2024"
 publish = false
 
 [dependencies]
+pm-settings = { path = "../crates/settings" }
+pm-services = { path = "../crates/services" }
+pm-screens = { path = "../crates/screens" }
 pm-app = { path = "../crates/app" }
 pm-board = { path = "../crates/board" }
 pm-hal = { path = "../crates/hal" }

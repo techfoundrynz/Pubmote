@@ -1,11 +1,18 @@
 //! Ports of the pose parts of `tests/imu/brightness_switch_test.cpp` and of the Stats lifecycle in
 //! `tests/test_stats_dimming.py`. The C++ test was built with and without an IMU; here each board is one case.
-use pm_screens::{display::{event_loop::fake::Ui, panel::{display_get_bl_level, display_get_hbm, display_set_bl_level, display_supports_hbm}}, screens::stats_screen::{handle_imu_gesture, stats_screen_refresh_brightness}, ui_operation::{ui_processing_active, ui_processing_begin, ui_processing_end}};
-use pm_settings::{dimming::*, state::*, store::nvs_write_int, types::*, records::*};
-use pm_services::imu::ImuGesture;
 use pm_board::{HOR_RES, IMU_ENABLED, VER_RES};
 use pm_drivers::panel::PANEL;
 use pm_hal::{fake, time};
+use pm_screens::{
+    display::{
+        event_loop::fake::Ui,
+        panel::{display_get_bl_level, display_get_hbm, display_set_bl_level, display_supports_hbm},
+    },
+    screens::stats_screen::{handle_imu_gesture, stats_screen_refresh_brightness},
+    ui_operation::{ui_processing_active, ui_processing_begin, ui_processing_end},
+};
+use pm_services::imu::ImuGesture;
+use pm_settings::{dimming::*, records::*, state::*, store::nvs_write_int, types::*};
 use pm_ui::Screen;
 
 #[test]
