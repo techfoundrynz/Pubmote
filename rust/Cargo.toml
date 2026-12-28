@@ -12,6 +12,9 @@ publish = false
 pm-board = { path = "crates/board" }
 pm-hal = { path = "crates/hal" }
 pm-ui = { path = "crates/ui" }
+pm-lua = { path = "crates/lua" }
+miniz_oxide = { version = "0.9.1", default-features = false }
+sha2 = { version = "0.11", default-features = false }
 pm-app = { path = "crates/app" }
 pm-core = { path = "crates/core" }
 pm-drivers = { path = "crates/drivers" }

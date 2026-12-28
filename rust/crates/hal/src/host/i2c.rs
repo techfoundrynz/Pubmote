@@ -1,10 +1,12 @@
 use crate::{EspErr, EspResult};
 use alloc::{boxed::Box, collections::BTreeMap, vec::Vec};
+use core::sync::atomic::{AtomicI32, Ordering::SeqCst};
 use std::sync::Mutex;
 
 /// A fake device: gets the written bytes and fills `read` (may be empty).
 pub type Device = Box<dyn FnMut(&[u8], &mut [u8]) -> EspResult + Send>;
 static DEVICES: Mutex<BTreeMap<u8, Device>> = Mutex::new(BTreeMap::new());
+static TIMEOUT_MS: AtomicI32 = AtomicI32::new(0);
 static WRITES: Mutex<Vec<(u8, Vec<u8>)>> = Mutex::new(Vec::new());
 
 /// Creates the shared 100 kHz bus.
@@ -15,7 +17,8 @@ pub fn init(_sda: i32, _scl: i32) -> EspResult {
 pub fn deinit() {}
 /// Writes `write`, then reads into `read` with a repeated start. Either may be
 /// empty. Device handles are created on first use, one per address.
-pub fn transfer(addr: u8, write: &[u8], read: &mut [u8], _timeout_ms: i32) -> EspResult {
+pub fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
+    TIMEOUT_MS.store(timeout_ms, SeqCst);
     if read.is_empty() {
         WRITES.lock().unwrap().push((addr, write.to_vec()));
     }
@@ -32,6 +35,10 @@ pub mod fake {
     }
     pub fn attach(addr: u8, device: Device) {
         DEVICES.lock().unwrap().insert(addr, device);
+    }
+    /// The timeout of the transfer that the fake device is handling.
+    pub fn timeout_ms() -> i32 {
+        TIMEOUT_MS.load(SeqCst)
     }
     /// All write-only transfers: address and bytes (register first).
     pub fn writes() -> Vec<(u8, Vec<u8>)> {

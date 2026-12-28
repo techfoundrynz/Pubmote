@@ -12,7 +12,12 @@ pm-hal.workspace = true
 pm-net.workspace = true
 pm-storage.workspace = true
 pm-ui.workspace = true
+pm-lua.workspace = true
+miniz_oxide.workspace = true
+sha2.workspace = true
 libm.workspace = true
+# Views pixel buffers as pixels. Slint uses the same version.
+bytemuck = { version = "1", default-features = false }
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true

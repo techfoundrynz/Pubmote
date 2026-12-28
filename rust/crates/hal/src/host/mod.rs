@@ -1,15 +1,24 @@
 //! In-memory fakes for the tests and the simulator.
 pub mod adc;
+pub mod ble;
+pub mod ble_port;
+pub mod espnow;
 pub mod fake;
 pub mod exec;
 pub mod gpio;
 pub mod heap;
 pub mod i2c;
+pub mod idle;
+pub mod lcd;
 pub mod log;
 pub mod nvs;
+pub mod pwm;
+pub mod ram_flash;
+pub mod sleep;
 pub mod sync;
 pub mod system;
 pub mod task;
 pub mod time;
 pub mod timer;
+pub mod ulp;
 pub mod wifi_core;
