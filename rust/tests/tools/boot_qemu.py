@@ -15,7 +15,10 @@ error. So this also checks that the firmware sets it in time.
 What cannot run:
 - LEDs: the RMT peripheral is missing. Build without LED_DATA in platformio.ini (do not commit that).
 - Octal PSRAM: QEMU crashes. Use a board with quad PSRAM (avaspark).
-- The ADC, the chips on I2C, the panel and the radio. Expect their errors in the log.
+- The ADC. The firmware restarts at the first reading ("The ADC does not answer").
+- The panel ("no frame within 5 s"), the radio (it waits for ever) and deep sleep ("no wakeup source is enabled").
+- The chips on I2C. Expect their errors in the log.
+To get further than the ADC, change `hal/src/esp/{adc,lcd}.rs` and `app/src/boot.rs` for the test, and do not commit that.
 """
 import argparse
 import hashlib
