@@ -8,8 +8,8 @@ use crate::{
 use alloc::{format, rc::Rc, string::String};
 use core::{cell::RefCell, ffi::CStr};
 use pm_board::*;
+use pm_core::cformat::{Value, printf};
 use pm_hal::{Pool, heap, time};
-use pm_lua::cformat::{Value, printf};
 use pm_ui::{
     Screen, StatEntry,
     slint::{Model, ModelRc, VecModel},
@@ -135,7 +135,7 @@ pub fn update_about_stats() {
     }
     let telemetry = stats_snapshot();
     let volts = f32::from(telemetry.remote_battery_voltage) / 1000.0;
-    let voltage = printf("%.2f V", Value::Float(volts.into()), 16);
+    let voltage = printf::<16>("%.2f V", Value::Float(volts.into()));
     let level = format!("{}%", telemetry.remote_battery_percentage);
     let current = format!("{} mA", telemetry.charge_current);
     let memory = [

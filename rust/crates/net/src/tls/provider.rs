@@ -13,10 +13,9 @@ use aes_gcm::{Aes128Gcm, Aes256Gcm};
 use chacha20poly1305::ChaCha20Poly1305;
 use chacha20poly1305::aead::{AeadInOut, KeyInit};
 use hmac::{Hmac, Mac};
+use p256::ecdsa::signature::hazmat::PrehashVerifier;
+use p256::elliptic_curve::rand_core::{TryCryptoRng, TryRng};
 use p256::elliptic_curve::{Generate, sec1::ToSec1Point};
-use rsa::pkcs1::DecodeRsaPublicKey;
-use rsa::rand_core::{TryCryptoRng, TryRng};
-use rsa::signature::hazmat::PrehashVerifier;
 use rustls::crypto::cipher::{
     AeadKey, InboundOpaqueMessage, InboundPlainMessage, Iv, KeyBlockShape, MessageDecrypter, MessageEncrypter,
     NONCE_LEN, Nonce, OutboundOpaqueMessage, OutboundPlainMessage, PrefixedPayload, Tls12AeadAlgorithm,
@@ -34,6 +33,8 @@ use rustls::{
     SignatureScheme, SupportedCipherSuite, Tls12CipherSuite, Tls13CipherSuite,
 };
 use sha2::{Digest, Sha256, Sha384, Sha512};
+
+use super::rsa;
 
 /// The largest plaintext in one record.
 const MAX_FRAGMENT_LEN: usize = 16384;
@@ -558,34 +559,6 @@ fn p384_verify(key: &[u8], hash: &[u8], sig: &[u8]) -> bool {
     verify(key, hash, sig)
 }
 
-/// Reads an RSA key. Below 2048 bits is refused, as in rustls and in the CA rules.
-fn rsa_key(der: &[u8]) -> Option<rsa::PublicKey> {
-    use rsa::traits::PublicKeyParts;
-    let key = rsa::PublicKey::from_pkcs1_der(der).ok()?;
-    (key.n().bit_width() >= 2048).then_some(key)
-}
-macro_rules! rsa_pkcs1 {
-    ($digest:ty) => {
-        |key, message, sig| {
-            let (Some(key), Ok(sig)) = (rsa_key(key), rsa::pkcs1v15::Signature::try_from(sig)) else {
-                return false;
-            };
-            rsa::pkcs1v15::VerifyingKey::<$digest>::new(key).verify_prehash(&<$digest>::digest(message), &sig).is_ok()
-        }
-    };
-}
-/// TLS and the web PKI require a salt as long as the hash.
-macro_rules! rsa_pss {
-    ($digest:ty) => {
-        |key, message, sig| {
-            let (Some(key), Ok(sig)) = (rsa_key(key), rsa::pss::Signature::try_from(sig)) else {
-                return false;
-            };
-            rsa::pss::VerifyingKey::<$digest>::new(key).verify_prehash(&<$digest>::digest(message), &sig).is_ok()
-        }
-    };
-}
-
 macro_rules! verifiers {
     ($($name:ident, $key:ident, $sig:ident, $verify:expr;)*) => {
         $(static $name: Verifier = Verifier {
@@ -602,12 +575,12 @@ verifiers! {
     P256_SHA384, ECDSA_P256, ECDSA_SHA384, |k, m, s| p256_verify(k, &Sha384::digest(m), s);
     P384_SHA256, ECDSA_P384, ECDSA_SHA256, |k, m, s| p384_verify(k, &Sha256::digest(m), s);
     P384_SHA384, ECDSA_P384, ECDSA_SHA384, |k, m, s| p384_verify(k, &Sha384::digest(m), s);
-    RSA_PKCS1_256, RSA_ENCRYPTION, RSA_PKCS1_SHA256, rsa_pkcs1!(Sha256);
-    RSA_PKCS1_384, RSA_ENCRYPTION, RSA_PKCS1_SHA384, rsa_pkcs1!(Sha384);
-    RSA_PKCS1_512, RSA_ENCRYPTION, RSA_PKCS1_SHA512, rsa_pkcs1!(Sha512);
-    RSA_PSS_256, RSA_ENCRYPTION, RSA_PSS_SHA256, rsa_pss!(Sha256);
-    RSA_PSS_384, RSA_ENCRYPTION, RSA_PSS_SHA384, rsa_pss!(Sha384);
-    RSA_PSS_512, RSA_ENCRYPTION, RSA_PSS_SHA512, rsa_pss!(Sha512);
+    RSA_PKCS1_256, RSA_ENCRYPTION, RSA_PKCS1_SHA256, rsa::verify_pkcs1::<Sha256>;
+    RSA_PKCS1_384, RSA_ENCRYPTION, RSA_PKCS1_SHA384, rsa::verify_pkcs1::<Sha384>;
+    RSA_PKCS1_512, RSA_ENCRYPTION, RSA_PKCS1_SHA512, rsa::verify_pkcs1::<Sha512>;
+    RSA_PSS_256, RSA_ENCRYPTION, RSA_PSS_SHA256, rsa::verify_pss::<Sha256>;
+    RSA_PSS_384, RSA_ENCRYPTION, RSA_PSS_SHA384, rsa::verify_pss::<Sha384>;
+    RSA_PSS_512, RSA_ENCRYPTION, RSA_PSS_SHA512, rsa::verify_pss::<Sha512>;
 }
 
 static SIGNATURE_ALGORITHMS: WebPkiSupportedAlgorithms = WebPkiSupportedAlgorithms {

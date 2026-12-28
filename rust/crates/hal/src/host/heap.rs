@@ -24,6 +24,15 @@ pub fn largest_block(pool: Pool) -> usize {
 pub fn minimum_free(pool: Pool) -> usize {
     free_size(pool)
 }
+/// Does nothing: the host has one kind of memory.
+pub struct Guard(core::marker::PhantomData<*const ()>);
+#[must_use]
+pub fn small_blocks_internal() -> Guard {
+    Guard(core::marker::PhantomData)
+}
+impl Drop for Guard {
+    fn drop(&mut self) {}
+}
 /// A zeroed buffer in a chosen pool, freed on drop. `None` when out of memory.
 pub struct Buffer(std::vec::Vec<u64>, usize);
 impl Buffer {

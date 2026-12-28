@@ -411,11 +411,7 @@ impl LabelData {
             color: rgb(self.color),
             cell: self.cell,
             wrap: self.wrap,
-            cells: if self.cell > 0.0 {
-                self.cells.map(cell_color).as_slice().into()
-            } else {
-                Default::default()
-            },
+            cells: if self.cell > 0.0 { self.cells.map(cell_color).as_slice().into() } else { Default::default() },
         }
     }
 }

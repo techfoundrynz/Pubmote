@@ -266,7 +266,8 @@ fn perform() {
     assert_eq!(run(Err(EspErr::HTTP_CONNECT)).0, Err(EspErr::HTTP_CONNECT));
     assert_eq!(run(Ok(vec![Step::Stall])).0, Err(EspErr::HTTP_EAGAIN));
     assert_eq!(run(Ok(vec![Step::Reset])).0, Err(EspErr::HTTP_FETCH_HEADER));
-    for end in [Step::Reset, Step::Stall] {
-        assert_eq!(run(Ok(vec![text(ok), text("he"), end])).0, Err(EspErr::HTTP_INCOMPLETE_DATA));
-    }
+    // The codes of ESP-IDF 6.1.1.
+    assert_eq!(run(Ok(vec![text(ok), text("he"), Step::Reset])).0, Err(EspErr::HTTP_INCOMPLETE_DATA));
+    assert_eq!(run(Ok(vec![text(ok), text("he"), Step::Stall])).0, Err(EspErr::HTTP_READ_TIMEOUT));
+    assert_eq!(run(Ok(vec![text(ok), text("he")])).0, Err(EspErr::HTTP_CONNECTION_CLOSED));
 }

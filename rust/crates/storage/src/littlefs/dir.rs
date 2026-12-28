@@ -1,8 +1,8 @@
 //! Directories: a log of tags in a pair of blocks. One of the two always holds the last complete commit, so a
 //! power loss never destroys anything. Function names of the original are in the comments.
 use super::{BLOCK_CYCLES, Core, FsError, FsResult, Lfs, disk::*, ensure, is_last, name_len};
-use crate::nvs_flash::Flash;
 use core::cmp::Ordering;
+use pm_hal::nvs_flash::Flash;
 
 /// `lfs_mdir_t`: what is known about the last commit of a pair of blocks.
 #[derive(Clone, Copy)]

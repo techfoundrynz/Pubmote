@@ -21,3 +21,6 @@ bytemuck = { version = "1", default-features = false }
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
+
+[lints]
+workspace = true
