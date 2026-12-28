@@ -4,12 +4,10 @@ use embassy_time::{Duration, Ticker};
 use pm_hal::{
     Exec, Pool,
     heap::{free_size, largest_block, minimum_free, psram_atomics_work, small_blocks_in_psram},
-    logi, logw, task,
+    logi, logw, poll_time, task,
 };
 
 const TAG: &CStr = c"PUBREMOTE-MEM";
-
-const EXECUTORS: [Exec; Exec::COUNT] = [Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
 
 /// Internal RAM is the scarce pool: the largest free block is what Bluetooth and
 /// the panel buffers actually run out of.
@@ -40,7 +38,10 @@ pub fn mem_debug_report() {
     );
     // Not in the C++ firmware.
     logi!(TAG, "small blocks in PSRAM={} PSRAM atomics={:?}", small_blocks_in_psram(), psram_atomics_work());
-    for exec in EXECUTORS {
+    for (task, us) in poll_time::longest() {
+        logi!(TAG, "longest poll of {task}: {us} us");
+    }
+    for exec in Exec::ALL {
         if let Some(thread) = task::find(exec.name()) {
             logw!(TAG, "stack {:<18} unused={:5}", exec.name().to_str().unwrap_or(""), thread.stack_high_water());
         }
