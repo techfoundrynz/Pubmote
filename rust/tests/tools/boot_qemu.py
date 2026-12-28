@@ -101,7 +101,8 @@ def boot(image, qemu, seconds, work, port, commands):
         times = [(start + seconds * 2 / 3 + n, command) for n, command in enumerate(commands)]
         while time.monotonic() < start + seconds:
             if times and time.monotonic() > times[0][0]:
-                console.sendall(times.pop(0)[1].encode() + b"\n")
+                # QEMU has no receive timeout, so nothing arrives before 120 bytes. The rest are empty lines.
+                console.sendall((times.pop(0)[1] + "\n").encode().ljust(125, b"\n"))
             try:
                 data = console.recv(4096)
             except TimeoutError:
