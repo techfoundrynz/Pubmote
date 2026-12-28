@@ -149,6 +149,15 @@ class BoundariesTest(unittest.TestCase):
         control.write_text("use embassy_time::Timer;", encoding="utf-8")
         self.assertNewError("control/src/link.rs: the control path waits")
 
+    def test_stick_loop_cannot_use_embassy_timers(self):
+        path = self.root / "crates/app/src/remote/remoteinputs.rs"
+        source = path.read_text(encoding="utf-8")
+        self.assertIn("time::delay_ticks(", source)
+        path.write_text(source.replace("time::delay_ticks(", "Timer::after_ticks(", 1), encoding="utf-8")
+        self.assertNewError("the stick waits with pm_hal::time")
+        path.write_text(source.replace("async fn sample_stick", "async fn sample", 1), encoding="utf-8")
+        self.assertNewError("cannot find sample_stick")
+
     def test_atomics_cannot_be_on_the_heap(self):
         led = self.root / "crates/app/src/remote/led.rs"
         original = led.read_text(encoding="utf-8")

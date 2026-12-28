@@ -27,6 +27,9 @@ pub struct Simulation {
     pub remote_battery: f32,
     pub stick: (f32, f32),
     pub button: bool,
+    /// g and degrees per second, on the axes of the remote: x to the right, y up, z out of the screen.
+    pub accel: [f32; 3],
+    pub gyro: [f32; 3],
     animate: bool,
     speed_kmh: f32,
     pads: (bool, bool),
@@ -45,6 +48,8 @@ impl Default for Simulation {
             remote_battery: 95.0,
             stick: (0.0, 0.0),
             button: false,
+            accel: [0.0, 0.0, 1.0],
+            gyro: [0.0; 3],
             animate: true,
             speed_kmh: 18.0,
             pads: (true, true),
@@ -92,11 +97,11 @@ impl Simulation {
             }
             Command::LongPress => self.presses.extend([(now, true), (now + LONG_PRESS_MS, false)]),
             Command::Tap(count) => world().taps = count.min(2),
-            Command::Accel(accel) => world().accel = accel,
-            Command::Gyro(gyro) => world().gyro = gyro,
+            Command::Accel(accel) => self.accel = accel,
+            Command::Gyro(gyro) => self.gyro = gyro,
             Command::Pair(code) => self.receiver.pair(code, now),
             Command::FinishPairing(accept) => self.receiver.finish_pairing(accept),
-            Command::Screen(_) | Command::Screenshot(_) | Command::Wait(_) | Command::Quit => {}
+            Command::Screen(_) | Command::Screenshot(_) | Command::Status | Command::Wait(_) | Command::Quit => {}
         }
     }
     /// Moves everything on to `now` (milliseconds).
@@ -118,6 +123,8 @@ impl Simulation {
         telemetry.phase_utilization = kmh / 65.0;
         // Bit 0 is the left footpad, bit 1 the right one.
         telemetry.switch_state = self.pads.0 as u8 | (self.pads.1 as u8) << 1;
+        // Refloat: running, or stopped because nobody stands on the board. Only then the remote can be switched off.
+        telemetry.state = if telemetry.switch_state == 0 { 9 } else { 1 };
         if self.receiver.on {
             telemetry.distance += telemetry.speed * (now - self.last).max(0) as f32 / 1000.0;
         }
@@ -169,6 +176,9 @@ mod tests {
         assert_eq!(s.stick, (0.0, 0.0));
         s.apply(&Command::RightPad(false), 0);
         s.advance(0);
-        assert_eq!(s.receiver.telemetry.switch_state, 1);
+        assert_eq!((s.receiver.telemetry.switch_state, s.receiver.telemetry.state), (1, 1));
+        s.apply(&Command::LeftPad(false), 0);
+        s.advance(0);
+        assert_eq!((s.receiver.telemetry.switch_state, s.receiver.telemetry.state), (0, 9));
     }
 }

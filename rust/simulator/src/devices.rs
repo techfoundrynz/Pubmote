@@ -189,7 +189,8 @@ pub fn drv2605(world: &SharedWorld) -> Chip {
             registers[REG_GO as usize] = 0;
         }
     }
-    Chip::new(world, &[], |_, _, _| {}, written)
+    // Status: a DRV2605L without a fault
+    Chip::new(world, &[(0x00, 0xE0)], |_, _, _| {}, written)
 }
 
 #[cfg(test)]

@@ -26,7 +26,7 @@ CRATES = {
     "pm-control": _SETTINGS | {"pm-drivers"},
     "pm-net": _SETTINGS,  # Not pm-control: updates must not touch the control path
     "pm-services": _SERVICES,
-    "pm-lua": set(),
+    "pm-lua": {"pm-core"},
     "pm-ui": {"pm-board"},
     "pm-screens": _SCREENS,
     "pm-app": _SCREENS | {"pm-screens"},
@@ -41,15 +41,18 @@ CONTROL_CRATE = "crates/control/src/"
 CONTROL_FILES = {"remote/connection.rs", "remote/input_router.rs", "remote/pairing.rs", "remote/receiver.rs",
                  "remote/remoteinputs.rs", "remote/transmitter.rs", "modules/comms.rs", "modules/espnow.rs"}
 EMBASSY_TIMER = re.compile(r"^embassy_time::(Timer|Ticker|\*)")
+# The button is in the same file as the stick. It was sampled from an esp_timer, which is not bound to ticks.
+BUTTON_FILE = "remote/remoteinputs.rs"
+STICK_LOOP = re.compile(r"\basync fn sample_stick\b.*?\n\}", re.S)
 # Threads are made in one place, and async tasks are started in one place.
 # The host clock wakes the tasks from a thread, as the timer interrupt does on the device.
 EXEC = re.compile(r"^crates/hal/src/((esp|host)/exec(\.rs|/.*)|host/time\.rs)$")
 TASKS = "crates/app/src/tasks.rs"
+BOOT = "crates/app/src/boot.rs"  # Its jobs are part of the start and end with it
 THREAD = re.compile(r"\bthread::(?:spawn|scope|Builder)\b|\bThreadSpawner\b|\bPsramStack\b|\btask::spawn\b|\bxTaskCreate\w*")
 # Files that were written before the change to async tasks. Remove a line once its file is converted.
 TO_CONVERT = {
-    "crates/app/src/boot.rs", "crates/app/src/display/slint_display.rs", "crates/app/src/modules/comms_ble.rs",
-    "crates/app/src/remote/orchestrator.rs", "crates/hal/src/ble_host.rs", "crates/hal/src/esp/boot.rs",
+    "crates/app/src/modules/comms_ble.rs", "crates/hal/src/ble_host.rs", "crates/hal/src/esp/boot.rs",
     "crates/hal/src/esp/task.rs", "crates/hal/src/esp/timer.rs", "crates/hal/src/host/task.rs",
     "crates/hal/src/host/timer.rs",
 }
@@ -204,10 +207,16 @@ def check_tasks(root, errors):
             # On top of that, pm-hal may start its own driver tasks.
             starts = re.search(r"#\[\s*(?:embassy_executor::)?task\b", source) or re.search(r"\bexec::spawn\b", source) or any(
                 p.startswith("pm_hal::exec::spawn") for p in used)
-            if starts and label != TASKS and not label.startswith("crates/hal/"):
+            if starts and label not in (TASKS, BOOT) and not label.startswith("crates/hal/"):
                 errors.append(f"{label}: tasks are started in {TASKS} only")
         control = label.startswith(CONTROL_CRATE) or label.removeprefix("crates/app/src/") in CONTROL_FILES
-        if control and any(EMBASSY_TIMER.match(p) for p in used):
+        if label.endswith("/" + BUTTON_FILE) or label == CONTROL_CRATE + Path(BUTTON_FILE).name:
+            stick = STICK_LOOP.search(source)
+            if not stick:
+                errors.append(f"{label}: cannot find sample_stick, whose delay must count ticks")
+            elif re.search(r"\b(?:Timer|Ticker|with_timeout|embassy_time)\b", stick[0]):
+                errors.append(f"{label}: the stick waits with pm_hal::time, not with embassy_time")
+        elif control and any(EMBASSY_TIMER.match(p) for p in used):
             errors.append(f"{label}: the control path waits with pm_hal::time, not with embassy_time")
 
 
