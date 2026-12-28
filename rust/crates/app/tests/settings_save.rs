@@ -1,7 +1,7 @@
 //! Loading the settings of other firmware versions, and saving them on `Worker`.
 use pm_app::{
     modules::{settings_state::*, settings_store::*, settings_types::*},
-    remote::settings::*,
+    remote::{input_settings::*, settings::*},
 };
 use pm_hal::{EspErr, NvsValue, espnow, fake, nvs};
 
@@ -195,4 +195,45 @@ fn wifi_strings_keep_their_limits() {
     // The length of another version of the text: not shown rather than cut.
     put("wifi_key_l", 10);
     assert_eq!(get_wifi_password(), "");
+}
+
+/// The last part of `test_input_record` in tests/settings_console_test.c.
+#[test]
+fn truncated_and_future_input_records_are_not_used() {
+    let _g = start();
+    settings_store_input_state(&settings_get_pins(), &settings_get_calibration()).unwrap();
+    let Some(NvsValue::Blob(record)) = stored("input_state") else { panic!() };
+    let mut future = record.clone();
+    future[0] = 99;
+    for bad in [&record[..4], &record[..31], &future] {
+        nvs_write_blob("input_state", bad).unwrap();
+        assert!(settings_load_input_state().is_err());
+        // Boot uses the defaults of the board.
+        init();
+        assert_eq!(settings_get_pins(), input_pins_load_defaults());
+    }
+    nvs_write_blob("input_state", &record).unwrap();
+    assert!(settings_load_input_state().is_ok());
+}
+
+/// `test_calibration_needed` in tests/settings_console_test.c.
+#[test]
+fn calibration_needed() {
+    let mut pins = InputPinSettings { js_x_gpio: 1, js_y_gpio: 2, btn1_gpio: 3, btn1_active_level: 0 };
+    let mut calibration = CalibrationSettings {
+        x_min: 10,
+        x_max: 4000,
+        x_center: 2000,
+        y_min: 20,
+        y_max: 3900,
+        y_center: 2100,
+        ..SettingsSnapshot::ZERO.calibration
+    };
+    assert!(!settings_calibration_needed(&pins, &calibration));
+    settings_reset_calibration(&mut calibration, false, true);
+    assert!(settings_calibration_needed(&pins, &calibration));
+    pins.js_y_gpio = INPUT_PIN_DISABLED;
+    assert!(!settings_calibration_needed(&pins, &calibration));
+    settings_reset_calibration(&mut calibration, true, false);
+    assert!(settings_calibration_needed(&pins, &calibration));
 }
