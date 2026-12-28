@@ -30,6 +30,9 @@ pub use host::fake;
 #[cfg(not(target_os = "none"))]
 pub use host::ram_flash::RamFlash;
 
+/// Starts the chip and the scheduler. Only on the device.
+#[cfg(target_os = "none")]
+pub use esp::boot;
 pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 
 pub mod nvs_flash;
