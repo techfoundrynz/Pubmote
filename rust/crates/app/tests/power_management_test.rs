@@ -41,6 +41,8 @@ struct World {
     cutoff_removes_power: bool,
     voltage: u16,
     board_state: i32,
+    /// The saves of the settings never end.
+    saves_hang: bool,
     calls: Vec<String>,
 }
 static WORLD: Mutex<Option<World>> = Mutex::new(None);
@@ -126,6 +128,14 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         led_set_effect_none: || {},
         register_primary_button_cb: |event, _| call(format!("bind {event:?}")),
         reset_sleep_timer: || call("reset_sleep_timer"),
+        settings_flush: || {
+            Box::pin(async {
+                call("settings_flush");
+                if world(|w| w.saves_hang) {
+                    core::future::pending::<()>().await;
+                }
+            })
+        },
         settings_get_pins: || world(|w| w.pins),
         stats_publish_power: |_, _, _, _| {},
         stats_snapshot: || world(|w| stats(w.voltage, w.board_state)),
@@ -170,6 +180,7 @@ fn boot(pmu_int: Option<i32>) {
         cutoff_removes_power: true,
         voltage: 3900,
         board_state: 0,
+        saves_hang: false,
         calls: Vec::new(),
     });
     pm_app::remote::powermanagement::fake::reset(deps(pmu_int));
@@ -464,6 +475,23 @@ fn shipping_mode_shutdown_order_and_usb_recheck() {
     assert_eq!(fake::sleep::ops().iter().filter(|op| matches!(op, Op::Ext1(..))).count(), 1);
     if let Some(rail) = pm_board::ACC1_POWER {
         assert!(!gpio::level(rail));
+    }
+}
+/// Only in the Rust version: here a save may still wait when the remote turns off.
+#[test]
+fn saves_end_before_sleep_but_cannot_prevent_it() {
+    let _g = fake::start();
+    for hang in [false, true] {
+        boot(Some(PMU));
+        world(|w| w.saves_hang = hang);
+        let start = pm_hal::time::now_us();
+        assert_eq!(end_of(steps::enter_sleep_internal(false, &wdt())), End::Slept);
+        let took = pm_hal::time::now_us() - start;
+        assert_eq!(took >= 3_000_000, hang, "{took} us"); // 1 s for the feedback, 2 s for the saves
+        assert_eq!(fake::log::lines().iter().any(|l| l.contains("Saves did not finish before sleep")), hang);
+        let steps_taken = calls();
+        let at = |name: &str| steps_taken.iter().position(|c| c == name).unwrap();
+        assert!(at("display_off") < at("settings_flush") && at("settings_flush") < at("imu_deinit"));
     }
 }
 /// Updates what `power_management_is_power_connected` returns.

@@ -13,6 +13,7 @@ use super::{
         ButtonCallback, ButtonEvent, input_pins_button_enabled, register_primary_button_cb,
         unregister_primary_button_cb,
     },
+    settings::settings_flush,
     sleep_timer::{reset_sleep_timer, sleep_timer_init},
     tones::{NOTE_ERROR, NOTE_SUCCESS},
     wake_button_sampler::{WakeButtonSample, wake_button_sampler_prepare, wake_button_sampler_result},
@@ -41,6 +42,7 @@ use core::{
 };
 use embassy_futures::{poll_once, select::select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+use embassy_time::{Duration, with_timeout};
 use pm_board as board;
 use pm_hal::{
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, exec, gpio, logd, loge, logi, logw, pwm, sleep, system,
@@ -52,6 +54,8 @@ const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";
 const INT_SETTLE_TIME_MS: i32 = 200;
 const ERROR_NOTE_DURATION: u32 = 500;
 const PMU_INT_NOTE_DURATION: u32 = 100;
+/// Shorter than the 5 s of the task watchdog.
+const SAVE_TIMEOUT: Duration = Duration::from_secs(2);
 const SHIPPING_ERROR_MARKER: u32 = 0x5348_4950;
 
 /// Declares what this file uses from the other modules: functions that return at
@@ -117,6 +121,7 @@ deps! {
         haptic_deinit() -> ();
         imu_deinit() -> ();
         led_deinit() -> ();
+        settings_flush() -> ();
     }
 }
 
@@ -429,6 +434,12 @@ async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) -> ! {
     }
     if feedback {
         time::delay_ticks(1000).await; // Allow effects to finish.
+    }
+    wdt.feed();
+    // The C code saves on the calling task; here saves may still wait for `Worker`.
+    // Its jobs run in order, so this also waits for those of the other modules.
+    if with_timeout(SAVE_TIMEOUT, dep::settings_flush()).await.is_err() {
+        loge!(TAG, "Saves did not finish before sleep");
     }
     wdt.feed();
 
