@@ -2,7 +2,6 @@
 //! listening.
 use crate::diagnostic_log::{diagnostic_log_clear, diagnostic_log_snapshot};
 use crate::{
-    mem_debug::mem_debug_report,
     powermanagement::enter_sleep,
     radio_session::{radio_session_reset_settings, radio_session_run},
     restart::restart_remote,
@@ -34,8 +33,6 @@ const POLL_MS: u32 = 250;
 /// So many polls must agree, so that a cable that settles does not start and stop
 /// the console.
 const AGREEING_POLLS: u32 = 4;
-/// `MEM_REPORT_EVERY` polls
-const MEM_REPORT_MS: u32 = 8 * POLL_MS;
 
 /// Gets the arguments, with the command name first, and returns the exit code.
 pub type Handler = for<'a> fn(&'a [&'a str]) -> Reply<'a>;
@@ -403,21 +400,7 @@ pub async fn console_task(hooks: ConsoleHooks) {
     while (hooks.splash_visible)() {
         delay_ticks(20).await;
     }
-    let console = run_console(Shell::new(hooks));
-    if pm_board::DEBUG_MEMORY {
-        join(console, report_memory()).await;
-    } else {
-        console.await;
-    }
-}
-async fn report_memory() {
-    loop {
-        delay_ticks(MEM_REPORT_MS).await;
-        // It looks through the stacks, which takes a moment.
-        exec::on_worker(mem_debug_report).await;
-    }
-}
-async fn run_console(shell: Shell) {
+    let shell = Shell::new(hooks);
     let stop = Signal::new();
     if console::port() != ConsolePort::UsbSerialJtag {
         logi!(TAG, "Initializing console");

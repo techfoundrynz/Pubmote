@@ -39,6 +39,10 @@ def main():
     parser.add_argument("--board", help="PlatformIO environment, in place of the panel size")
     parser.add_argument("--snapshot-dir", type=Path, help="Capture output directory")
     parser.add_argument("--state", type=Path, help="Keep the remote's settings here. Default: until the simulator closes")
+    parser.add_argument("--new", action="store_true",
+                        help="Start as a remote from the factory. Default: calibrated and paired with the simulated board")
+    parser.add_argument("--console", action="store_true",
+                        help="Connect the remote's USB console to this terminal")
     parser.add_argument("--script", type=Path, help="run: commands for the remote (see src/commands.rs), without windows")
     parser.add_argument("--port", type=int, default=8080, help="Local web server port")
     parser.add_argument("--cargo", default="cargo", help="Cargo command")
@@ -50,7 +54,8 @@ def main():
     if not board:
         sizes = ", ".join(f"{w}x{h}" for w, h in BOARDS)
         parser.error(f"no board has a panel of {args.width}x{args.height}. Known: {sizes}")
-    environ = {**os.environ, "PUBMOTE_BOARD": board}
+    # The version that the crates need, see rust/README.md. The default of the computer may be older.
+    environ = {"RUSTUP_TOOLCHAIN": "1.98.1", **os.environ, "PUBMOTE_BOARD": board}
     cargo = shlex.split(args.cargo)
     if not shutil.which(cargo[0]):
         parser.error("Install Rust (rustup) and restart your terminal so cargo is on PATH.")
@@ -66,23 +71,23 @@ def main():
         return next(m["executable"] for m in messages if m.get("executable") and m["target"]["name"] == name)
 
     if args.command == "test":
-        run(HERE, "test", "--locked")
-        run(HERE / "link", "test", "--locked")
+        run(HERE, "test", "--locked", "--workspace")
         return 0
     if args.command == "capture":
         output = args.snapshot_dir or ROOT / ".pio/simulator/snapshots"
         run(HERE, "run", "--locked", "--bin", "ui-capture", str(output.resolve()))
         return 0
     remote = built(HERE, "remote")
+    options = [f"--{name}" for name in ("new", "console") if getattr(args, name)]
+    options += ["--state", str(args.state)] if args.state else []
     if args.script:
-        state = ["--state", str(args.state)] if args.state else []
-        return subprocess.call([remote, *state, "--script", str(args.script)]) if args.command == "run" else 0
+        return subprocess.call([remote, *options, "--script", str(args.script)]) if args.command == "run" else 0
     window = built(HERE / "window", "pm-simulator-window")
     if args.command == "build":
         return 0
     with tempfile.TemporaryDirectory() as temporary:
-        state = args.state or temporary
-        return subprocess.call([window, "--size", f"{args.width}x{args.height}", remote, "--state", str(state)])
+        state = [] if args.state else ["--state", temporary]
+        return subprocess.call([window, "--size", f"{args.width}x{args.height}", remote, *options, *state])
 
 
 if __name__ == "__main__":

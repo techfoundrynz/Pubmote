@@ -32,6 +32,7 @@ use pm_services::{
     haptic::{haptic_task, haptic_vibrate},
     imu::imu_task,
     led::led_task,
+    mem_debug::mem_debug_task,
     powermanagement::power_management_task,
     radio_session::radio_session_task,
     restart::restart_task,
@@ -123,6 +124,9 @@ pub fn start_console() {
             },
         })
     });
+    if pm_board::DEBUG_MEMORY {
+        spawn(Exec::System, mem_debug_task);
+    }
     if SELFTEST {
         spawn(Exec::System, selftest_task);
     }

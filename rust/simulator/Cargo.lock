@@ -4708,6 +4708,7 @@ dependencies = [
  "pm-services",
  "pm-settings",
  "pm-simulator-link",
+ "pm-storage",
  "pm-ui",
 ]
 

@@ -13,6 +13,7 @@ pm-app = { path = "../crates/app" }
 pm-board = { path = "../crates/board" }
 pm-hal = { path = "../crates/hal" }
 pm-simulator-link = { path = "link" }
+pm-storage = { path = "../crates/storage" }
 pm-ui = { path = "../crates/ui" }
 i-slint-core = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.19.6", default-features = false, features = ["image-decoders", "svg"], optional = true }
 

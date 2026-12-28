@@ -37,7 +37,7 @@ impl Picture {
         let (width, height) = (u16::from_le_bytes([head[4], head[5]]), u16::from_le_bytes([head[6], head[7]]));
         let mut bytes = vec![0; width as usize * height as usize * 2];
         input.read_exact(&mut bytes)?;
-        let pixels = bytes.chunks_exact(2).map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
+        let pixels = bytes.as_chunks().0.iter().map(|p| u16::from_le_bytes(*p)).collect();
         Ok(Picture { width, height, on: head[8] != 0, pixels })
     }
     /// Red, green and blue bytes. The low bits repeat the high ones, so that white is 255.

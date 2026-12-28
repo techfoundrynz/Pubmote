@@ -172,7 +172,7 @@ pub fn qmi8658(world: &SharedWorld) -> Chip {
     }
     fn written(registers: &mut Registers, _: &mut World, register: u8, value: u8) {
         match register {
-            0x60 if value == 0xB0 => registers[0x4D] = 0x80, // reset done
+            0x60 if value == 0xB0 => registers[0x4D] = 0x80,     // reset done
             0x0A => registers[0x2D] = (value != 0) as u8 * 0x80, // command done, until it is acknowledged
             _ => {}
         }
