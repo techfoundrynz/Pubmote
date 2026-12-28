@@ -115,7 +115,7 @@ impl Driver for Interface {
         })
     }
     fn transmit(&mut self, _: &mut Context) -> Option<Sender> {
-        Some(Sender(self.side))
+        fake::with(|s| s.link).then_some(Sender(self.side))
     }
     fn link_state(&mut self, cx: &mut Context) -> LinkState {
         fake::with(|s| {
