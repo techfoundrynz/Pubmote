@@ -26,8 +26,7 @@ fn use_device(address: u8) -> EspResult {
     }
     Ok(())
 }
-pub fn i2c_write(device: u8, register: u8, data: &[u8], timeout_ms: i32) -> EspResult {
-    use_device(device)?;
+fn write_bytes(register: u8, data: &[u8]) -> EspResult<Vec<u8>> {
     let mut bytes = Vec::new();
     if bytes.try_reserve_exact(1 + data.len()).is_err() {
         loge!(TAG, "Failed to allocate write buffer");
@@ -35,15 +34,40 @@ pub fn i2c_write(device: u8, register: u8, data: &[u8], timeout_ms: i32) -> EspR
     }
     bytes.push(register);
     bytes.extend_from_slice(data);
-    i2c::transfer(device, &bytes, &mut [], timeout_ms).inspect_err(|e| loge!(TAG, "I2C write failed: {e}"))
+    Ok(bytes)
 }
-pub fn i2c_read(device: u8, register: u8, data: &mut [u8], timeout_ms: i32) -> EspResult {
+fn check_read(device: u8, data: &[u8]) -> EspResult {
     if READY.load(SeqCst) && data.is_empty() {
         loge!(TAG, "Invalid read parameters");
         return Err(EspErr::INVALID_ARG);
     }
+    use_device(device)
+}
+fn log_write(error: &EspErr) {
+    loge!(TAG, "I2C write failed: {error}");
+}
+fn log_read(error: &EspErr) {
+    loge!(TAG, "I2C read failed: {error}");
+}
+pub async fn i2c_write(device: u8, register: u8, data: &[u8], timeout_ms: i32) -> EspResult {
     use_device(device)?;
-    i2c::transfer(device, &[register], data, timeout_ms).inspect_err(|e| loge!(TAG, "I2C read failed: {e}"))
+    let bytes = write_bytes(register, data)?;
+    i2c::transfer(device, &bytes, &mut [], timeout_ms).await.inspect_err(log_write)
+}
+pub async fn i2c_read(device: u8, register: u8, data: &mut [u8], timeout_ms: i32) -> EspResult {
+    check_read(device, data)?;
+    i2c::transfer(device, &[register], data, timeout_ms).await.inspect_err(log_read)
+}
+/// [`i2c_write`] for early boot, before the executors run.
+pub fn i2c_write_blocking(device: u8, register: u8, data: &[u8], timeout_ms: i32) -> EspResult {
+    use_device(device)?;
+    let bytes = write_bytes(register, data)?;
+    i2c::transfer_blocking(device, &bytes, &mut [], timeout_ms).inspect_err(log_write)
+}
+/// [`i2c_read`] for early boot, before the executors run.
+pub fn i2c_read_blocking(device: u8, register: u8, data: &mut [u8], timeout_ms: i32) -> EspResult {
+    check_read(device, data)?;
+    i2c::transfer_blocking(device, &[register], data, timeout_ms).inspect_err(log_read)
 }
 pub fn init_i2c() {
     if board::I2C_SDA < 0 || board::I2C_SCL < 0 {
@@ -53,10 +77,4 @@ pub fn init_i2c() {
     crate::boot::check(i2c::init(board::I2C_SDA, board::I2C_SCL));
     DEVICES.lock().clear();
     READY.store(true, SeqCst);
-}
-pub fn deinit_i2c() {
-    DEVICES.lock().clear();
-    if READY.swap(false, SeqCst) {
-        i2c::deinit();
-    }
 }

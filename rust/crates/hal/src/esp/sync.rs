@@ -159,6 +159,15 @@ impl<T> Critical<T> {
         // SAFETY: the lock is held and panics if it is taken twice by the same core.
         self.lock.lock_non_reentrant(|| f(unsafe { &mut *self.value.get() }))
     }
+    /// The value without the lock, for the panic handler.
+    ///
+    /// # Safety
+    /// No other context may use the value, or a mixed-up value must do no harm.
+    #[allow(clippy::mut_from_ref)]
+    pub(super) unsafe fn after_crash(&self) -> &mut T {
+        // SAFETY: promised by the caller.
+        unsafe { &mut *self.value.get() }
+    }
 }
 impl<T: Copy> Critical<T> {
     pub fn get(&self) -> T {

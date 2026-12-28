@@ -1,0 +1,308 @@
+//! Slides between two full pages from snapshots in PSRAM, instead of rendering both each frame.
+//!
+//! Only for opaque horizontal page changes on square panels. The two snapshots are composed line by
+//! line into the ordinary DMA chunks.
+use super::{
+    chunks::{ChunkBuffers, Pixel, TAG},
+    event_loop::UiWindowAdapter,
+};
+use core::ops::Range;
+use pm_hal::{Pool, heap::Buffer, time::now_us};
+use pm_ui::slint::{
+    Rgb8Pixel,
+    platform::{
+        software_renderer::{DirtyRegionAlignment, LineBufferProvider, RenderingRotation},
+        update_timers_and_animations,
+    },
+};
+
+/// How far a page is moved, in panel pixels.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct PageOffset {
+    pub x: i32,
+    pub y: i32,
+}
+/// Fills one panel row from two pages. Later pages cover earlier ones.
+pub fn compose_page_row<P: Copy>(
+    row: &mut [P],
+    y: usize,
+    width: usize,
+    height: usize,
+    images: [&[P]; 2],
+    offsets: [PageOffset; 2],
+    background: P,
+) {
+    row.fill(background);
+    let w = width as i32;
+    for (image, offset) in images.into_iter().zip(offsets) {
+        let source_y = y as i32 - offset.y;
+        if source_y < 0 || source_y >= height as i32 {
+            continue;
+        }
+        let left = offset.x.max(0);
+        let right = w.min(w + offset.x);
+        if right <= left {
+            continue;
+        }
+        let from = (source_y * w + left - offset.x) as usize;
+        let count = (right - left) as usize;
+        row[left as usize..right as usize].copy_from_slice(&image[from..from + count]);
+    }
+}
+/// Pages slide along the logical x axis; this turns the distance into panel pixels.
+pub fn native_page_offset(rotation: RenderingRotation, x: f32) -> PageOffset {
+    let offset = libm::roundf(x) as i32;
+    match rotation {
+        RenderingRotation::Rotate90 => PageOffset { x: 0, y: offset },
+        RenderingRotation::Rotate180 => PageOffset { x: -offset, y: 0 },
+        RenderingRotation::Rotate270 => PageOffset { x: 0, y: -offset },
+        _ => PageOffset { x: offset, y: 0 },
+    }
+}
+
+/// What the UI says about the current page change.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct PageSlideState {
+    pub available: bool,
+    pub active: bool,
+    pub current: i32,
+    pub outgoing: i32,
+    pub incoming_x: f32,
+    pub outgoing_x: f32,
+    pub background: Rgb8Pixel,
+}
+/// The window properties that the cache works with.
+#[derive(Clone, Copy)]
+pub struct PageSource {
+    pub state: fn() -> PageSlideState,
+    /// Shows only this page at rest. -1 restores normal layout and hit testing.
+    pub capture: fn(i32),
+}
+
+/// A snapshot of the page that moves is refreshed this often, for its own animations.
+const REFRESH_US: i64 = 30_000;
+
+pub struct PageCache {
+    source: PageSource,
+    width: usize,
+    height: usize,
+    /// Two images, one after the other.
+    storage: Option<Buffer>,
+    /// Which half of `storage` holds the outgoing page.
+    swapped: bool,
+    failed: bool,
+    /// The outgoing image is a copy of what the panel shows.
+    origin_valid: bool,
+    refresh_origin: bool,
+    pub composing: bool,
+    suppressed: bool,
+    origin_page: i32,
+    captured_page: i32,
+    composed_from: i32,
+    composed_to: i32,
+    updated_us: i64,
+}
+/// Keeps ordinary frames as the outgoing image of the next page change.
+pub struct Mirror {
+    pub on: bool,
+    pixels: usize,
+}
+impl PageCache {
+    pub fn new(source: PageSource, width: usize, height: usize) -> Self {
+        PageCache {
+            source,
+            width,
+            height,
+            storage: None,
+            swapped: false,
+            failed: false,
+            origin_valid: false,
+            refresh_origin: true,
+            composing: false,
+            suppressed: false,
+            origin_page: -1,
+            captured_page: -1,
+            composed_from: -1,
+            composed_to: -1,
+            updated_us: 0,
+        }
+    }
+    pub fn state(&self) -> PageSlideState {
+        (self.source.state)()
+    }
+    fn image_range(&self, image: usize) -> Range<usize> {
+        let pixels = self.width * self.height;
+        let half = (image ^ self.swapped as usize) * pixels;
+        half..half + pixels
+    }
+    /// Image 0 is the outgoing page, image 1 the incoming one.
+    fn image(&self, image: usize) -> &[Pixel] {
+        let storage: &[Pixel] = bytemuck::cast_slice(self.storage.as_ref().expect("no page storage"));
+        &storage[self.image_range(image)]
+    }
+    fn image_mut(&mut self, image: usize) -> &mut [Pixel] {
+        let range = self.image_range(image);
+        let storage: &mut [Pixel] = bytemuck::cast_slice_mut(self.storage.as_mut().expect("no page storage"));
+        &mut storage[range]
+    }
+    fn select(&mut self, page: i32) {
+        if self.captured_page != page {
+            (self.source.capture)(page);
+            self.captured_page = page;
+        }
+    }
+    /// Goes back to ordinary rendering and repaints everything.
+    pub(crate) fn reset(&mut self, window: &UiWindowAdapter) {
+        self.select(-1);
+        self.composing = false;
+        self.origin_valid = false;
+        self.refresh_origin = true;
+        window.repaint_all();
+    }
+    /// Restores the live layout before a new touch is hit-tested.
+    pub(crate) fn prepare_pointer(&mut self, window: &UiWindowAdapter) {
+        if self.composing {
+            self.reset(window);
+            self.suppressed = true;
+        }
+    }
+    fn capture(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
+        struct Capture<'a> {
+            line: &'a mut [Pixel],
+            image: &'a mut [Pixel],
+            width: usize,
+        }
+        impl LineBufferProvider for Capture<'_> {
+            type TargetPixel = Pixel;
+            fn process_line(&mut self, y: usize, range: Range<usize>, render: impl FnOnce(&mut [Pixel])) {
+                render(&mut self.line[range.clone()]);
+                let start = y * self.width;
+                self.image[start + range.start..start + range.end].copy_from_slice(&self.line[range]);
+            }
+        }
+        // Rounded edges blend differently when only a part is repainted, so a change repaints the
+        // whole page. A page that does not change still renders nothing.
+        window.set_full_alignment();
+        self.select(page);
+        let width = self.width;
+        window.renderer.render_by_line(Capture { line: buffers.scratch(), image: self.image_mut(image), width });
+        window.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+    }
+    /// Prepares the snapshots. True when this frame is composed from them; `state` is then current.
+    /// Call it while no transfer is in progress.
+    pub(crate) fn prepare(
+        &mut self,
+        state: &mut PageSlideState,
+        window: &UiWindowAdapter,
+        buffers: &mut ChunkBuffers,
+    ) -> bool {
+        if self.width != self.height {
+            return false;
+        }
+        if !state.available {
+            // Dialogs, games and long operations need the memory too: try again after them.
+            self.failed = false;
+            if self.storage.is_some() {
+                self.reset(window);
+                self.storage = None;
+            }
+            return false;
+        }
+        if self.failed {
+            return false;
+        }
+        if self.storage.is_none() {
+            self.storage = Buffer::new(2 * self.width * self.height * size_of::<Pixel>(), Pool::Psram);
+            if self.storage.is_none() {
+                self.failed = true;
+                pm_hal::logw!(TAG, "Page cache unavailable; retaining ordinary rendering");
+                return false;
+            }
+            self.swapped = false;
+            self.reset(window);
+        }
+        if !state.active {
+            self.suppressed = false;
+            if self.composing {
+                self.reset(window);
+            }
+            return false;
+        }
+        if self.suppressed || window.full_repaint_pending.get() {
+            if self.composing {
+                self.reset(window);
+            }
+            return false;
+        }
+        if !self.composing || self.composed_from != state.outgoing || self.composed_to != state.current {
+            if self.composing && self.composed_to == state.outgoing {
+                // The next change started early: the incoming page is now the outgoing one.
+                self.swapped = !self.swapped;
+            } else if !self.origin_valid || self.origin_page != state.outgoing {
+                self.capture(window, buffers, state.outgoing, 0);
+            }
+            self.capture(window, buffers, state.current, 1);
+            self.composed_from = state.outgoing;
+            self.composed_to = state.current;
+            self.composing = true;
+            self.updated_us = now_us();
+            // The snapshots took time, so move the animation on before the first frame.
+            update_timers_and_animations();
+            *state = self.state();
+            if !state.active
+                || !state.available
+                || state.current != self.composed_to
+                || state.outgoing != self.composed_from
+            {
+                self.reset(window);
+                return false;
+            }
+        } else if now_us() - self.updated_us >= REFRESH_US {
+            self.capture(window, buffers, state.current, 1);
+            self.updated_us = now_us();
+        }
+        true
+    }
+    pub fn compose_row(&self, row: &mut [Pixel], y: usize, state: &PageSlideState, rotation: RenderingRotation) {
+        compose_page_row(
+            row,
+            y,
+            self.width,
+            self.height,
+            [self.image(0), self.image(1)],
+            [native_page_offset(rotation, state.outgoing_x), native_page_offset(rotation, state.incoming_x)],
+            Pixel::from(state.background),
+        );
+    }
+    /// Before an ordinary frame: should its lines be copied into the outgoing image?
+    pub fn start_mirror(&mut self, composing: bool, state: &PageSlideState) -> Mirror {
+        if !state.available || self.origin_page != state.current {
+            self.origin_valid = false;
+        }
+        let on = !composing
+            && !state.active
+            && self.storage.is_some()
+            && state.available
+            && (self.refresh_origin || self.origin_valid);
+        Mirror { on, pixels: 0 }
+    }
+    pub fn mirror_line(&mut self, mirror: &mut Mirror, y: usize, x0: usize, row: &[Pixel]) {
+        mirror.pixels += row.len();
+        if !self.refresh_origin && mirror.pixels > self.width * self.height / 2 {
+            // Copying to PSRAM costs more than one capture later.
+            mirror.on = false;
+            self.origin_valid = false;
+        } else {
+            let start = y * self.width + x0;
+            self.image_mut(0)[start..start + row.len()].copy_from_slice(row);
+        }
+    }
+    /// After an ordinary frame.
+    pub fn finish_mirror(&mut self, mirror: &Mirror, state: &PageSlideState) {
+        if mirror.on && self.refresh_origin && mirror.pixels == self.width * self.height {
+            self.origin_valid = true;
+            self.origin_page = state.current;
+        }
+        self.refresh_origin = false;
+    }
+}
