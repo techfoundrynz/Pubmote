@@ -1,5 +1,9 @@
 //! The embassy executors, each on its own `esp-rtos` thread. See `docs/ARCHITECTURE.md`.
-use super::{heap, sync::Critical, task::{self, TaskConfig}};
+use super::{
+    heap,
+    sync::Critical,
+    task::{self, TaskConfig},
+};
 use crate::{EspErr, EspResult, Exec, MAX_STARTING, Pool, jobs};
 use alloc::boxed::Box;
 use core::{

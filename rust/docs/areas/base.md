@@ -1,7 +1,7 @@
 # Base: chip support, start-up, firmware package
 
-Files: `crates/hal/src/esp/{adc,boot,code_ram,coredump,exec,flash_io,gpio,heap,i2c,log,panic,sync,system,task,time,timer,wdt}.rs`
-and their versions for the computer in `hal/src/host`, `crates/firmware`, `app/src/{boot,tasks}.rs`, `tools/build.py`,
+Files: `crates/hal/src/esp/{adc,boot,cache,code_ram,coredump,exec,flash_io,gpio,heap,i2c,log,panic,psram,sleep,sync,system,task,time,timer,wdt}.rs`
+and their versions for the computer in `hal/src/host`, `hal/src/psram_timing.rs`, `crates/firmware`, `app/src/{boot,tasks}.rs`, `tools/build.py`,
 `tools/build_bootloader.py`, `bootloader/`.
 
 Nothing here has run on a remote. The start-up has run in Espressif's QEMU, see "What QEMU showed".
@@ -9,22 +9,38 @@ Nothing here has run on a remote. The start-up has run in Espressif's QEMU, see 
 ## How the chip starts
 
 1. The ROM starts the bootloader of ESP-IDF 6.1.1, which picks the app slot from `otadata`. Same as before.
-2. `boot::start` sets the clocks and adds PSRAM. On the four boards with octal PSRAM it copies the program code there.
-3. The scheduler starts on both cores. Then the RAM that the bootloader used joins the heap.
-4. The last core dump is checked. The task `main` runs `app::boot::app_main`, which follows the order of `main.c`.
-5. `tasks.rs` starts the executors and the permanent tasks.
+2. `boot::start` sets the clocks. From here until step 5 a watchdog restarts the chip if the start takes more than 9 s, as in ESP-IDF.
+3. PSRAM starts, see below. On the four boards with octal PSRAM the program code moves there.
+4. The scheduler starts on both cores. Then the RAM that the bootloader used joins the heap.
+5. The last core dump is checked and the watchdogs start. The task `main` runs `app::boot::app_main`, which follows the order of `main.c`.
+6. `tasks.rs` starts the executors and the permanent tasks.
+
+## PSRAM
+
+`esp-hal` starts PSRAM but leaves out steps that ESP-IDF takes. `psram.rs` adds them:
+
+- **Tuning.** Octal PSRAM at 80 MHz needs a delay that differs between boards and chips. Each start tries ESP-IDF's 14 settings and chooses
+  one as ESP-IDF does. The log line "PSRAM 80 MHz, tuned setting .." shows the choice and the settings that work.
+- **Memory test**, as `s_test_psram` in ESP-IDF. New: if it fails at 80 MHz, PSRAM runs at 40 MHz, which needs no delay. ESP-IDF restarts again and again.
+  If the start hangs in the tuning or the test, the watchdog restarts the chip, and the next start uses 40 MHz.
+- **Any maker.** `esp-hal` accepts only chips from AP. ESP-IDF takes every chip that keeps data, for example those from UnilC. The linker gives
+  the commands of `esp-hal` to a function in `psram.rs`, which does ESP-IDF's check.
+- **No PSRAM.** If there is no working PSRAM, the log says so and the remote restarts after a second, as with ESP-IDF, but without a core dump.
 
 ## Code in PSRAM
 
 The C++ firmware uses `CONFIG_SPIRAM_FETCH_INSTRUCTIONS` on all boards but avaspark. It gives most of the frame rate: 55 to 57
 FPS instead of 34 to 36. The option `code-in-psram` of esp-hal does not support the ESP32-S3, so `code_ram.rs` does it.
 
-- The code is copied to the end of PSRAM. Then the page table points the same addresses at the copy. Pointers, the ELF file and backtraces
-  stay valid.
-- **Update images do not change.** The file in flash is an ordinary ESP-IDF image. If PSRAM is too small, the code stays in flash
-  and the log says so.
+- The code is copied to the end of PSRAM. Then the copy is compared with flash, and the page table points the same addresses at
+  it. Pointers, the ELF file and backtraces stay valid.
+- **Update images do not change.** The file in flash is an ordinary ESP-IDF image. If PSRAM is too small or the copy is wrong, the code
+  stays in flash and the log says so.
 - **Constants stay in flash**, as in C++. So a flash write still has to stop both caches, and code that runs at that moment must be
   in internal RAM. Code in PSRAM changes nothing about this rule.
+- **Going to deep sleep** changes the CPU clock, and with it the clock of flash and PSRAM. The delay of the tuning is wrong then. So
+  `sleep.rs` stops core 1 and slows both down to 20 MHz first, as ESP-IDF does. Nothing else changes the CPU clock after the start: there is
+  no light sleep, and a restart resets the memory controller too.
 - **Deep sleep** switches PSRAM off. After a wake the bootloader maps the flash again and the copy is made again. The wake check
   for the power button runs before that, in RTC memory. It uses nothing from PSRAM.
 - **PSRAM heap** gets smaller by the code size, in steps of 64 KB. About 2.8 MB of code leaves about 5.2 MB of 8 MB.
@@ -34,17 +50,32 @@ FPS instead of 34 to 36. The option `code-in-psram` of esp-hal does not support 
 
 ## Memory
 
-C++ numbers are from [baseline.md](baseline.md). The Rust numbers come from a build where the unfinished functions of other areas were
-empty. **Repeat them when everything is in**, with `python rust/tools/build.py <board>`. Board: pingumote.
+Board: pingumote. C++ is commit `b1a322c7`, built with ESP-IDF 6.1.1. [baseline.md](baseline.md) has more numbers of an older build.
+Repeat the Rust numbers with `python rust/tools/build.py <board>`.
 
-| | C++ | Rust, not complete |
-| --- | ---: | ---: |
-| Code in flash | 3,211,136 | 2,845,965 |
-| Constants in flash | 990,492 | 782,096 |
-| Internal heap at start | not measured | 282,256 |
+| Bytes | C++ | Rust | Rust, self-test |
+| --- | ---: | ---: | ---: |
+| `firmware.bin` | 4,398,240 | 4,747,600 | 4,188,976 |
+| Code in flash | 3,229,104 | 3,709,653 | 3,244,941 |
+| Constants in flash, with fonts and pictures | 992,880 | 929,924 | 837,964 |
+| Code in internal RAM | 148,480 | 76,360 | 76,360 |
+| Data in internal RAM | 63,692 | 86,192 | 84,104 |
+| Fixed internal RAM, sum of the two | 212,172 | 162,552 | 160,464 |
+| Internal heap before the first task | not measured | 269,296 | 271,360 |
 
-The two firmwares cannot be compared by the heap at start alone: C++ counts free heap while the menu is open (25 to 33 KB, lowest
-about 1 KB). Compare the same moments on a device with the memory report of the console.
+The larger image still leaves 35 % of the app slot free. All fonts are constants in flash; none is in internal RAM.
+
+QEMU ran the normal image of avaspark, with the changes described below, for 90 s:
+
+| | |
+| --- | --- |
+| Free internal heap, on the menu, without radio | 103,216 bytes, the same after 5 s and after 89 s |
+| Lowest since the start | 97,472 bytes, largest block 96,240 |
+| Small blocks in PSRAM | 0 |
+| Stack never used | control 5,088, system 5,416, worker 5,684, ui 10,656 bytes |
+
+**Wi-Fi and Bluetooth are missing in these numbers**, and they need the most. So C++ (25 to 33 KB free on the menu, lowest about 1 KB) can only be
+compared on a remote, with the memory report of the console.
 
 - Stacks: four executors with 6, 8, 8 and 32 KB, and a fifth with 8 KB once Bluetooth is used, replace the tasks listed there. FreeRTOS has a separate stack for interrupts. esp-rtos uses
   the stack of the running thread, so each thread gets 1 KB more than it asks for.
@@ -83,36 +114,44 @@ about 1 KB). Compare the same moments on a device with the memory report of the 
 
 - A plain thread that waited for an embassy timer panicked, because the timer accepted only wakers of an embassy executor. The start-up does
   this in the charger code, so no board would have started. QEMU showed it. `exec::block_on` now has its own waker without a lock.
+- `esp-hal` does not allow floating point on core 1 before its first interrupt, which saves these registers. A real chip seems to allow it
+  after a reset, but no document says so. `boot.rs` now does it in time.
+- An executor took at most 8 tasks before it ran for the first time. The start gives it more. The limit is 32 now.
 - Embassy wakes tasks while the scheduler's lock is held. A waker must therefore never take `sync::IPC`, or both cores wait for each other.
 
 ## What QEMU showed
 
-`tests/tools/boot_qemu.py` runs the packed image of avaspark. It gets through: ROM, bootloader, PSRAM, both cores, writing settings and
-reading them after a restart, button, ADC calibration, the error path of a missing charger, power management, first steps of the display.
-It then stops at a function that is not finished yet. The panic text, the core dump in flash and its check after the restart work as well. The
-same image with code in PSRAM behaves the same.
+`tests/tools/boot_qemu.py` runs the packed image of avaspark. Without changes to the firmware it gets through the ROM, the bootloader, PSRAM, both
+cores, and writing the settings and reading them after a restart. Then the first battery measurement restarts it, because QEMU has no ADC.
 
-The script changes the image, because QEMU lacks some registers. Octal PSRAM, LEDs, radio, panel and I2C chips cannot run there.
+With these local changes the whole firmware starts, and runs for 90 s without a restart: no reading of the ADC, display transfers that end by
+themselves, a radio that is not started, no LEDs, and the other level for the button. "Boot complete" appears, and the console answers `help`,
+`version` and `settings`. Also seen in QEMU:
+
+- The same with code in PSRAM (quad PSRAM at 80 MHz, without tuning).
+- A panic: text, backtrace, the core dump in flash and its check after the restart.
+- `shutdown` stops core 1 and slows the memory down. Then it panics with "no wakeup source is enabled", because QEMU does not keep the registers
+  for the wake sources. Sleep and wake cannot be tested there.
+
+The script changes the image, because QEMU lacks some registers. Octal PSRAM and its tuning, LEDs, radio, panel and I2C chips cannot run there.
 
 ## Uncertain
 
-- The bit that allows floating point (`CPENABLE`) is undefined after a reset. Core 0 sets it first. Core 1 saves floating point registers in
-  its first interrupt, before any of our code runs. QEMU starts with 0 and fails there. The chip seems to start with 1, because esp-hal
-  works on it, but no document says so.
 - A panic text has the path of the source file on the build computer. Cargo's `trim-paths` would remove it, but is unstable.
 - The bootloader header allows chip revisions up to 0.99. The one of PlatformIO has no limit.
 
 ## To check on a remote
 
 1. Cold start of each board: bootloader messages, "Instructions copied and mapped to SPIRAM", no watchdog reset. This covers octal PSRAM
-   and the start of core 1.
-2. Time from the wake to the end of the 500 ms button hold, compared with C++.
-3. **Drive for ten minutes while settings are saved again and again** (wheels off the ground). Compare the lost packets with C++. This
+   and the start of core 1. Note the line "PSRAM 80 MHz, tuned setting .." of each board.
+2. Turn the remote off, wait, and turn it on with the button. Then the same with the charger. The way into deep sleep has never run on a chip.
+3. Time from the wake to the end of the 500 ms button hold, compared with C++.
+4. **Drive for ten minutes while settings are saved again and again** (wheels off the ground). Compare the lost packets with C++. This
    shows what the flash pauses do.
-4. The same with an update download that writes flash all the time.
-5. Memory report after start, with the menu open, during a game, during an update: free, lowest and largest block. "Small blocks in PSRAM" must be 0.
-6. Make it panic (console command). Read the dump with `firmware_tool` and with `esp-coredump`.
-7. Stop a task on purpose: the task watchdog must restart the remote after 5 s with the right reset reason.
-8. Lower the supply voltage until the brownout reset. The next start must report it.
-9. ADC: battery voltage and both stick axes against the C++ firmware on the same remote.
-10. Install the Rust firmware as an update over the C++ one, and the C++ one over the Rust one. Settings must survive both.
+5. The same with an update download that writes flash all the time.
+6. Memory report after start, with the menu open, during a game, during an update: free, lowest and largest block. "Small blocks in PSRAM" must be 0.
+7. Make it panic (console command). Read the dump with `firmware_tool` and with `esp-coredump`.
+8. Stop a task on purpose: the task watchdog must restart the remote after 5 s with the right reset reason.
+9. Lower the supply voltage until the brownout reset. The next start must report it.
+10. ADC: battery voltage and both stick axes against the C++ firmware on the same remote.
+11. Install the Rust firmware as an update over the C++ one, and the C++ one over the Rust one. Settings must survive both.

@@ -136,6 +136,7 @@ time after which the remote sees a lost connection.
 | A core dump has registers and stacks, but no other memory. Async tasks show as their executor (FEATURES 30.2) | The dump of the C++ firmware does not fit into its partition |
 | With a supply voltage that is too low, the line "Brownout detector was triggered" is missing. The next start still reports the reason | The hardware restarts the chip directly |
 | If the converter for stick and battery does not answer, the remote restarts after 250 ms, not after 300 ms | It has its own time limit. In C++ the interrupt watchdog does it |
+| PSRAM that fails its test at 80 MHz, or stops the start there, runs at 40 MHz | C++ restarts again and again |
 | A scan for networks that never ends fails after 20 s | C++ waited for ever |
 | An address from the network that arrives after "Cancel" is ignored | Bug in C++ |
 | An update refuses a redirect from HTTPS to HTTP, certificates that only have the old "common name", wildcards for a whole ending such as `*.com`, and servers that know only old encryption. The trusted issuers are those of Mozilla | Rules of the TLS library |

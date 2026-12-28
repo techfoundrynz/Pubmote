@@ -43,11 +43,13 @@ use pm_hal::{
 use pm_settings::records::settings_flush;
 use pm_settings::{state::settings_get_pins, types::INPUT_PIN_DISABLED};
 
-use crate::charge::charge_driver::RemotePowerState;
 #[cfg(not(target_os = "none"))] // For the table of the tests.
-use pm_control::{remoteinputs::ButtonCallback, stats::RemoteStats};
-use pm_core::telemetry_types::RemoteChargeState;
-use pm_settings::types::InputPinSettings;
+use {
+    crate::charge::charge_driver::RemotePowerState,
+    pm_control::{remoteinputs::ButtonCallback, stats::RemoteStats},
+    pm_core::telemetry_types::RemoteChargeState,
+    pm_settings::types::InputPinSettings,
+};
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";
 
