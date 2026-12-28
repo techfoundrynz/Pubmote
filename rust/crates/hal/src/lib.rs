@@ -35,10 +35,11 @@ pub use host::ram_flash::RamFlash;
 #[cfg(target_os = "none")]
 pub use esp::boot;
 pub mod lcd_types;
-pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
+pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
 pub mod nvs_flash;
 pub use backend::{sleep, ulp};
+
 pub mod ulp_fsm;
 pub mod wake_sampler;
 
