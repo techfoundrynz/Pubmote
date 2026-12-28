@@ -1,6 +1,10 @@
 //! The shared I2C bus on I2C0.
 use crate::{EspErr, EspResult};
-use core::future::Future;
+use core::{
+    future::Future,
+    pin::Pin,
+    task::{Context, Poll},
+};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 use embassy_time::{Duration, with_timeout};
 use esp_hal::{
@@ -15,6 +19,17 @@ struct Bus(I2c<'static, Async>);
 // SAFETY: `esp-hal` marks the driver as not `Send`, because its interrupt stays on the core that
 // created it. That is fine here: the interrupt only wakes the waiting task, on whichever core.
 unsafe impl Send for Bus {}
+/// A transfer that may move to another thread between two polls.
+struct SendFuture<F>(F);
+// SAFETY: as for `Bus`: the interrupt only wakes the waiting task, and the transfer has exclusive use of the bus.
+unsafe impl<F> Send for SendFuture<F> {}
+impl<F: Future> Future for SendFuture<F> {
+    type Output = F::Output;
+    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<F::Output> {
+        // SAFETY: the inner future is never moved out of the pinned wrapper.
+        unsafe { self.map_unchecked_mut(|s| &mut s.0) }.poll(context)
+    }
+}
 static BUS: Mutex<CriticalSectionRawMutex, Option<Bus>> = Mutex::new(None);
 
 /// Creates the shared 100 kHz bus. The board has the pull-ups.
@@ -47,7 +62,7 @@ async fn within<R>(timeout_ms: i32, wait: impl Future<Output = R>) -> Option<R> 
 /// It may be dropped: that stops the hardware, and the next transfer frees the bus first.
 pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
     let mut bus = within(timeout_ms, BUS.lock()).await.ok_or(EspErr::TIMEOUT)?;
-    let Bus(bus) = bus.as_mut().ok_or(EspErr::INVALID_STATE)?;
+    let bus = bus.as_mut().ok_or(EspErr::INVALID_STATE)?;
     let (no_write, no_read) = (write.is_empty(), read.is_empty());
     let mut both = [Operation::Write(write), Operation::Read(read)];
     let operations = match (no_write, no_read) {
@@ -55,7 +70,7 @@ pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) 
         (true, false) => &mut both[1..],
         (false, false) => &mut both[..],
     };
-    match within(timeout_ms, bus.transaction_async(addr, operations)).await {
+    match within(timeout_ms, SendFuture(async { bus.0.transaction_async(addr, operations).await })).await {
         Some(Ok(())) => Ok(()),
         // ESP-IDF 6.1 reports every failed transfer this way, also one that took too long.
         _ => Err(EspErr::INVALID_RESPONSE),
