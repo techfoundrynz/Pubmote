@@ -45,6 +45,7 @@ pub mod nvs_flash;
 
 pub mod ulp_fsm;
 pub mod wake_sampler;
+pub use backend::{adc, gpio, heap, i2c, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
