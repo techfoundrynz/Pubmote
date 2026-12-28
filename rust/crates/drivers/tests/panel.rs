@@ -1,13 +1,14 @@
 //! Compares every byte, pin change, delay and log line of the panel and touch drivers with what the
 //! C++ firmware does. `tests/tools/display/panel_golden.py` records that for all boards.
-use pm_app::display::{
-    panel::{self, PANEL, PanelConfig, PanelKind, TOUCH, TouchConfig},
-    touch::TouchKind,
+use pm_drivers::{
+    panel::{LcdPanel, PANEL, PanelConfig, PanelKind, Window},
+    touch::{InitFailed, TOUCH, Touch, TouchConfig, TouchKind},
 };
 use pm_hal::{
+    exec::block_on,
     fake,
     gpio::Op as Pin,
-    lcd::{self, Chunk, Op},
+    lcd::{Chunk, Op},
     lcd_types::{Bus, Wires},
     timer::Timer,
 };
@@ -186,7 +187,6 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
     assert_eq!(boards.len(), 6);
     for board in &boards {
         let _g = fake::start();
-        panel::fake::reset();
         let trace = Trace::default();
         let kind = board.touch.unwrap().kind;
         trace.attach_touch(kind);
@@ -217,7 +217,8 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
             let golden = steps.next().unwrap();
             assert_eq!(trace.take_bus(), select(&golden, is_bus), "{}: {what}", board.name);
         };
-        panel::panel_init_with(&board.panel, board.touch).unwrap();
+        let mut panel = block_on(LcdPanel::start(&board.panel)).unwrap();
+        let mut touch = block_on(Touch::start(&board.touch.unwrap())).unwrap();
         check("init");
         assert_eq!(fake::lcd::bus(), Some(board.panel.bus));
 
@@ -239,34 +240,29 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
             [(0, 0, w, 14), (0, 14, w, 28), (2, 14, 4, 28), (2, 28, 4, 30), (0, h - 2, w, h), (0, h - 2, w, h)];
         for (x0, y0, x1, y1) in windows {
             let chunk = Chunk::new((x1 - x0) * (y1 - y0) * 2).unwrap();
-            let mut guard = panel::panel_io_lock().unwrap();
-            assert!(guard.as_mut().unwrap().draw_bitmap(x0, y0, x1, y1, chunk).is_ok());
-            assert!(lcd::take_done(250).unwrap().1);
+            assert!(panel.draw(Window { x0, y0, x1, y1 }, chunk).is_ok());
+            assert!(panel.take_done(250).unwrap().1);
         }
         check("draw");
-        panel::display_set_bl_level(0);
+        panel.set_brightness(0);
         check("brightness 0");
-        panel::display_set_bl_level(200);
+        panel.set_brightness(200);
         check("brightness 200");
-        // The build's own panel decides about HBM.
-        let hbm = panel::display_supports_hbm() == (board.panel.kind != PanelKind::Gc9a01);
+        // The C++ firmware sets the brightness with each change of the high brightness mode. While that is
+        // on, it only remembers the brightness. The app decides that, so this repeats it.
+        let hbm = board.panel.kind != PanelKind::Gc9a01;
         if hbm {
-            panel::display_set_hbm(true);
-            check("HBM on");
-        } else {
-            check("HBM on, left out");
+            panel.set_hbm(true);
+            panel.set_brightness(0);
         }
-        panel::display_set_bl_level(100);
+        check("HBM on");
+        if !hbm {
+            panel.set_brightness(100);
+        }
         check("brightness 100");
-        if hbm {
-            panel::display_set_hbm(false);
-        }
-        if hbm {
-            check("HBM off");
-        } else {
-            trace.take_bus();
-            check("HBM off, left out");
-        }
+        panel.set_hbm(false);
+        panel.set_brightness(100);
+        check("HBM off");
 
         let reads = match kind {
             TouchKind::Cst816s => CST816S.len(),
@@ -276,24 +272,22 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
         let mut contacts = Vec::new();
         for step in 0..reads {
             *trace.touch_step.lock().unwrap() = step;
-            let mut touch = panel::touch_lock();
-            let touch = touch.as_mut().unwrap();
-            let _ = touch.read_data();
-            let points = touch.take_contacts();
+            let points = block_on(touch.read());
             contacts.push(points.as_slice().iter().fold("contacts".to_string(), |s, (x, y)| s + &format!(" {x},{y}")));
         }
         check("touch");
         assert_eq!(contacts, select(&board.lines, |l| l.starts_with("contacts")), "{}", board.name);
-        panel::display_off();
+        let _ = panel.disp_on_off(false);
+        panel.sleep();
         check("off");
-        panel::panel_deinit();
-        check("deinit");
         timer.stop();
 
         let without_time = |l: &&str| l.split_once(' ').unwrap().1.to_string();
         let pins: Vec<String> =
             select(&board.lines, |l| l.contains(" pin ") && !l.starts_with("pwm")).iter().map(without_time).collect();
-        assert_eq!(sorted_deinit(pin_lines()), sorted_deinit(pins), "{}: pins", board.name);
+        // Rust has no `display_deinit`: nothing in the C++ firmware calls it.
+        let end = pins.iter().rposition(|l| !l.ends_with(" reset")).unwrap() + 1;
+        assert_eq!(pin_lines(), pins[..end], "{}: pins", board.name);
         let golden_levels: Vec<(i64, i32, bool)> = select(&board.lines, |l| l.contains(" pin "))
             .iter()
             .filter_map(|l| {
@@ -306,36 +300,31 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
         let rising: Vec<_> = levels.lock().unwrap().iter().copied().filter(|l| l.2).collect();
         assert_eq!(rising, golden_levels, "{}: end of the reset pulses", board.name);
 
-        if hbm {
-            let logs: Vec<String> = fake::log::lines()
-                .iter()
-                .map(|l| {
-                    let (level, rest) = l.trim_end().split_once(' ').unwrap();
-                    format!("log {level} {}", rest.split_once(") ").unwrap().1)
-                })
-                .collect();
-            assert_eq!(logs, select(&board.lines, |l| l.starts_with("log ")), "{}: log", board.name);
-            let pwm: Vec<String> = fake::pwm::ops()
-                .into_iter()
-                .map(|op| match op {
-                    fake::pwm::Op::Timer { timer, freq_hz, bits } => {
-                        format!("pwm timer {timer} {freq_hz} Hz {bits} bit")
-                    }
-                    fake::pwm::Op::Channel { channel, timer, pin, duty, .. } => {
-                        format!("pwm channel {channel} timer {timer} pin {pin} duty {duty}")
-                    }
-                    fake::pwm::Op::Duty { channel, duty } => format!("pwm duty {channel} {duty}"),
-                })
-                .collect();
-            assert_eq!(pwm, select(&board.lines, |l| l.starts_with("pwm ")), "{}: backlight", board.name);
-        }
+        // These lines come from the app.
+        let app = ["display_set_bl_level", "Display sleep", "Sleep mode not supported"];
+        let of_driver = |l: &str| l.starts_with("log ") && !app.iter().any(|text| l.contains(text));
+        let logs: Vec<String> = fake::log::lines()
+            .iter()
+            .map(|l| {
+                let (level, rest) = l.trim_end().split_once(' ').unwrap();
+                format!("log {level} {}", rest.split_once(") ").unwrap().1)
+            })
+            .collect();
+        assert_eq!(logs, select(&board.lines, of_driver), "{}: log", board.name);
+        let pwm: Vec<String> = fake::pwm::ops()
+            .into_iter()
+            .map(|op| match op {
+                fake::pwm::Op::Timer { timer, freq_hz, bits } => {
+                    format!("pwm timer {timer} {freq_hz} Hz {bits} bit")
+                }
+                fake::pwm::Op::Channel { channel, timer, pin, duty, .. } => {
+                    format!("pwm channel {channel} timer {timer} pin {pin} duty {duty}")
+                }
+                fake::pwm::Op::Duty { channel, duty } => format!("pwm duty {channel} {duty}"),
+            })
+            .collect();
+        assert_eq!(pwm, select(&board.lines, |l| l.starts_with("pwm ")), "{}: backlight", board.name);
     }
-}
-/// The order in which the pins are released at the end does not matter.
-fn sorted_deinit(mut pins: Vec<String>) -> Vec<String> {
-    let first = pins.iter().rposition(|l| !l.ends_with(" reset")).unwrap() + 1;
-    pins[first..].sort();
-    pins
 }
 
 #[test]
@@ -349,13 +338,12 @@ fn constants_of_this_build_match_its_board() {
 }
 
 #[test]
-fn touch_errors_are_reported_and_keep_the_last_contact() {
+fn touch_errors_are_reported() {
     let _g = fake::start();
-    use pm_app::display::touch::Touch;
-    // Nobody answers: the driver gives up and releases its pins.
-    assert!(Touch::new(TouchKind::Ft5x06, Some(3), Some(4)).is_err());
+    // Nobody answers.
+    let config = TouchConfig { kind: TouchKind::Ft5x06, reset: Some(3), interrupt: Some(4) };
+    assert_eq!(block_on(Touch::start(&config)).err(), Some(InitFailed));
     assert!(fake::log::lines().iter().any(|l| l.contains("Touch controller FT5x06 initialization failed!")));
-    assert_eq!(&pin_lines()[4..], ["pin 4 reset", "pin 3 reset"]);
 
     // The CST9217 tries five times, then resets the controller twice: once per layer of the driver.
     let answers = Arc::new(Mutex::new(true));
@@ -368,11 +356,13 @@ fn touch_errors_are_reported_and_keep_the_last_contact() {
             if *answers.lock().unwrap() { Ok(()) } else { Err(pm_hal::EspErr::INVALID_STATE) }
         })
     });
-    let mut touch = Touch::new(TouchKind::Cst9217, Some(3), None).unwrap();
-    touch.read_data().unwrap();
+    let config = TouchConfig { kind: TouchKind::Cst9217, reset: Some(3), interrupt: None };
+    let mut touch = block_on(Touch::start(&config)).unwrap();
+    let last = [(16, 32 + 3)];
+    assert_eq!(block_on(touch.read()).as_slice(), last);
     *answers.lock().unwrap() = false;
     let start = pm_hal::time::now_ms();
-    assert!(touch.read_data().is_err());
+    // As in C, the contact stays.
+    assert_eq!(block_on(touch.read()).as_slice(), last);
     assert_eq!(pm_hal::time::now_ms() - start, 5 * 3 + 10 + 100 + 10 + 50);
-    assert_eq!(touch.take_contacts().as_slice(), [(16, 32 + 3)]);
 }

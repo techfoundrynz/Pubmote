@@ -10,6 +10,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod ble_host;
+pub mod bus;
 mod err;
 mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};

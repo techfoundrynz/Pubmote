@@ -2,21 +2,26 @@
 use pm_app::{
     display::{
         event_loop::fake::Ui,
-        panel::{self, PANEL, TOUCH},
+        panel,
         perf::SLINT_ESP_FRAME_COUNTER,
-        touch::TouchKind,
+        slint_display,
+        touch,
         ui_loop::{UiLoop, rotate_touch, slint_esp_set_rotation},
     },
     modules::settings_state::settings_set_bl_level,
 };
 use pm_board::{HOR_RES, TARGET_FPS, VER_RES};
-use pm_hal::{fake, lcd, time::now_ms};
+use pm_drivers::{
+    panel::PANEL,
+    touch::{TOUCH, TouchKind},
+};
+use pm_hal::{exec::block_on, fake, lcd_types::Wires, time::now_ms};
 use pm_ui::{
     Screen, UiState,
     slint::{ComponentHandle, Timer, TimerMode, platform::software_renderer::RenderingRotation},
 };
 use std::{
-    sync::{Arc, Mutex, atomic::Ordering::SeqCst, mpsc},
+    sync::{Arc, Mutex, atomic::Ordering::SeqCst},
     time::Duration,
 };
 
@@ -32,7 +37,6 @@ struct Rig {
 }
 impl Rig {
     fn new(screen: Screen) -> Rig {
-        panel::fake::reset();
         fake::lcd::attach_panel(W, H, PANEL.gap);
         fake::lcd::record(false);
         let finger: Arc<Mutex<Option<(u16, u16)>>> = Arc::default();
@@ -58,11 +62,13 @@ impl Rig {
                 }),
             );
         }
-        panel::panel_init().unwrap();
         settings_set_bl_level(180);
         let ui = Ui::new();
         ui.state().set_screen(screen);
         let event_loop = ui.event_loop();
+        if let Some(config) = TOUCH {
+            fake::exec::spawn(touch::fake::touch_task(config));
+        }
         let tick = Timer::default();
         tick.start(TimerMode::Repeated, Duration::from_millis(10), || {});
         Rig { ui, event_loop, finger, _tick: tick }
@@ -70,8 +76,11 @@ impl Rig {
     fn run_ms(&mut self, ms: i64) {
         let end = now_ms() + ms;
         while now_ms() < end {
-            assert!(self.event_loop.step());
+            self.step();
         }
+    }
+    fn step(&mut self) {
+        block_on(self.event_loop.step());
     }
     /// The panel must show what a full repaint gives.
     #[track_caller]
@@ -92,7 +101,7 @@ fn first_frame_turns_the_backlight_on_and_an_idle_ui_sends_nothing() {
     let mut rig = Rig::new(Screen::About);
     assert_eq!(panel::display_get_bl_level(), 0);
     let before = frames();
-    rig.event_loop.step();
+    rig.step();
     assert_eq!(frames(), before + 1);
     assert!(fake::lcd::panel().on && rig.ui.state().get_splash_visible());
     assert_eq!(panel::display_get_bl_level(), 180);
@@ -173,55 +182,92 @@ fn animations_are_paced_to_the_target_frame_rate() {
     let mut rig = Rig::new(Screen::Menu);
     rig.run_ms(600);
     rig.ui.state().set_screen(Screen::About);
-    rig.event_loop.step();
+    rig.step();
     let (before, start) = (frames(), now_ms());
     while rig.ui.window().window().has_active_animations() {
-        rig.event_loop.step();
+        rig.step();
     }
     let (count, ms) = ((frames() - before) as i64, now_ms() - start);
     let expected = ms / (1000 / TARGET_FPS as i64);
     assert!((expected - 2..=expected + 2).contains(&count), "{count} frames in {ms} ms");
 }
 
-/// The other task holds the panel for longer than the UI waits. The frame must not get lost.
-#[test]
-fn a_busy_panel_delays_the_frame() {
-    let _g = fake::start();
-    let mut rig = Rig::new(Screen::About);
-    rig.run_ms(600);
-    rig.ui.state().set_version_info("Drawn late".into());
-    let (locked, wait_locked) = mpsc::channel();
-    let (release, wait_release) = mpsc::channel::<()>();
-    let other = std::thread::spawn(move || {
-        let guard = panel::panel_io_lock();
-        locked.send(guard.is_some()).unwrap();
-        let _ = wait_release.recv();
-        drop(guard);
+/// What reached the panel or its backlight since the last call, without pixels and windows.
+fn settings_sent() -> Vec<(u8, Vec<u8>)> {
+    let command = |header: &[u8]| if matches!(PANEL.bus.wires, Wires::Quad { .. }) { header[2] } else { header[0] };
+    let panel = fake::lcd::take_ops().into_iter().filter_map(|(_, op)| match op {
+        fake::lcd::Op::Write(header, params) => Some((command(&header), params)),
+        _ => None,
     });
-    assert!(wait_locked.recv().unwrap());
-    let (before, draws) = (frames(), fake::lcd::panel().draws);
-    rig.event_loop.step();
-    assert_eq!((frames(), fake::lcd::panel().draws), (before, draws));
-    assert!(fake::log::lines().iter().any(|l| l.contains("panel IO lock timed out; skipping panel access")));
-    release.send(()).unwrap();
-    other.join().unwrap();
-    rig.run_ms(200);
-    assert!(frames() > before);
-    rig.assert_panel_is_current("after the wait");
+    panel.filter(|(cmd, _)| !matches!(cmd, 0x2A | 0x2B)).collect()
+}
+fn brightness(level: u8) -> (u8, Vec<u8>) {
+    (0x51, if pm_board::DISP_SH8601 { vec![level, 0] } else { vec![level] })
+}
+/// The panel gets commands of other tasks between two frames, and only the latest state of each.
+#[test]
+fn requests_of_other_tasks_are_sent_between_frames() {
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    rig.run_ms(600);
+    fake::lcd::record(true);
+    settings_sent();
+    for level in 1..40 {
+        rig.ui.state().set_menu_connect_label(format!("Level {level}").into());
+        panel::display_set_bl_level(level);
+        assert_eq!(settings_sent(), []);
+        rig.step();
+        assert!(!fake::lcd::is_busy());
+        if panel::display_supports_hbm() {
+            assert_eq!(settings_sent(), [brightness(level)]);
+        }
+    }
+    assert_eq!(panel::display_get_bl_level(), 39);
+    if !panel::display_supports_hbm() {
+        panel::display_set_hbm(true);
+        assert!(!panel::display_get_hbm());
+        return;
+    }
+    let hbm = |on: bool| (0x66, vec![if pm_board::DISP_SH8601 { [0x10, 0x12] } else { [0, 0xFF] }[on as usize]]);
+    // While the high brightness mode is on, the brightness is only remembered.
+    panel::display_set_hbm(true);
+    panel::display_set_bl_level(100);
+    rig.step();
+    assert_eq!(settings_sent(), [hbm(true), brightness(0)]);
+    panel::display_set_bl_level(120);
+    rig.step();
+    assert_eq!(settings_sent(), []);
+    panel::display_set_hbm(false);
+    rig.step();
+    assert_eq!(settings_sent(), [hbm(false), brightness(120)]);
 }
 
 #[test]
-fn no_transfer_is_left_when_another_task_sets_the_brightness() {
+fn display_off_waits_for_the_panel_but_not_for_ever() {
     let _g = fake::start();
     let mut rig = Rig::new(Screen::Menu);
-    // `take_done` in the driver would lose the chunk of a frame, which panics in the UI loop.
-    for level in 1..40 {
-        rig.ui.state().set_menu_connect_label(format!("Level {level}").into());
-        rig.event_loop.step();
-        assert!(!lcd::is_busy());
-        panel::display_set_bl_level(level);
-    }
-    assert_eq!(panel::display_get_bl_level(), 39);
+    rig.run_ms(600);
+    let off = Arc::new(Mutex::new(None));
+    let spawn_off = || {
+        let off = off.clone();
+        fake::exec::spawn(async move {
+            panel::display_off().await;
+            *off.lock().unwrap() = Some(now_ms());
+        });
+    };
+    let start = now_ms();
+    spawn_off();
+    rig.run_ms(20);
+    assert!(off.lock().unwrap().take().is_some_and(|end| end <= start + 20));
+    assert!(!fake::lcd::panel().on);
+    assert_eq!(fake::lcd::panel().asleep, panel::display_supports_hbm()); // The GC9A01 driver has no sleep.
+
+    // The UI loop hangs.
+    let start = now_ms();
+    spawn_off();
+    fake::exec::run_for_ms(1500);
+    assert_eq!(off.lock().unwrap().take(), Some(start + 1000));
+    assert!(fake::log::lines().iter().any(|l| l.contains("panel IO lock timed out; skipping panel access")));
 }
 
 #[test]
@@ -248,11 +294,30 @@ fn touches_reach_the_ui_through_the_driver() {
     press(&mut rig, Some((110, 50)));
     assert_eq!(points(&rig), [(110.0 / scale, 50.0 / scale)]);
     assert_eq!(rig.ui.state().get_display_test_coordinates(), "X 110 Y 50");
-    // The CST9217 aside, a controller reports the release with zero contacts. The FT5x06 driver
-    // then keeps its last count, which `take_contacts` has cleared.
     press(&mut rig, None);
     assert_eq!(points(&rig), []);
     assert_eq!(rig.ui.state().get_display_test_coordinates(), "X 110 Y 50");
+}
+
+/// A whole start as `boot` does it, with every task on the manual clock.
+#[test]
+fn the_display_starts_with_its_tasks() {
+    let _g = fake::start();
+    slint_display::fake::reset();
+    fake::lcd::attach_panel(W, H, PANEL.gap);
+    fake::lcd::record(false);
+    for addr in [0x15, 0x38, 0x5A] {
+        fake::i2c::attach(addr, Box::new(|_, read| Ok(read.fill(0))));
+    }
+    settings_set_bl_level(180);
+    slint_display::display_prepare();
+    block_on(slint_display::display_init());
+    assert!(fake::lcd::panel().on && fake::lcd::panel().draws > 0);
+    fake::exec::run_for_ms(100);
+    assert_eq!(panel::display_get_bl_level(), 180);
+    let resets = fake::gpio::ops().iter().filter(|(pin, _)| Some(*pin) == PANEL.reset).count();
+    assert!(resets > 0 || PANEL.reset.is_none());
+    slint_display::fake::reset();
 }
 
 #[test]

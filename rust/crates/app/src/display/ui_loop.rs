@@ -5,18 +5,20 @@ use super::{
     page_cache::{Mirror, PageCache, PageSource},
     panel,
     perf::{self, Frame, PerfLog},
+    touch,
 };
 use alloc::rc::Rc;
-use core::{
-    ops::Range,
-    sync::atomic::{AtomicBool, Ordering::SeqCst},
-};
+use core::{ops::Range, sync::atomic::Ordering::SeqCst};
+use embassy_futures::select::{Either, select};
 use pm_board::{HOR_RES, SLINT_PERF_LOG, TARGET_FPS, VER_RES};
+use pm_drivers::{
+    panel::LcdPanel,
+    touch::{Contacts, MAX_POINTS},
+};
 use pm_hal::{
-    FOREVER, idle,
+    idle,
     sync::Critical,
-    task::{self, TaskHandle},
-    time::{now_ms, now_us},
+    time::{delay_ticks, now_ms, now_us},
 };
 use pm_ui::slint::{
     LogicalPosition,
@@ -26,13 +28,6 @@ use pm_ui::slint::{
         update_timers_and_animations,
     },
 };
-
-/// Touch is polled this often on boards without a usable INT pin, and while a finger is down.
-const TOUCH_POLL_MS: i64 = 20;
-const TOUCH_WAIT_MS: u32 = 30;
-
-/// Set by the touch interrupt, so that a report is read at once instead of at the next poll.
-static TOUCH_EVENT_PENDING: AtomicBool = AtomicBool::new(false);
 
 static ROTATION_REQUEST: Critical<Option<RenderingRotation>> = Critical::new(None);
 /// Rotates a running UI and repaints everything once. Any task.
@@ -56,16 +51,12 @@ pub struct LoopConfig {
 pub struct UiLoop {
     config: LoopConfig,
     window: Rc<UiWindowAdapter>,
+    panel: LcdPanel,
     buffers: ChunkBuffers,
     pages: PageCache,
-    task: TaskHandle,
     rotation: RenderingRotation,
     first_frame: Option<fn()>,
     perf_log: PerfLog,
-    has_touch: bool,
-    touch_interrupt: bool,
-    max_wait_ms: u32,
-    last_touch_poll: i64,
     touch_down: bool,
     last_touch: LogicalPosition,
 }
@@ -82,9 +73,9 @@ pub fn rotate_touch(rotation: RenderingRotation, (x, y): (u16, u16)) -> (f32, f3
     }
 }
 /// Gives lower tasks of this core a tick if they had none since `idle_before`.
-fn yield_if_idle_needed(idle_before: Option<u32>) {
+async fn yield_if_idle_needed(idle_before: Option<u32>) {
     if idle_before.is_none() || idle::runs() == idle_before {
-        task::delay_ms(1);
+        delay_ticks(1).await;
     }
 }
 
@@ -108,85 +99,39 @@ impl LineBufferProvider for FrameLines<'_, '_> {
 
 impl UiLoop {
     /// Call it on the UI task, after the window has been created.
-    pub(crate) fn new(window: Rc<UiWindowAdapter>, buffers: ChunkBuffers, config: LoopConfig) -> UiLoop {
-        let task = task::current();
+    pub(crate) fn new(
+        window: Rc<UiWindowAdapter>,
+        mut panel: LcdPanel,
+        buffers: ChunkBuffers,
+        config: LoopConfig,
+    ) -> UiLoop {
         window.renderer.set_rendering_rotation(config.rotation);
         window.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
-        if let Some(mut panel) = panel::panel_io_lock()
-            && let Some(panel) = panel.as_mut()
-        {
-            let _ = panel.disp_on_off(true);
-        }
+        let _ = panel.disp_on_off(true);
         pm_hal::logi!(
             TAG,
             "Idle pacing hook on CPU {}: {}",
             1,
             if idle::runs().is_some() { "enabled" } else { "fallback" }
         );
-        let mut ui = UiLoop {
+        UiLoop {
             config,
             window,
+            panel,
             buffers,
             pages: PageCache::new(config.pages, HOR_RES as usize, VER_RES as usize),
-            task,
             rotation: config.rotation,
             first_frame: Some(config.first_frame),
             perf_log: PerfLog::default(),
-            has_touch: false,
-            touch_interrupt: false,
-            max_wait_ms: FOREVER,
-            last_touch_poll: 0,
             touch_down: false,
             last_touch: LogicalPosition::new(0.0, 0.0),
-        };
-        ui.start_touch();
-        ui
-    }
-    fn start_touch(&mut self) {
-        let mut touch = panel::touch_lock();
-        let Some(touch) = touch.as_mut() else { return };
-        self.has_touch = true;
-        if let Some(pin) = touch.interrupt_pin {
-            let task = self.task.clone();
-            let handler = move || {
-                TOUCH_EVENT_PENDING.store(true, SeqCst);
-                task.notify_from_isr();
-            };
-            if touch.on_interrupt(handler).is_ok() {
-                self.touch_interrupt = true;
-                pm_hal::logi!(TAG, "Touch interrupt enabled on GPIO {}", pin);
-            }
-        }
-        if !self.touch_interrupt {
-            self.max_wait_ms = TOUCH_WAIT_MS;
         }
     }
 
-    fn touch_read_due(&mut self) -> bool {
-        if !self.has_touch {
-            return false;
-        }
-        if self.touch_interrupt {
-            // Some controllers do not signal the release, so keep reading while a finger is down.
-            return TOUCH_EVENT_PENDING.swap(false, SeqCst) || self.touch_down;
-        }
-        let now = now_ms();
-        if now - self.last_touch_poll < TOUCH_POLL_MS {
-            return false;
-        }
-        self.last_touch_poll = now;
-        true
-    }
-    fn read_touch(&mut self) {
-        let contacts = {
-            let mut touch = panel::touch_lock();
-            let Some(touch) = touch.as_mut() else { return };
-            let _ = touch.read_data(); // Logged by the driver.
-            touch.take_contacts()
-        };
+    fn handle_touch(&mut self, contacts: Contacts) {
         let window = self.window.window();
         let scale = window.scale_factor();
-        let mut points = [(0.0, 0.0); super::touch::MAX_POINTS];
+        let mut points = [(0.0, 0.0); MAX_POINTS];
         let count = contacts.as_slice().len();
         for (point, contact) in points.iter_mut().zip(contacts.as_slice()) {
             let (x, y) = rotate_touch(self.rotation, *contact);
@@ -223,27 +168,17 @@ impl UiLoop {
         self.window.forget_panel();
     }
 
-    /// Draws a frame if something changed. False if the panel was busy: the frame stays pending.
-    fn draw_frame(&mut self) -> bool {
+    /// Draws a frame if something changed. Blocks until the panel has it.
+    fn draw_frame(&mut self) {
         let mut state = self.pages.state();
         if !self.window.needs_redraw.get() && !self.pages.composing && !state.active {
-            return false;
+            return;
         }
         let start = now_us();
         self.window.needs_redraw.set(false);
-        // Before the panel lock: this renders to memory and runs timers, and a timer may set the
-        // brightness, which takes the lock.
         let composing = self.pages.prepare(&mut state, &self.window, &mut self.buffers);
-        // Held for the whole frame, not per chunk: a transfer outlives the call that started it, so
-        // a command of another task between two chunks would disturb it.
-        let Some(mut guard) = panel::panel_io_lock() else {
-            self.window.needs_redraw.set(true);
-            return false;
-        };
-        let Some(panel) = guard.as_mut() else { return false };
-
         let mut mirror = self.pages.start_mirror(composing, &state);
-        let mut writer = ChunkWriter::new(&mut self.buffers, panel);
+        let mut writer = ChunkWriter::new(&mut self.buffers, &mut self.panel);
         let mut frame = Frame::default();
         if composing {
             let (width, height) = (HOR_RES as usize, VER_RES as usize);
@@ -262,7 +197,6 @@ impl UiLoop {
             self.pages.finish_mirror(&mirror, &state);
         }
         frame.stats = writer.finish();
-        drop(guard);
 
         if frame.stats.line_callbacks > 0 {
             frame.prepare_us = frame.stats.first_line_us - start;
@@ -276,20 +210,19 @@ impl UiLoop {
         if let Some(first_frame) = self.first_frame.take() {
             first_frame();
             // Start the splash timer now, without waiting for another input event.
-            self.task.notify();
+            event_loop::wake();
         }
         perf::publish(&frame);
         if SLINT_PERF_LOG {
             self.perf_log.add(&frame);
         }
         if self.window.needs_redraw.get() || self.pages.composing {
-            self.task.notify();
+            event_loop::wake();
         }
-        true
     }
 
-    /// One round of the loop. False when the loop has been asked to end.
-    pub fn step(&mut self) -> bool {
+    /// One round of the loop, with the wait at its end.
+    pub async fn step(&mut self) {
         let idle_before = idle::runs();
         let start_ms = now_ms();
         if let Some(rotation) = ROTATION_REQUEST.with(|r| r.take()) {
@@ -297,40 +230,43 @@ impl UiLoop {
         }
         update_timers_and_animations();
         if event_loop::run_one_event() {
-            return true;
+            return;
         }
-        if event_loop::take_quit() {
-            return false;
+        if let Some(contacts) = touch::next_contacts(self.touch_down) {
+            self.handle_touch(contacts);
         }
-        if self.touch_read_due() {
-            self.read_touch();
-        }
+        // Before the frame, so that a new page never shows with the old brightness, and after it for the
+        // first frame.
+        panel::apply_requests(&mut self.panel);
         self.draw_frame();
+        panel::apply_requests(&mut self.panel);
         if self.window.window().has_active_animations() {
             let target = 1000 / TARGET_FPS as i64;
             let elapsed = now_ms() - start_ms;
             if elapsed < target {
-                task::delay_ms((target - elapsed) as u32);
+                delay_ticks((target - elapsed) as u32).await;
             } else {
-                yield_if_idle_needed(idle_before);
+                yield_if_idle_needed(idle_before).await;
             }
-            return true;
+            return;
         }
-        let mut wait = self.max_wait_ms;
-        if self.touch_interrupt && self.touch_down {
-            wait = wait.min(TOUCH_WAIT_MS);
-        }
-        if let Some(next) = duration_until_next_timer_update() {
-            wait = wait.min(u32::try_from(next.as_millis()).unwrap_or(FOREVER));
-        }
-        if task::notify_take(wait) > 0 {
+        let next_timer = duration_until_next_timer_update().and_then(|t| u32::try_from(t.as_millis()).ok());
+        let woken = match next_timer {
+            Some(ms) => matches!(select(event_loop::wait_for_wake(), delay_ticks(ms)).await, Either::First(())),
+            None => {
+                event_loop::wait_for_wake().await;
+                true
+            }
+        };
+        if woken {
             // Events may have been queued while drawing. One tick for the lower tasks, so that the
             // UI cannot take the whole core and starve the watchdog.
-            task::delay_ms(1);
+            delay_ticks(1).await;
         }
-        true
     }
-    pub fn run(mut self) {
-        while self.step() {}
+    pub async fn run(mut self) -> ! {
+        loop {
+            self.step().await;
+        }
     }
 }
