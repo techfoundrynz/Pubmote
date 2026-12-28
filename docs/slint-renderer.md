@@ -99,7 +99,8 @@ The release position is applied before snap decisions, including when no final m
 ## Screen transition snapshots
 
 The ESP backend caches two stationary pages for opaque horizontal screen transitions
-on square panels. It composes translated rows directly into the existing internal
+on displays whose width and height are equal, which includes the round ones. Displays
+such as 280 by 456 and 410 by 502 use the ordinary path. The backend composes translated rows directly into the existing internal
 DMA buffers, avoiding a new scene traversal and rasterization of both pages every
 frame. Incoming content is refreshed at most every 30 ms while moving. Unchanged
 stationary pages produce no raster work. A changed snapshot uses full dirty-region
