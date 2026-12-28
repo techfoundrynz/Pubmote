@@ -1,12 +1,11 @@
 //! The core dump in the `coredump` partition, in ESP-IDF's format (see `coredump_format`).
-use super::{panic::registers, sync::Critical, system, task};
+use super::{flash_io, panic::registers, sync::Critical, system, task};
 use crate::{
     CoredumpSummary, EspErr, EspResult,
     coredump_format::{self as format, BLOCK, Dump, Registers, Task, is_memory},
 };
 use core::{ffi::CStr, slice};
 use esp_hal::{
-    Blocking,
     flash::{Config, Flash, MultiCoreStrategy},
     peripherals::FLASH,
 };
@@ -19,46 +18,18 @@ const SIZE: u32 = 0x1_0000;
 /// `CONFIG_ESP_COREDUMP_MAX_TASKS_NUM` is 64, but there are fewer slots.
 const MAX_TASKS: usize = 40;
 
-fn flash(strategy: MultiCoreStrategy) -> EspResult<Flash<'static, Blocking>> {
-    // SAFETY: each operation of the driver is complete in itself, so a second driver does no harm.
-    let port = unsafe { FLASH::steal() };
-    Flash::new(port, Config::default().with_multi_core_strategy(strategy)).map_err(|_| EspErr::FAIL)
-}
-/// Reads any range of the partition through word-aligned blocks.
-fn read(flash: &mut Flash<Blocking>, mut offset: u32, mut out: &mut [u8]) -> EspResult {
+/// Reads a range of the partition.
+fn read(offset: u32, out: &mut [u8]) -> EspResult {
     if offset + out.len() as u32 > SIZE {
         return Err(EspErr::INVALID_SIZE);
     }
-    while !out.is_empty() {
-        let mut words = [0u32; 65];
-        let skip = offset as usize % 4;
-        let count = out.len().min(256);
-        let used = &mut words[..(skip + count).div_ceil(4)];
-        flash.read(START + offset - skip as u32, used).map_err(|_| EspErr::FAIL)?;
-        let bytes = words.iter().flat_map(|w| w.to_le_bytes()).skip(skip);
-        for (to, from) in out[..count].iter_mut().zip(bytes) {
-            *to = from;
-        }
-        offset += count as u32;
-        out = &mut out[count..];
-    }
-    Ok(())
-}
-
-fn erase(flash: &mut Flash<Blocking>) -> EspResult {
-    // SAFETY: nothing is mapped from this partition.
-    unsafe { flash.erase(START, START + SIZE) }.map_err(|_| EspErr::FAIL)
-}
-fn write_words(flash: &mut Flash<Blocking>, offset: u32, words: &[u32]) -> EspResult {
-    // SAFETY: as above. All callers stay inside the partition.
-    unsafe { flash.write(START + offset, words) }.map_err(|_| EspErr::FAIL)
+    flash_io::read(START + offset, out)
 }
 
 /// Checks the stored core dump: `NOT_FOUND` when there is none, `INVALID_SIZE` or `INVALID_CRC` when it is
 /// damaged.
 pub fn image_check() -> EspResult {
-    let mut flash = flash(MultiCoreStrategy::AutoPark)?;
-    let result = format::check(SIZE, &mut |offset, out| read(&mut flash, offset, out));
+    let result = format::check(SIZE, &mut read);
     match result {
         Ok(()) => logi!(TAG, "Core dump data checksum is correct"),
         Err(EspErr::INVALID_CRC) => loge!(TAG, "Core dump data check failed:"),
@@ -69,22 +40,21 @@ pub fn image_check() -> EspResult {
 }
 /// Erases the partition and marks it empty, as ESP-IDF does.
 pub fn image_erase() -> EspResult {
-    let mut flash = flash(MultiCoreStrategy::AutoPark)?;
-    erase(&mut flash)?;
-    write_words(&mut flash, 0, &[u32::MAX, 0, 0, 0])
+    for sector in 0..SIZE / 4096 {
+        flash_io::erase_sector(START + sector * 4096)?;
+    }
+    flash_io::write(START, &[[0xff; 4], [0; 4], [0; 4], [0; 4]].concat())
 }
 /// The crashed task and its backtrace.
 pub fn get_summary() -> EspResult<CoredumpSummary> {
-    let mut flash = flash(MultiCoreStrategy::AutoPark)?;
-    format::summary(SIZE, &mut |offset, out| read(&mut flash, offset, out))
+    format::summary(SIZE, &mut read)
 }
 /// ESP-IDF tells at boot when there is a core dump.
 pub(super) fn check_boot() {
     logi!(TAG, "Init core dump to flash");
     logi!(TAG, "Found partition 'coredump' @ {START:x} {SIZE} bytes");
     if image_check().is_ok()
-        && let Ok(mut flash) = flash(MultiCoreStrategy::AutoPark)
-        && let Ok(size) = format::size(SIZE, &mut |offset, out| read(&mut flash, offset, out))
+        && let Ok(size) = format::size(SIZE, &mut read)
     {
         logi!(TAG, "Found core dump {size} bytes in flash @ 0x{START:x}");
     }
@@ -147,10 +117,15 @@ pub(super) fn write(crashed: &Registers, core: usize, details: &str) {
     }
 }
 fn save(dump: &Dump) -> EspResult<u32> {
-    // SAFETY: the other core is stopped.
-    let mut flash = flash(unsafe { MultiCoreStrategy::ignore() })?;
+    // A driver of its own: the crash may have happened while the other one was locked.
+    // SAFETY: the other core is stopped, so nothing else uses the flash.
+    let mut flash = unsafe {
+        let config = Config::default().with_multi_core_strategy(MultiCoreStrategy::ignore());
+        Flash::new(FLASH::steal(), config).map_err(|_| EspErr::FAIL)?
+    };
     logi!(TAG, "Erase flash {SIZE} bytes @ 0x{START:x}");
-    erase(&mut flash)?;
+    // SAFETY: nothing is mapped from this partition.
+    unsafe { flash.erase(START, START + SIZE) }.map_err(|_| EspErr::FAIL)?;
     let mut read = |address: u32, out: &mut [u8]| {
         if is_memory(address) && is_memory(address + out.len() as u32 - 1) {
             // SAFETY: readable memory. It is only copied.
@@ -164,7 +139,8 @@ fn save(dump: &Dump) -> EspResult<u32> {
         for (word, bytes) in words.iter_mut().zip(block.chunks_exact(4)) {
             *word = u32::from_le_bytes(bytes.try_into().unwrap());
         }
-        write_words(&mut flash, offset, &words)
+        // SAFETY: as above, and `format::write` stays below `SIZE`.
+        unsafe { flash.write(START + offset, &words) }.map_err(|_| EspErr::FAIL)
     };
     format::write(dump, SIZE, &mut read, &mut store)
 }

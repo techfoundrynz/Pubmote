@@ -35,7 +35,8 @@ const AGREEING_POLLS: u32 = 4;
 
 /// Gets the arguments, with the command name first, and returns the exit code.
 pub type Handler = for<'a> fn(&'a [&'a str]) -> Reply<'a>;
-pub type Reply<'a> = Pin<Box<dyn Future<Output = i32> + Send + 'a>>;
+/// Not `Send`: the console driver of the device stays on one core.
+pub type Reply<'a> = Pin<Box<dyn Future<Output = i32> + 'a>>;
 pub type Command = command_line::Command<Handler>;
 
 /// What the console needs from the crates above it.

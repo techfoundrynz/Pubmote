@@ -1,7 +1,8 @@
 # Features of the C++ firmware
 
 This list is the checklist of the port. It was made from the C++ source at commit `330bb41e`
-(firmware 0.11.7) without looking at the Rust code. Paths without a leading folder such as `docs/`
+(firmware 0.11.7) without looking at the Rust code. In master `67948085` (ESP-IDF 6.1.1) `firmware/` is the
+same. Paths without a leading folder such as `docs/`
 are relative to `firmware/`. "Rust location / status" stays empty until someone has checked the
 feature in the Rust code: write the file and function, and `host` or `device` for how it was
 tested. Nothing here is a claim that a feature works.
@@ -121,6 +122,9 @@ These places need care, because the new `Control` executor must not wait for fla
 - `connection_task`, `receiver_task` and `transmitter_task` wait for the channel lock, 1000 ms at most
   (`src/remote/receiver.c:200`). When it stays busy the C code goes on without the lock or skips the step.
 - `thumbstick_task` calls `reset_sleep_timer()`, which takes a lock (`src/remote/remoteinputs.c:224`).
+
+Decisions: the pairing saves change the values in RAM first and write them on `Worker` later, in the same
+order. Navigation with the stick runs on `Control`, because it opens the gate to the board.
 
 ## 2. Boot
 

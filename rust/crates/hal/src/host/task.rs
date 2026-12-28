@@ -134,6 +134,14 @@ pub fn find(_name: &CStr) -> Option<TaskHandle> {
     None
 }
 
+/// Adds the calling thread to the task watchdog. Async tasks use [`Wdt`].
+pub fn wdt_add() -> EspResult {
+    Ok(())
+}
+/// Feeds the entry of the calling thread, if it has one.
+pub fn wdt_reset() {}
+pub fn wdt_delete() {}
+
 static WATCHDOGS: Mutex<Vec<(&'static CStr, i64)>> = Mutex::new(Vec::new());
 /// An entry in the task watchdog. The holder must call [`feed`](Wdt::feed) at least every 5 s, or the
 /// remote restarts. Dropping it ends the supervision.

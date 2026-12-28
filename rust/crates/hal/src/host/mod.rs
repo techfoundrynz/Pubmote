@@ -1,9 +1,9 @@
 //! In-memory fakes for the tests and the simulator.
 pub mod adc;
-pub mod console;
-pub mod coredump;
 pub mod ble;
 pub mod ble_port;
+pub mod console;
+pub mod coredump;
 pub mod espnow;
 pub mod exec;
 pub mod fake;

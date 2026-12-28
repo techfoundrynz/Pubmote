@@ -4,8 +4,7 @@ use crate::{
     remote::{
         adc::init_adcs,
         buzzer::buzzer_init,
-        console::{ConsoleHooks, console_task},
-        display::{display_get_frame_count, display_init, display_prepare},
+        display::{display_init, display_prepare},
         haptic::haptic_init,
         i2c::init_i2c,
         imu::imu_init,
@@ -15,14 +14,14 @@ use crate::{
         remoteinputs::{buttons_init, thumbstick_init},
         settings::settings_init,
         startup::startup_cb,
-        test_mode::test_mode_task,
         wake_button_sampler::wake_button_sampler_finish,
     },
-    ui::{navigation::ui_navigation_finish_boot, screen_status::is_splash_screen_active},
+    tasks,
+    ui::navigation::ui_navigation_finish_boot,
 };
 use pm_board as board;
 use pm_hal::{
-    EspErr, EspResult, Exec, exec,
+    EspErr, EspResult, exec,
     log::{Level, set_level},
     logi, logw,
     sync::Semaphore,
@@ -70,7 +69,7 @@ fn init_display_and_imu() {
         };
         task::spawn(config, body).is_ok()
     };
-    display_init();
+    pm_hal::exec::block_on(display_init());
     if imu_task {
         check(if IMU_READY.take(5000) { Ok(()) } else { Err(EspErr::TIMEOUT) });
     } else {
@@ -78,7 +77,7 @@ fn init_display_and_imu() {
     }
 }
 
-/// Runs on the main task.
+/// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
 pub fn app_main() {
     configure_log_levels();
     if !diagnostic_log_init() {
@@ -108,10 +107,12 @@ pub fn app_main() {
         task::delay_ms(left as u32);
     }
     power_management_check_early_wake(&watchdog);
+    tasks::start_executors();
     init_adcs();
     buzzer_init();
     led_init();
-    pm_hal::exec::block_on(power_management_init(&watchdog));
+    exec::block_on(power_management_init(&watchdog));
+    tasks::start_power();
     watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.
@@ -127,21 +128,15 @@ pub fn app_main() {
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
     init_display_and_imu();
+    tasks::start_vehicle_monitor();
     watchdog.feed();
 
+    tasks::start_radio();
     exec::block_on(radio_start());
-
     if board::TEST_MODE {
-        let _ = exec::spawn(Exec::System, test_mode_task());
+        tasks::start_test_mode();
     }
-
-    let hooks = ConsoleHooks {
-        splash_visible: is_splash_screen_active,
-        frame_count: display_get_frame_count,
-        commands: alloc::vec![],
-    };
-    // The remote works without a console.
-    let _ = exec::spawn(Exec::System, console_task(hooks));
+    tasks::start_console();
 
     // The runtime tasks take over the watchdog.
     drop(watchdog);

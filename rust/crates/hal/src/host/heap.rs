@@ -45,23 +45,6 @@ impl core::ops::DerefMut for Buffer {
     }
 }
 
-pub mod fake {
-    use super::*;
-    pub fn reset() {
-        *POOLS.lock().unwrap() = [INTERNAL, PSRAM];
-    }
-    fn change(pool: Pool, f: impl FnOnce(&mut State)) {
-        f(&mut POOLS.lock().unwrap()[(pool == Pool::Psram) as usize]);
-    }
-    /// What the size queries report. Does not limit [`Buffer`].
-    pub fn set_sizes(pool: Pool, free: usize, largest: usize) {
-        change(pool, |s| (s.free, s.largest) = (free, largest));
-    }
-    /// Makes every new [`Buffer`] from this pool fail.
-    pub fn fail(pool: Pool, fail: bool) {
-        change(pool, |s| s.fail = fail);
-    }
-}
 /// Changes the size of a raw block, which is aligned to 8 bytes: a null block is
 /// allocated, a new size of 0 frees. Null when out of memory; the old block stays
 /// valid then.
@@ -82,5 +65,22 @@ pub unsafe fn resize(block: *mut u8, old: usize, new: usize, _pool: Pool) -> *mu
             }
             (false, _) => realloc(block, layout(old), new),
         }
+    }
+}
+pub mod fake {
+    use super::*;
+    pub fn reset() {
+        *POOLS.lock().unwrap() = [INTERNAL, PSRAM];
+    }
+    fn change(pool: Pool, f: impl FnOnce(&mut State)) {
+        f(&mut POOLS.lock().unwrap()[(pool == Pool::Psram) as usize]);
+    }
+    /// What the size queries report. Does not limit [`Buffer`].
+    pub fn set_sizes(pool: Pool, free: usize, largest: usize) {
+        change(pool, |s| (s.free, s.largest) = (free, largest));
+    }
+    /// Makes every new [`Buffer`] from this pool fail.
+    pub fn fail(pool: Pool, fail: bool) {
+        change(pool, |s| s.fail = fail);
     }
 }

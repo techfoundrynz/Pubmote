@@ -1,21 +1,20 @@
-//! GC9A01 round TFT on a four wire SPI bus, with a PWM backlight.
-use super::panel::{InitCmd, delay, pixel_window};
+//! GC9A01 round TFT on a four wire SPI bus.
+use crate::panel::{InitCmd, Window};
 use core::ffi::CStr;
+use embedded_hal::digital::OutputPin;
 use pm_hal::{
-    EspErr, EspResult, gpio,
-    lcd::{self, Chunk},
-    pwm,
+    EspErr, EspResult,
+    bus::Output,
+    lcd::{Chunk, Lcd},
+    time::delay_ticks,
 };
 
 const TAG: &CStr = c"gc9a01";
-const APP_TAG: &CStr = c"PUBREMOTE-GC9A01";
-/// LEDC timer and channel of the backlight.
-const BACKLIGHT: u8 = 0;
 
 const MADCTL_MX: u8 = 1 << 6;
 const MADCTL_BGR: u8 = 1 << 3;
 
-pub(super) const INIT: &[InitCmd] = &[
+const INIT: &[InitCmd] = &[
     // Enable inter register
     (0xFE, &[], 0),
     (0xEF, &[], 0),
@@ -63,94 +62,69 @@ pub(super) const INIT: &[InitCmd] = &[
 ];
 
 pub struct Gc9a01 {
-    reset: Option<i32>,
+    pub bus: Lcd,
+    reset: Option<Output>,
     madctl: u8,
     gap: (usize, usize),
 }
 impl Gc9a01 {
-    pub fn new(reset: Option<i32>) -> EspResult<Self> {
-        if let Some(pin) = reset {
-            gpio::config(pin, pm_hal::Mode::Output, pm_hal::Pull::None, pm_hal::Edge::None)?;
-        }
+    /// `gap` is the column and row of the first visible pixel.
+    pub fn new(bus: Lcd, reset: Option<Output>, gap: (usize, usize)) -> Self {
         pm_hal::logi!(TAG, "LCD panel create success, version: 2.0.4");
-        Ok(Gc9a01 { reset, madctl: MADCTL_BGR, gap: (0, 0) })
+        Gc9a01 { bus, reset, madctl: MADCTL_BGR, gap }
     }
-    fn tx(&self, cmd: u8, params: &[u8]) -> EspResult {
-        lcd::tx_param(cmd, params).inspect_err(|_| pm_hal::loge!(TAG, "send command failed"))
+    fn tx(&mut self, cmd: u8, params: &[u8]) -> EspResult {
+        self.bus.tx_param(cmd, params).inspect_err(|_| pm_hal::loge!(TAG, "send command failed"))
     }
-    pub fn reset(&mut self) -> EspResult {
-        if let Some(pin) = self.reset {
-            gpio::set_level(pin, false);
-            delay(10);
-            gpio::set_level(pin, true);
-            delay(10);
+    /// `panel_gc9a01_reset`
+    pub async fn reset(&mut self) -> EspResult {
+        if let Some(pin) = &mut self.reset {
+            // Pins of the ESP32 cannot fail.
+            let _ = pin.set_low();
+            delay_ticks(10).await;
+            let _ = pin.set_high();
+            delay_ticks(10).await;
         } else {
             self.tx(0x01, &[])?;
-            delay(20); // At least 5 ms before the next command.
+            delay_ticks(20).await; // At least 5 ms before the next command.
         }
         Ok(())
     }
-    pub fn init(&mut self) -> EspResult {
+    /// `panel_gc9a01_init`
+    pub async fn init(&mut self) -> EspResult {
         // The panel sleeps with the display off after power on and reset.
         self.tx(0x11, &[])?;
-        delay(100);
+        delay_ticks(100).await;
         self.tx(0x36, &[self.madctl])?;
         self.tx(0x3A, &[0x55])?; // RGB565
         for &(cmd, params, wait) in INIT {
             self.tx(cmd, params)?;
-            delay(wait as u32);
+            if wait > 0 {
+                delay_ticks(wait).await;
+            }
         }
         Ok(())
     }
-    pub fn set_gap(&mut self, x: usize, y: usize) {
-        self.gap = (x, y);
-    }
-    pub fn invert_color(&self, on: bool) -> EspResult {
+    pub fn invert_color(&mut self, on: bool) -> EspResult {
         self.tx(if on { 0x21 } else { 0x20 }, &[])
     }
     pub fn mirror_x(&mut self, on: bool) -> EspResult {
         self.madctl = if on { self.madctl | MADCTL_MX } else { self.madctl & !MADCTL_MX };
         self.tx(0x36, &[self.madctl])
     }
-    pub fn disp_on_off(&self, on: bool) -> EspResult {
+    pub fn disp_on_off(&mut self, on: bool) -> EspResult {
         self.tx(if on { 0x29 } else { 0x28 }, &[])
     }
-    /// As `Sh8601::draw_bitmap`, but this driver always sends both window registers.
-    pub fn draw_bitmap(
-        &mut self,
-        x0: usize,
-        y0: usize,
-        x1: usize,
-        y1: usize,
-        chunk: Chunk,
-    ) -> Result<(), (EspErr, Chunk)> {
-        let (columns, rows) = pixel_window(x0, y0, x1, y1, self.gap);
+    /// Starts to send the pixels of a window. On success the bus owns the chunk until
+    /// [`Lcd::take_done`]; on an error it comes back at once. Unlike the SH8601 driver, this
+    /// one always sends both window registers.
+    pub fn draw(&mut self, window: Window, pixels: Chunk) -> Result<(), (EspErr, Chunk)> {
+        let (columns, rows) = window.registers(self.gap);
         if let Err(e) = self.tx(0x2A, &columns).and_then(|()| self.tx(0x2B, &rows)) {
-            return Err((e, chunk));
+            return Err((e, pixels));
         }
-        lcd::tx_color(0x2C, chunk, (x1 - x0) * (y1 - y0) * 2).inspect_err(|_| pm_hal::loge!(TAG, "send color failed"))
+        self.bus
+            .tx_color(0x2C, pixels, window.bytes())
+            .inspect_err(|_| pm_hal::loge!(TAG, "send color failed"))
     }
-    pub fn set_brightness(&self, level: u8) -> EspResult {
-        pwm::set_duty(BACKLIGHT, level as u32)
-    }
-    pub fn test_communication(&self) {
-        pm_hal::logi!(APP_TAG, "Testing GC9A01 communication");
-    }
-}
-impl Drop for Gc9a01 {
-    fn drop(&mut self) {
-        if let Some(pin) = self.reset {
-            gpio::reset_pin(pin);
-        }
-    }
-}
-/// Starts the backlight PWM (1 kHz, 8 bit) at 0.
-pub fn preinit(backlight: Option<i32>) {
-    pm_hal::logi!(APP_TAG, "Preinit GC9A01 display driver");
-    // Errors are ignored, as in the C code: the panel still works without its backlight.
-    let _ = pwm::timer_config(BACKLIGHT, 1000, 8);
-    if let Some(pin) = backlight {
-        let _ = pwm::channel_config(BACKLIGHT, BACKLIGHT, pin, 0, false);
-    }
-    let _ = pwm::set_duty(BACKLIGHT, 0);
 }
