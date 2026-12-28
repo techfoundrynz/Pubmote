@@ -4,6 +4,7 @@
 //! used by the tests and the simulator. Everything above this crate is safe Rust
 //! and compiles for both. Tests drive the fakes through [`fake`].
 #![no_std]
+#![cfg_attr(target_os = "none", feature(asm_experimental_arch))]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 #[cfg(not(target_os = "none"))]
@@ -13,6 +14,8 @@ mod err;
 pub use err::{Code, EspErr, EspResult};
 pub mod adc_curve;
 pub mod coredump_format;
+pub mod line_ring;
+pub mod watchdog_table;
 
 #[macro_use]
 mod log_macros;
@@ -30,10 +33,10 @@ use host as backend;
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
 
+pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;

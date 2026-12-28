@@ -4197,6 +4197,9 @@ version = "0.0.0"
 name = "pm-hal"
 version = "0.0.0"
 dependencies = [
+ "critical-section",
+ "embassy-sync 0.8.0",
+ "embassy-time",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
@@ -4207,6 +4210,8 @@ dependencies = [
  "esp-wifi-sys-esp32s3",
  "libm",
  "sha2",
+ "xtensa-lx",
+ "xtensa-lx-rt",
 ]
 
 [[package]]

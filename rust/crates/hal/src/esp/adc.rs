@@ -96,8 +96,7 @@ pub fn read(unit: AdcUnit, channel: i32) -> EspResult<i32> {
 }
 /// Millivolts from a raw reading, or an error when the eFuse has no calibration.
 pub fn raw_to_mv(unit: AdcUnit, raw: i32) -> EspResult<i32> {
-    let reference =
-        efuse::rtc_calib_cal_code(calibration(unit), Attenuation::_11dB).ok_or(EspErr::NOT_SUPPORTED)?;
+    let reference = efuse::rtc_calib_cal_code(calibration(unit), Attenuation::_11dB).ok_or(EspErr::NOT_SUPPORTED)?;
     Ok(adc_curve::raw_to_mv(unit, reference as u32, raw))
 }
 

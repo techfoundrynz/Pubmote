@@ -41,6 +41,10 @@ pub struct Registers {
     pub lend: u32,
     pub lcount: u32,
 }
+impl Registers {
+    pub const ZERO: Registers =
+        Registers { pc: 0, ps: 0, a: [0; 16], sar: 0, exccause: 0, excvaddr: 0, lbeg: 0, lend: 0, lcount: 0 };
+}
 #[derive(Clone, Copy)]
 pub struct Task<'a> {
     /// Address that names the task in the dump. Different for each task.
@@ -308,9 +312,12 @@ pub fn is_code(address: u32) -> bool {
         || (0x4200_0000..0x4400_0000).contains(&address) // Flash and PSRAM
         || (0x600F_E000..0x6010_0000).contains(&address) // RTC RAM
 }
+/// Internal RAM or the window of flash and PSRAM.
+pub fn is_memory(address: u32) -> bool {
+    (0x3FC8_8000..0x3FD0_0000).contains(&address) || (0x3C00_0000..0x3E00_0000).contains(&address)
+}
 pub fn is_stack(address: u32) -> bool {
-    let ram = (0x3FC8_8000..0x3FD0_0000).contains(&address) || (0x3C00_0000..0x3E00_0000).contains(&address);
-    ram && address & 15 == 0
+    is_memory(address) && address & 15 == 0
 }
 /// Walks the frames of a windowed stack, whose registers were all saved to memory. Calls `frame`
 /// with the code address and the stack pointer of each. Returns false if the stack is damaged.

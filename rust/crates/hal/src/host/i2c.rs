@@ -11,11 +11,12 @@ static WRITES: Mutex<Vec<(u8, Vec<u8>)>> = Mutex::new(Vec::new());
 pub fn init(_sda: i32, _scl: i32) -> EspResult {
     Ok(())
 }
-/// Deletes the bus and all cached devices.
-pub fn deinit() {}
-/// Writes `write`, then reads into `read` with a repeated start. Either may be
-/// empty. Device handles are created on first use, one per address.
-pub fn transfer(addr: u8, write: &[u8], read: &mut [u8], _timeout_ms: i32) -> EspResult {
+/// Writes `write`, then reads into `read` with a repeated start. Either may be empty. Finishes at once.
+pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
+    transfer_blocking(addr, write, read, timeout_ms)
+}
+/// [`transfer`] for early boot and other threads that may block.
+pub fn transfer_blocking(addr: u8, write: &[u8], read: &mut [u8], _timeout_ms: i32) -> EspResult {
     if read.is_empty() {
         WRITES.lock().unwrap().push((addr, write.to_vec()));
     }

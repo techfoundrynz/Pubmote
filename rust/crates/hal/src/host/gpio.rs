@@ -1,5 +1,6 @@
-use crate::{Edge, EspResult, Mode, Pull};
+use crate::{Edge, EspErr, EspResult, Mode, Pull};
 use alloc::{collections::BTreeMap, sync::Arc, vec::Vec};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use std::sync::Mutex;
 
 /// What the fake remembers about one pin.
@@ -42,7 +43,9 @@ pub fn config(pin: i32, mode: Mode, pull: Pull, edge: Edge) -> EspResult {
     Ok(())
 }
 pub fn reset_pin(pin: i32) {
-    change(pin, Op::Reset, |p| *p = Pin { mode: Mode::Input, pull: Pull::Up, held: p.held, level: p.level, ..Pin::default() });
+    change(pin, Op::Reset, |p| {
+        *p = Pin { mode: Mode::Input, pull: Pull::Up, held: p.held, level: p.level, ..Pin::default() }
+    });
 }
 pub fn set_mode(pin: i32, mode: Mode) {
     change(pin, Op::Mode(mode), |p| p.mode = mode);
@@ -87,6 +90,24 @@ pub fn is_valid(pin: i32) -> bool {
 /// True for an RTC pad, which can wake the chip from deep sleep.
 pub fn is_rtc(pin: i32) -> bool {
     (0..=21).contains(&pin)
+}
+
+static EDGES: [Signal<CriticalSectionRawMutex, ()>; 49] = [const { Signal::new() }; 49];
+/// Waits for an edge on an input pin. From the first call on, an edge between two calls is remembered, so
+/// the next call returns at once. [`isr_remove`] ends that and forgets the edge. Only one task can wait
+/// for a pin.
+pub async fn wait_for_edge(pin: i32, edge: Edge) -> EspResult {
+    if !is_valid(pin) {
+        return Err(EspErr::INVALID_ARG);
+    }
+    let n = pin as usize;
+    if !HANDLERS.lock().unwrap().contains_key(&pin) {
+        EDGES[n].reset();
+        PINS.lock().unwrap().entry(pin).or_default().edge = edge;
+        isr_add(pin, move || EDGES[n].signal(()))?;
+    }
+    EDGES[n].wait().await;
+    Ok(())
 }
 pub mod fake {
     use super::*;
