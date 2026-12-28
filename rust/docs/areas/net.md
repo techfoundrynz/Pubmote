@@ -1,7 +1,7 @@
 # Wi-Fi station, updates and their screens
 
 Files: `core/src/{wifi,update}.rs` (decisions), `net/src/wifi.rs` (station), `net/src/ip.rs` (DHCP, DNS, TCP), `net/src/tls`,
-`net/src/http.rs`, `net/src/update.rs` (update client), `app/src/screens/{update,wifi}_screen.rs`.
+`net/src/http.rs`, `net/src/update.rs` (update client), `screens/src/screens/{update,wifi}_screen.rs`.
 
 ## How it works
 

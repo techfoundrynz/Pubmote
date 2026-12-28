@@ -1,6 +1,6 @@
 # Tests of the network area
 
-"net" is `crates/net/tests`, "core" is `crates/core/tests`, "app" is `crates/app/tests`.
+"net" is `crates/net/tests`, "core" is `crates/core/tests`.
 
 | Id | Old test | Rust test | Notes |
 | --- | --- | --- | --- |
@@ -36,5 +36,5 @@
 | net `tls.rs` | Against the unmodified rustls with ring: all cipher suites, groups and key types; wrong name, unknown issuer, self-signed, damaged records, cut and silent connections; reference counts stay under 512 bytes |
 | net `rsa.rs` | Our signature check against the `rsa` crate: all sizes and hashes, each byte changed, forged padding, odd keys, all public roots |
 | net `ip.rs` | DHCP, DNS and TCP with a simulated router, time limits, one update from the release list to the boot selection, a network that disappears |
-| app `network_screens.rs` | Both screens with the real radio hand-over, station, IP stack, TLS and image check. Only the radio, the access point and the server are simulated |
+| `crates/screens/tests/network_screens.rs` | Both screens with the real radio hand-over, station, IP stack, TLS and image check. Only the radio, the access point and the server are simulated |
 | net `real_network.rs` | Against the public servers, read only: the release list, a release file with its redirect, and the newest release into the fake flash. Off by default: `cargo test -p pm-net --test real_network -- --ignored` |
