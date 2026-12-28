@@ -118,3 +118,31 @@ fn progress_only_when_the_percentage_changes() {
     assert_eq!(progress.text(4096, 0).as_deref(), Some("Downloading...\n0%\n4/0 KB"));
     assert_eq!(progress.text(8192, 0), None);
 }
+#[test]
+fn offers_only_newer_releases() {
+    let asset = |tag: &str| Some(Asset { url: format!("https://x/{tag}"), tag: tag.into() });
+    let names = |stable: &str, prerelease: Option<Asset>| -> Vec<String> {
+        let assets = AssetUrls { stable: asset(stable), prerelease, nightly: asset("v9.9.9") };
+        let installed = FirmwareVersion { major: 0, minor: 11, patch: 2 };
+        newer_releases(&assets, installed, FirmwareVersion::parse).into_iter().map(|o| o.name).collect()
+    };
+    assert_eq!(names("v0.11.3", asset("v0.12.0")), ["v0.11.3", "v0.12.0 (Prerelease)"]);
+    assert_eq!(names("v0.11.2", asset("v0.12.0")), ["v0.12.0 (Prerelease)"]);
+    assert_eq!(names("v1.0.0", None), ["v1.0.0"]);
+    assert_eq!(names("v0.10.9", asset("v0.11.1")), [""; 0]);
+}
+/// tests/radio/ota_gate_test.cpp
+#[test]
+fn leaving_and_the_last_step_exclude_each_other() {
+    let gate = OtaGate::new();
+    assert!(gate.request_cancel() && !gate.is_cancelled());
+    gate.start();
+    assert!(gate.request_cancel() && gate.is_cancelled());
+    assert!(!gate.begin_commit());
+    gate.start();
+    assert!(gate.begin_commit());
+    assert!(!gate.request_cancel() && !gate.is_cancelled());
+    assert!(!gate.begin_commit());
+    gate.finish();
+    assert!(gate.request_cancel());
+}
