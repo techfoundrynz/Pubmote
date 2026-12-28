@@ -54,6 +54,22 @@ TO_CONVERT = {
     "crates/hal/src/host/timer.rs",
 }
 
+# The atomic instruction of the ESP32-S3 does not work in PSRAM, and an ordinary heap block may lie there.
+SHARED_POINTER = re.compile(r"^(?:alloc|std|core)::(?:sync::(?:Arc|Weak|\*)|task::Wake)\b|^alloc::sync$")
+HEAP_ATOMIC_ALLOWED = {
+    # rustls takes nothing but this type. The file makes its settings once and checks where they lie.
+    "crates/net/src/tls/mod.rs", "crates/net/src/tls/provider.rs",
+    # Part of `exec`. Its slot is locked with a critical section and has no atomics.
+    "crates/hal/src/jobs.rs",
+}
+# Types that contain atomics. Structs with a field of one of them are added while checking.
+ATOMIC_TYPES = {
+    "AtomicWaker", "Channel", "Critical", "Mutex", "OnceLock", "PubSubChannel", "RwLock", "Semaphore", "Signal",
+    "StaticCell", "Watch",
+}
+# Code that never runs on the device.
+HOST_ONLY = re.compile(r"^crates/(?:hal/src/host/|app/src/display/ui_fake\.rs$|simulator/)")
+
 # Component of each file in crates/app/src/modules, and what a component may use. This is the
 # REQUIRES and PRIV_REQUIRES graph of firmware/modules. `json` stands in for the cJSON component.
 COMPONENT = {
@@ -195,6 +211,58 @@ def check_tasks(root, errors):
             errors.append(f"{label}: the control path waits with pm_hal::time, not with embassy_time")
 
 
+def without_tests(code):
+    """Cut out `#[cfg(test)] mod x { .. }`. `code` has no strings or comments."""
+    while match := re.search(r"#\[cfg\(test\)\]\s*mod\s+\w+\s*\{", code):
+        depth, end = 1, match.end()
+        while depth and end < len(code):
+            depth += (code[end] == "{") - (code[end] == "}")
+            end += 1
+        code = code[:match.start()] + code[end:]
+    return code
+
+
+def check_heap_atomics(root, errors):
+    """Types with atomics belong in statics, or in memory that is internal for sure."""
+    sources = {}
+    for path in sorted((root / "crates").glob("*/src/**/*.rs")):
+        label = path.relative_to(root).as_posix()
+        if not HOST_ONLY.match(label):
+            sources[label] = without_tests(strip(path.read_text(encoding="utf-8")))
+
+    # A reference to such a type is harmless.
+    def names(kinds):
+        return re.compile(r"(?<!&)(?<!&'static )(?<!&'static mut )(?<!&mut )\b(?:Atomic[A-Z]\w*|" + "|".join(sorted(kinds)) + r")\b")
+
+    kinds = set(ATOMIC_TYPES)
+    structs = [item for code in sources.values()
+               for item in re.findall(r"\bstruct\s+(\w+)[^;{(]*(?:\{([^}]*)\}|\(([^;]*)\)\s*;)", code)]
+    while True:
+        pattern = names(kinds)
+        # Look only at the types of the fields: a field may have the name of a type.
+        more = {name for name, fields, tuple_fields in structs
+                if any(pattern.search(kind) for kind in [*re.findall(r":\s*([^:].*)", fields), tuple_fields])} - kinds
+        if not more:
+            break
+        kinds |= more
+    pattern = names(kinds)
+    owner = r"\b(?:Box|Rc|Vec|VecDeque|BTreeMap|LinkedList|Arc)"
+    for label, code in sources.items():
+        if label in HEAP_ATOMIC_ALLOWED or EXEC.match(label):
+            continue
+        used = paths(code, [])
+        if any(SHARED_POINTER.match(p) for p in used):
+            errors.append(f"{label}: alloc::sync uses atomics, which do not work in PSRAM")
+        # Also with its critical-section feature: that is only for chips without the instruction.
+        if any(p.startswith("portable_atomic_util::") for p in used):
+            errors.append(f"{label}: portable_atomic_util uses the same instruction as alloc::sync on the ESP32-S3")
+        for kind in re.findall(owner + r"<((?:[^<>;=]|<[^<>]*>)*)>", code) + re.findall(
+                owner + r"::(?:new|pin|from|leak)\(\s*((?:\w+::)*\w+(?:<[^>]*>)?(?:::\w+)?)", code) + re.findall(
+                r"\bvec!\s*\[\s*((?:\w+::)*\w+)", code):
+            if match := pattern.search(kind):
+                errors.append(f"{label}: {match[0]} contains atomics and must not be on the heap, which can be PSRAM")
+
+
 def still_to_convert(error):
     return error.endswith("threads belong to pm_hal::exec") and error.split(":")[0] in TO_CONVERT
 
@@ -228,6 +296,7 @@ def check(root):
                     errors.append(f"{source.relative_to(root).as_posix()}: chip crate {chip} belongs to pm-hal")
 
     check_tasks(root, errors)
+    check_heap_atomics(root, errors)
 
     visited, active = set(), []
 
