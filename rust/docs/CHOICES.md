@@ -135,7 +135,8 @@ time after which the remote sees a lost connection.
 | The console has no answer "Out of memory". The remote restarts (FEATURES 6.10) | Rust ends the program when a small block of memory is not available. The largest answer is far below the free memory |
 | A core dump has registers and stacks, but no other memory. Async tasks show as their executor (FEATURES 30.2) | The dump of the C++ firmware does not fit into its partition |
 | With a supply voltage that is too low, the line "Brownout detector was triggered" is missing. The next start still reports the reason | The hardware restarts the chip directly |
-| A battery measurement that gets no answer from the chip restarts the remote after 1 ms, not after 300 ms | It has its own time limit |
+| PSRAM that fails its test at 80 MHz, or stops the start there, runs at 40 MHz | C++ restarts again and again |
+| A battery measurement that gets no answer from the chip restarts the remote after 250 ms, not after 300 ms | It has its own time limit |
 | A scan for networks that never ends fails after 20 s | C++ waited for ever |
 | An address from the network that arrives after "Cancel" is ignored | Bug in C++ |
 | An update refuses a redirect from HTTPS to HTTP, certificates that only have the old "common name", and wildcards for a whole ending such as `*.com`. The trusted issuers are those of Mozilla | Rules of the TLS library |
