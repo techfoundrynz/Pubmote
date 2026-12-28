@@ -4202,6 +4202,7 @@ dependencies = [
  "esp-hal",
  "esp-radio",
  "esp-rtos",
+ "esp-wifi-sys-esp32s3",
  "libm",
 ]
 
