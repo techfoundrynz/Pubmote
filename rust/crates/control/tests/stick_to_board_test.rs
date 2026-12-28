@@ -1,0 +1,185 @@
+//! From the voltage at the stick to the bytes on the air: the real input tasks, router and transmitter together.
+use pm_control::{
+    comms::{self, *},
+    connection::{self, *},
+    input_router::*,
+    receiver,
+    remoteinputs::{self, *},
+    stats::{self, stats_set_vehicle_type},
+    transmitter::{self, *},
+};
+use pm_core::protocol::command::REM_SET_INPUT_STATE;
+use pm_hal::{
+    EspErr,
+    fake::{self, adc, espnow, exec::run_for_ms, gpio},
+    time::{delay_ticks, now_ms},
+};
+use pm_settings::{state::*, types::*};
+use std::sync::MutexGuard;
+
+const BOARD: Mac = [1, 2, 3, 4, 5, 6];
+const SECRET: u32 = 0x8123_4567;
+const X: i32 = 3;
+const Y: i32 = 4;
+const BUTTON: i32 = 16;
+const MIDDLE: i32 = 2000;
+/// One sample every 10 ms and one frame every 20 ms.
+const LATEST_MS: i64 = 30;
+
+/// What `ui` does on a real remote.
+async fn navigation() {
+    loop {
+        let input = remote_data();
+        input_router_poll_stick(input.js_x, input.js_y);
+        delay_ticks(30).await;
+    }
+}
+/// A connected board that knows our version, and the ride page.
+fn ride() -> MutexGuard<'static, ()> {
+    let guard = fake::start();
+    comms::fake::reset();
+    connection::fake::reset();
+    receiver::fake::reset();
+    transmitter::fake::reset();
+    remoteinputs::fake::reset();
+    stats::reset();
+    input_router_restore_defaults();
+    let mut settings = SettingsSnapshot::ZERO;
+    settings.pins =
+        InputPinSettings { js_x_gpio: X as i8, js_y_gpio: Y as i8, btn1_gpio: BUTTON as i8, btn1_active_level: 0 };
+    let (min, center, max) = (100, MIDDLE as u16, 3900);
+    settings.calibration = CalibrationSettings {
+        x_min: min,
+        x_center: center,
+        x_max: max,
+        y_min: min,
+        y_center: center,
+        y_max: max,
+        deadband: 100,
+        expo: 1.0,
+        ..settings.calibration
+    };
+    settings.pairing.remote_addr = BOARD;
+    settings.pairing.secret_code = SECRET;
+    settings.pairing.default_index = -1;
+    settings_state_init(&settings);
+    settings_set_pocket_mode(PocketMode::Disabled);
+    stick(MIDDLE, MIDDLE);
+    gpio::drive(BUTTON, true);
+
+    fake::exec::spawn(thumbstick_task(|| ()));
+    fake::exec::spawn(buttons_task(ButtonHooks {
+        activity: || (),
+        vibrate: |_| (),
+        activate: || (),
+        activate_edge: |_| (),
+    }));
+    fake::exec::spawn(navigation());
+    fake::exec::spawn(transmitter_task());
+    thumbstick_init();
+    buttons_init();
+    fake::exec::block_on(comms_init()).unwrap();
+    comms_connect_peer(&BOARD, 6).unwrap();
+    transmitter_start().unwrap();
+    connection_update_state(ConnectionState::Connected);
+    stats_set_vehicle_type(1);
+    input_router_claim_board_forwarding();
+    run_for_ms(600); // without telemetry every pass sends from now on
+    guard
+}
+fn stick(x: i32, y: i32) {
+    adc::set(X, x);
+    adc::set(Y, y);
+}
+type Input = (f32, f32, bool);
+/// The control frames since `from`: when, up/down, left/right and the button.
+fn frames(from: i64) -> Vec<(i64, Input)> {
+    let float = |data: &[u8]| f32::from_le_bytes(data.try_into().unwrap());
+    espnow::with(|s| {
+        s.events
+            .iter()
+            .filter(|(at, _)| *at > from)
+            .filter_map(|(at, event)| {
+                let espnow::Event::Send { to, data, .. } = event else { return None };
+                assert_eq!((*to, data[0]), (BOARD, 169));
+                if data[1] != REM_SET_INPUT_STATE {
+                    return None; // the version
+                }
+                assert_eq!((data.len(), &data[2..6]), (18, &SECRET.to_le_bytes()[..]));
+                assert_eq!(data[15..17], [0, 0]);
+                Some((*at, (float(&data[6..10]), float(&data[10..14]), data[14] != 0)))
+            })
+            .collect()
+    })
+}
+/// The next frames all carry `input`, from the first one at most 30 ms after now.
+#[track_caller]
+fn assert_board_gets(input: Input) {
+    let from = now_ms();
+    run_for_ms(300);
+    let new = frames(from);
+    let first = new.iter().position(|f| f.1 == input).unwrap_or_else(|| panic!("{input:?} is not in {new:?}"));
+    assert!(new[first].0 - from <= LATEST_MS, "after {} ms", new[first].0 - from);
+    assert!(new[first..].iter().all(|f| f.1 == input), "{new:?}");
+    assert!(new.windows(2).all(|f| f[1].0 - f[0].0 == 20), "{new:?}");
+}
+const NEUTRAL: Input = (0.0, 0.0, false);
+
+#[test]
+fn the_board_gets_the_stick_and_the_button() {
+    let _g = ride();
+    assert_board_gets(NEUTRAL);
+    stick(MIDDLE, 3900);
+    assert_board_gets((1.0, 0.0, false));
+    stick(MIDDLE, 3000);
+    assert_board_gets((0.5, 0.0, false));
+    stick(100, 0);
+    assert_board_gets((-1.0, -1.0, false));
+    gpio::drive(BUTTON, false);
+    run_for_ms(20); // debounced
+    assert_board_gets((-1.0, -1.0, true));
+    gpio::drive(BUTTON, true);
+    run_for_ms(20);
+    assert_board_gets((-1.0, -1.0, false));
+    stick(MIDDLE + 99, MIDDLE - 99);
+    assert_board_gets(NEUTRAL);
+}
+
+/// On every other page the stick moves the menu.
+#[test]
+fn another_page_sends_neutral_until_the_stick_was_released_on_the_ride_page() {
+    let _g = ride();
+    stick(MIDDLE, 3900);
+    assert_board_gets((1.0, 0.0, false));
+    input_router_restore_defaults();
+    assert_board_gets(NEUTRAL);
+    input_router_claim_board_forwarding();
+    assert_board_gets(NEUTRAL);
+    stick(MIDDLE, MIDDLE);
+    run_for_ms(100);
+    stick(MIDDLE, 3900);
+    assert_board_gets((1.0, 0.0, false));
+    settings_set_pocket_mode(PocketMode::Enabled);
+    assert_board_gets(NEUTRAL);
+}
+
+/// Behaviour of the C firmware, which `docs/areas/input.md` reports as a risk: the last position stays.
+#[test]
+fn an_adc_that_fails_repeats_the_last_position() {
+    let _g = ride();
+    stick(MIDDLE, 3000);
+    assert_board_gets((0.5, 0.0, false));
+    adc::read_with(Box::new(|_| Err(EspErr::TIMEOUT)));
+    assert_board_gets((0.5, 0.0, false));
+}
+
+#[test]
+fn nothing_is_sent_when_the_link_is_off() {
+    let _g = ride();
+    stick(MIDDLE, 3900);
+    assert_board_gets((1.0, 0.0, false));
+    connection_update_state(ConnectionState::Disconnected);
+    let from = now_ms();
+    run_for_ms(3000);
+    assert_eq!(frames(from), []);
+}

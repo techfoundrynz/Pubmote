@@ -338,13 +338,9 @@ pub fn attach() {
     ble_port::state().on_send = Some(on_send);
     fake::exec::spawn(ble_task());
 }
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 /// Resets everything and selects BLE. Keep the guard.
 pub fn setup() -> MutexGuard<'static, ()> {
-    let guard = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    fake::reset();
-    fake::exec::reset();
-    fake::time::use_manual_clock();
+    let guard = fake::start();
     take(&SENT);
     take(&RECEIVED);
     take(&FOUND);
@@ -358,7 +354,9 @@ pub fn setup() -> MutexGuard<'static, ()> {
     guard
 }
 pub fn start() {
-    fake::exec::block_on(comms_init()).unwrap();
+    if let Err(error) = fake::exec::block_on(comms_init()) {
+        panic!("{error}: {:#?}", fake::log::lines());
+    }
     run_for_ms(10);
 }
 pub fn stop() {
