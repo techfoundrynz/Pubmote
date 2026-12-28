@@ -1,4 +1,5 @@
 //! A router for the fake Wi-Fi station: DHCP, DNS, and room for TCP servers. It runs on the test clock.
+#![allow(dead_code, reason = "every test file uses a part")]
 use embassy_net::udp::{PacketMetadata, UdpSocket};
 use embassy_net::{Config, Ipv4Address, Ipv4Cidr, Stack, StackResources, StaticConfigV4};
 use pm_hal::fake::{exec, wifi_sta};
@@ -8,8 +9,8 @@ use std::rc::Rc;
 
 pub const ROUTER: Ipv4Addr = Ipv4Addr::new(192, 168, 4, 1);
 pub const STATION: Ipv4Addr = Ipv4Addr::new(192, 168, 4, 23);
-/// The one name that the DNS server knows. It is the router itself.
-pub const HOST: &str = "test.example";
+/// The names that the DNS server knows. All of them are the router itself.
+pub const HOSTS: [&str; 4] = ["test.example", "api.pubmote.com", "github.com", "files.example"];
 
 #[derive(Default)]
 pub struct Seen {
@@ -92,7 +93,7 @@ fn dns_answer(request: &[u8], seen: &mut Seen) -> Vec<u8> {
     let name = labels.join(".");
     let question_end = request.len() - rest.len() + 5;
     let mut answer = request[..question_end].to_vec();
-    let known = name == HOST;
+    let known = HOSTS.contains(&&*name);
     // Response, recursion available, and "no such name" for all others.
     answer[2..4].copy_from_slice(if known { &[0x81, 0x80] } else { &[0x81, 0x83] });
     answer[6..12].copy_from_slice(&[0, known.into(), 0, 0, 0, 0]);

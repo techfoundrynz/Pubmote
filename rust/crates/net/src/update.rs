@@ -6,18 +6,13 @@
 //! whose driver turns PSRAM off: every flash access goes through `exec::on_worker`.
 //! It is on core 0, because the allocator gives small blocks of that core internal
 //! RAM, and rustls needs that for its reference counts.
-use crate::{
-    http::{Client, Config},
-    ip::TcpStream,
-    stream::Connector,
-    tls::TlsStream,
-};
+use crate::{http::{Client, Config}, ip::TcpStream, stream::Connector, tls::TlsStream};
 use alloc::{string::String, vec::Vec};
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
-pub use pm_core::update::{Asset, AssetUrls, FirmwareVersion};
+pub use pm_core::update::{Asset, AssetUrls, FirmwareVersion, Offer, OtaGate, newer_releases};
 use pm_core::update::{MANIFEST_CAPACITY, ManifestError, Progress, manifest_url, parse_manifest, valid_asset_url};
 use pm_hal::{EspErr, EspResult, exec, flash, loge, logi, task};
 use pm_storage::ota::OtaWriter;
@@ -56,6 +51,7 @@ async fn on_tls_thread<R: Send + 'static>(job: impl FnOnce() -> EspResult<R> + S
     }
     let job = move || {
         let result = job();
+        logi!(TAG, "Updater stack minimum free: {} bytes", task::current().stack_high_water());
         BUSY.store(false, SeqCst);
         result
     };

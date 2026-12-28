@@ -1,9 +1,6 @@
 //! The Wi-Fi station on top of `wifi_core`: scan, join and network frames. No call
 //! here waits for the radio. What happens comes later as a [`StationEvent`].
-use crate::{
-    EspErr, EspResult,
-    types::{ApRecord, StationEvent},
-};
+use crate::{EspErr, EspResult, types::{ApRecord, StationEvent}};
 use alloc::vec::Vec;
 use core::task::{Context, Poll, Waker};
 use embassy_net_driver::{Capabilities, Driver, HardwareAddress, LinkState, RxToken, TxToken};
@@ -115,7 +112,7 @@ impl Driver for Interface {
         })
     }
     fn transmit(&mut self, _: &mut Context) -> Option<Sender> {
-        Some(Sender(self.side))
+        fake::with(|s| s.link).then_some(Sender(self.side))
     }
     fn link_state(&mut self, cx: &mut Context) -> LinkState {
         fake::with(|s| {

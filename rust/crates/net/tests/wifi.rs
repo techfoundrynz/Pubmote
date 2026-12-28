@@ -21,6 +21,7 @@ fn started() -> Test {
     pm_net::wifi::reset();
     let (_, seen) = router::start();
     exec::spawn(wifi_task());
+    exec::spawn(net_driver_task());
     exec::spawn(net_task());
     assert!(!wifi_is_initialized());
     assert_eq!(exec::block_on(wifi_init()), Ok(()));
@@ -90,6 +91,14 @@ fn record(ssid: &str, rssi: i8, open: bool) -> ApRecord {
 }
 fn network(ssid: &str, rssi: i32, password_protected: bool) -> WifiNetwork {
     WifiNetwork { ssid: ssid.into(), rssi, password_protected }
+}
+/// How many times the station has asked for a new address and got it.
+fn addresses(t: &Test) -> usize {
+    let mut messages = t.seen.borrow().dhcp.clone();
+    // smoltcp may send its first question twice when the link comes up.
+    messages.dedup();
+    assert!(messages.chunks(2).all(|exchange| exchange == [1, 3]), "{messages:?}");
+    messages.len() / 2
 }
 fn has_log(text: &str) -> bool {
     log::lines().iter().any(|l| l.contains(text))
@@ -202,7 +211,7 @@ fn join_ends_with_an_address() {
     assert_eq!(wifi_get_connection_state_string(), "CONNECTED");
     assert_eq!(wifi_get_ip(), Some(router::STATION));
     assert!(has_log("Connected! Got IP:192.168.4.23"));
-    assert_eq!(t.seen.borrow().dhcp, [1, 3]);
+    assert_eq!(addresses(&t), 1);
     assert_eq!(t.seen.borrow().host_name, "espressif");
 }
 #[test]
@@ -211,7 +220,7 @@ fn second_join_asks_for_a_new_address() {
     joined("one");
     // The stack does not see that the link was down in between.
     joined("two");
-    assert_eq!(t.seen.borrow().dhcp, [1, 3, 1, 3]);
+    assert_eq!(addresses(&t), 2);
 }
 #[test]
 fn join_stops_a_running_scan() {
@@ -466,7 +475,7 @@ fn stop_and_start_again() {
         wifi_sta::set_link(false);
         assert_eq!(exec::block_on(wifi_init()), Ok(()));
         assert!(wifi_is_auto_reconnect_enabled());
-        assert_eq!(t.seen.borrow().dhcp.len(), 2 * round);
+        assert_eq!(addresses(&t), round);
     }
 }
 #[test]

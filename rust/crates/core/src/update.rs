@@ -1,7 +1,8 @@
 //! Firmware releases: the release list of the server, asset addresses and version
 //! numbers (update_client.c).
 use crate::json::Json;
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
+use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 
 /// Limit for the release list, with a terminator as in C.
 pub const MANIFEST_CAPACITY: usize = 2048;
@@ -140,5 +141,59 @@ impl Progress {
             return None;
         }
         Some(format!("Downloading...\n{percent}%\n{}/{} KB", done / 1024, total / 1024))
+    }
+}
+
+/// An update that the user can choose.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Offer {
+    /// As shown in the list.
+    pub name: String,
+    pub url: String,
+}
+/// Stable and prerelease, each only if it is newer than the installed version. Nightly builds are not offered.
+/// `parse` is [`FirmwareVersion::parse`], or a version of it that also writes the log.
+pub fn newer_releases(
+    assets: &AssetUrls,
+    installed: FirmwareVersion,
+    parse: impl Fn(&str) -> FirmwareVersion,
+) -> Vec<Offer> {
+    // C reads both tags, also an empty one.
+    let newer = |asset: &Option<Asset>| parse(asset.as_ref().map_or("", |a| &a.tag)) > installed;
+    let (stable, prerelease) = (newer(&assets.stable), newer(&assets.prerelease));
+    let offer = |asset: &Asset, note: &str| Offer { name: format!("{}{note}", asset.tag), url: asset.url.clone() };
+    let stable = assets.stable.as_ref().filter(|_| stable).map(|a| offer(a, ""));
+    let prerelease = assets.prerelease.as_ref().filter(|_| prerelease).map(|a| offer(a, " (Prerelease)"));
+    stable.into_iter().chain(prerelease).collect()
+}
+
+const IDLE: u8 = 0;
+const DOWNLOADING: u8 = 1;
+const CANCELLED: u8 = 2;
+const COMMITTING: u8 = 3;
+/// Decides between leaving the page and the last step of an update (`OtaPhase` in update_screen.cpp). Once the
+/// last step has begun, the user can no longer leave.
+pub struct OtaGate(AtomicU8);
+impl OtaGate {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self {
+        OtaGate(AtomicU8::new(IDLE))
+    }
+    pub fn start(&self) {
+        self.0.store(DOWNLOADING, SeqCst);
+    }
+    pub fn finish(&self) {
+        self.0.store(IDLE, SeqCst);
+    }
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(SeqCst) == CANCELLED
+    }
+    /// `ota_begin_commit`
+    pub fn begin_commit(&self) -> bool {
+        self.0.compare_exchange(DOWNLOADING, COMMITTING, SeqCst, SeqCst).is_ok()
+    }
+    /// `ota_request_cancel`. False if it is too late.
+    pub fn request_cancel(&self) -> bool {
+        self.0.compare_exchange(DOWNLOADING, CANCELLED, SeqCst, SeqCst) != Err(COMMITTING)
     }
 }

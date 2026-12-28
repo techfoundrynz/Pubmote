@@ -174,12 +174,16 @@ pub async fn wifi_task() {
         }
     }
 }
-/// The IP stack on the station. Runs on `System` for good.
-pub async fn net_task() {
+/// Moves the packets of the station. Runs on `System` for good.
+pub async fn net_driver_task() {
     // The hardware address is only known after that.
     FIRST_START.wait().await;
     let Some(interface) = wifi_sta::interface() else { return };
-    ip::run(interface, got_ip).await;
+    ip::drive(interface).await;
+}
+/// The connections and the address. Runs on `System` for good, next to [`net_driver_task`].
+pub async fn net_task() {
+    ip::serve(got_ip).await;
 }
 fn got_ip(address: Ipv4Addr) {
     ADDRESS.set(Some(address));
