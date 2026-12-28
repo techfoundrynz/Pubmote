@@ -224,7 +224,9 @@ fn empty_long_press_hold() -> bool {
 fn power_button_long_press_hold() -> bool {
     use BoardState::*;
     let state = dep::stats_snapshot().state;
-    if [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip].iter().any(|s| *s as i32 == state)
+    if [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip]
+        .iter()
+        .any(|s| *s as i32 == state)
     {
         logi!(TAG, "Power button long press hold detected. Ignoring.");
         return false;
@@ -359,8 +361,7 @@ pub fn power_management_check_early_wake() {
     if button_wake && dep::wake_button_sampler_result() == WakeButtonSample::Confirmed {
         return;
     }
-    let pmu_wake =
-        deps().pmu_int.is_some_and(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, pin));
+    let pmu_wake = deps().pmu_int.is_some_and(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, pin));
     if !button_wake && !pmu_wake {
         return;
     }
@@ -452,9 +453,9 @@ fn sleep_timer_expired() {
 fn pmu_events() -> &'static Queue<i32> {
     // One slot: a second event while one waits needs no second read.
     static EVENTS: pm_hal::sync::Mutex<Option<&'static Queue<i32>>> = pm_hal::sync::Mutex::new(None);
-    *EVENTS.lock().get_or_insert_with(|| {
-        alloc::boxed::Box::leak(alloc::boxed::Box::new(Queue::new(1).expect("PMU event queue")))
-    })
+    *EVENTS
+        .lock()
+        .get_or_insert_with(|| alloc::boxed::Box::leak(alloc::boxed::Box::new(Queue::new(1).expect("PMU event queue"))))
 }
 
 fn handle_shipping_request() {

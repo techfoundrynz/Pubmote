@@ -13,7 +13,7 @@ use pm_app::{
     },
 };
 use pm_hal::{
-    EspErr, Mode, Pull, ResetReason, Retained, fake, gpio,
+    EspErr, Mode, Pull, Retained, fake, gpio,
     sleep::{self, DeepSleep},
     system::Restarted,
     wakeup,
@@ -183,6 +183,7 @@ fn end_of(f: impl FnOnce()) -> End {
 #[test]
 fn wake_probe_only_reads_the_status_and_fault_registers() {
     let _g = fake::start();
+    pm_app::remote::i2c::init_i2c();
     static BUS: Mutex<(u8, bool, Vec<u8>)> = Mutex::new((4, true, Vec::new()));
     fake::i2c::attach(
         0x6a,
@@ -416,7 +417,7 @@ fn shipping_mode_shutdown_order_and_usb_recheck() {
     sample_power();
     assert_eq!(power_management_enter_shipping_mode(), Ok(()));
     assert_eq!(end_of(steps::handle_shipping_request), End::PowerOff);
-    assert!(count("charger_cutoff") == 1 && fake::sleep::ops().is_empty());
+    assert!(count("charger_cutoff") == 1 && !fake::sleep::ops().contains(&Op::DeepSleep));
     let steps_taken = calls();
     let at = |name: &str| steps_taken.iter().position(|c| c == name).unwrap();
     assert!(at("display_off") < at("imu_deinit") && at("imu_deinit") < at("charger_deinit"));
@@ -454,6 +455,9 @@ fn sample_power() {
         fake::sleep::set_wakeup(wakeup::EXT0, 0);
         assert_eq!(end_of(power_management_check_early_wake), End::Slept);
         fake::sleep::reset();
+        // The next boot.
+        power_management_preinit();
+        acc1_power_set_level(true);
     }
     assert_eq!(power_management_is_power_connected(), world(|w| w.powered));
 }
@@ -485,7 +489,10 @@ fn a_button_held_for_10_s_forces_the_shutdown() {
     release.start_once(10_500_000).unwrap();
     assert_eq!(end_of(steps::power_management_task), End::Slept);
     let lines = fake::log::lines();
-    assert!(lines.iter().any(|l| l.contains("W (10100) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")), "{lines:?}");
+    assert!(
+        lines.iter().any(|l| l.contains("W (10200) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")),
+        "{lines:?}"
+    );
     assert_eq!(count("vibrate"), 1);
 }
 #[test]

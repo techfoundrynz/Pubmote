@@ -1,6 +1,9 @@
 //! Port of `tests/charger_init_test.cpp`: charger start-up when I2C transfers
 //! fail. Dispatcher and chip drivers are the real code, only the bus is a fake.
-use pm_app::charge::charge_driver::{Charger, charge_driver_init_for};
+use pm_app::{
+    charge::charge_driver::{Charger, charge_driver_init_for},
+    remote::i2c::init_i2c,
+};
 use pm_hal::{EspErr, EspResult, fake};
 use std::sync::Mutex;
 
@@ -38,8 +41,9 @@ fn start(charger: Charger, failures: u32, chip_id: u8) -> (EspResult, u64) {
             Ok(())
         }),
     );
+    init_i2c();
     let result = charge_driver_init_for(charger);
-    (result, pm_hal::time::now_ms())
+    (result, pm_hal::time::now_ms() as u64)
 }
 fn transfers() -> u32 {
     BUS.lock().unwrap().transfers

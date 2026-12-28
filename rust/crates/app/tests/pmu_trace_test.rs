@@ -1,7 +1,10 @@
 //! Compares the charger drivers with the C++ drivers and XPowersLib, transfer by
 //! transfer: register, value, timeout, log line and result. The golden files
 //! come from `tests/tools/pmu_golden.cpp`, which makes the same random steps.
-use pm_app::charge::{axp2101::*, charge_driver::*, sy6970::*};
+use pm_app::{
+    charge::{axp2101::*, charge_driver::*, sy6970::*},
+    remote::i2c::init_i2c,
+};
 use pm_hal::{Code, EspErr, fake};
 use std::fmt::Write;
 use std::sync::Mutex;
@@ -29,7 +32,8 @@ impl Chip {
     /// Adds the log lines since the last entry, without their time.
     fn line(&mut self, text: &str) {
         let lines = fake::log::lines();
-        for line in &lines[self.log_lines..] {
+        // The generator has no lines of the bus driver for failed transfers.
+        for line in lines[self.log_lines..].iter().filter(|l| !l.contains("PUBREMOTE-I2C")) {
             let (level, rest) = line.split_once(" (").unwrap();
             let (_, rest) = rest.split_once(") ").unwrap();
             write!(self.trace, "{level} {rest}").unwrap();
@@ -80,13 +84,15 @@ fn power_state(s: RemotePowerState) {
 fn run(golden: &str, sy6970: Option<Sy6970Config>) {
     let _g = fake::start();
     fake_reboot();
-    *chip() = Chip { random: 0, registers: [0; 256], fail_one_in: 0, trace: String::new(), log_lines: 0 };
+    init_i2c();
+    let log_lines = fake::log::lines().len();
+    *chip() = Chip { random: 0, registers: [0; 256], fail_one_in: 0, trace: String::new(), log_lines };
     let address = if sy6970.is_some() { 0x6A } else { 0x34 };
     fake::i2c::attach(address, Box::new(move |write, read| chip().transfer(address, write, read)));
     let mut clock_us = 0i64;
     for seed in 1..=24u32 {
         clock_us += 1000000;
-        fake::time::set_us(clock_us);
+        fake::time::set_us(clock_us as u64);
         let failures = if seed % 3 != 0 { 0 } else { 12 };
         {
             let mut c = chip();
@@ -114,7 +120,7 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
             {
                 let mut c = chip();
                 clock_us += 1000000 + c.below(5000) as i64;
-                fake::time::set_us(clock_us);
+                fake::time::set_us(clock_us as u64);
                 c.fail_one_in = 0;
                 if sy6970.is_some() {
                     c.registers[0x0B] = c.byte();
