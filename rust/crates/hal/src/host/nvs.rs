@@ -29,6 +29,10 @@ pub fn init() -> EspResult {
 pub fn erase_all() -> EspResult {
     state().nvs.erase()
 }
+/// `nvs_open`: only checks the namespace, or creates it with `write`. The other functions do this themselves.
+pub fn open(namespace: &str, write: bool) -> EspResult {
+    state().nvs.open_namespace(namespace, write)
+}
 /// Reads any stored type. The variant tells which one it was.
 pub fn get(namespace: &str, key: &str) -> EspResult<NvsValue> {
     let nvs = &mut state().nvs;

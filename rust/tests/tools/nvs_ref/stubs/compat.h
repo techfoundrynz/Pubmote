@@ -1,8 +1,10 @@
 // Small gaps between GCC and MSVC.
 #pragma once
+#ifdef __cplusplus
 #include <algorithm>
 #include <memory>
 #include <new>
+#endif
 #include <stdint.h>
 #include <string.h>
 #define __attribute__(x)

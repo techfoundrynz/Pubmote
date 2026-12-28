@@ -93,6 +93,11 @@ impl<F: Flash> NvsFlash<F> {
         Ok((storage, &mut self.flash, ns))
     }
 
+    /// `nvs_open`. Writing creates a missing namespace. The other functions do this themselves.
+    pub fn open_namespace(&mut self, namespace: &str, write: bool) -> EspResult {
+        self.open(namespace, write).map(|_| ())
+    }
+
     /// `nvs_find_key`.
     pub fn find_key(&mut self, namespace: &str, key: &str) -> EspResult<NvsType> {
         let (storage, flash, ns) = self.open(namespace, false)?;
