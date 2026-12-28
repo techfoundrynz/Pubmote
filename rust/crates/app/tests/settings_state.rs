@@ -1,11 +1,42 @@
-//! Port of the settings cases of tests/state_test.cpp and the settings use in tests/pairing_test.c.
-use pm_app::modules::{settings_state::*, settings_types::*};
+//! Port of tests/state_test.cpp and of the settings use in tests/pairing_test.c.
+use pm_app::modules::{settings_state::*, settings_types::*, stats::*, telemetry_types::*};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 fn initial() -> SettingsSnapshot {
     let mut initial = SettingsSnapshot::ZERO;
     initial.pairing.default_index = -1;
     initial
+}
+
+static NOTIFICATIONS: AtomicU32 = AtomicU32::new(0);
+fn observer() {
+    NOTIFICATIONS.fetch_add(1, Ordering::SeqCst);
+    // Reentrant reads, writes and removal must not deadlock notification dispatch.
+    stats_set_signal_strength(stats_snapshot().signal_strength + 1);
+    stats_unregister_update_cb(observer);
+}
+
+#[test]
+fn notifications_and_reset() {
+    let _g = pm_hal::fake::start();
+    stats_publish_power(4100, 90, RemoteChargeState::Charging, 200);
+    stats_set_vehicle_type(VehicleType::Eskate as u8);
+    let packet = BoardTelemetry { speed: 12.0, state: BoardState::Running as i32, ..Default::default() };
+    stats_publish_board(&packet, 42);
+    let value = stats_snapshot();
+    assert_eq!((value.remote_battery_voltage, value.charge_current), (4100, 200));
+    assert_eq!((value.vehicle_type, value.last_updated), (VehicleType::Eskate as u8, 42));
+    // Registering no callback, as the C test tries, cannot be written in Rust.
+    assert!(stats_register_update_cb(observer) && stats_register_update_cb(observer));
+    stats_update();
+    stats_update();
+    assert_eq!(NOTIFICATIONS.load(Ordering::SeqCst), 1);
+    stats_reset(VehicleType::Onewheel as u8);
+    let value = stats_snapshot();
+    assert_eq!((value.last_updated, value.speed, value.signal_strength), (0, 0.0, -255));
+    assert_eq!((value.remote_battery_voltage, value.remote_battery_percentage), (4100, 90));
+    assert_eq!((value.charge_state, value.charge_current), (RemoteChargeState::Unknown, 0));
+    assert_eq!(value.vehicle_type, VehicleType::Onewheel as u8);
 }
 
 #[test]
@@ -92,20 +123,29 @@ fn a_full_list_replaces_its_first_device() {
     assert!(settings_publish_pairing(&PairingSettings { default_index: -1, ..p }));
 }
 
-/// The settings part of the concurrency test. The stats part belongs to the stats tests.
 #[test]
 fn concurrent_snapshots() {
     let _g = pm_hal::fake::start();
     const ITERATIONS: u32 = 30000;
     settings_state_init(&initial());
+    stats_reset(0);
+    stats_publish_power(0, 0, RemoteChargeState::Unknown, 0);
     let running = AtomicU32::new(3);
     std::thread::scope(|scope| {
         scope.spawn(|| {
-            (1..=ITERATIONS).for_each(|i| assert!(settings_set_theme_color(i)));
+            for i in 1..=ITERATIONS {
+                let v = i as f32;
+                let packet = BoardTelemetry { speed: v, battery_voltage: v, trip_distance: v, ..Default::default() };
+                stats_publish_board(&packet, i as i64);
+                assert!(settings_set_theme_color(i));
+            }
             running.fetch_sub(1, Ordering::SeqCst);
         });
         scope.spawn(|| {
-            (1..=ITERATIONS).for_each(|i| assert!(settings_set_bl_level(i as u8)));
+            for i in 1..=ITERATIONS {
+                stats_publish_power(i as u16, (i % 101) as u8, RemoteChargeState::Charging, i as u16);
+                assert!(settings_set_bl_level(i as u8));
+            }
             running.fetch_sub(1, Ordering::SeqCst);
         });
         scope.spawn(|| {
@@ -118,6 +158,11 @@ fn concurrent_snapshots() {
             running.fetch_sub(1, Ordering::SeqCst);
         });
         loop {
+            let t = stats_snapshot();
+            assert_eq!(t.speed, t.last_updated as f32);
+            assert!(t.speed == t.battery_voltage && t.speed == t.trip_distance);
+            assert_eq!(t.remote_battery_voltage, t.charge_current);
+            assert_eq!(t.remote_battery_percentage as u16, t.remote_battery_voltage % 101);
             let s = settings_snapshot();
             assert_eq!(s.pins.js_x_gpio as u16, s.calibration.x_center);
             if running.load(Ordering::SeqCst) == 0 {
