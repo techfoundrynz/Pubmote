@@ -52,6 +52,8 @@ pub struct Sim {
     pub packets: u32,
     /// The board answers nothing from the n-th packet on.
     pub silent_at: Option<u32>,
+    /// Seed of the board that answers with nonsense.
+    pub malicious: Option<u32>,
     /// Commands wait here instead of being answered.
     pub held: Option<Vec<(u16, Vec<u8>)>>,
 }
@@ -77,6 +79,7 @@ impl Sim {
             cut_at: None,
             packets: 0,
             silent_at: None,
+            malicious: None,
             held: None,
         }
     }
@@ -205,8 +208,16 @@ impl Sim {
     }
     /// The attribute table: the service from 11 to 16.
     fn answer(&mut self, att: &[u8]) {
-        let from = att.get(1..3).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+        if att[0] & 1 != 0 || att[0] == 0x1e {
+            return; // an answer to one of our packets
+        }
         let not_found = [0x01, att[0], att[1], att[2], 0x0a];
+        if let Some(seed) = &mut self.malicious
+            && random(seed) % 3 == 0
+        {
+            return notify(&nonsense(seed, att[0]));
+        }
+        let from = att.get(1..3).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
         if self.att_error == Some(att[0]) {
             return notify(&[0x01, att[0], att[1], att[2], 0x0e]);
         }
@@ -219,11 +230,39 @@ impl Sim {
                 assert_eq!(att, [0x12, 16, 0, 1, 0], "switches the notifications on");
                 notify(&[0x13]);
             }
-            0x03 => {} // our answer to an MTU request
             0x06 | 0x08 | 0x04 => notify(&not_found),
             other => panic!("unexpected request {other:#x}"),
         }
     }
+}
+/// xorshift32
+pub fn random(seed: &mut u32) -> u32 {
+    *seed ^= *seed << 13;
+    *seed ^= *seed >> 17;
+    *seed ^= *seed << 5;
+    *seed
+}
+/// Random bytes, often with extreme values.
+pub fn random_bytes(seed: &mut u32, max: usize) -> Vec<u8> {
+    let len = random(seed) as usize % (max + 1);
+    (0..len)
+        .map(|_| match random(seed) % 4 {
+            0 => 0,
+            1 => 0xff,
+            2 => random(seed) as u8 % 20,
+            _ => random(seed) as u8,
+        })
+        .collect()
+}
+/// An answer to `request` with random content. Often of the right kind and length.
+fn nonsense(seed: &mut u32, request: u8) -> Vec<u8> {
+    let mut data = random_bytes(seed, 60);
+    data.insert(0, if random(seed) % 4 == 0 { random(seed) as u8 } else { request + 1 });
+    if request == 0x08 && random(seed) % 2 == 0 {
+        data.resize(23, 1);
+        data[1] = if random(seed) % 2 == 0 { 21 } else { 7 };
+    }
+    data
 }
 fn characteristic(at: u16, props: u8, value: u16, id: u8) -> Vec<u8> {
     let uuid = [0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, id, 0x00, 0x40, 0x6e];

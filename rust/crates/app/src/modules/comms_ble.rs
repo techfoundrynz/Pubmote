@@ -308,6 +308,10 @@ fn on_controller_event(event: ble::Event) {
         ble::Event::Started => STARTED.signal(()),
         ble::Event::ConnectFailed(status) => CONNECT_STATUS.set(status),
         ble::Event::RemoteFeatures(status) | ble::Event::RemoteVersion(status) => ROUND_TRIP.signal(status),
+        ble::Event::BadAnswer => {
+            loge!(TAG, "Impossible handles in the discovery - dropping connection to retry");
+            terminate();
+        }
         ble::Event::WriteSent => STATE.with(|s| s.writes_in_stack = s.writes_in_stack.saturating_sub(1)),
         ble::Event::ConnUpdated { status, interval, latency, timeout } => {
             let link = STATE.with(|s| {

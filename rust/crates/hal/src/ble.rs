@@ -42,6 +42,8 @@ pub enum Event {
     },
     /// A write without response went to the controller.
     WriteSent,
+    /// The board answered with impossible handles. The stack still waits for an answer.
+    BadAnswer,
 }
 
 /// What to do with a packet from the stack.
@@ -54,6 +56,85 @@ pub enum Outgoing {
     RefuseMtu,
 }
 
+/// What to do with data from the peer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Incoming {
+    Pass,
+    Drop,
+    /// Drop it, and report `Event::BadAnswer`.
+    Bad,
+}
+
+/// Checks the handles in the answers to discovery requests, byte by byte, because an
+/// answer can come in several packets. The stack calculates with these handles without
+/// a check, and asks for ever when a list is empty.
+#[derive(Clone, Copy, Default)]
+struct HandleCheck {
+    /// Opcode of the request, 0 for no check.
+    request: u8,
+    /// Range for the next item.
+    start: u32,
+    end: u32,
+    /// 0 until it is known.
+    item_len: usize,
+    item: [u8; 5],
+    position: usize,
+    /// Bytes still to come.
+    left: usize,
+    any: bool,
+}
+impl HandleCheck {
+    /// `len`: of the answer without its opcode.
+    fn begin(&mut self, len: usize) {
+        (self.position, self.left, self.any) = (0, len, false);
+        self.item_len = if self.request == 0x06 { 4 } else { 0 };
+    }
+    /// Returns false for an answer that the stack must not see.
+    fn accepts(&mut self, bytes: &[u8]) -> bool {
+        if self.request == 0 {
+            return true;
+        }
+        self.left = self.left.saturating_sub(bytes.len());
+        bytes.iter().all(|byte| self.accepts_byte(*byte)) && (self.left > 0 || self.any)
+    }
+    fn accepts_byte(&mut self, byte: u8) -> bool {
+        if self.item_len == 0 {
+            self.item_len = match (self.request, byte) {
+                (0x04, 1) => 4,
+                (0x04, 2) => 18,
+                (0x08, 7 | 21) => byte as usize,
+                _ => return false,
+            };
+            return true;
+        }
+        if let Some(place) = self.item.get_mut(self.position) {
+            *place = byte;
+        }
+        self.position += 1;
+        if self.position < self.item_len {
+            return true;
+        }
+        self.position = 0;
+        self.any = true;
+        let [h0, h1, a, b, c] = self.item;
+        let handle = u16::from_le_bytes([h0, h1]) as u32;
+        // The last handle that belongs to this item.
+        let last = match self.request {
+            0x06 => u16::from_le_bytes([a, b]) as u32, // end of the service
+            0x08 => u16::from_le_bytes([b, c]) as u32, // value of the characteristic
+            _ => handle,
+        };
+        let right = match self.request {
+            0x06 => last >= handle && last <= 0xffff,
+            0x08 => last > handle && last < 0xffff,
+            _ => handle < 0xffff,
+        };
+        let ok = right && (self.start..=self.end).contains(&handle);
+        self.start = if self.request == 0x06 { last } else { handle } + 1;
+        ok
+    }
+}
+
 /// Decides about each packet. Pure, for the tests.
 #[derive(Default)]
 pub struct Filter {
@@ -61,11 +142,14 @@ pub struct Filter {
     request_pending: bool,
     /// The rest of a dropped packet is still coming.
     dropping: bool,
+    /// The rest of a discovery answer is still coming.
+    checking: bool,
+    check: HandleCheck,
 }
 impl Filter {
-    /// `head`: the first bytes of an ACL packet, up to the ATT opcode.
+    /// `head`: the first bytes of an ACL packet, up to the range of a discovery request.
     pub fn outgoing(&mut self, head: &[u8]) -> Outgoing {
-        let &[_, flags, _, _, _, _, cid0, cid1, opcode] = head else { return Outgoing::Send };
+        let &[_, flags, _, _, _, _, cid0, cid1, opcode, ref rest @ ..] = head else { return Outgoing::Send };
         let continued = flags >> 4 & 3 == 1;
         if continued || u16::from_le_bytes([cid0, cid1]) != CID_ATT {
             return Outgoing::Send;
@@ -76,20 +160,50 @@ impl Filter {
             0x52 => Outgoing::SendWrite,
             // Even numbers are ours. Not a request: commands (0x40) and confirmations.
             _ => {
-                self.request_pending |= opcode & 0x41 == 0 && opcode != 0x1e;
+                if opcode & 0x41 == 0 && opcode != 0x1e {
+                    self.request_pending = true;
+                    self.check = match (opcode, rest) {
+                        (0x04 | 0x06 | 0x08, &[s0, s1, e0, e1, ..]) => HandleCheck {
+                            request: opcode,
+                            start: u16::from_le_bytes([s0, s1]) as u32,
+                            end: u16::from_le_bytes([e0, e1]) as u32,
+                            ..HandleCheck::default()
+                        },
+                        _ => HandleCheck::default(),
+                    };
+                }
                 Outgoing::Send
             }
         }
     }
-    /// Returns false if the stack must not see the ACL packet. A peer could stop it
-    /// with an empty packet, or with answers that nobody asked for.
-    pub fn incoming_data(&mut self, packet: &[u8]) -> bool {
-        let [_, flags, _, _, data @ ..] = packet else { return false };
+    /// For an ACL packet. A peer could stop the stack with an empty packet, with answers
+    /// that nobody asked for, and with impossible handles.
+    pub fn incoming_data(&mut self, packet: &[u8]) -> Incoming {
+        let [_, flags, _, _, data @ ..] = packet else { return Incoming::Drop };
+        let mut checked = data;
         if flags >> 4 & 3 == 1 {
-            return !self.dropping;
+            if self.dropping {
+                return Incoming::Drop;
+            }
+        } else {
+            self.checking = false;
+            self.dropping = !self.is_good(data);
+            if self.dropping {
+                return Incoming::Drop;
+            }
+            // After the header of 4 bytes comes the opcode, `is_good` has seen both.
+            if data[2..4] == CID_ATT.to_le_bytes() && self.check.request != 0 && data[4] == self.check.request + 1 {
+                self.checking = true;
+                self.check.begin(u16::from_le_bytes([data[0], data[1]]) as usize - 1);
+                checked = &data[5..];
+            }
         }
-        self.dropping = !self.is_good(data);
-        !self.dropping
+        if self.checking && !self.check.accepts(checked) {
+            self.dropping = true;
+            return Incoming::Bad;
+        }
+        self.checking &= self.check.left > 0;
+        Incoming::Pass
     }
     fn is_good(&mut self, data: &[u8]) -> bool {
         let &[len0, len1, cid0, cid1, ref payload @ ..] = data else { return false };
@@ -159,7 +273,7 @@ impl<'a> PacketToHost<'a> for Raw<'a> {
 
 /// Keeps the first bytes of a packet.
 struct Head {
-    bytes: [u8; 9],
+    bytes: [u8; 13],
     len: usize,
 }
 impl ErrorType for Head {
@@ -239,7 +353,11 @@ impl Controller {
             }
             PacketKind::AclData => {
                 self.data_read.set(true);
-                self.filter.with(|f| f.incoming_data(packet.data))
+                let verdict = self.filter.with(|f| f.incoming_data(packet.data));
+                if verdict == Incoming::Bad {
+                    (self.observer)(Event::BadAnswer);
+                }
+                verdict == Incoming::Pass
             }
             _ => false,
         }
@@ -276,7 +394,7 @@ impl Transport for &Controller {
     async fn write<P: PacketToController>(&self, tx: &P) -> Result<(), TransportError> {
         let mut verdict = Outgoing::Send;
         if P::KIND == PacketKind::AclData {
-            let mut head = Head { bytes: [0; 9], len: 0 };
+            let mut head = Head { bytes: [0; 13], len: 0 };
             let _ = tx.write_hci(&mut head);
             verdict = self.filter.with(|f| f.outgoing(&head.bytes[..head.len]));
             if verdict == Outgoing::RefuseMtu {

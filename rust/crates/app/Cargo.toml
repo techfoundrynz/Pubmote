@@ -32,5 +32,8 @@ trouble-host = { version = "0.8", default-features = false, features = [
     "scan",
 ] }
 
+[dev-dependencies]
+bt-hci-transport = "0.1"
+
 [lints]
 workspace = true
