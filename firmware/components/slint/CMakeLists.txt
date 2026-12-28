@@ -181,10 +181,21 @@ endif()
 
 file(WRITE "${staged_stamp}" "${staged_id}")
 
+# Keep downloaded headers immutable; bound listeners in a build-local copy.
+set(bounded_headers "${CMAKE_BINARY_DIR}/slint-headers")
+execute_process(COMMAND "${PYTHON}" "${CMAKE_SOURCE_DIR}/scripts/prepare_slint_headers.py"
+    --source "${staged_dir}/include" --output "${bounded_headers}"
+    RESULT_VARIABLE headers_result)
+if(NOT headers_result EQUAL 0)
+    message(FATAL_ERROR "Slint model-listener header preparation failed")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/scripts/prepare_slint_headers.py")
+
 add_library(Slint::Slint STATIC IMPORTED GLOBAL)
 set_target_properties(Slint::Slint PROPERTIES
     IMPORTED_LOCATION "${staged_dir}/lib/libslint_cpp.a"
-    INTERFACE_INCLUDE_DIRECTORIES "${staged_dir}/include")
+    INTERFACE_INCLUDE_DIRECTORIES "${bounded_headers}")
 
 target_link_libraries(${COMPONENT_LIB} PUBLIC Slint::Slint)
 target_linker_script(${COMPONENT_LIB} INTERFACE "esp-println.x")

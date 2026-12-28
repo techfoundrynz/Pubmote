@@ -13,6 +13,9 @@ def cmake_input_fingerprint(project_dir, extra_args):
         inputs.update(path for path in (project_dir / directory).rglob("*")
                       if path.is_file() and (path.name in {"CMakeLists.txt", "idf_component.yml"}
                                              or path.suffix == ".cmake"))
+    preparer = project_dir / "scripts/prepare_slint_headers.py"
+    if preparer.is_file():
+        inputs.add(preparer)
     digest = hashlib.sha256(extra_args.encode())
     for path in sorted(inputs):
         digest.update(b"\0" + path.relative_to(project_dir).as_posix().encode() + b"\0")

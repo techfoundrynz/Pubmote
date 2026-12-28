@@ -196,6 +196,14 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         }
         // The controls window supplies charge telemetry; screen selection is manual.
         "charge-poll" => {
+            let charging = boolean(controls.get_property("charging").unwrap());
+            let current = number(controls.get_property("charge-current").unwrap()).round() as u32;
+            let current_text = if charging && current > 0 {
+                format!("{current} mA")
+            } else {
+                String::new()
+            };
+            set(ui, "charge-current", text(&current_text));
             set(
                 ui,
                 "charge-percent",
@@ -904,6 +912,106 @@ fn load(path: &Path, component: &str) -> Result<ComponentInstance, Box<dyn std::
         .ok_or("UI compilation failed")?
         .create()?)
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+fn verify_boards_actions(
+    root: &Path,
+    ui_root: &Path,
+    width: u32,
+    height: u32,
+    square: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    use std::rc::Rc;
+
+    let ui = load(
+        &ui_root.join("firmware/src/slint/app-window.slint"),
+        "AppWindow",
+    )?;
+    let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;
+    initialize(&ui, &controls, width.into(), height.into(), square);
+    set(
+        &ui,
+        "paired-boards",
+        list(
+            (0..2)
+                .map(|index| {
+                    record(&[
+                        ("mac", text(&format!("00:00:0{}", index + 1))),
+                        ("index", index.into()),
+                        ("is-active", (index == 0).into()),
+                        ("is-ble", (index == 1).into()),
+                    ])
+                })
+                .collect(),
+        ),
+    );
+    let actions = Rc::new(RefCell::new(Vec::new()));
+    for name in ["select-board", "delete-board"] {
+        let actions = actions.clone();
+        ui.set_global_callback("UiState", name, move |args| {
+            actions
+                .borrow_mut()
+                .push((name, number(args[0].clone()) as i32));
+            Value::Void
+        })?;
+    }
+    ui.show()?;
+    screen(&ui, "boards");
+    let _ = ui.window().take_snapshot()?;
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(600));
+    let _ = ui.window().take_snapshot()?;
+    let scale = width.min(height) as f32 / 240.0;
+    // Rows are 34px tall with 8px between them; an open board adds an actions row.
+    let press = |x: f32, row: u32| -> Result<(), Box<dyn std::error::Error>> {
+        let position =
+            slint::LogicalPosition::new(width as f32 * x, (65.0 + row as f32 * 42.0) * scale);
+        ui.window().dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Left,
+        });
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+        ui.window().dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Left,
+        });
+        let _ = ui.window().take_snapshot()?;
+        Ok(())
+    };
+    let (connect, delete) = (0.35, 0.65);
+    press(0.5, 0)?;
+    assert!(actions.borrow().is_empty(), "A tap must only open the actions");
+    press(connect, 1)?;
+    assert_eq!(&*actions.borrow(), &[("select-board", 0)]);
+    press(delete, 1)?;
+    assert_eq!(actions.borrow().last(), Some(&("delete-board", 0)));
+
+    // A second tap closes the actions, so the other board moves back up.
+    press(0.5, 0)?;
+    press(0.5, 1)?;
+    assert_eq!(actions.borrow().len(), 2);
+    press(delete, 2)?;
+    assert_eq!(actions.borrow().last(), Some(&("delete-board", 1)));
+
+    // Opening one board closes the other.
+    press(0.5, 0)?;
+    press(connect, 1)?;
+    assert_eq!(
+        &actions.borrow()[2..],
+        &[("delete-board", 1), ("select-board", 0)]
+    );
+
+    // Removing a board must not leave the next one open in its place.
+    boards(&ui, true);
+    let _ = ui.window().take_snapshot()?;
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
+    let _ = ui.window().take_snapshot()?;
+    press(delete, 1)?;
+    assert_eq!(actions.borrow().len(), 4);
+    ui.hide()?;
+    Ok(())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().collect();
@@ -989,11 +1097,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.invoke_global("UiState", "charge-poll", &[])?;
         assert_eq!(number(get(&ui, "charge-percent")), 73.0);
         assert_eq!(string(get(&ui, "charge-label")), "Charging");
+        assert_eq!(string(get(&ui, "charge-current")), "480 mA");
+        controls.set_property("charge-current", 0.into())?;
+        ui.invoke_global("UiState", "charge-poll", &[])?;
+        assert_eq!(string(get(&ui, "charge-current")), "");
+        controls.set_property("charge-current", 480.into())?;
+        ui.invoke_global("UiState", "charge-poll", &[])?;
+        assert_eq!(string(get(&ui, "charge-current")), "480 mA");
         ui.invoke_global("UiState", "charge-tapped", &[])?;
         assert!(matches!(get(&ui, "screen"), Value::EnumerationValue(_, name) if name == "stats"));
         controls.set_property("charging", false.into())?;
         ui.invoke_global("UiState", "charge-poll", &[])?;
         assert_eq!(string(get(&ui, "charge-label")), "Power connected");
+        assert_eq!(string(get(&ui, "charge-current")), "");
         set(&ui, "dimming-mode-label", text("Off"));
         for label in ["50%", "Screen off", "HBM raised", "HBM always", "Off"] {
             ui.invoke_global("UiState", "menu-toggle-dimming", &[])?;
@@ -1037,6 +1153,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let snapshots = root.join(".pio/simulator/snapshots");
         std::fs::create_dir_all(&snapshots)?;
         ui.show()?;
+        verify_boards_actions(
+            root,
+            ui_root,
+            ui.window().size().width,
+            ui.window().size().height,
+            args.iter().any(|s| s == "--square"),
+        )?;
         verify_display_test(&ui)?;
         for name in [
             "stats",
@@ -1111,6 +1234,7 @@ fn capture_scenarios(
         "charge",
         "charge-full",
         "charge-estimate",
+        "charge-no-current",
         "extras",
         "display-test",
         "display-test-multi-touch",
@@ -1124,6 +1248,7 @@ fn capture_scenarios(
         "settings-color-focus",
         "settings-color-edit",
         "settings-pages-focus",
+        "boards-focus",
         "header-focus",
         "keyboard-focus",
         "switch-focus",
@@ -1151,8 +1276,11 @@ fn capture_scenarios(
         if name == "charge-full" {
             controls.set_property("remote-battery", 100.into())?;
         }
-        if name == "charge" || name == "charge-estimate" {
+        if name == "charge" || name == "charge-estimate" || name == "charge-no-current" {
             controls.set_property("charging", true.into())?;
+        }
+        if name == "charge-no-current" {
+            controls.set_property("charge-current", 0.into())?;
         }
         tick(&ui, &controls, 0.0);
         if name == "charge-full" {
@@ -1169,8 +1297,9 @@ fn capture_scenarios(
                 set(&ui, "show-invert-switch", true);
                 "input-calibration"
             }
+            "boards-focus" => "boards",
             "stats-disconnected" | "stats-low-battery" => "stats",
-            "charge-full" | "charge-estimate" => "charge",
+            "charge-full" | "charge-estimate" | "charge-no-current" => "charge",
             "boards-empty" => {
                 boards(&ui, false);
                 "boards"
@@ -1227,6 +1356,14 @@ fn capture_scenarios(
                 }
                 "header-focus" => {
                     send_key(&ui, slint::platform::Key::Backtab);
+                }
+                "boards-focus" => {
+                    // Open the first board; focus moves to its Connect action.
+                    send_key(&ui, slint::platform::Key::Return);
+                    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
+                    let _ = ui.window().take_snapshot()?;
+                    send_key(&ui, slint::platform::Key::Return);
+                    let _ = ui.window().take_snapshot()?;
                 }
                 "switch-focus" => {
                     // This page starts at its first inversion switch.

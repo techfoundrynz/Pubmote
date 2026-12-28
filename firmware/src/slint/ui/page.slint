@@ -22,8 +22,15 @@ export component Page inherits Rectangle {
     callback header-touch(length, length, bool);
     property <bool> initial-focus-pending: root.show-back;
     changed navigation-active => {
-        if (root.navigation-active) { root.initial-focus-pending = root.show-back; }
+        if (root.navigation-active) { root.restore-focus(); }
     }
+    // A closed dialog takes the focused control with it, and keys only reach
+    // the page through a focused control.
+    property <bool> modal-open: Navigation.modal;
+    changed modal-open => {
+        if (!root.modal-open && root.navigation-active) { root.restore-focus(); }
+    }
+    public function restore-focus() { root.initial-focus-pending = root.show-back; }
     // Height of the screen's footer chrome; a footer seam fade is drawn above it
     in property <length> footer-inset: 0px;
     callback back;

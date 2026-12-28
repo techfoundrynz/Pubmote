@@ -9,6 +9,7 @@
 #include "esp_core_dump.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_stdio.h"
 #include "esp_timer.h"
 #include "games/game_store.h"
 #include "linenoise/linenoise.h"
@@ -377,11 +378,25 @@ static void register_complete_command() {
 static esp_console_repl_t *s_repl = NULL;
 
 static void console_start(void) {
-  ESP_LOGI(TAG, "Initializing console");
   esp_console_repl_t *repl = NULL;
   esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
   repl_config.task_stack_size = 6144;    // cJSON parse and print
   repl_config.max_cmdline_length = 2048; // Escaped JSON save command
+
+  // ESP-IDF leaks memory each time creating the REPL fails, so wait until its task
+  // stack and the driver's buffers fit. console_poll_usb() keeps trying.
+  static bool low_memory = false;
+  const size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (largest < repl_config.task_stack_size + 3072) {
+    if (!low_memory) {
+      ESP_LOGW(TAG, "Console waiting for memory (largest free block: %u)", (unsigned)largest);
+    }
+    low_memory = true;
+    return;
+  }
+  low_memory = false;
+  ESP_LOGI(TAG, "Initializing console");
+
   /* Prompt to be printed before each line.
    * This can be customized, made dynamic, etc.
    */
@@ -423,6 +438,13 @@ static void console_start(void) {
 
   if (err != ESP_OK) {
     esp_console_deinit();
+#if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
+    // ESP-IDF leaves its USB driver installed when it cannot create the REPL task.
+    // Every retry from console_poll_usb() would then fail, even with enough memory.
+    if (usb_serial_jtag_is_driver_installed()) {
+      esp_stdio_uninstall_io_driver();
+    }
+#endif
     ESP_LOGE(TAG, "Failed to initialize console REPL (err: %s). Insufficient memory?", esp_err_to_name(err));
     return;
   }
