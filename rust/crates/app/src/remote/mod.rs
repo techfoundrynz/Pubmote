@@ -30,3 +30,4 @@ pub mod transmitter;
 pub mod vehicle_state;
 pub mod wake_button_sampler;
 pub mod wifi;
+pub mod worker;

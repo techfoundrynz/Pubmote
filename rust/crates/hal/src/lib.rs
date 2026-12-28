@@ -9,6 +9,7 @@ extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
+pub mod ble_host;
 mod err;
 mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
@@ -35,7 +36,7 @@ pub use host::ram_flash::RamFlash;
 #[cfg(target_os = "none")]
 pub use esp::boot;
 pub mod lcd_types;
-pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
+pub use backend::{adc, ble, espnow, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
 pub mod nvs_flash;
 pub use backend::{sleep, ulp};
