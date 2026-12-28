@@ -1,6 +1,6 @@
 //! Starts the chip: clocks, heap, PSRAM, scheduler on both cores, and then the application task.
 pub use super::panic::panicked;
-use super::{code_ram, console, coredump, heap, idle as idle_hook, system, task, timer, wdt};
+use super::{code_ram, console, coredump, heap, idle as idle_count, system, task, timer, wdt};
 use crate::{ConsolePort, Pool};
 use core::mem::MaybeUninit;
 use esp_hal::{
@@ -63,7 +63,7 @@ pub fn start(config: Config, main: fn()) -> ! {
     }
     core::mem::forget(psram);
 
-    esp_rtos::start_with_idle_hook(TimerGroup::new(p.TIMG0).timer0, idle_hook::hook);
+    esp_rtos::start_with_idle_hook(TimerGroup::new(p.TIMG0).timer0, idle_hook);
     task::set_running();
     // SAFETY: core 1 gets the stack, and nothing else uses it.
     let core1_stack = unsafe { &mut *(&raw mut CORE1_STACK) };
@@ -81,6 +81,16 @@ pub fn start(config: Config, main: fn()) -> ! {
     idle(c"IDLE0", task::reap)
 }
 
+/// The scheduler enters this from the start each time a core has nothing to run, also between two rounds of
+/// [`idle`].
+#[esp_hal::ram]
+extern "C" fn idle_hook() -> ! {
+    idle_count::count();
+    loop {
+        esp_hal::interrupt::wait_for_interrupt();
+    }
+}
+
 /// The context that starts a core has priority 0, like FreeRTOS' idle task, and has the same duties. The
 /// task watchdog fires if it does not run for 5 s.
 fn idle(name: &'static core::ffi::CStr, work: fn()) -> ! {
@@ -88,6 +98,7 @@ fn idle(name: &'static core::ffi::CStr, work: fn()) -> ! {
     wdt::start_core();
     let alive = task::Wdt::new(name);
     loop {
+        idle_count::count();
         work();
         alive.feed();
         task::delay_ms(IDLE_PERIOD_MS);

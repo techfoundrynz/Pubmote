@@ -53,7 +53,7 @@ def codec():
 IDF_HEADERS = """esp_event.h esp_log.h esp_system.h esp_task_wdt.h esp_wifi.h esp_wifi_types.h esp_timer.h esp_now.h
 esp_netif.h nvs.h nvs_flash.h freertos/FreeRTOS.h freertos/task.h freertos/queue.h
 freertos/semphr.h build_metadata.h""".split()
-SCENARIOS = 24
+SCENARIOS = 26
 
 
 def timeline():

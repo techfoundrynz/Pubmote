@@ -105,7 +105,7 @@ fn process_data(event: &CommsEvent) {
                 logi!(TAG, "Rec: Vehicle type: {vehicle_type}");
                 stats_set_vehicle_type(vehicle_type);
                 if settings_set_saved_vehicle(&event.mac_addr, vehicle_type) {
-                    let _ = save_pairing_data(); // logs its errors
+                    save_pairing_data();
                 }
             } else {
                 stats_set_vehicle_type(VehicleType::Unspecified as u8);
