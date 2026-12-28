@@ -6,7 +6,6 @@ use pm_app::{
 };
 use pm_hal::{EspErr, exec::block_on, fake};
 use pm_ui::Screen;
-use std::sync::atomic::Ordering::SeqCst;
 
 fn found(app: &App) -> Vec<(String, i32)> {
     rows(app.state().get_discovered_devices()).into_iter().map(|d| (d.name.into(), d.index)).collect()
@@ -42,8 +41,7 @@ fn esp_now_search_forgets_the_link_and_the_exit_restores_it() {
     app.operate("Restoring board connection...").unwrap();
     app.assert_screen(Screen::Boards);
     let calls = radio_calls();
-    assert_eq!(calls[..2], ["stop scan", "disconnect a001020bcd11"]);
-    assert_eq!(calls.last().unwrap(), "connect a001020bcd11 6");
+    assert_eq!(calls[..3], ["stop scan", "disconnect a001020bcd11", "connect a001020bcd11 6"]);
     assert_eq!(connection_get_pairing_state(), PairingState::Paired);
 }
 
@@ -89,19 +87,19 @@ fn ble_search_lists_each_board_once_and_connects_to_the_chosen_one() {
     discover(&app, 1, "First again");
     assert_eq!(found(&app), [("First".into(), 0), ("Second".into(), 1)]);
     radio_calls();
+    let late = DISCOVERY.get().unwrap();
     state.invoke_select_device(5);
     assert!(radio_calls().is_empty() && state.get_is_ble_scan());
     state.invoke_select_device(1);
     app.ui.run_pending();
-    assert_eq!(radio_calls(), ["connect 010203040502 1"]);
+    assert_eq!(radio_calls(), ["stop scan", "connect 010203040502 1"]);
     assert!(!state.get_is_ble_scan());
-    assert_eq!((state.get_pairing_code().as_str(), state.get_pairing_status().as_str()), (
-        "----",
-        "Connecting to board..."
-    ));
+    assert_eq!(
+        (state.get_pairing_code().as_str(), state.get_pairing_status().as_str()),
+        ("----", "Connecting to board...")
+    );
 
     // A board that answers late is ignored.
-    let late = DISCOVERY.get().unwrap();
     state.invoke_pairing_action();
     app.operate("Restoring board connection...").unwrap();
     app.assert_screen(Screen::Boards);
@@ -110,5 +108,4 @@ fn ble_search_lists_each_board_once_and_connects_to_the_chosen_one() {
     app.ui.run_pending();
     assert_eq!(found(&app).len(), 2);
     assert_eq!(comms_get_active_type(), CommsType::Ble); // No board to go back to.
-    let _ = SLEEP_RESETS.load(SeqCst);
 }

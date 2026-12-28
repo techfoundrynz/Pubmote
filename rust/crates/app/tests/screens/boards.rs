@@ -5,9 +5,9 @@ use pm_app::{
         comms::{CommsType, comms_get_active_type},
         settings_state::*,
     },
-    remote::connection::*,
+    remote::{connection::*, settings::settings_flush},
 };
-use pm_hal::{EspErr, fake};
+use pm_hal::{EspErr, NvsValue, exec::block_on, fake};
 use pm_ui::Screen;
 
 const FAILED: &str = "The operation could not finish. Please try again.";
@@ -51,8 +51,10 @@ fn selecting_a_board_switches_the_radio_and_connects() {
     assert_eq!(settings_get_pairing().default_index, 1);
     assert_eq!(comms_get_active_type(), CommsType::Ble);
     assert!(radio_calls().contains(&"connect a001020bcd22 128".to_string()));
+    block_on(settings_flush());
     let stored = fake::nvs::dump();
-    assert!(stored.iter().any(|((_, key), value)| key == "default_index" && *value == pm_hal::NvsValue::U32(1)));
+    let index = stored.iter().find(|((_, key), _)| key == "default_index").map(|(_, value)| value.clone());
+    assert_eq!(index, Some(NvsValue::U32(1)));
 
     // An index that is gone changes nothing.
     app.open(Screen::Boards);
@@ -69,10 +71,7 @@ fn deleting_a_board_asks_first() {
     let app = app();
     app.state().invoke_delete_board(0);
     assert_eq!(app.dialog().as_deref(), Some("Delete Board"));
-    assert_eq!(
-        app.state().get_confirm_dialog_message(),
-        "Are you sure you want to delete board A0:01:02:0B:CD:11?"
-    );
+    assert_eq!(app.state().get_confirm_dialog_message(), "Are you sure you want to delete board A0:01:02:0B:CD:11?");
     assert_eq!(app.state().get_confirm_dialog_confirm_text(), "Delete");
     assert_eq!(app.state().get_confirm_dialog_variant(), "danger");
     app.reject();
@@ -128,11 +127,15 @@ fn pairing_starts_with_the_chosen_protocol() {
         assert_eq!(app.dialog().as_deref(), Some("Pair New Board"));
         let state = app.state();
         assert_eq!(state.get_confirm_dialog_message(), "Select the wireless protocol to pair a new board:");
-        assert_eq!((state.get_confirm_dialog_confirm_text(), state.get_confirm_dialog_cancel_text()), (
-            "ESP-NOW".into(),
-            "BLE".into()
-        ));
-        if ble { app.reject() } else { app.accept() }
+        assert_eq!(
+            (state.get_confirm_dialog_confirm_text(), state.get_confirm_dialog_cancel_text()),
+            ("ESP-NOW".into(), "BLE".into())
+        );
+        if ble {
+            app.reject()
+        } else {
+            app.accept()
+        }
         assert_eq!(app.dialog(), None);
         app.operate(message).unwrap();
         app.assert_screen(Screen::Pairing);

@@ -7,7 +7,8 @@ use pm_app::{
         connection::{ConnectionState, connection_update_state},
         display::{display_get_bl_level, display_get_hbm, display_set_bl_level, display_supports_hbm},
         imu::ImuGesture::{self, Lowered, Raised},
-        input_router::{InputAction, input_router_dispatch, input_router_forwards_to_board},
+        input_router::*,
+        sleep_timer::{self, sleep_timer_init},
     },
     screens::stats_screen::{handle_imu_gesture, stats_screen_refresh_brightness},
     utilities::ui_operation::{ui_processing_begin, ui_processing_end},
@@ -15,7 +16,6 @@ use pm_app::{
 use pm_board::IMU_ENABLED;
 use pm_hal::{NvsValue, fake};
 use pm_ui::Screen;
-use std::sync::atomic::Ordering::SeqCst;
 
 fn pose(app: &App, gesture: ImuGesture, ms: i64) {
     fake::time::advance_ms((ms - pm_hal::time::now_ms()).try_into().expect("time runs forward"));
@@ -126,7 +126,9 @@ fn a_raise_keeps_the_remote_awake_only_while_dimming_is_on() {
     let _g = fake::start();
     let app = App::new();
     app.open(Screen::Stats);
-    let deadline = pm_app::remote::sleep_timer::fake::deadline_us;
+    sleep_timer_init(|| {});
+    sleep_timer::fake::AUTO_OFF_MS.set(Some(60_000));
+    let deadline = sleep_timer::fake::deadline_us;
     let moved = |act: &dyn Fn()| {
         fake::time::advance_ms(10);
         let before = deadline();
@@ -141,6 +143,7 @@ fn a_raise_keeps_the_remote_awake_only_while_dimming_is_on() {
     assert!(moved(&|| handle_imu_gesture(ImuGesture::DoubleTap)));
     settings_set_pocket_mode(PocketMode::Enabled);
     assert!(!moved(&|| handle_imu_gesture(Raised)));
+    sleep_timer::fake::AUTO_OFF_MS.set(None);
 }
 
 fn telemetry(speed: f32, state: i32, switch: i32) -> BoardTelemetry {
@@ -166,6 +169,7 @@ fn telemetry_is_shown_and_updates_are_dropped_while_one_waits() {
     let state = app.state();
     assert_eq!(state.get_connection_state_label(), "Disconnected");
     connection_update_state(ConnectionState::Connected);
+    app.ui.run_pending();
     stats_publish_board(&telemetry(20.0, BoardState::RunningTiltback as i32, SwitchState::Both as i32), 1);
     stats_update();
     app.ui.run_pending();
@@ -246,6 +250,10 @@ fn the_stick_drives_the_board_and_a_double_press_opens_the_menu() {
     let _g = fake::start();
     let app = App::with(|s| s.device.double_press_action = DoublePressAction::OpenMenu);
     app.open(Screen::Stats);
+    // Only after the stick was seen at rest.
+    input_router_poll_stick(0.0, 1.0);
+    assert!(!input_router_forwards_to_board());
+    input_router_poll_stick(0.0, 0.0);
     assert!(input_router_forwards_to_board());
     for action in [InputAction::StickUp, InputAction::StickDown, InputAction::StickLeft, InputAction::StickRight] {
         assert!(!input_router_dispatch(action));
@@ -268,5 +276,4 @@ fn the_stick_drives_the_board_and_a_double_press_opens_the_menu() {
     app.assert_screen(Screen::Menu);
     app.state().invoke_menu_back();
     app.assert_screen(Screen::Stats);
-    let _ = SLEEP_RESETS.load(SeqCst);
 }
