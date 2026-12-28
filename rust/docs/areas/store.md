@@ -110,7 +110,6 @@ All of them are ported as they are, unless noted.
 - Nothing ran on the device. The hal parts for the device only compile.
 - Compared with the C library of littlefs and the ESP-IDF code on a PC, not with a dump of a real remote. A dump of the first 64 KB and of the
   LittleFS partition of a used remote would be a good further test.
-- `game_command` was tested directly. Its console wrapper only compiles.
 - A sequence number of `otadata` near 2^32 was not compared.
 
 ## Tests on the device
