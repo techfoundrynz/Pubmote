@@ -32,7 +32,7 @@ pub use host::fake;
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer};
+pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
@@ -88,6 +88,15 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// `wifi_country_t`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct WifiCountry {
+        pub code: [u8; 2],
+        pub first_channel: u8,
+        pub channels: u8,
+        /// Keep this setting, whatever access points announce.
+        pub manual: bool,
     }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     #[repr(i32)]

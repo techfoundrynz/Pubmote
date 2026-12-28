@@ -4198,6 +4198,7 @@ dependencies = [
  "esp-radio-rtos-driver",
  "esp-rtos",
  "esp-sync",
+ "esp-wifi-sys-esp32s3",
  "libm",
 ]
 
