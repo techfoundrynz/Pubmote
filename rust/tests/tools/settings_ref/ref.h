@@ -1,6 +1,7 @@
 // Force-included before the firmware's settings files: every header they need from other modules.
 #pragma once
 #include "esp_err.h"
+#include "esp_log.h" // first, because its empty macros are replaced below
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "remote/settings_types.h"

@@ -533,13 +533,17 @@ pub fn settings_load(checks: &SettingsChecks) -> SettingsSnapshot {
 
 /// Starts NVS and publishes the stored settings.
 pub fn settings_init() -> EspResult {
+    settings_init_with(&SettingsChecks {
+        dimming_mode_supported: |mode| pose_brightness_mode_supported(mode, board::IMU_ENABLED, display_supports_hbm()),
+        validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
+    })
+}
+#[doc(hidden)]
+pub fn settings_init_with(checks: &SettingsChecks) -> EspResult {
     comms_bind_channel_config(Some(|| settings_get_pairing().channel), Some(settings_set_channel));
     logi!(TAG, "Initializing settings...");
     init_nvs();
-    let initial = settings_load(&SettingsChecks {
-        dimming_mode_supported: |mode| pose_brightness_mode_supported(mode, board::IMU_ENABLED, display_supports_hbm()),
-        validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
-    });
+    let initial = settings_load(checks);
     if let Some(device) = paired_device(&initial.pairing, initial.pairing.default_index) {
         stats_set_vehicle_type(device.vehicle_type);
     }
