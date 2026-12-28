@@ -60,5 +60,7 @@ pub(crate) async fn run_queue() {
     loop {
         let job = QUEUE.receive().await;
         job();
+        // Without this, a full queue would keep the executor from feeding its watchdog.
+        embassy_futures::yield_now().await;
     }
 }

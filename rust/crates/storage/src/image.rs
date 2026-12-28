@@ -18,19 +18,19 @@ const HASH_LEN: u32 = 32;
 const BLOCK_REVISIONS: u32 = 176;
 
 /// Checks the image at the start of a partition at flash address `address`, and gives its length.
-/// `read` gets offsets from the start of the partition.
-pub fn verify(
+/// `read` gets offsets from the start of the partition and at most 4 KB at a time.
+pub async fn verify(
     address: u32,
     size: u32,
     chip: &ChipVersion,
-    mut read: impl FnMut(u32, &mut [u8]) -> EspResult,
+    mut read: impl AsyncFnMut(u32, &mut [u8]) -> EspResult,
 ) -> EspResult<u32> {
     if size > MAX_SIZE {
         pm_hal::loge!(TAG, "partition size {size:#x} invalid, larger than 16MB");
         return Err(EspErr::INVALID_ARG);
     }
     let mut header = [0; HEADER_LEN as usize];
-    read(0, &mut header)?;
+    read(0, &mut header).await?;
     let mut hash = (header[23] != 0).then(Sha256::new);
     let mut add_to_hash = |data: &[u8]| hash.iter_mut().for_each(|h| h.update(data));
     add_to_hash(&header);
@@ -41,7 +41,7 @@ pub fn verify(
     let mut at = HEADER_LEN;
     for index in 0..header[1] {
         let mut segment = [0; SEGMENT_HEADER_LEN as usize];
-        read(at, &mut segment)?;
+        read(at, &mut segment).await?;
         add_to_hash(&segment);
         at += SEGMENT_HEADER_LEN;
         let load_address = u32::from_le_bytes([segment[0], segment[1], segment[2], segment[3]]);
@@ -54,14 +54,14 @@ pub fn verify(
         }
         if index == 0 && len > 0 {
             let mut limits = [0; 4];
-            read(at + BLOCK_REVISIONS, &mut limits)?;
+            read(at + BLOCK_REVISIONS, &mut limits).await?;
             check_block_revision(u16_at(&limits, 0), u16_at(&limits, 2), chip)?;
         }
         let end = at + len;
         while at < end {
             let part = (end - at).min(buffer.len() as u32);
             let data = &mut buffer[..part as usize];
-            read(at, data)?;
+            read(at, data).await?;
             checksum = data.iter().fold(checksum, |sum, byte| sum ^ byte);
             add_to_hash(data);
             at += part;
@@ -70,7 +70,7 @@ pub fn verify(
     // The checksum is the last byte of a 16-byte block.
     let mut padding = [0; 16];
     let padding = &mut padding[..16 - at as usize % 16];
-    read(at, padding)?;
+    read(at, padding).await?;
     add_to_hash(padding);
     at += padding.len() as u32;
     let stored = padding[padding.len() - 1];
@@ -80,7 +80,7 @@ pub fn verify(
     }
     if let Some(hash) = hash {
         let mut stored = [0; HASH_LEN as usize];
-        read(at, &mut stored)?;
+        read(at, &mut stored).await?;
         at += HASH_LEN;
         if at <= size && hash.finalize()[..] != stored {
             pm_hal::loge!(TAG, "Image hash failed - image is corrupt");

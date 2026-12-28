@@ -53,7 +53,8 @@ Bluetooth:
 - A scan starts only when the old link has ended. C++ started it while the disconnect was still running.
 - Sending starts when the discovery of the board is complete. C++ sent as soon as it had found the write characteristic, some round
   trips earlier. Notifications are switched on after the characteristics are found, not in between.
-- All parts of a packet are queued at once, so the link cannot change between two parts. A new link drops the old parts.
+- Bluetooth can interrupt `Control` after the first part of a packet is queued, as in C++. If the link changes there, the
+  parts for the old link are dropped.
 - Stop ends as soon as the link is closed, and not after fixed 100 ms. A stop that hangs fails after 5 s and can be repeated.
 
 Channel and tasks:
@@ -100,7 +101,9 @@ None in this area.
 ## To check on a device
 
 - Longest step of each task (see above), with ESP-NOW and Bluetooth.
-- Unused stack of `Bluetooth`: self-test check `memory`.
+- Unused stack of `Bluetooth`: the memory report of a normal image with `DEBUG_MEMORY`, after some minutes with a connected
+  board. The self-test only scans, so it does not use the stack fully. The longest chain of calls takes 6 of the 8 KB,
+  without interrupts and text formatting.
 - Range and signal bars next to the C++ firmware.
 - Pairing, reconnect and long use with a real Bluetooth board. So far there was only a simulated one.
 - Change between ESP-NOW, Bluetooth and Wi-Fi many times, and compare the free internal memory.

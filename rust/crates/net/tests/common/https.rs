@@ -29,6 +29,7 @@ pub fn start(stack: Stack<'static>, handler: impl Fn(&str) -> Vec<u8> + 'static)
     let mut leaf = CertificateParams::new(HOSTS.map(String::from)).unwrap();
     dates(&mut leaf);
     let leaf = leaf.signed_by(&key, &Issuer::new(ca, ca_key)).unwrap();
+    #[allow(deprecated, reason = "the server offers no post-quantum key exchange, and needs none")]
     let config = ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()
