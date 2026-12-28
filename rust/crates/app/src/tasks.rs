@@ -2,35 +2,36 @@
 //!
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
-use crate::{
-    modules::game_store::game_store_console_command,
-    remote::{
-        buzzer::buzzer_task,
-        connection::connection_task,
-        console::{ConsoleHooks, console_task},
-        display::display_get_frame_count,
-        haptic::{haptic_task, haptic_vibrate},
-        imu::imu_task,
-        led::led_task,
-        powermanagement::power_management_task,
-        radio_session::radio_session_task,
-        receiver::receiver_task,
-        remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
-        settings::settings_save_task,
-        settings_api::settings_device_changed,
-        sleep_timer::{reset_sleep_timer, sleep_timer_task},
-        test_mode::test_mode_task,
-        transmitter::transmitter_task,
-        vehicle_state::vehicle_monitor_task,
-    },
+use alloc::vec;
+use pm_control::{
+    connection::connection_task,
+    receiver::receiver_task,
+    remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
+    test_mode::test_mode_task,
+    transmitter::transmitter_task,
+};
+use pm_hal::{Exec, check, exec, log};
+use pm_screens::{
+    display::display_get_frame_count,
     ui::{
         device_preferences::ui_refresh_device_settings,
         navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
         screen_status::is_splash_screen_active,
     },
 };
-use alloc::vec;
-use pm_hal::{Exec, check, exec, log};
+use pm_services::{
+    buzzer::buzzer_task,
+    console::{ConsoleHooks, console_task},
+    game_store::game_store_console_command,
+    haptic::{haptic_task, haptic_vibrate},
+    imu::imu_task,
+    led::led_task,
+    powermanagement::power_management_task,
+    radio_session::radio_session_task,
+    sleep_timer::{reset_sleep_timer, sleep_timer_task},
+    vehicle_state::vehicle_monitor_task,
+};
+use pm_settings::{records::settings_save_task, schema::settings_device_changed};
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));

@@ -1,0 +1,15 @@
+[package]
+name = "pm-settings"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pm-board.workspace = true
+pm-core.workspace = true
+pm-hal.workspace = true
+embassy-sync.workspace = true
+libm.workspace = true
+
+[lints]
+workspace = true

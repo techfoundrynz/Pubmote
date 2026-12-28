@@ -125,7 +125,11 @@ impl LcdPanel {
     pub async fn start(config: &PanelConfig) -> EspResult<LcdPanel> {
         pm_hal::logi!(DRIVER_TAG, "Preinit display driver");
         let gc9a01 = config.kind == PanelKind::Gc9a01;
-        if gc9a01 { start_backlight(config.backlight) } else { power_on(config.backlight) }
+        if gc9a01 {
+            start_backlight(config.backlight)
+        } else {
+            power_on(config.backlight)
+        }
         pm_hal::logi!(TAG, "Initialize SPI bus");
         pm_hal::logi!(TAG, "Install panel IO");
         let bus = Lcd::new(&config.bus)?;

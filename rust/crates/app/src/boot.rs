@@ -1,41 +1,34 @@
 //! `firmware/src/main.c`: starts all modules in order.
-use crate::{
-    modules::{diagnostic_log::diagnostic_log_init, game_store::game_store_mount},
-    remote::{
-        adc::init_adcs,
-        buzzer::buzzer_init,
-        display::{display_init, display_prepare},
-        haptic::haptic_init,
-        i2c::init_i2c,
-        imu::imu_init,
-        led::led_init,
-        powermanagement::*,
-        radio_session::radio_start,
-        remoteinputs::{buttons_init, thumbstick_init},
-        boards::boards_init,
-        control_events::{ControlEvents, control_set_listener},
-        display::display_off,
-        settings::settings_init,
-        settings_console::CHECKS,
-        sleep_timer::reset_sleep_timer,
-        startup::startup_cb,
-        wake_button_sampler::wake_button_sampler_finish,
-    },
-    tasks,
-    ui::{
-        device_preferences::ui_refresh_input_support, navigation::ui_navigation_finish_boot,
-        pairing_feedback::pairing_feedback,
-    },
-};
+use crate::tasks;
 use alloc::boxed::Box;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_board as board;
+use pm_control::{
+    adc::init_adcs,
+    boards::boards_init,
+    events::{ControlEvents, control_set_listener},
+    remoteinputs::{buttons_init, thumbstick_init},
+};
 use pm_hal::{
     EspErr, Exec, check, exec,
     log::{Level, set_level},
     logi, logw, task, time,
 };
+use pm_screens::{
+    display::{display_init, display_off, display_prepare},
+    ui::{
+        device_preferences::ui_refresh_input_support, navigation::ui_navigation_finish_boot,
+        pairing_feedback::pairing_feedback,
+    },
+};
+use pm_services::{
+    buzzer::buzzer_init, diagnostic_log::diagnostic_log_init, game_store::game_store_mount, haptic::haptic_init,
+    i2c::init_i2c, imu::imu_init, led::led_init, powermanagement::*, radio_session::radio_start,
+    settings_console::CHECKS, sleep_timer::reset_sleep_timer, startup::startup_cb,
+    wake_button_sampler::wake_button_sampler_finish,
+};
+use pm_settings::records::settings_init;
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-MAIN";
 /// Rails and sensors need this long after the accessory power is on.
