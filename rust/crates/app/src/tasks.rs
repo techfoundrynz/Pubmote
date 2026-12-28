@@ -18,10 +18,14 @@ use crate::{
         transmitter::transmitter_task,
         vehicle_state::vehicle_monitor_task,
     },
+    selftest::{selftest_command, selftest_task},
     ui::{device_preferences::ui_refresh_device_settings, screen_status::is_splash_screen_active},
 };
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 use pm_hal::{Exec, exec, log};
+
+/// The image that checks the hardware.
+pub const SELFTEST: bool = cfg!(feature = "selftest");
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
@@ -61,9 +65,12 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: Vec::new(),
+            commands: if SELFTEST { vec![selftest_command()] } else { Vec::new() },
         })
     });
+    if SELFTEST {
+        spawn(Exec::System, selftest_task);
+    }
     spawn(Exec::Ui, || async {
         loop {
             let previous = settings_device_changed().await;

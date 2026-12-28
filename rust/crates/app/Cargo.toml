@@ -4,6 +4,10 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# Checks the hardware instead of talking to a board. See `src/selftest.rs`.
+selftest = []
+
 [dependencies]
 pm-board.workspace = true
 pm-core.workspace = true

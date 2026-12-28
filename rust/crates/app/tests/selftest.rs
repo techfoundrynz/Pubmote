@@ -1,0 +1,226 @@
+//! The self-test of the hardware, here on the fakes: what it reports, that it always ends, and that it never sends
+//! a packet or touches the user's settings.
+use pm_app::{
+    display::event_loop::fake::Ui,
+    modules::settings_state::{settings_get_pins, settings_snapshot, settings_state_init},
+    remote::settings::settings_init,
+    selftest::selftest_command,
+};
+use pm_hal::{
+    CoredumpSummary, ResetReason,
+    fake::{self, ble, console, espnow, exec, gpio, nvs, sleep, system},
+    time::{delay_ticks, now_ms},
+    wakeup,
+};
+use pm_ui::Screen;
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    sync::MutexGuard,
+};
+
+const AUTOMATIC: [&str; 18] = [
+    "boot",
+    "memory",
+    "clock",
+    "partitions",
+    "storage",
+    "files",
+    "display",
+    "touch",
+    "stick",
+    "button",
+    "imu",
+    "charger",
+    "haptic",
+    "buzzer",
+    "led",
+    "sampler",
+    "espnow",
+    "ble",
+];
+
+fn start() -> MutexGuard<'static, ()> {
+    let guard = fake::start();
+    settings_init().unwrap();
+    guard
+}
+/// Runs `selftest <names>` and returns its exit code and output.
+fn selftest(names: &[&str]) -> (i32, String) {
+    let argv: Vec<&str> = ["selftest"].iter().chain(names).copied().collect();
+    let code = exec::block_on((selftest_command().func)(&argv));
+    (code, String::from_utf8(console::take_output()).unwrap())
+}
+/// The word and the text of a result line, such as `PASS` and `1.000 g`.
+fn result<'a>(output: &'a str, name: &str) -> (&'a str, &'a str) {
+    let mut found = output.lines().filter_map(|line| {
+        let mut words = line.strip_prefix("selftest ")?.splitn(6, ' ');
+        let (_number, check, word) = (words.next()?, words.next()?, words.next()?);
+        (check == name && word != "START").then(|| (word, words.nth(2).unwrap_or("")))
+    });
+    let result = found.next().unwrap_or_else(|| panic!("no result of {name} in {output}"));
+    assert_eq!(found.next(), None);
+    result
+}
+/// Runs a check that restarts the remote.
+fn restart(name: &str) {
+    assert!(catch_unwind(AssertUnwindSafe(|| selftest(&[name]))).is_err());
+    exec::reset();
+    console::take_output();
+}
+
+/// Most of the hardware is missing here. Every check must still end in time and leave the rest alone.
+#[test]
+fn every_check_ends_and_nothing_is_sent() {
+    let _g = start();
+    let before = (nvs::dump(), settings_snapshot().pins);
+    let (code, output) = selftest(&[]);
+    assert_eq!(code, 1);
+    for name in AUTOMATIC {
+        let (word, text) = result(&output, name);
+        assert!(matches!(word, "PASS" | "FAIL" | "SKIP") && !text.contains("no result within"), "{name} {word} {text}");
+    }
+    for name in ["sleep", "watchdog", "crash"] {
+        assert!(!output.contains(&format!(" {name} START")), "{name} restarts the remote");
+    }
+    assert!(output.lines().last().unwrap().starts_with(&format!("selftest DONE {} checks, ", AUTOMATIC.len())));
+    for name in ["boot", "memory", "clock", "storage", "sampler", "espnow", "ble"] {
+        assert_eq!(result(&output, name).0, "PASS", "{output}");
+    }
+    assert_eq!(result(&output, "display"), ("FAIL", "the screen did not repaint within 1 s"));
+    assert!(now_ms() < 120_000);
+
+    assert!(espnow::with(|s| s.sent.is_empty() && s.peers.is_empty() && !s.ready));
+    assert!(ble::with(|s| s.calls.iter().all(|call| !format!("{call:?}").contains("Connect"))));
+    assert_eq!((nvs::dump(), settings_snapshot().pins), before);
+    assert!(sleep::ops().is_empty() && system::restarts() == 0);
+
+    // The last results stay readable, for example when the console was closed.
+    let (_, results) = selftest(&["results"]);
+    assert_eq!(results.lines().count(), AUTOMATIC.len());
+}
+
+#[test]
+fn single_checks_and_wrong_names() {
+    let _g = start();
+    let (code, output) = selftest(&["clock"]);
+    assert_eq!((code, result(&output, "clock").0), (0, "PASS"));
+    assert!(output.ends_with("selftest DONE 1 checks, 0 failed\n"));
+    let (code, output) = selftest(&["clock", "warp"]);
+    assert!(code == 1 && output.contains("no check named warp") && result(&output, "clock").0 == "PASS");
+    let (code, output) = selftest(&["list"]);
+    assert_eq!((code, output.lines().count()), (0, AUTOMATIC.len() + 3));
+}
+
+#[test]
+fn storage_reports_a_failed_write() {
+    let _g = start();
+    nvs::fail_key(Some("blob"), false);
+    let before = nvs::dump();
+    let (code, output) = selftest(&["storage"]);
+    assert_eq!((code, result(&output, "storage")), (1, ("FAIL", "cannot write blob: ESP_FAIL")));
+    assert_eq!(nvs::dump(), before);
+}
+
+#[test]
+fn the_radio_checks_report_what_they_hear() {
+    let _g = start();
+    exec::spawn(async {
+        loop {
+            delay_ticks(100).await;
+            espnow::receive(&[1; 6], b"x", 3, -60);
+        }
+    });
+    let (code, output) = selftest(&["espnow"]);
+    let (word, text) = result(&output, "espnow");
+    assert!(code == 0 && word == "PASS" && text.ends_with("heard, strongest -60 dBm. Nothing was sent"), "{output}");
+    assert!(output.contains("  channel 1: "));
+}
+
+#[test]
+fn the_button_and_the_stick() {
+    let _g = start();
+    let mut snapshot = settings_snapshot();
+    snapshot.pins.btn1_gpio = 3;
+    snapshot.pins.js_x_gpio = 1;
+    snapshot.pins.js_y_gpio = -1;
+    settings_state_init(&snapshot);
+    let active = settings_get_pins().btn1_active_level != 0;
+    gpio::drive(3, !active);
+    exec::spawn(async move {
+        delay_ticks(2000).await;
+        gpio::drive(3, active);
+        delay_ticks(120).await;
+        gpio::drive(3, !active);
+    });
+    let (_, output) = selftest(&["button"]);
+    assert_eq!(result(&output, "button"), ("PASS", "pressed for 120 ms"));
+    let (_, output) = selftest(&["stick"]);
+    // The task of the stick does not run, so the value stays 0, as with an open input.
+    assert_eq!(result(&output, "stick"), ("FAIL", "X on GPIO 1 stays at 0..0"));
+    let (_, output) = selftest(&["button"]);
+    assert_eq!(result(&output, "button").0, "FAIL");
+}
+
+#[test]
+fn touch_uses_the_display_test_and_returns() {
+    let _g = start();
+    let ui = Ui::new();
+    ui.state().set_screen(Screen::Menu);
+    let done = std::rc::Rc::new(std::cell::Cell::new(false));
+    let end = done.clone();
+    exec::spawn(async move {
+        (selftest_command().func)(&["selftest", "touch"]).await;
+        end.set(true);
+    });
+    ui.advance_ms(1000);
+    assert_eq!(ui.state().get_screen(), Screen::DisplayTest);
+    ui.state().set_display_test_hardware_input(true);
+    ui.state().set_display_test_coordinates("X 10 Y 20\nX 30 Y 40".into());
+    ui.advance_ms(6000);
+    assert!(done.get());
+    assert_eq!(ui.state().get_screen(), Screen::Menu);
+    let output = String::from_utf8(console::take_output()).unwrap();
+    assert!(output.contains("  touched at X 10 Y 20, X 30 Y 40\n") && result(&output, "touch").0 == "PASS", "{output}");
+}
+
+/// The next start reports whether the remote came back for the right reason.
+#[test]
+fn restarts_are_checked_after_the_next_start() {
+    let _g = start();
+    let empty = nvs::dump();
+    let mut snapshot = settings_snapshot();
+    snapshot.pins.btn1_gpio = 3;
+    settings_state_init(&snapshot);
+
+    // Nothing puts the remote to sleep: the note goes away again.
+    let (_, output) = selftest(&["sleep"]);
+    assert_eq!(result(&output, "sleep"), ("FAIL", "still awake after 25 s"));
+    assert_eq!(nvs::dump(), empty);
+
+    restart("crash");
+    system::set_reset_reason(ResetReason::Panic);
+    let summary = CoredumpSummary { exc_task: "system".into(), backtrace: vec![1, 2] };
+    fake::coredump::set_image(Ok(summary));
+    let (_, output) = selftest(&["boot"]);
+    assert_eq!(result(&output, "boot"), ("PASS", "core dump of system with 2 addresses"));
+    assert_eq!(nvs::dump(), empty);
+    // The note counts once.
+    let (_, output) = selftest(&["boot"]);
+    assert_eq!(result(&output, "boot"), ("PASS", "reset Panic"));
+
+    restart("crash");
+    system::set_reset_reason(ResetReason::PowerOn);
+    let (_, output) = selftest(&["boot"]);
+    assert_eq!(result(&output, "boot"), ("FAIL", "reset PowerOn instead of a crash"));
+
+    // A wake counts only with a confirmed press.
+    pm_hal::nvs::set("selftest", "expected", &pm_hal::NvsValue::U8(1)).unwrap();
+    system::set_reset_reason(ResetReason::DeepSleep);
+    sleep::set_wakeup(wakeup::EXT1, 1 << 3);
+    let (_, output) = selftest(&["boot"]);
+    assert_eq!(result(&output, "boot"), ("FAIL", "woke, but the button sampler says Unavailable"));
+    pm_hal::nvs::set("selftest", "expected", &pm_hal::NvsValue::U8(1)).unwrap();
+    fake::ulp::start(&[(126, 2), (127, 50)]);
+    let (_, output) = selftest(&["boot"]);
+    assert_eq!(result(&output, "boot"), ("PASS", "woke from deep sleep with the button"));
+}
