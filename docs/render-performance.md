@@ -466,8 +466,19 @@ rotated**, leading to an experiment with rotation-dependent 24KB/48KB stacks. Th
 measurements did not cover every vector path: opening the menu reaches the zeno path rasteriser's
 single ~19KB frame even without rotation.
 
-The UI task now uses **32KB of internal SRAM**. A hardware watchpoint caught menu-header path
+The UI task uses **32KB of internal SRAM**. A hardware watchpoint caught menu-header path
 rasterisation using about 26KB and overwriting the panel callback beyond the previous 16KB stack.
+
+That figure was too low. With a temporary 48KB stack, menus on `mcu-v1.19.4` reached **34,988
+bytes**: `rasterize_mask` reserved 18,944 and `Mask::placement` a further 10,272 for zeno buffers
+the `Scratch` path never uses. The 32KB stack overflowed into the heap below it and caused random
+crashes in unrelated code. `mcu-v1.19.6` moves those buffers out of the `Scratch` path, and the same
+test peaks at **16,844 bytes**.
+
+`uxTaskGetStackHighWaterMark` still reported about 4.7KB free while the stack overflowed. It looks
+for the first changed byte from the far end, so a large frame that is mostly untouched steps over
+it, as it does over an end-of-stack watchpoint. Measure with a stack larger than the expected peak.
+
 Task creation failures are checked explicitly. The stack must stay internal because NVS writes
 disable the cache required to access PSRAM.
 
