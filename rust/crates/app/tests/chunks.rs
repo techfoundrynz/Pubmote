@@ -9,7 +9,7 @@ use pm_hal::{
     lcd::{self, Op, fake::Completion},
     lcd_types::{Bus, Wires},
 };
-use pm_ui::slint::platform::software_renderer::RenderingRotation;
+use pm_ui::slint::platform::software_renderer::{RenderingRotation, Rgb565BigEndianPixel};
 
 const SIZE: usize = 466;
 const LINES: usize = 14;
@@ -69,14 +69,14 @@ fn scene(number: usize, rng: &mut Rng) -> Vec<Segment> {
     segments
 }
 fn big_endian(value: u16) -> Pixel {
-    Pixel(value.to_be())
+    Rgb565BigEndianPixel(value.to_be())
 }
 fn pixel(x: usize, y: usize, salt: usize) -> u16 {
     (x * 73 + y * 191 + salt * 17) as u16
 }
-/// Window, bytes of each transfer since the last call.
-fn transfers() -> Vec<([usize; 4], Vec<u8>)> {
-    let mut window = [0; 4];
+/// Window and bytes of each transfer since the last call. The driver does not repeat a column or row
+/// window that the panel still has, so `window` stays with the caller.
+fn transfers(window: &mut [usize; 4]) -> Vec<([usize; 4], Vec<u8>)> {
     let mut out = Vec::new();
     for (_, op) in lcd::fake::take_ops() {
         let pair = |p: &[u8]| (u16::from_be_bytes([p[0], p[1]]) as usize, u16::from_be_bytes([p[2], p[3]]) as usize);
@@ -104,6 +104,7 @@ fn random_scenes_reach_the_panel_exactly_once() {
     let mut rng = Rng(20260927);
     let mut image = vec![0u16; SIZE * SIZE];
     let mut writes = vec![0u8; SIZE * SIZE];
+    let mut window = [0; 4];
     for number in 0..4000 {
         let segments = scene(number, &mut rng);
         for early_completion in [false, true] {
@@ -126,7 +127,7 @@ fn random_scenes_reach_the_panel_exactly_once() {
 
             image.fill(0xBEEF);
             writes.fill(0);
-            let sent = transfers();
+            let sent = transfers(&mut window);
             assert_eq!(stats.draw_calls as usize, sent.len());
             for ([x0, x1, y0, y1], data) in sent {
                 assert!((x0 | x1 | y0 | y1) % 2 == 0, "scene {number}: odd window {x0}..{x1} {y0}..{y1}");
@@ -186,7 +187,7 @@ fn a_failed_transfer_only_loses_its_own_lines() {
     lcd::fake::take_ops();
     lcd::fake::fail_color(ACCUMULATORS as u32 + 1);
     let draws = full_frame(&mut buffers, &mut panel);
-    assert_eq!(transfers().len(), draws - ACCUMULATORS - 1);
+    assert_eq!(transfers(&mut [PANEL.gap.0, PANEL.gap.0, 0, 0]).len(), draws - ACCUMULATORS - 1);
     assert_eq!(logged("draw_bitmap failed for chunk 0,0 466x14"), 1);
 }
 
