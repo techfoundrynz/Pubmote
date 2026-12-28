@@ -133,6 +133,9 @@ pub fn app_main() {
 
     tasks::start_radio();
     exec::block_on(radio_start());
+    if board::TEST_MODE {
+        tasks::start_test_mode();
+    }
     tasks::start_console();
 
     // The runtime tasks take over the watchdog.

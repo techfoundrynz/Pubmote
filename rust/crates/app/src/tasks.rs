@@ -12,6 +12,7 @@ use crate::{
         radio_session::radio_session_task,
         receiver::receiver_task,
         sleep_timer::sleep_timer_task,
+        test_mode::test_mode_task,
         transmitter::transmitter_task,
         vehicle_state::vehicle_monitor_task,
     },
@@ -46,6 +47,10 @@ pub fn start_radio() {
     spawn(Exec::Control, connection_task);
     spawn(Exec::Control, receiver_task);
     spawn(Exec::Control, transmitter_task);
+}
+/// `test_mode_init`
+pub fn start_test_mode() {
+    spawn(Exec::System, test_mode_task);
 }
 /// `orchestrator_init`
 pub fn start_console() {
