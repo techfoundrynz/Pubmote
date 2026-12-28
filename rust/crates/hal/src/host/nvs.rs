@@ -73,6 +73,17 @@ pub mod fake {
         let entries = nvs.entries().into_iter();
         entries.map(|(ns, key, t)| (nvs.get(&ns, &key, t).unwrap(), (ns, key))).map(|(v, k)| (k, v)).collect()
     }
+    /// The power fails after `ops` more flash operations. `bytes` of the next one still reach the flash.
+    pub fn cut_power(ops: u32, bytes: usize) {
+        let flash = &mut state().nvs.flash;
+        (flash.cut_after, flash.cut_bytes) = (Some(ops), bytes);
+    }
+    /// The remote restarts with the flash as it is. Needs [`init`](super::init).
+    pub fn restart() {
+        let nvs = &mut state().nvs;
+        nvs.deinit();
+        nvs.flash.restore_power();
+    }
     /// The partition content, as in the device's flash.
     pub fn image() -> Vec<u8> {
         state().nvs.flash.data.clone()
