@@ -10,6 +10,7 @@ extern crate alloc;
 extern crate std;
 
 mod err;
+mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
 
 #[macro_use]
@@ -28,7 +29,7 @@ use host as backend;
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
 
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer};
+pub use backend::{adc, gpio, heap, i2c, log, nvs, pwm, sync, system, task, time, timer};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;

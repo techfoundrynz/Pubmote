@@ -6,6 +6,7 @@ pub mod heap;
 pub mod i2c;
 pub mod log;
 pub mod nvs;
+pub mod pwm;
 pub mod sync;
 pub mod system;
 pub mod task;
