@@ -1,7 +1,8 @@
 # Tests of the C++ firmware and where they are ported
 
 Every test that exists for the C++ firmware, by the area that ports it. Made from the sources at
-commit `330bb41e`. "Today" is the result of the old test before the port, run out of tree (see
+commit `330bb41e`; the sources and tests in master `67948085` (ESP-IDF 6.1.1)
+are the same. "Today" is the result of the old test before the port, run out of tree (see
 [areas/baseline.md](areas/baseline.md)). The details for each area, with the exact Rust test names,
 are in `docs/tests/<area>.md`. Fill in "Rust test" with the file and test name, or the reason why
 the test has no counterpart.
