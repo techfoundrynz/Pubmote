@@ -8,6 +8,7 @@
 extern crate alloc;
 
 pub mod fs;
+pub mod game_store;
 pub mod image;
 pub mod littlefs;
 pub mod ota;
