@@ -18,5 +18,8 @@ embassy-sync.workspace = true
 embassy-time.workspace = true
 embedded-hal-async.workspace = true
 
+[dev-dependencies]
+sha2.workspace = true
+
 [lints]
 workspace = true
