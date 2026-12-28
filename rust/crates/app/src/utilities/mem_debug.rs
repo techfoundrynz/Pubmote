@@ -2,7 +2,7 @@
 use core::ffi::CStr;
 use pm_hal::{
     Pool,
-    heap::{free_size, largest_block, minimum_free},
+    heap::{free_size, largest_block, minimum_free, psram_atomics_work, small_blocks_in_psram},
     logi, logw, task,
 };
 
@@ -51,6 +51,8 @@ pub fn mem_debug_report() {
         largest_block(Pool::Internal),
         free_size(Pool::Psram)
     );
+    // Not in the C++ firmware.
+    logi!(TAG, "small blocks in PSRAM={} PSRAM atomics={:?}", small_blocks_in_psram(), psram_atomics_work());
     for name in WATCHED_TASKS {
         if let Some(handle) = task::find(name) {
             // The names are cut to 15 characters, as FreeRTOS does.

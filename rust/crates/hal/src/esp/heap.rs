@@ -1,18 +1,22 @@
-//! The heap: internal RAM and PSRAM, with ESP-IDF's rules for which one an allocation gets.
-use crate::Pool;
+//! The heap: internal RAM and PSRAM. Which one an allocation gets follows ESP-IDF, except that small blocks of
+//! core 0 always get internal RAM.
+use crate::{EspErr, EspResult, Pool};
 use core::{
     alloc::{GlobalAlloc, Layout},
-    marker::PhantomData,
     ptr::null_mut,
-    sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed},
+    sync::atomic::{
+        AtomicU32, AtomicUsize,
+        Ordering::{Relaxed, SeqCst},
+    },
 };
 use esp_alloc::{HEAP, HeapRegion, MemoryCapability};
+use esp_hal::system::Cpu;
 
 /// `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL`: up to this size internal RAM is tried first.
 const ALWAYS_INTERNAL: usize = 512;
 const PSRAM_ADDRESSES: core::ops::Range<usize> = 0x3C00_0000..0x3E00_0000;
 /// `CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL`: ordinary allocations leave this much for callers that
-/// ask for internal or DMA memory.
+/// ask for internal or DMA memory, and for small blocks of core 0.
 const RESERVE: usize = 32 * 1024;
 
 /// Free bytes and their minimum since boot. Counted here, because `esp_alloc` would walk through all blocks
@@ -41,44 +45,35 @@ fn internal_free() -> usize {
 fn psram_free() -> usize {
     PSRAM.free()
 }
-/// Threads with a [`Guard`]. Zero is a free place.
-static GUARDED: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
-static GUARDS: AtomicUsize = AtomicUsize::new(0);
-const GUARDED_SIZE: usize = 512;
-
-fn thread() -> u32 {
-    esp_radio_rtos_driver::current_task().as_ptr() as u32 // Only reads a register.
+/// Small blocks for core 0 that had to go to PSRAM.
+static SMALL_IN_PSRAM: AtomicU32 = AtomicU32::new(0);
+/// How many small blocks of core 0 went to PSRAM since boot, because internal RAM was full. Any other number than
+/// 0 is a problem: such a block may hold a lock or a reference count, and those do not work in PSRAM.
+pub fn small_blocks_in_psram() -> u32 {
+    SMALL_IN_PSRAM.load(Relaxed)
 }
-/// See [`small_blocks_internal`].
-pub struct Guard {
-    place: &'static AtomicU32,
-    /// It belongs to one thread.
-    not_send: PhantomData<*const ()>,
-}
-/// While the guard lives, blocks of up to 512 bytes that the calling thread allocates come from internal RAM.
-/// They may use the reserve, and the allocation fails instead of using PSRAM. For libraries that allocate
-/// `Arc`s: atomics do not work in PSRAM. A larger `Arc` is not covered. Do not hold it across an `await`, or it covers the other tasks
-/// of the executor too.
-#[must_use]
-pub fn small_blocks_internal() -> Guard {
-    let own = thread();
-    let free = |place: &&AtomicU32| place.compare_exchange(0, own, Relaxed, Relaxed).is_ok();
-    let place = GUARDED.iter().find(free).expect("too many heap guards");
-    GUARDS.fetch_add(1, Relaxed);
-    Guard { place, not_send: PhantomData }
-}
-impl Drop for Guard {
-    fn drop(&mut self) {
-        self.place.store(0, Relaxed);
-        GUARDS.fetch_sub(1, Relaxed);
+/// Runs the start function of a radio driver. Its locks are small blocks. If one of them would be in PSRAM, the
+/// driver must not run, so its handle is dropped and the start fails.
+pub(crate) fn start_driver<T>(start: impl FnOnce() -> EspResult<T>) -> EspResult<T> {
+    /// No start needs less than this.
+    const LEAST: usize = 16 * 1024;
+    let before = small_blocks_in_psram();
+    if internal_free() < LEAST {
+        return Err(EspErr::NO_MEM);
     }
+    let driver = start()?;
+    if small_blocks_in_psram() != before { Err(EspErr::NO_MEM) } else { Ok(driver) }
 }
-fn guarded() -> bool {
-    // A guard is rare, so nearly all allocations end at the first test.
-    GUARDS.load(Relaxed) != 0 && {
-        let own = thread();
-        GUARDED.iter().any(|place| place.load(Relaxed) == own)
-    }
+/// Whether compare-and-swap on a word in PSRAM gives the right results on one core. For information: ESP-IDF
+/// does not use the instruction there. `None` without free PSRAM.
+pub fn psram_atomics_work() -> Option<bool> {
+    let word = Buffer::new(4, Pool::Psram)?;
+    // SAFETY: the buffer is aligned, zeroed and lives longer than the reference.
+    let word = unsafe { &*word.start.cast::<AtomicU32>() };
+    let swapped = word.compare_exchange(0, 0x1234_5678, SeqCst, SeqCst) == Ok(0);
+    let refused = word.compare_exchange(1, 2, SeqCst, SeqCst) == Err(0x1234_5678);
+    let added = word.fetch_add(1, SeqCst) == 0x1234_5678;
+    Some(swapped && refused && added && word.load(SeqCst) == 0x1234_5679)
 }
 unsafe fn take(capability: MemoryCapability, layout: Layout) -> *mut u8 {
     // SAFETY: the caller passes a layout with a size above zero.
@@ -100,7 +95,19 @@ pub(super) fn allocate(layout: Layout, pool: Pool) -> *mut u8 {
         match pool {
             Pool::Internal | Pool::InternalDma => take(MemoryCapability::Internal, layout),
             Pool::Psram => take(MemoryCapability::External, layout),
-            Pool::Default if layout.size() <= GUARDED_SIZE && guarded() => take(MemoryCapability::Internal, layout),
+            // The radio driver, the control path and TLS run on core 0 and share small blocks with locks and
+            // reference counts between tasks. Atomics do not work in PSRAM, so these may use the reserve.
+            Pool::Default if layout.size() <= ALWAYS_INTERNAL && Cpu::current() == Cpu::ProCpu => {
+                let mut block = take(MemoryCapability::Internal, layout);
+                if block.is_null() {
+                    block = take(MemoryCapability::External, layout);
+                    if !block.is_null() {
+                        SMALL_IN_PSRAM.fetch_add(1, Relaxed);
+                    }
+                }
+                block
+            }
+            // Core 1 runs the user interface, which allocates the most. Only that core uses its reference counts.
             Pool::Default => {
                 let internal = || {
                     if internal_free() < RESERVE + layout.size() {
@@ -108,12 +115,12 @@ pub(super) fn allocate(layout: Layout, pool: Pool) -> *mut u8 {
                     }
                     take(MemoryCapability::Internal, layout)
                 };
-                let first_internal = layout.size() <= ALWAYS_INTERNAL;
-                let mut block = if first_internal { internal() } else { null_mut() };
+                let small = layout.size() <= ALWAYS_INTERNAL;
+                let mut block = if small { internal() } else { null_mut() };
                 if block.is_null() {
                     block = take(MemoryCapability::External, layout);
                 }
-                if block.is_null() && !first_internal {
+                if block.is_null() && !small {
                     block = internal();
                 }
                 block

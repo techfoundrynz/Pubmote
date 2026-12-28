@@ -24,14 +24,13 @@ pub fn largest_block(pool: Pool) -> usize {
 pub fn minimum_free(pool: Pool) -> usize {
     free_size(pool)
 }
-/// Does nothing: the host has one kind of memory.
-pub struct Guard(core::marker::PhantomData<*const ()>);
-#[must_use]
-pub fn small_blocks_internal() -> Guard {
-    Guard(core::marker::PhantomData)
+/// Small blocks of core 0 that had to go to PSRAM.
+pub fn small_blocks_in_psram() -> u32 {
+    0
 }
-impl Drop for Guard {
-    fn drop(&mut self) {}
+/// Whether compare-and-swap works in PSRAM. The host has none.
+pub fn psram_atomics_work() -> Option<bool> {
+    None
 }
 /// A zeroed buffer in a chosen pool, freed on drop. `None` when out of memory.
 pub struct Buffer(std::vec::Vec<u64>, usize);

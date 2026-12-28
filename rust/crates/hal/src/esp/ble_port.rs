@@ -52,9 +52,11 @@ impl Port for VhciPort {
         // SAFETY: only this module uses the peripheral, and `CONNECTOR` holds the
         // one controller made from it.
         let bt = unsafe { BT::steal() };
-        let new = BleConnector::new(bt, config).map_err(|error| {
-            loge!(TAG, "{error}");
-            EspErr::INVALID_ARG
+        let new = heap::start_driver(|| {
+            BleConnector::new(bt, config).map_err(|error| {
+                loge!(TAG, "{error}");
+                EspErr::INVALID_ARG
+            })
         })?;
         *connector = Some(new);
         drop(connector);
