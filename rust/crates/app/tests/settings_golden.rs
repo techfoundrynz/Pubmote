@@ -3,7 +3,7 @@
 //! contain values of other firmware versions, full partitions and power losses.
 use pm_app::{
     modules::{settings_state::*, settings_store::nvs_write_blob, settings_types::*},
-    remote::{boards::*, input_settings::*, settings::*},
+    remote::{boards::*, radio_session::settings_replace_pairing, input_settings::*, settings::*},
 };
 use pm_hal::{EspErr, EspResult, NvsValue, fake, nvs};
 use std::sync::LazyLock;
@@ -103,7 +103,8 @@ fn init() -> EspResult {
             let twice = pins.js_x_gpio >= 0 && pins.js_x_gpio == pins.js_y_gpio;
             if twice { Err(format!("Pin {} used twice", pins.js_x_gpio)) } else { Ok(()) }
         },
-    })
+    });
+    Ok(())
 }
 fn zero_state() {
     settings_state_init(&SettingsSnapshot::ZERO);

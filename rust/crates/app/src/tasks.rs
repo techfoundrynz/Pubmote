@@ -69,6 +69,9 @@ pub fn start_vehicle_monitor() {
 }
 /// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
 pub fn start_radio() {
+    // Both wait until the Wi-Fi station starts.
+    spawn(Exec::System, pm_net::wifi::wifi_task);
+    spawn(Exec::System, pm_net::wifi::net_task);
     spawn(Exec::System, radio_session_task);
     spawn(Exec::Control, connection_task);
     spawn(Exec::Control, receiver_task);
