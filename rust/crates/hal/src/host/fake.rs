@@ -22,15 +22,21 @@ pub fn reset() {
     super::nvs::fake::reset();
     super::i2c::fake::reset();
     super::adc::fake::reset();
+    super::idle::fake::reset();
+    super::lcd::fake::reset();
     super::log::fake::reset();
+    super::pwm::fake::reset();
     super::system::fake::reset();
 }
 
 pub use super::adc::fake as adc;
 pub use super::gpio::fake as gpio;
 pub use super::i2c::fake as i2c;
+pub use super::idle::fake as idle;
+pub use super::lcd::fake as lcd;
 pub use super::log::fake as log;
 pub use super::nvs::fake as nvs;
+pub use super::pwm::fake as pwm;
 pub use super::system::fake as system;
 pub use super::time::fake as time;
 pub use super::timer::fake as timer;

@@ -9,3 +9,5 @@ pm-board.workspace = true
 pm-hal.workspace = true
 pm-ui.workspace = true
 libm.workspace = true
+# Views pixel buffers as pixels. Slint uses the same version.
+bytemuck = { version = "1", default-features = false }
