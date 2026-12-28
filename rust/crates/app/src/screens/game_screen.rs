@@ -16,7 +16,8 @@ use crate::{
 };
 use alloc::{boxed::Box, ffi::CString, format, string::String, vec::Vec};
 use core::{cell::RefCell, ffi::CStr, fmt::Write};
-use pm_hal::{EspErr, Pool, heap, sync::Mutex, system, time};
+use pm_hal::{
+    exec,EspErr, Pool, heap, sync::Mutex, system, time};
 use pm_lua::{Arg, Config, Vm};
 use pm_ui::{
     Screen,
@@ -116,11 +117,11 @@ fn key(kind: i32) {
 pub fn game_refresh_catalog() {
     ui_operation_start(
         "Loading games...",
-        Box::new(|| {
+        Box::pin(exec::on_worker(|| {
             let games = game_store_list(GAME_MAX_INSTALLED);
             *CATALOG.lock() = games;
             Ok(())
-        }),
+        })),
         Some(Box::new(|| {
             let titles: Vec<SharedString> = {
                 let mut catalog = CATALOG.lock();
@@ -173,7 +174,7 @@ pub fn setup_game_properties() {
 
     ui_operation_start(
         "Loading game...",
-        Box::new(move || {
+        Box::pin(exec::on_worker(move || {
             let score = nvs_read_int(&key).unwrap_or(0);
             let source = game_store_read(&id).ok_or(EspErr::INVALID_STATE)?;
             if game_store_metadata(&source).is_none_or(|info| info.id != id) {
@@ -181,7 +182,7 @@ pub fn setup_game_properties() {
             }
             *PACKAGE.lock() = Some((source, score));
             Ok(())
-        }),
+        })),
         Some(Box::new(|| {
             let package = PACKAGE.lock().take();
             if let Some((source, score)) = package {
@@ -289,10 +290,10 @@ pub fn game_screen_prepare_exit(destination: i32) -> bool {
     let Some(key) = key else { return false };
     ui_operation_start(
         "Saving game score...",
-        Box::new(move || {
+        Box::pin(exec::on_worker(move || {
             let stored = nvs_read_int(&key).unwrap_or(0);
             if score > stored { nvs_write_int(&key, score) } else { Ok(()) }
-        }),
+        })),
         Some(Box::new(move || {
             session(|s| s.exit_saved = true);
             if let Some(screen) = screen_from_raw(destination) {

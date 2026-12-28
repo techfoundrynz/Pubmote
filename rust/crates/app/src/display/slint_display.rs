@@ -214,9 +214,9 @@ pub async fn ui_task() {
 
     // The feed comes from a Slint timer, which the event loop runs. So if the loop hangs, the feed
     // stops and the watchdog restarts the remote.
-    must(task::wdt_add(), "wdt_add");
+    let wdt = task::Wdt::new(c"slint_event_loop");
     let wdt_feed_timer = Timer::default();
-    wdt_feed_timer.start(TimerMode::Repeated, core::time::Duration::from_millis(500), task::wdt_reset);
+    wdt_feed_timer.start(TimerMode::Repeated, core::time::Duration::from_millis(500), move || wdt.feed());
 
     mem_mark("pre run loop");
     pm_hal::logi!(TAG, "Running Slint window event loop...");
@@ -263,7 +263,8 @@ impl FpsOverlay {
         });
     }
 }
-/// `slint_input_task`: moves the focus with the stick. On `System`, from [`display_init`] on.
+/// `slint_input_task`: moves the focus with the stick, and decides whether the stick controls the board.
+/// On `Control`, from [`display_init`] on.
 pub async fn stick_navigation_task() {
     let mut overlay = FpsOverlay::default();
     loop {
@@ -311,7 +312,7 @@ pub async fn display_init() {
     display_prepare();
     let init = |spawner: exec::LocalSpawner| must(spawner.spawn(ui_task()), "ui_task");
     must(exec::start(Exec::Ui, init), "the UI executor");
-    must(exec::spawn(Exec::System, stick_navigation_task()), "stick_navigation_task");
+    must(exec::spawn(Exec::Control, stick_navigation_task()), "stick_navigation_task");
     with_timeout(START_TIMEOUT, FIRST_FRAME_COMPLETE.wait()).await.expect("no frame within 5 s");
 }
 #[cfg(not(target_os = "none"))]

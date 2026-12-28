@@ -243,6 +243,17 @@ unsafe extern "C" fn pm_strpbrk(text: *const c_char, set: *const c_char) -> *mut
     }
 }
 #[unsafe(no_mangle)]
+unsafe extern "C" fn pm_strstr(text: *const c_char, part: *const c_char) -> *mut c_char {
+    // SAFETY: two C strings; a match starts inside the first one or at its end.
+    unsafe {
+        let (whole, part) = (bytes(text), bytes(part));
+        match (0..=whole.len()).find(|start| whole[*start..].starts_with(part)) {
+            Some(start) => text.add(start).cast_mut(),
+            None => core::ptr::null_mut(),
+        }
+    }
+}
+#[unsafe(no_mangle)]
 unsafe extern "C" fn pm_strspn(text: *const c_char, set: *const c_char) -> usize {
     // SAFETY: two C strings.
     let (text, set) = unsafe { (bytes(text), bytes(set)) };

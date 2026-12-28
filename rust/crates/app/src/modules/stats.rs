@@ -140,3 +140,10 @@ pub fn stats_unregister_update_cb(callback: Callback) {
         }
     });
 }
+/// For tests: the state after a restart, without callbacks.
+#[cfg(not(target_os = "none"))]
+#[doc(hidden)]
+pub fn reset() {
+    STATE.set(INITIAL);
+    CALLBACKS.set([None; MAX_STATS_CALLBACKS]);
+}

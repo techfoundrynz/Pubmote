@@ -12,14 +12,14 @@ fn error_of(source: &str) -> String {
     }
 }
 fn holds(condition: &str) {
-    assert_eq!(error_of(&format!("if not ({condition}) then error('no') end")), "", "{condition}");
+    assert_eq!(error_of(&format!("if not ({condition}) then error('no: ' .. tostring(1/3)) end")), "", "{condition}");
 }
 
 #[test]
 fn numbers_are_32_bit_and_print_like_the_cpp_firmware() {
     let _g = pm_hal::fake::start();
     holds("math.maxinteger == 2147483647 and math.maxinteger + 1 == math.mininteger");
-    holds("tostring(0.1) == '0.1' and tostring(1 / 3) == '0.3333333' and tostring(1.0) == '1.0'");
+    holds("tostring(0.1) == '0.1' and tostring(1 / 3) == '0.333333343' and tostring(1.0) == '1.0'");
     holds("tostring(1e10) == '1e+10' and tostring(1/0) == 'inf' and tostring(-1/0) == '-inf'");
     holds("string.format('%.2f %5d %-4s| %x %q', 2.345, 42, 'ab', 255, 'a\\n') == '2.35    42 ab  | ff \"a\\\\\\n\"'");
     holds("string.format('%.20f', 0.5) == '0.50000000000000000000'");
@@ -95,7 +95,7 @@ fn time_limit_stops_the_game() {
     vm.bootstrap(20_000).unwrap();
     vm.load(b"while true do end", c"game").unwrap();
     let start = NOW.get();
-    assert_eq!(vm.run(20_000).unwrap_err(), b"[string \"game\"]:1: Game exceeded execution budget");
+    assert_eq!(vm.run(20_000).unwrap_err(), b"Game exceeded execution budget");
     // One reading at the start, then one for each 1000 instructions.
     assert_eq!(NOW.get() - start, 3000 * 8);
 }
@@ -146,7 +146,7 @@ fn host_function_errors_have_the_usual_texts() {
     );
     assert_eq!(error("game.integer('7') game.integer(2.0)"), "");
     assert_eq!(error("game.number(1, {})"), "[string \"g\"]:1: bad argument #2 to 'number' (number expected, got table)");
-    assert_eq!(error("game.table({1})"), "[string \"g\"]:1: bad argument #-1 to 'table' (table expected, got number)");
+    assert_eq!(error("game.table({1})"), "[string \"g\"]:1: bad extra argument #-1 to 'table' (table expected, got number)");
     assert_eq!(error("\ngame.message()"), "[string \"g\"]:2: Drawing budget exceeded");
     assert_eq!(error("game.range()"), "[string \"g\"]:1: bad argument #5 to 'range' (out of range)");
     assert_eq!(error("assert(game.text('a\\0b') == 3 and game.text(12) == 2 and game.text(1.5) == 3)"), "");

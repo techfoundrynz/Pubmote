@@ -4,6 +4,7 @@
 //! The interpreter is C (see `build.rs`); everything it needs from a C library
 //! is Rust, so a PC and the remote behave the same.
 #![no_std]
+#![cfg_attr(target_arch = "xtensa", feature(asm_experimental_arch))]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 

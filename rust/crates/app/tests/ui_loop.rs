@@ -310,8 +310,10 @@ fn the_display_starts_with_its_tasks() {
         fake::i2c::attach(addr, Box::new(|_, read| Ok(read.fill(0))));
     }
     settings_set_bl_level(180);
+    // `display_init` would start the stick navigation too.
     slint_display::display_prepare();
-    block_on(slint_display::display_init());
+    fake::exec::spawn(slint_display::ui_task());
+    fake::exec::run_for_ms(1000);
     assert!(fake::lcd::panel().on && fake::lcd::panel().draws > 0);
     fake::exec::run_for_ms(100);
     assert_eq!(panel::display_get_bl_level(), 180);

@@ -221,6 +221,27 @@ pub fn minimum_free(pool: Pool) -> usize {
     }
 }
 
+/// Changes the size of a raw block, which is aligned to 8 bytes: a null block is
+/// allocated, a new size of 0 frees. Null when out of memory; the old block stays
+/// valid then.
+///
+/// # Safety
+/// `block` is null or comes from this function with the size `old`.
+pub unsafe fn resize(block: *mut u8, old: usize, new: usize, pool: Pool) -> *mut u8 {
+    let Ok(layout) = Layout::from_size_align(new, 8) else { return null_mut() };
+    let next = allocate(layout, pool);
+    if !block.is_null() && (new == 0 || !next.is_null()) {
+        // SAFETY: the caller promises the old size; both blocks are separate.
+        unsafe {
+            if new > 0 {
+                next.copy_from_nonoverlapping(block, old.min(new));
+            }
+            release(block, Layout::from_size_align_unchecked(old, 8));
+        }
+    }
+    next
+}
+
 /// A zeroed buffer in a chosen pool, freed on drop. `None` when out of memory.
 pub struct Buffer {
     start: *mut u8,

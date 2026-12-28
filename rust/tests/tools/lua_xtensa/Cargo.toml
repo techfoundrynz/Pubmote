@@ -1,0 +1,23 @@
+# Runs the Lua crate on an emulated ESP32-S3. See run.py.
+[package]
+name = "lua-xtensa"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, because it only builds for the device.
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+test = false
+
+[dependencies]
+pm-lua = { path = "../../../crates/lua" }
+
+# As the firmware.
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

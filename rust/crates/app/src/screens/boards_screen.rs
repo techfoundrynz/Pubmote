@@ -23,8 +23,8 @@ fn hide_confirm_dialog() {
 }
 
 /// Moves the radio to the active board's protocol and connects.
-fn connect_active_board() -> EspResult {
-    connection_switch_comms_mode(settings_get_active_comms_mode())?;
+async fn connect_active_board() -> EspResult {
+    connection_switch_comms_mode(settings_get_active_comms_mode()).await?;
     connection_connect_to_default_peer();
     Ok(())
 }
@@ -41,11 +41,11 @@ pub fn setup_boards_properties() {
             if index >= 0 {
                 ui_operation_start(
                     "Removing board...",
-                    Box::new(move || {
+                    Box::pin(async move {
                         if !delete_paired_device_index(index as u8) {
                             return Err(EspErr::INVALID_ARG);
                         }
-                        connect_active_board()
+                        connect_active_board().await
                     }),
                     Some(Box::new(setup_boards_properties)),
                 );
@@ -79,11 +79,11 @@ pub fn handle_select_board(index: i32) {
     pm_hal::logi!(TAG, "Selected board at index {}", index);
     ui_operation_start(
         "Connecting to board...",
-        Box::new(move || {
+        Box::pin(async move {
             if !set_active_paired_device(index as u8) {
                 return Err(EspErr::INVALID_ARG);
             }
-            connect_active_board()
+            connect_active_board().await
         }),
         Some(Box::new(|| set_screen(Screen::Menu))),
     );
@@ -127,7 +127,7 @@ fn pair_with(kind: CommsType) {
         pm_hal::logi!(TAG, "{}", log);
         ui_operation_start(
             message,
-            Box::new(move || connection_switch_comms_mode(kind)),
+            Box::pin(connection_switch_comms_mode(kind)),
             Some(Box::new(|| set_screen(Screen::Pairing))),
         );
     });

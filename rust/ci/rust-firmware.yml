@@ -1,0 +1,141 @@
+# NOT ACTIVE HERE. GitHub only runs workflows from .github/workflows. To switch it on, move this file:
+#   git mv rust/ci/rust-firmware.yml .github/workflows/rust-firmware.yml
+name: Rust firmware
+
+on:
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'firmware/src/slint/**'
+      - 'firmware/assets/**'
+      - 'firmware/modules/config/include/config.h'
+      - 'scripts/slint_fonts.py'
+      - 'platformio.ini'
+      - '.github/workflows/rust-firmware.yml'
+  push:
+    branches: [master]
+    paths: ['rust/**', 'platformio.ini', '.github/workflows/rust-firmware.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Change these together with the versions named in rust/docs/CHOICES.md.
+  HOST_RUST: 1.98.1
+  ESPUP_VERSION: v0.19.0
+  XTENSA_RUST: 1.100.0.0
+
+jobs:
+  host:
+    name: Host tests, clippy and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$HOST_RUST" --profile minimal --component clippy --component rustfmt
+          rustup default "$HOST_RUST"
+      - name: Install font library for the Slint compiler
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-host-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-host-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Format
+        working-directory: rust
+        run: |
+          cargo fmt --all --check
+          cargo fmt --manifest-path crates/firmware/Cargo.toml --check
+      - name: Board values, font plan, module boundaries, report scripts
+        working-directory: rust/tests/tools
+        run: |
+          python check_boundaries.py
+          python -m unittest discover -v -p 'test_*.py'
+      - name: Clippy
+        working-directory: rust
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Tests
+        working-directory: rust
+        run: cargo test --locked --workspace
+
+  firmware:
+    name: ${{ matrix.board }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+          - avaspark_esp32s3_touch_128
+          - leafblaster_esp32s3_touch_amoled_143_co5300
+          - leafblaster_esp32s3_touch_amoled_143_sh8601
+          - pingumote_esp32s3_touch_amoled_132
+          - waveshare_esp32s3_touch_amoled_206
+    env:
+      PUBMOTE_BOARD: ${{ matrix.board }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # espup is Espressif's installer. It fetches the compiler from the releases of esp-rs/rust-build
+      # and the linker (xtensa-esp-elf GCC) from the releases of espressif/crosstool-NG.
+      - name: Install the Xtensa toolchain
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location --proto '=https' --output "$RUNNER_TEMP/espup" \
+            "https://github.com/esp-rs/espup/releases/download/$ESPUP_VERSION/espup-x86_64-unknown-linux-gnu"
+          chmod +x "$RUNNER_TEMP/espup"
+          "$RUNNER_TEMP/espup" install --targets esp32s3 --toolchain-version "$XTENSA_RUST" \
+            --export-file "$RUNNER_TEMP/export-esp.sh"
+      - name: Install font library for the Slint compiler
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: rust-firmware-${{ hashFiles('rust/crates/firmware/Cargo.lock') }}
+      - name: Build
+        # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
+        working-directory: rust/crates/firmware
+        run: |
+          . "$RUNNER_TEMP/export-esp.sh"
+          cargo +esp build --locked --release
+      - name: Clippy
+        if: matrix.board == 'pingumote_esp32s3_touch_amoled_132'
+        working-directory: rust/crates/firmware
+        run: |
+          . "$RUNNER_TEMP/export-esp.sh"
+          cargo +esp clippy --locked --release -- -D warnings
+      - name: Size report
+        run: |
+          python rust/tools/size_report.py rust/crates/firmware/target/xtensa-esp32s3-none-elf/release/pubmote \
+            --markdown | tee size.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-firmware-${{ matrix.board }}
+          path: |
+            rust/crates/firmware/target/xtensa-esp32s3-none-elf/release/pubmote
+            size.md
+          if-no-files-found: error
+          retention-days: 14

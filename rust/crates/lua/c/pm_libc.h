@@ -56,6 +56,9 @@ void *pm_memchr (const void *data, int c, size_t size);
 #define strspn pm_strspn
 #define strcoll pm_strcmp  /* only the "C" locale exists */
 #define memchr pm_memchr
+char *pm_strstr (const char *text, const char *part);
+#undef strstr
+#define strstr pm_strstr
 
 int pm_isalnum (int c);
 int pm_isalpha (int c);
@@ -168,6 +171,22 @@ __declspec(noreturn) void pm_abort (void);
 #define lua_writestring(s,l) ((void)(s), (void)(l))
 #define lua_writeline() ((void)0)
 #define lua_writestringerror(s,p) ((void)(s), (void)(p))
+#undef stdin
+#undef getc
+#undef feof
+#undef ferror
+#define stdin ((FILE *)0)
+#define fopen(name,mode) ((void)(name), (FILE *)0)
+#define freopen(name,mode,file) ((void)(file), (FILE *)0)
+#define fclose(file) ((void)(file), 0)
+#define fread(to,size,count,file) ((void)(to), (void)(file), (size_t)0)
+#define getc(file) ((void)(file), EOF)
+#define feof(file) ((void)(file), 1)
+#define ferror(file) ((void)(file), 0)
+#define strerror(error) ((void)(error), "no files")
+/* Only for 'luaL_newstate', which nobody calls: a VM gets its own allocator. */
+#define realloc(block,size) ((void)(block), (void)(size), (void *)0)
+#define free(block) ((void)(block))
 extern int pm_errno;
 #undef errno
 #define errno pm_errno
