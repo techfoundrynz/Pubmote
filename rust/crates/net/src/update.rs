@@ -6,7 +6,12 @@
 //! whose driver turns PSRAM off: every flash access goes through `exec::on_worker`.
 //! It is on core 0, because the allocator gives small blocks of that core internal
 //! RAM, and rustls needs that for its reference counts.
-use crate::{http::{Client, Config}, ip::TcpStream, stream::Connector, tls::TlsStream};
+use crate::{
+    http::{Client, Config},
+    ip::TcpStream,
+    stream::Connector,
+    tls::TlsStream,
+};
 use alloc::{string::String, vec::Vec};
 use core::{
     ffi::CStr,

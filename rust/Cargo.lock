@@ -4692,6 +4692,7 @@ name = "pm-control"
 version = "0.0.0"
 dependencies = [
  "bt-hci 0.10.1",
+ "bt-hci-transport",
  "embassy-futures",
  "embassy-sync 0.9.0",
  "embassy-time",

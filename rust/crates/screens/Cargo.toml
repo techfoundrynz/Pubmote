@@ -22,5 +22,8 @@ miniz_oxide.workspace = true
 sha2.workspace = true
 bytemuck = { version = "1", default-features = false }
 
+[dev-dependencies]
+miniz_oxide = { workspace = true, features = ["with-alloc"] } # To pack test pictures.
+
 [lints]
 workspace = true

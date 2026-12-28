@@ -1,13 +1,16 @@
 //! The self-test of the hardware, here on the fakes: what it reports, that it always ends, and that it never sends
 //! a packet or touches the user's settings.
-use pm_screens::display::event_loop::fake::Ui;
-use pm_settings::{state::{settings_get_pins, settings_snapshot, settings_state_init}, records::settings_init};
 use pm_app::selftest::selftest_command;
 use pm_hal::{
     CoredumpSummary, ResetReason,
     fake::{self, ble, console, espnow, exec, gpio, nvs, sleep, system},
     time::{delay_ticks, now_ms},
     wakeup,
+};
+use pm_screens::display::event_loop::fake::Ui;
+use pm_settings::{
+    records::settings_init,
+    state::{settings_get_pins, settings_snapshot, settings_state_init},
 };
 use pm_ui::Screen;
 use std::{

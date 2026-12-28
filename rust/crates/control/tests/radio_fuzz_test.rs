@@ -3,11 +3,17 @@
 //! ride. `PM_FUZZ_SECONDS` sets the time per test, 2 s by default.
 mod ble_sim;
 use ble_sim::*;
-use pm_control::{comms::*, stats, connection::{self, *}, receiver::{self, *}, transmitter::{self, *}};
+use pm_control::{
+    comms::*,
+    connection::{self, *},
+    receiver::{self, *},
+    stats,
+    transmitter::{self, *},
+};
 use pm_core::input_types::RemoteData;
-use pm_settings::state::*;
 use pm_core::vesc_utils::vesc_wrap_packet;
 use pm_hal::fake::{self, ble_port, exec::run_for_ms};
+use pm_settings::state::*;
 use std::time::{Duration, Instant};
 
 fn end() -> Instant {

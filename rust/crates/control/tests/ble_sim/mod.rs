@@ -1,8 +1,11 @@
 //! A Bluetooth controller with a VESC Express in range, at the level of HCI packets.
 #![allow(dead_code)] // not every test uses all of it
-use pm_control::{comms::{self, *}, comms_ble::ble_task};
-use pm_settings::types::Mac;
+use pm_control::{
+    comms::{self, *},
+    comms_ble::ble_task,
+};
 use pm_hal::fake::{self, ble_port, exec::run_for_ms};
+use pm_settings::types::Mac;
 use std::sync::{Mutex, MutexGuard};
 
 pub const BOARD: Mac = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66];

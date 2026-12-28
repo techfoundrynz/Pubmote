@@ -1,9 +1,12 @@
 //! The About screen: version, battery, memory and charger rows.
 use super::support::*;
-use pm_services::{charge::sy6970::{fake_reboot, sy6970_get_power_state}, i2c::init_i2c};
 use pm_control::stats::stats_publish_power;
 use pm_core::telemetry_types::RemoteChargeState;
 use pm_hal::{EspErr, exec::block_on, fake};
+use pm_services::{
+    charge::sy6970::{fake_reboot, sy6970_get_power_state},
+    i2c::init_i2c,
+};
 use pm_ui::{
     Screen,
     slint::{Model, ModelRc},

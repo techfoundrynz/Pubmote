@@ -3,7 +3,11 @@
 //! [`Controller`] passes the HCI packets through a [`Filter`]. It makes the stack
 //! behave on the air like the NimBLE host of the C firmware, keeps packets away that
 //! the stack cannot handle, and reports events that the stack hides.
-use crate::{EspResult, backend::ble_port::{self, Port}, sync::Critical};
+use crate::{
+    EspResult,
+    backend::ble_port::{self, Port},
+    sync::Critical,
+};
 use bt_hci_transport::{PacketKind, PacketToController, PacketToHost, ReadHciError, Transport};
 use core::convert::Infallible;
 use embassy_futures::{

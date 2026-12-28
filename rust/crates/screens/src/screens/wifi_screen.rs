@@ -2,12 +2,6 @@
 //!
 //! The first scan or join hands the radio to Wi-Fi, leaving the page gives it back.
 //! In between [`wifi_screen_task`] works on the requests of the page.
-use pm_screens::screens::ui_access::{global, on_ui, screen_from_raw, set_screen};
-use pm_services::radio_session::{radio_session_begin, radio_session_end};
-use pm_settings::records::{get_wifi_password, get_wifi_ssid, save_wifi_password, save_wifi_ssid};
-use pm_net::wifi::*;
-use pm_screens::{ui::ui_local::ui_local, ui_operation::*};
-use pm_core::keypad::Keypad;
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::{
     cell::{Cell, RefCell},
@@ -17,7 +11,13 @@ use core::{
 use embassy_futures::select::{Either, Either3, select, select3};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel, signal::Signal};
 use embassy_time::Timer;
+use pm_core::keypad::Keypad;
 use pm_hal::{EspErr, EspResult, exec, time};
+use pm_net::wifi::*;
+use pm_screens::screens::ui_access::{global, on_ui, screen_from_raw, set_screen};
+use pm_screens::{ui::ui_local::ui_local, ui_operation::*};
+use pm_services::radio_session::{radio_session_begin, radio_session_end};
+use pm_settings::records::{get_wifi_password, get_wifi_ssid, save_wifi_password, save_wifi_ssid};
 use pm_ui::{
     Screen, UiState,
     slint::{ComponentHandle, SharedString},

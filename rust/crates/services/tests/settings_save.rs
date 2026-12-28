@@ -1,6 +1,6 @@
 //! Loading the settings of other firmware versions, and saving them on `Worker`.
-use pm_settings::{state::*, store::*, types::*, input_state::*, records::*};
 use pm_hal::{EspErr, NvsValue, espnow, fake, nvs};
+use pm_settings::{input_state::*, records::*, state::*, store::*, types::*};
 
 fn init() {
     settings_init_with(&SettingsChecks { dimming_mode_supported: |_| true, validate_pins: |_| Ok(()) }).unwrap();

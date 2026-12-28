@@ -2,12 +2,16 @@
 //! tests/test_games.py with the real drawing functions, screens and game store.
 use super::support::*;
 use miniz_oxide::deflate::compress_to_vec_zlib;
-use pm_services::{game_store::*, buzzer::buzzer_sequence_playing, sleep_timer::{self, sleep_timer_init}};
-use pm_settings::{state::*, types::*};
-use pm_control::input_router::*;
-use pm_screens::screens::game_screen::*;
 use pm_board::{HOR_RES, VER_RES};
+use pm_control::input_router::*;
 use pm_hal::{EspErr, NvsValue, fake};
+use pm_screens::screens::game_screen::*;
+use pm_services::{
+    buzzer::buzzer_sequence_playing,
+    game_store::*,
+    sleep_timer::{self, sleep_timer_init},
+};
+use pm_settings::{state::*, types::*};
 use pm_ui::{
     GameDraw, Screen,
     slint::{Color, Model, ModelRc, Rgb8Pixel, platform::Key},

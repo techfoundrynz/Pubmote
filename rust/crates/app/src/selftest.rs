@@ -6,11 +6,6 @@
 //!
 //! Every check stands alone and has a time limit. Its output starts with its number and name, and ends with one line
 //! `selftest <number> <name> PASS|FAIL|SKIP <ms> ms <text>`.
-use pm_services::{charge::charge_driver::charge_driver_get_diagnostics, buzzer::buzzer_set_tone, console::{Command, Reply, console_write}, haptic::{haptic_stop_vibration, haptic_vibrate}, i2c::i2c_read, imu::{imu_driver_get_raw_data, imu_driver_is_initialized}, led::{led_clear_alert, led_set_alert}, powermanagement::{enter_sleep, power_management_is_power_connected}, sleep_timer::reset_sleep_timer, wake_button_sampler::{WakeButtonSample, wake_button_program, wake_button_sampler_prepare, wake_button_sampler_result}};
-use pm_screens::{display::{event_loop::invoke_from_event_loop, perf::measure_full_frame, slint_display::display_get_frame_count}, ui::{screen_status::is_splash_screen_active, slint_window::get_slint_window}};
-use pm_core::haptic::HapticFeedbackPattern;
-use pm_control::{comms::{self, CommsType}, stats::stats_snapshot, remoteinputs::{joystick_data, remote_data}};
-use pm_settings::{state::{settings_get_calibration, settings_get_device, settings_get_pins}, types::{INPUT_PIN_DISABLED, LedMode}};
 use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
 use core::{
     pin::Pin,
@@ -19,6 +14,12 @@ use core::{
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_board as board;
+use pm_control::{
+    comms::{self, CommsType},
+    remoteinputs::{joystick_data, remote_data},
+    stats::stats_snapshot,
+};
+use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{
     ConsolePort, EspErr, EspResult, NvsValue, Pool, ResetReason, adc, console, coredump,
     exec::on_worker,
@@ -27,6 +28,28 @@ use pm_hal::{
     system, task, time,
     time::delay_ticks,
     ulp, wakeup,
+};
+use pm_screens::{
+    display::{event_loop::invoke_from_event_loop, perf::measure_full_frame, slint_display::display_get_frame_count},
+    ui::{screen_status::is_splash_screen_active, slint_window::get_slint_window},
+};
+use pm_services::{
+    buzzer::buzzer_set_tone,
+    charge::charge_driver::charge_driver_get_diagnostics,
+    console::{Command, Reply, console_write},
+    haptic::{haptic_stop_vibration, haptic_vibrate},
+    i2c::i2c_read,
+    imu::{imu_driver_get_raw_data, imu_driver_is_initialized},
+    led::{led_clear_alert, led_set_alert},
+    powermanagement::{enter_sleep, power_management_is_power_connected},
+    sleep_timer::reset_sleep_timer,
+    wake_button_sampler::{
+        WakeButtonSample, wake_button_program, wake_button_sampler_prepare, wake_button_sampler_result,
+    },
+};
+use pm_settings::{
+    state::{settings_get_calibration, settings_get_device, settings_get_pins},
+    types::{INPUT_PIN_DISABLED, LedMode},
 };
 use pm_storage::fs;
 use pm_ui::{Screen, UiState, slint::ComponentHandle};

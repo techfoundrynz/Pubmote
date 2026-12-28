@@ -1,6 +1,9 @@
 //! The `game` command through the console, as `scripts/install_game.py` uses it.
-use pm_services::{game_store::*, console::{ConsoleHooks, console_task}};
 use pm_hal::fake::{self, console as port, exec};
+use pm_services::{
+    console::{ConsoleHooks, console_task},
+    game_store::*,
+};
 use sha2::{Digest, Sha256};
 
 fn command(line: &str) -> String {
