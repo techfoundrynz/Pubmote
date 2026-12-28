@@ -8,12 +8,14 @@ const PARTITION_SIZE: usize = 0x5000;
 struct State {
     nvs: NvsFlash<RamFlash>,
     fail: Option<EspErr>,
+    /// Writes to this key fail. With true the value is stored all the same.
+    fail_key: Option<(&'static str, bool)>,
 }
 impl State {
     fn new() -> Self {
         let mut nvs = NvsFlash::new(RamFlash::new(PARTITION_SIZE));
         nvs.init().unwrap();
-        State { nvs, fail: None }
+        State { nvs, fail: None, fail_key: None }
     }
 }
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State::new()));
@@ -46,9 +48,15 @@ pub fn get_typed(namespace: &str, key: &str, t: NvsType) -> EspResult<NvsValue> 
 /// Opens the namespace, writes one value, commits and closes.
 pub fn set(namespace: &str, key: &str, value: &NvsValue) -> EspResult {
     let mut state = state();
-    match state.fail {
-        Some(e) => Err(e),
-        None => state.nvs.set(namespace, key, value),
+    match (state.fail, state.fail_key) {
+        (Some(e), _) => Err(e),
+        (None, Some((name, stored))) if name == key => {
+            if stored {
+                state.nvs.set(namespace, key, value)?;
+            }
+            Err(EspErr::FAIL)
+        }
+        _ => state.nvs.set(namespace, key, value),
     }
 }
 /// Removes one key and commits. `NVS_NOT_FOUND` if it did not exist.
@@ -66,6 +74,10 @@ pub mod fake {
     /// Makes every later write fail, or work again with `None`.
     pub fn fail_writes(error: Option<EspErr>) {
         state().fail = error;
+    }
+    /// Makes later writes of one key fail. With `stored` the value is written, and only the commit fails.
+    pub fn fail_key(key: Option<&'static str>, stored: bool) {
+        state().fail_key = key.map(|key| (key, stored));
     }
     /// Every stored value by namespace and key.
     pub fn dump() -> BTreeMap<(String, String), NvsValue> {

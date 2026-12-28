@@ -3,7 +3,7 @@ use pm_app::{
     display::{
         event_loop::fake::Ui,
         panel,
-        perf::SLINT_ESP_FRAME_COUNTER,
+        perf::{self, SLINT_ESP_FRAME_COUNTER},
         slint_display,
         touch,
         ui_loop::{UiLoop, rotate_touch, slint_esp_set_rotation},
@@ -320,6 +320,19 @@ fn the_display_starts_with_its_tasks() {
     let resets = fake::gpio::ops().iter().filter(|(pin, _)| Some(*pin) == PANEL.reset).count();
     assert!(resets > 0 || PANEL.reset.is_none());
     slint_display::fake::reset();
+}
+
+#[test]
+fn a_measured_frame_repaints_the_whole_panel() {
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    rig.run_ms(600);
+    static RESULT: Mutex<Option<perf::Frame>> = Mutex::new(None);
+    fake::exec::spawn(async { *RESULT.lock().unwrap() = perf::measure_full_frame().await });
+    rig.run_ms(50);
+    let frame = RESULT.lock().unwrap().take().expect("no frame");
+    assert_eq!((frame.dirty_px, frame.stats.line_callbacks), ((W * H) as u32, H as u32));
+    rig.assert_panel_is_current("after the measurement");
 }
 
 #[test]

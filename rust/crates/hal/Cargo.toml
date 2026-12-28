@@ -31,3 +31,6 @@ esp-sync = "0.4.0"
 esp-wifi-sys-esp32s3 = "0.4.0"
 xtensa-lx = "0.13.0"
 xtensa-lx-rt = "0.24.0"
+
+[lints]
+workspace = true

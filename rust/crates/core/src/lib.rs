@@ -8,6 +8,7 @@ mod c_enum;
 
 pub mod button;
 pub mod buzzer;
+pub mod cformat;
 pub mod command_line;
 pub mod control;
 pub mod haptic;
