@@ -1,27 +1,31 @@
 //! The settings as the console and the web tool see them: one table with names,
 //! limits and storage, its description as JSON, and patches.
 //!
-//! Functions here write flash. Call them on the `Worker` executor.
+//! [`settings_apply_json`] runs on `System` and sends its flash writes to `Worker`. The other functions here read
+//! or write flash themselves: call them on `Worker`.
 use super::{input_settings::settings_store_input_state, settings::*};
 use crate::{
     imu::pose_brightness::pose_brightness_mode_supported,
     modules::{settings_state::*, settings_store::*, settings_types::*},
 };
 use alloc::{
+    boxed::Box,
     format,
     string::{String, ToString},
     vec::Vec,
 };
-use core::fmt;
+use core::{fmt, pin::Pin};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_core::json::{Json, JsonWriter};
-use pm_hal::{EspErr, EspResult, sync::Mutex};
+use pm_hal::{EspErr, EspResult, exec::on_worker, sync::Mutex};
 
 /// Longest patch, and longest error text, with the terminating zero of C.
 const PATCH_SIZE: usize = 2048;
 const ERROR_SIZE: usize = 128;
 const NOT_SAVED: &str = "Failed to persist settings; reload to check applied values";
 
+/// Its error text is shown to the user.
+pub type PinsApplied<'a> = Pin<Box<dyn Future<Output = Result<(), (EspErr, String)>> + 'a>>;
 /// Parts of the firmware that decide what is allowed or that react to a change.
 /// Tests replace them.
 pub struct SettingsPlatform {
@@ -32,7 +36,9 @@ pub struct SettingsPlatform {
     pub button_pins: fn() -> u64,
     pub pin_warnings: fn(&InputPinSettings) -> String,
     pub validate_pins: fn(&InputPinSettings) -> Result<(), (EspErr, String)>,
-    pub apply_pins: fn(&InputPinSettings) -> Result<(), (EspErr, String)>,
+    /// Runs on `System`: it waits for the input tasks and for its own flash write on `Worker`.
+    pub apply_pins: fn(&InputPinSettings) -> PinsApplied<'_>,
+    /// These two write flash, so they run on `Worker`.
     pub apply_imu_calibration: fn(&ImuCalibrationSettings),
     pub replace_pairing: fn(&[PairedDevice], i8) -> EspResult,
     pub reset_sleep_timer: fn(),
@@ -865,39 +871,56 @@ fn check_patch(json: &str, platform: &SettingsPlatform, snapshot: &SettingsSnaps
 
 /// Checks the whole patch, then saves and applies what it changes. The error text is
 /// shown to the user. After a failed write the earlier parts stay changed.
-pub fn settings_apply_json(json: &str, platform: &SettingsPlatform) -> Result<(), String> {
+///
+/// Runs on `System`. It must not run on `Worker`: it waits for jobs there, which would never start.
+pub async fn settings_apply_json(json: &str, platform: &SettingsPlatform) -> Result<(), String> {
     let snapshot = settings_snapshot();
     let patch = check_patch(json, platform, &snapshot)?;
     let pin_error = |(_, text): (EspErr, String)| cut(text);
     if patch.pins_changed {
         (platform.validate_pins)(&patch.pins).map_err(pin_error)?;
         (platform.apply_pins)(&patch.pins)
+            .await
             .map_err(pin_error)
             .map_err(|text| if text.is_empty() { "Failed to apply input pins".to_string() } else { text })?;
     }
-    apply_records(&patch.records, platform)?;
-    if let Some((boards, default_board)) = &patch.boards
-        && current_boards(&settings_get_pairing()) != (boards, *default_board)
+    apply_records(&patch.records, platform).await?;
+    if let Some((boards, default_board)) = patch.boards
+        && current_boards(&settings_get_pairing()) != (&boards, default_board)
     {
-        (platform.replace_pairing)(boards, *default_board).map_err(|_| NOT_SAVED)?;
+        let replace = platform.replace_pairing;
+        on_worker(move || replace(&boards, default_board)).await.map_err(|_| NOT_SAVED)?;
     }
 
     let mut changed = false;
-    let result = patch.others.iter().try_for_each(|(field, value)| match field.kind {
-        Kind::Preference { read, apply, .. } => {
-            let value = integer(value).unwrap_or(0) as u32;
-            if value != read(&snapshot.device) {
-                nvs_write_int(field.key, value)?;
-                apply(value);
-                if field.key == "auto_off_time" {
-                    (platform.reset_sleep_timer)();
+    let mut result = Ok(());
+    for (field, value) in &patch.others {
+        let key = field.key;
+        result = match field.kind {
+            Kind::Preference { read, apply, .. } => {
+                let value = integer(value).unwrap_or(0) as u32;
+                if value == read(&snapshot.device) {
+                    continue;
                 }
-                changed = true;
+                let saved = on_worker(move || nvs_write_int(key, value)).await;
+                if saved.is_ok() {
+                    apply(value);
+                    if key == "auto_off_time" {
+                        (platform.reset_sleep_timer)();
+                    }
+                    changed = true;
+                }
+                saved
             }
-            Ok(())
+            _ => {
+                let text = value.as_str().unwrap_or("").to_string();
+                on_worker(move || settings_save_string(key, &text)).await
+            }
+        };
+        if result.is_err() {
+            break;
         }
-        _ => settings_save_string(field.key, value.as_str().unwrap_or("")),
-    });
+    }
     // Also when a later write failed.
     if changed {
         publish_device_change(&snapshot.device);
@@ -905,7 +928,7 @@ pub fn settings_apply_json(json: &str, platform: &SettingsPlatform) -> Result<()
     result.map_err(|_| NOT_SAVED.into())
 }
 /// After the pins, so that a restored calibration replaces the one a remap has reset.
-fn apply_records(values: &[(Field, i64)], platform: &SettingsPlatform) -> Result<(), &'static str> {
+async fn apply_records(values: &[(Field, i64)], platform: &SettingsPlatform) -> Result<(), &'static str> {
     let snapshot = settings_snapshot();
     let mut records = Records { calibration: snapshot.calibration, imu: snapshot.imu };
     let (mut calibration_changed, mut imu_changed) = (false, false);
@@ -917,12 +940,15 @@ fn apply_records(values: &[(Field, i64)], platform: &SettingsPlatform) -> Result
             if imu { imu_changed = true } else { calibration_changed = true }
         }
     }
+    let Records { calibration, imu } = records;
     if calibration_changed {
-        settings_store_input_state(&snapshot.pins, &records.calibration).map_err(|_| NOT_SAVED)?;
-        settings_set_calibration(&records.calibration);
+        let pins = snapshot.pins;
+        on_worker(move || settings_store_input_state(&pins, &calibration)).await.map_err(|_| NOT_SAVED)?;
+        settings_set_calibration(&calibration);
     }
     if imu_changed {
-        (platform.apply_imu_calibration)(&records.imu);
+        let apply = platform.apply_imu_calibration;
+        on_worker(move || apply(&imu)).await;
     }
     Ok(())
 }

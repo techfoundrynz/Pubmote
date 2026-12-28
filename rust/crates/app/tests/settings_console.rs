@@ -37,11 +37,14 @@ fn run(line: &str) -> (String, i32) {
     let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
     match argv[0] {
         "settings" => get_settings_reply(&argv, &STUBS),
-        _ => save_settings_reply(&argv, &STUBS),
+        _ => save_reply(&argv),
     }
 }
+fn save_reply(argv: &[&str]) -> (String, i32) {
+    pm_hal::exec::block_on(save_settings_reply(argv, &STUBS))
+}
 fn save(json: &str) -> i32 {
-    save_settings_reply(&["save_settings", json], &STUBS).1
+    save_reply(&["save_settings", json]).1
 }
 fn describe() -> Json {
     Json::parse(&settings_describe_json(&STUBS, None)).unwrap()
@@ -116,7 +119,7 @@ fn accepts_and_rejects() {
         assert_eq!(applies(), 1);
         assert_eq!(nvs::dump(), before, "{bad}");
     }
-    let duplicate = save_settings_reply(&["save_settings", r#"{"js_y_gpio":1}"#], &STUBS).0;
+    let duplicate = save_reply(&["save_settings", r#"{"js_y_gpio":1}"#]).0;
     assert_eq!(duplicate, r#"{"kind":"settings_result","version":1,"ok":false,"error":"duplicate axis"}"#);
 
     assert_eq!(save(r#"{"wifi_password":"literal \\u0000"}"#), 0);
@@ -128,7 +131,7 @@ fn accepts_and_rejects() {
     assert_eq!(run("settings r1").1, 0);
     for bad_id in ["", "has space", "quo\"te", "123456789012345678901234567890123"] {
         let argv = ["save_settings", r#"{"wifi_ssid":"rejected"}"#, bad_id];
-        assert_ne!(save_settings_reply(&argv, &STUBS).1, 0);
+        assert_ne!(save_reply(&argv).1, 0);
         assert_eq!(get_wifi_ssid(), "tagged");
         assert_ne!(get_settings_reply(&["settings", bad_id], &STUBS).1, 0);
     }
@@ -138,7 +141,7 @@ fn accepts_and_rejects() {
     nvs::fail_writes(None);
     FAIL_APPLY.store(true, SeqCst);
     let before = nvs::dump();
-    let reply = save_settings_reply(&["", r#"{"wifi_ssid":"unchanged","js_x_gpio":-1}"#], &STUBS);
+    let reply = save_reply(&["", r#"{"wifi_ssid":"unchanged","js_x_gpio":-1}"#]);
     assert_eq!(
         reply,
         (r#"{"kind":"settings_result","version":1,"ok":false,"error":"Failed to apply input pins"}"#.into(), -1)
@@ -363,7 +366,7 @@ fn device_preferences() {
 
     // A later write fails: the earlier change stays and is shown.
     nvs::fail_key(Some("screen_rotation"), false);
-    let reply = save_settings_reply(&["", r#"{"bl_level":255,"screen_rotation":1}"#], &STUBS).0;
+    let reply = save_reply(&["", r#"{"bl_level":255,"screen_rotation":1}"#]).0;
     assert!(reply.contains("Failed to persist settings; reload to check applied values"));
     let device = settings_get_device();
     assert_eq!((device.bl_level, device.screen_rotation), (255, ScreenRotation::R270));

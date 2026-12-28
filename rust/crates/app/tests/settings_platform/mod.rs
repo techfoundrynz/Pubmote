@@ -27,18 +27,7 @@ pub const STUBS: SettingsPlatform = SettingsPlatform {
         }
         Ok(())
     },
-    apply_pins: |pins| {
-        if FAIL_APPLY.load(SeqCst) || store_input_pins(pins).is_err() {
-            return Err((EspErr::FAIL, String::new()));
-        }
-        let old = settings_snapshot();
-        let mut calibration = old.calibration;
-        let (x_moved, y_moved) = (pins.js_x_gpio != old.pins.js_x_gpio, pins.js_y_gpio != old.pins.js_y_gpio);
-        pm_app::remote::input_settings::settings_reset_calibration(&mut calibration, x_moved, y_moved);
-        settings_publish_input(pins, &calibration);
-        APPLIES.fetch_add(1, SeqCst);
-        Ok(())
-    },
+    apply_pins: |pins| Box::pin(apply_pins(pins)),
     apply_imu_calibration: |imu| {
         assert!(settings_set_imu(imu));
         IMU_SAVES.fetch_add(1, SeqCst);
@@ -56,6 +45,19 @@ pub const STUBS: SettingsPlatform = SettingsPlatform {
         TIMER_RESETS.fetch_add(1, SeqCst);
     },
 };
+
+async fn apply_pins(pins: &InputPinSettings) -> Result<(), (EspErr, String)> {
+    if FAIL_APPLY.load(SeqCst) || store_input_pins(pins).is_err() {
+        return Err((EspErr::FAIL, String::new()));
+    }
+    let old = settings_snapshot();
+    let mut calibration = old.calibration;
+    let (x_moved, y_moved) = (pins.js_x_gpio != old.pins.js_x_gpio, pins.js_y_gpio != old.pins.js_y_gpio);
+    pm_app::remote::input_settings::settings_reset_calibration(&mut calibration, x_moved, y_moved);
+    settings_publish_input(pins, &calibration);
+    APPLIES.fetch_add(1, SeqCst);
+    Ok(())
+}
 
 pub fn reset() {
     for flag in [&SUPPORTS_HBM, &SUPPORTS_LED] {
