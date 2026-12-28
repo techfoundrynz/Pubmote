@@ -30,7 +30,7 @@ pub use host::fake;
 #[cfg(not(target_os = "none"))]
 pub use host::ram_flash::RamFlash;
 
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer};
+pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 
 pub mod nvs_flash;
 
@@ -102,6 +102,15 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// `wifi_country_t`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct WifiCountry {
+        pub code: [u8; 2],
+        pub first_channel: u8,
+        pub channels: u8,
+        /// Keep this setting, whatever access points announce.
+        pub manual: bool,
     }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     #[repr(i32)]
