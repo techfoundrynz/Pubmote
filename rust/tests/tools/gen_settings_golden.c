@@ -1,7 +1,7 @@
 // Runs commands through the settings console of the C++ firmware, with the stubs of tests/settings_console_test.c.
 // For each line of the input: `> ` and the line, the reply, the exit code and the values after it.
 #define main settings_console_test_main
-#include "../../../tests/settings_console_test.c"
+#include "settings_console_test.c"
 #undef main
 
 int main(void) {

@@ -14,6 +14,9 @@ for stub in config.h remote/settings.h remote/settings_store.h remote/adc.h remo
   remote/led.h remote/powermanagement.h ui/device_preferences.h; do
   cp "$root/tests/shadow/$stub" "$build/$stub"
 done
+# The limits of the stick as in the firmware, not those of the test.
+sed -e 's/STICK_MID_VAL 2048/STICK_MID_VAL 2046/' -e 's/STICK_DEADBAND 50/STICK_DEADBAND 10/' \
+  -e "s|\"../firmware|\"$root/firmware|" "$root/tests/settings_console_test.c" > "$build/settings_console_test.c"
 gcc -std=gnu11 -O1 -w -I"$build" -I"$root/firmware/src/remote" -I"$root/firmware/modules/config/include" \
   -I"$root/firmware/modules/settings/include" -I"$2" "$here/gen_settings_golden.c" "$2/cJSON.c" \
   "$1/components/console/split_argv.c" -lm -o "$build/gen_settings"

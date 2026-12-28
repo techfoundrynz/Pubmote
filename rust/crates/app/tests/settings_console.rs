@@ -4,7 +4,7 @@ mod settings_platform;
 use embassy_futures::poll_once;
 use pm_app::{
     modules::{settings_state::*, settings_types::*},
-    remote::{input_settings::*, settings::*, settings_api::*, settings_console::*},
+    remote::{adc::*, input_settings::*, settings::*, settings_api::*, settings_console::*},
 };
 use pm_core::{command_line::split_arguments, json::Json};
 use pm_hal::{
@@ -181,8 +181,8 @@ fn pins_and_calibration_are_one_record() {
     nvs::fail_key(None, false);
     assert_eq!((settings_get_pins().js_x_gpio, settings_get_calibration().x_center), (1, 1900));
     let (loaded, stored) = settings_load_input_state().unwrap();
-    assert_eq!((loaded.js_x_gpio, stored.x_center), (-1, 2048));
-    assert_eq!((stored.y_center, stored.deadband), (2200, 50));
+    assert_eq!((loaded.js_x_gpio, stored.x_center), (-1, STICK_MID_VAL as u16));
+    assert_eq!((stored.y_center, stored.deadband), (2200, STICK_DEADBAND as u16));
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn records_and_pairing() {
     assert_eq!(save(r#"{"js_x_gpio":1,"js_y_gpio":2}"#), 0);
     assert_eq!(save(r#"{"js_x_gpio":-1,"stick_x_min":55}"#), 0);
     let calibration = settings_get_calibration();
-    assert_eq!((calibration.x_min, calibration.x_max), (55, 4095));
+    assert_eq!((calibration.x_min, calibration.x_max), (55, STICK_MAX_VAL as u16));
 
     let replacements = || PAIRING_REPLACEMENTS.load(SeqCst);
     let two_boards = r#"{"paired_boards":[
