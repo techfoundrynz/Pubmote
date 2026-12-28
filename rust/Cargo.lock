@@ -4655,6 +4655,7 @@ version = "0.0.0"
 dependencies = [
  "bytemuck",
  "embassy-futures",
+ "embassy-net",
  "embassy-sync 0.9.0",
  "embassy-time",
  "libm",
@@ -4667,6 +4668,8 @@ dependencies = [
  "pm-net",
  "pm-storage",
  "pm-ui",
+ "rcgen",
+ "rustls",
  "sha2",
 ]
 
