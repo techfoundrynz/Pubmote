@@ -1,7 +1,410 @@
-pub fn setup_stats_properties() { todo!() }
-pub fn teardown_stats_properties() { todo!() }
-pub fn stats_screen_refresh_brightness() { todo!() }
-pub fn stats_update_screen_display() { todo!() }
-pub fn handle_splash_exit() { todo!() }
-pub fn handle_menu_back() { todo!() }
-pub fn handle_stats_swiped_down() { todo!() }
+//! `firmware/src/screens/stats_screen.cpp`
+use super::ui_access::{global, on_ui, open_screen};
+use crate::{
+    imu::{
+        brightness_switch::BrightnessSwitch,
+        pose_brightness::{pose_brightness_hbm, pose_brightness_level},
+    },
+    modules::{
+        conversion_utils::{convert_c_to_f, convert_km_to_mi, convert_kph_to_mph},
+        settings_state::*,
+        settings_types::*,
+        stats::*,
+        telemetry_types::*,
+    },
+    remote::{
+        connection::{ConnectionState, connection_get_state},
+        display::*,
+        imu::{ImuGesture, imu_register_gesture_callback, imu_unregister_gesture_callback},
+        input_router::*,
+        settings::{is_pocket_mode_enabled, save_device_settings},
+        sleep_timer::reset_sleep_timer,
+    },
+    screens::charge_screen::charge_screen_finish_boot,
+    ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window},
+    utilities::ui_operation::*,
+};
+use alloc::string::String;
+use core::{
+    ffi::CStr,
+    sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
+};
+use pm_board::IMU_ENABLED;
+use pm_hal::{sync::Critical, time};
+use pm_lua::cformat::{Value, printf};
+use pm_ui::{
+    Screen, UiState,
+    slint::{ComponentHandle, SharedString, platform::Key, platform::WindowEvent},
+};
+
+const TAG: &CStr = c"PUBREMOTE-STATS_SCREEN";
+static POSE_BRIGHTNESS_SWITCH: Critical<BrightnessSwitch> =
+    Critical::new(BrightnessSwitch { changed_ms: 0, initialized: false });
+/// UI task only.
+static STATS_RAISED: AtomicBool = AtomicBool::new(false);
+static STATS_SESSION: AtomicU32 = AtomicU32::new(0);
+
+/// An `f32` that several tasks may use.
+struct SharedF32(AtomicU32);
+impl SharedF32 {
+    const fn new(value: f32) -> Self {
+        SharedF32(AtomicU32::new(value.to_bits()))
+    }
+    fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(SeqCst))
+    }
+    fn set(&self, value: f32) {
+        self.0.store(value.to_bits(), SeqCst);
+    }
+}
+static MAX_SPEED: SharedF32 = SharedF32::new(40.0);
+static LAST_SPEED_FRACTION: SharedF32 = SharedF32::new(-1.0);
+static LAST_UTILIZATION_FRACTION: SharedF32 = SharedF32::new(-1.0);
+
+// The dials are full-screen-sized items and Slint tracks dirty regions per item
+// bounding box, so any change to an arc's value repaints most of the panel. At 466px
+// across with a 260deg sweep, one degree of arc is only ~4px of travel, so telemetry
+// jitter far below that buys a full repaint while being invisible.
+//
+// Quantise to 1/256 - just over a degree - and only push when the arc would actually
+// move. The quantised value is what gets pushed, so the arc also lands on stable
+// positions rather than drifting sub-pixel.
+const ARC_QUANT_STEPS: f32 = 256.0;
+
+/// The new quantised fraction, only if it moved.
+fn arc_fraction_moved(value: f32, last: &SharedF32) -> Option<f32> {
+    let clamped = if value < 0.0 {
+        0.0
+    } else if value > 1.0 {
+        1.0
+    } else {
+        value
+    };
+    let quantised = libm::roundf(clamped * ARC_QUANT_STEPS) / ARC_QUANT_STEPS;
+    if quantised == last.get() {
+        return None;
+    }
+    last.set(quantised);
+    Some(quantised)
+}
+
+/// printf keeps the sign of anything that rounds to zero, so a reading a hair below it - which is
+/// where the board parks speed, temps and trip at rest - prints as "-0.0". `threshold` is half the
+/// last displayed digit, i.e. the point below which the sign is the only thing left.
+fn snap_zero(value: f32, threshold: f32) -> f32 {
+    if libm::fabsf(value) < threshold { 0.0 } else { value }
+}
+
+fn get_connection_state_label() -> &'static str {
+    match connection_get_state() {
+        ConnectionState::Connected => "Connected",
+        ConnectionState::Connecting => "Connecting",
+        ConnectionState::Reconnecting => "Reconnecting",
+        ConnectionState::Disconnected => "Disconnected",
+    }
+}
+
+/// What the Stats screen shows for one reading.
+#[derive(Clone, PartialEq, Debug)]
+pub struct StatsText {
+    pub speed: String,
+    pub speed_unit: &'static str,
+    pub board_battery: String,
+    pub secondary_value: String,
+    pub secondary_label: &'static str,
+}
+/// The number formats of `stats_update_screen_display`.
+pub fn stats_format(telemetry: &RemoteStats, preferences: &DeviceSettings) -> StatsText {
+    let imperial = preferences.distance_units == DistanceUnits::Imperial;
+    let float = |format, value: f32| printf(format, Value::Float(value.into()), 32);
+
+    let speed = if imperial { convert_kph_to_mph(telemetry.speed) } else { telemetry.speed };
+    let speed = snap_zero(speed, 0.05);
+    let speed_format = if libm::roundf(speed * 10.0) / 10.0 >= 10.0 { "%.0f" } else { "%.1f" };
+
+    let board_battery = match preferences.battery_display {
+        BatteryDisplay::Voltage => float("%.1fV", telemetry.battery_voltage),
+        BatteryDisplay::Percent => alloc::format!("{}%", telemetry.battery_percentage),
+    };
+
+    let (secondary_value, secondary_label) = match preferences.secondary_stat_display {
+        SecondaryStat::Duty => (alloc::format!("{}%", telemetry.duty_cycle), "DUTY"),
+        SecondaryStat::Temps => {
+            let fahrenheit = preferences.temp_units == TempUnits::Fahrenheit;
+            let convert = |celsius| snap_zero(if fahrenheit { convert_c_to_f(celsius) } else { celsius }, 0.5);
+            let format = if fahrenheit { "%.0fF" } else { "%.0fC" };
+            let motor = float(format, convert(telemetry.motor_temp));
+            let controller = float(format, convert(telemetry.controller_temp));
+            let mut both = alloc::format!("{motor}|{controller}");
+            both.truncate(31);
+            (both, "TEMP")
+        }
+        SecondaryStat::Distance => {
+            let km = telemetry.trip_distance / 1000.0;
+            let distance = snap_zero(if imperial { convert_km_to_mi(km) } else { km }, 0.05);
+            (float(if imperial { "%.1fmi" } else { "%.1fkm" }, distance), "TRIP")
+        }
+    };
+    StatsText {
+        speed: printf(speed_format, Value::Float(speed.into()), 16),
+        speed_unit: if imperial { "MPH" } else { "KPH" },
+        board_battery,
+        secondary_value,
+        secondary_label,
+    }
+}
+
+/// Adaptive frame dropper: prevents event queue saturation.
+static UI_UPDATE_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Stats update callback.
+pub fn stats_update_screen_display() {
+    if !crate::ui::slint_window::ui_display_ready() {
+        return;
+    }
+    // Drop the frame if the UI event loop is still processing the last update.
+    // This automatically limits the framerate to exactly what the ESP32 can handle,
+    // preventing queue growth, memory exhaustion, and touch lag.
+    static DROPPED_UPDATES: AtomicI32 = AtomicI32::new(0);
+    if UI_UPDATE_PENDING.swap(true, SeqCst) {
+        if DROPPED_UPDATES.fetch_add(1, SeqCst) + 1 == 5 {
+            pm_hal::logw!(TAG, "stats updates dropped: UI event loop not draining");
+        }
+        return;
+    }
+    DROPPED_UPDATES.store(0, SeqCst);
+
+    let telemetry = stats_snapshot();
+    let preferences = settings_get_device();
+
+    if telemetry.speed > MAX_SPEED.get() {
+        MAX_SPEED.set(telemetry.speed);
+    }
+    let speed_fraction = telemetry.speed / MAX_SPEED.get();
+    let utilization_fraction = f32::from(stats_utilization(&telemetry)) / 100.0;
+    let text = stats_format(&telemetry, &preferences);
+
+    let switch = SwitchState::from_raw(telemetry.switch_state);
+    let left_pad = matches!(switch, Some(SwitchState::Left | SwitchState::Both));
+    let right_pad = matches!(switch, Some(SwitchState::Right | SwitchState::Both));
+
+    let connected = connection_get_state() == ConnectionState::Connected;
+    let state_label = get_connection_state_label();
+    let pocket_mode_active = is_pocket_mode_enabled();
+    let board_state_message = match BoardState::from_raw(telemetry.state) {
+        _ if connection_get_state() != ConnectionState::Connected => "",
+        Some(BoardState::RunningFlywheel) => "FLYWHEEL",
+        Some(BoardState::RunningTiltback) => "TILTBACK",
+        Some(BoardState::RunningWheelslip) => "WHEELSLIP",
+        Some(BoardState::RunningUpsidedown) => "UPSIDEDOWN",
+        _ => "",
+    };
+
+    on_ui(move |ui| {
+        UI_UPDATE_PENDING.store(false, SeqCst);
+        let state = ui.global::<UiState>();
+        update_stats_brightness(false);
+
+        state.set_speed(text.speed.as_str().into());
+        state.set_speed_unit(text.speed_unit.into());
+        if let Some(fraction) = arc_fraction_moved(speed_fraction, &LAST_SPEED_FRACTION) {
+            state.set_speed_fraction(fraction);
+        }
+        if let Some(fraction) = arc_fraction_moved(utilization_fraction, &LAST_UTILIZATION_FRACTION) {
+            state.set_utilization_fraction(fraction);
+        }
+        state.set_left_pad(left_pad);
+        state.set_right_pad(right_pad);
+        state.set_remote_battery(telemetry.remote_battery_percentage.into());
+        state.set_remote_charging(matches!(
+            telemetry.charge_state,
+            RemoteChargeState::Charging | RemoteChargeState::Done
+        ));
+        state.set_is_connected(connected);
+        state.set_connection_state(connection_get_state() as i32);
+        state.set_connection_state_label(state_label.into());
+        state.set_secondary_stat_left_value(text.secondary_value.as_str().into());
+        state.set_secondary_stat_left_label(text.secondary_label.into());
+        state.set_board_battery(text.board_battery.as_str().into());
+        state.set_rssi(telemetry.signal_strength);
+        state.set_pocket_mode_active(pocket_mode_active);
+        state.set_lights_on(false);
+        state.set_board_state_message(board_state_message.into());
+        state.set_vehicle_type(telemetry.vehicle_type.into());
+    });
+}
+
+/// Double press follows the saved action; overlays still receive Escape/back.
+fn double_press_handler() {
+    let open_menu = settings_get_device().double_press_action == DoublePressAction::OpenMenu;
+    on_ui(move |ui| {
+        if ui_processing_active() {
+            return;
+        }
+        let state = ui.global::<UiState>();
+        if state.get_show_confirm_dialog()
+            || state.get_calibration_prompt()
+            || !state.get_boot_notice().is_empty()
+            || !state.get_operation_error().is_empty()
+        {
+            let text = SharedString::from(Key::Escape);
+            ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+        } else if open_menu && state.get_screen() == Screen::Stats {
+            state.set_screen(Screen::Menu);
+        }
+    });
+}
+
+fn update_stats_brightness(immediate: bool) {
+    let Some(ui) = get_slint_window() else { return };
+    let state = ui.global::<UiState>();
+    if state.get_screen() != Screen::Stats {
+        return;
+    }
+    let preferences = settings_get_device();
+    let dialog = state.get_show_confirm_dialog() || ui_processing_active();
+    let raised = STATS_RAISED.load(SeqCst);
+    let mode = preferences.dimming_mode;
+    let level =
+        pose_brightness_level(mode, preferences.bl_level, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED);
+    let hbm =
+        pose_brightness_hbm(mode, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED, display_supports_hbm());
+    // Dialogs, explicit setting changes and disabling dimming must restore normal
+    // brightness immediately rather than waiting out the pose bounce guard.
+    if immediate || dialog || is_pocket_mode_enabled() || mode == DimmingMode::Off {
+        POSE_BRIGHTNESS_SWITCH.with(|s| s.reset());
+    }
+    // 256 represents panel HBM, outside the normal 0..255 brightness range.
+    let current = if display_get_hbm() { 256 } else { u16::from(display_get_bl_level()) };
+    let requested = if hbm { 256 } else { u16::from(level) };
+    let now = (time::now_us() / 1000) as u64;
+    if POSE_BRIGHTNESS_SWITCH.with(|s| s.should_change(current, requested, now))
+        || (current == requested && display_get_bl_level() != level)
+    {
+        display_set_bl_level(level);
+        if display_get_hbm() != hbm {
+            display_set_hbm(hbm);
+        }
+    }
+}
+
+/// UI-task preference refresh; preserves current Stats pose and mode.
+pub fn stats_screen_refresh_brightness() {
+    update_stats_brightness(true);
+}
+
+fn apply_imu_pose(raised: bool) {
+    STATS_RAISED.store(raised, SeqCst);
+    update_stats_brightness(false);
+    let dialog = global(|state| state.get_show_confirm_dialog()).unwrap_or(false);
+    if raised
+        && settings_get_device().dimming_mode != DimmingMode::Off
+        && !is_pocket_mode_enabled()
+        && !dialog
+        && !ui_processing_active()
+    {
+        reset_sleep_timer();
+    }
+}
+
+/// IMU callbacks run on the sensor worker. Apply display/UI policy on the
+/// event loop and discard work queued before leaving the Stats screen.
+pub fn handle_imu_gesture(gesture: ImuGesture) {
+    if gesture == ImuGesture::DoubleTap {
+        reset_sleep_timer();
+        return;
+    }
+    if gesture != ImuGesture::Raised && gesture != ImuGesture::Lowered {
+        return;
+    }
+    static LATEST_RAISED: AtomicBool = AtomicBool::new(false);
+    static PENDING: AtomicBool = AtomicBool::new(false);
+    let session = STATS_SESSION.load(SeqCst);
+    LATEST_RAISED.store(gesture == ImuGesture::Raised, SeqCst);
+    if PENDING.swap(true, SeqCst) {
+        return;
+    }
+    crate::display::event_loop::invoke_from_event_loop(move || {
+        PENDING.store(false, SeqCst);
+        if session != STATS_SESSION.load(SeqCst) || !is_stats_screen_active() || get_slint_window().is_none() {
+            return;
+        }
+        apply_imu_pose(LATEST_RAISED.load(SeqCst));
+    });
+}
+
+pub fn setup_stats_properties() {
+    STATS_SESSION.fetch_add(1, SeqCst);
+    STATS_RAISED.store(false, SeqCst);
+    POSE_BRIGHTNESS_SWITCH.with(|s| s.reset());
+    update_stats_brightness(true);
+    // The provisional lowered entry state must not delay the first real pose.
+    POSE_BRIGHTNESS_SWITCH.with(|s| s.reset());
+    UI_UPDATE_PENDING.store(false, SeqCst);
+    stats_register_update_cb(stats_update_screen_display);
+    input_router_claim(InputAction::DoublePress, Some(double_press_handler), INPUT_ONCE);
+    // The stick is throttle here, not focus.
+    input_router_claim(InputAction::StickUp, None, INPUT_ONCE);
+    input_router_claim(InputAction::StickDown, None, INPUT_ONCE);
+    input_router_claim(InputAction::StickLeft, None, INPUT_ONCE);
+    input_router_claim(InputAction::StickRight, None, INPUT_ONCE);
+    input_router_claim_board_forwarding();
+    let _ = imu_register_gesture_callback(handle_imu_gesture);
+
+    global(|state| {
+        state.on_board_battery_clicked(|| {
+            // Cycle board battery format.
+            settings_set_battery_display(match settings_get_device().battery_display {
+                BatteryDisplay::Percent => BatteryDisplay::Voltage,
+                BatteryDisplay::Voltage => BatteryDisplay::Percent,
+            });
+            stats_update_screen_display();
+            ui_save_quietly(save_device_settings);
+        });
+        state.on_secondary_stat_left_clicked(|| {
+            // Cycle secondary stat.
+            let next = (settings_get_device().secondary_stat_display as i32 + 1) % 3;
+            if let Some(next) = SecondaryStat::from_raw(next) {
+                settings_set_secondary_stat_display(next);
+            }
+            stats_update_screen_display();
+            ui_save_quietly(save_device_settings);
+        });
+    });
+
+    stats_update_screen_display();
+}
+
+pub fn teardown_stats_properties() {
+    STATS_SESSION.fetch_add(1, SeqCst);
+    ui_save_quietly_flush();
+    stats_unregister_update_cb(stats_update_screen_display);
+    let _ = imu_unregister_gesture_callback(handle_imu_gesture);
+    display_set_hbm(settings_get_device().dimming_mode == DimmingMode::HbmAlways);
+    display_set_bl_level(settings_get_device().bl_level);
+}
+
+pub fn handle_splash_exit() {
+    on_ui(|ui| {
+        let state = ui.global::<UiState>();
+        if state.get_screen() != Screen::Splash || !state.get_boot_ready() || !state.get_splash_minimum_elapsed() {
+            return;
+        }
+        pm_hal::logi!(TAG, "Splash screen finished");
+        charge_screen_finish_boot();
+        if state.get_screen() == Screen::Splash {
+            state.set_screen(Screen::Stats);
+        }
+    });
+}
+
+pub fn handle_menu_back() {
+    pm_hal::logi!(TAG, "Menu back pressed");
+    open_screen(Screen::Stats);
+}
+
+pub fn handle_stats_swiped_down() {
+    pm_hal::logi!(TAG, "Stats swiped down");
+    open_screen(Screen::Menu);
+}

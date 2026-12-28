@@ -10,6 +10,7 @@ extern crate alloc;
 extern crate std;
 
 mod err;
+mod ledc_clock;
 pub use err::{Code, EspErr, EspResult};
 
 #[macro_use]
@@ -27,17 +28,41 @@ use host as backend;
 /// Controls for the host fakes. Not available on the device.
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
+#[cfg(not(target_os = "none"))]
+pub use host::ram_flash::RamFlash;
 
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
+pub mod lcd_types;
+pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
+
+pub mod nvs_flash;
+pub use backend::{sleep, ulp};
+pub mod ulp_fsm;
+pub mod wake_sampler;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
 
 pub mod types {
     //! Types shared by both backends.
+    /// Why the chip woke, as bits of `1 << ESP_SLEEP_WAKEUP_*`.
+    pub mod wakeup {
+        /// Not a wake from deep sleep.
+        pub const UNDEFINED: u32 = 1 << 0;
+        pub const EXT0: u32 = 1 << 2;
+        pub const EXT1: u32 = 1 << 3;
+    }
+    /// Words in RTC memory that survive deep sleep.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Retained {
+        /// Any other reset clears it (`RTC_DATA_ATTR`).
+        PowerConnected,
+        /// Also survives a restart by software (`RTC_NOINIT_ATTR`). Anything
+        /// after power-on.
+        ShippingError,
+    }
     #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
     pub enum Pull {
         #[default]
@@ -78,6 +103,20 @@ pub mod types {
         I64(i64),
         Str(alloc::string::String),
         Blob(alloc::vec::Vec<u8>),
+    }
+    /// `nvs_type_t`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum NvsType {
+        U8,
+        I8,
+        U16,
+        I16,
+        U32,
+        I32,
+        U64,
+        I64,
+        Str,
+        Blob,
     }
     /// Heap pools, as in `MALLOC_CAP_*`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -1,0 +1,625 @@
+board avaspark_esp32s3_touch_128
+log I PUBREMOTE-DISPLAY-DRIVER: Preinit display driver
+log I PUBREMOTE-GC9A01: Preinit GC9A01 display driver
+pwm timer 0 1000 Hz 8 bit
+pwm channel 0 timer 0 pin 2 duty 0
+pwm duty 0 0
+log I PUBREMOTE-PANEL: Initialize SPI bus
+log I PUBREMOTE-PANEL: Install panel IO
+bus clk 10 cs 9 dc 8 data 11 -1 -1 -1 hz 80000000
+log I PUBREMOTE-PANEL: Install GC9A01 panel driver
+0 pin 14 output
+log I gc9a01: LCD panel create success, version: 2.0.4
+0 pin 14 low
+10 pin 14 high
+20 write 11
+120 write 36 08
+120 write 3a 55
+120 write fe
+120 write ef
+120 write eb 14
+120 write 84 60
+120 write 85 ff
+120 write 86 ff
+120 write 87 ff
+120 write 8e ff
+120 write 8f ff
+120 write 88 0a
+120 write 89 23
+120 write 8a 00
+120 write 8b 80
+120 write 8c 01
+120 write 8d 03
+120 write 90 08 08 08 08
+120 write ff 60 01 04
+120 write c3 13
+120 write c4 13
+120 write c9 30
+120 write be 11
+120 write e1 10 0e
+120 write df 21 0c 02
+120 write f0 45 09 08 08 26 2a
+120 write f1 43 70 72 36 37 6f
+120 write f2 45 09 08 08 26 2a
+120 write f3 43 70 72 36 37 6f
+120 write ed 1b 0b
+120 write ae 77
+120 write cd 63
+120 write 70 07 07 04 0e 0f 09 07 08 03
+120 write e8 34
+120 write 60 38 0b 6d 6d 39 f0 6d 6d
+120 write 61 38 f4 6d 6d 38 f7 6d 6d
+120 write 62 38 0d 71 ed 70 70 38 0f 71 ef 70 70
+120 write 63 38 11 71 f1 70 70 38 13 71 f3 70 70
+120 write 64 28 29 f1 01 f1 00 07
+120 write 66 3c 00 cd 67 45 45 10 00 00 00
+120 write 67 00 3c 00 00 00 01 54 10 32 98
+120 write 74 10 45 80 00 00 4e 00
+120 write 98 3e 07
+120 write 99 3e 07
+120 write 21
+120 write 36 48
+120 write 29
+log I PUBREMOTE-DISPLAY-DRIVER: Testing display communication
+log I PUBREMOTE-GC9A01: Testing GC9A01 communication
+log I PUBREMOTE-PANEL: Initialize touch controller CST816S
+120 pin 5 input falling
+120 pin 13 output
+120 pin 13 low
+320 pin 13 high
+520 i2c-read 15:a7 1
+log I CST816S: IC id: 181
+gap 0 0
+step draw
+520 write 2a 00 00 00 ef
+520 write 2b 00 00 00 0d
+520 color 2c 6720
+520 write 2a 00 00 00 ef
+520 write 2b 00 0e 00 1b
+520 color 2c 6720
+520 write 2a 00 02 00 03
+520 write 2b 00 0e 00 1b
+520 color 2c 56
+520 write 2a 00 02 00 03
+520 write 2b 00 1c 00 1d
+520 color 2c 8
+520 write 2a 00 00 00 ef
+520 write 2b 00 ee 00 ef
+520 color 2c 960
+520 write 2a 00 00 00 ef
+520 write 2b 00 ee 00 ef
+520 color 2c 960
+step brightness 0
+log I PUBREMOTE-PANEL: display_set_bl_level: 0 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+pwm duty 0 0
+step brightness 200
+log I PUBREMOTE-PANEL: display_set_bl_level: 200 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+pwm duty 0 200
+step hbm on
+step brightness 100
+log I PUBREMOTE-PANEL: display_set_bl_level: 100 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+pwm duty 0 100
+step hbm off
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+pwm duty 0 100
+step touch
+520 i2c-read 15:02 5
+contacts
+520 i2c-read 15:02 5
+contacts 100,279
+520 i2c-read 15:02 5
+contacts 3841,514
+520 i2c-read 15:02 5
+contacts
+step off
+log I PUBREMOTE-PANEL: Display sleep
+520 write 28
+log E TP: Sleep mode not supported!
+step deinit
+520 pin 5 reset
+520 pin 13 reset
+520 pin 14 reset
+board leafblaster_esp32s3_touch_amoled_143_co5300
+log I PUBREMOTE-DISPLAY-DRIVER: Preinit display driver
+log I PUBREMOTE-SH8601: Preinit SH8601 display driver
+0 pin 42 reset
+0 pin 42 direction output
+0 pin 42 high
+log I PUBREMOTE-PANEL: Initialize SPI bus
+log I PUBREMOTE-PANEL: Install panel IO
+bus clk 10 cs 9 dc -1 data 11 12 13 14 hz 80000000
+log I PUBREMOTE-PANEL: Install SH8601/CO5300 panel driver
+0 pin 21 output
+log I sh8601: LCD panel create success, version: 2.0.1
+0 pin 21 low
+10 pin 21 high
+160 write 02003600 00
+160 write 02003a00 55
+160 write 02001100
+240 write 0200c400 80
+240 write 02005300 20
+241 write 02006300 ff
+242 write 02005100 00
+243 write 02002900
+253 write 02005100 00
+253 write 02002000
+253 write 02003600 00
+253 write 02002900
+log I PUBREMOTE-DISPLAY-DRIVER: Testing display communication
+log I PUBREMOTE-SH8601: Testing SH8601Z communication
+253 read 03000400 3
+log I PUBREMOTE-SH8601: Display ID: 33 44 55 (ESP_OK; 0xA5 = untouched)
+log I PUBREMOTE-PANEL: Initialize touch controller FT3168
+253 i2c-write 38:80 46
+253 i2c-write 38:81 3c
+253 i2c-write 38:82 10
+253 i2c-write 38:83 3c
+253 i2c-write 38:84 0a
+253 i2c-write 38:85 14
+253 i2c-write 38:87 02
+253 i2c-write 38:88 0c
+253 i2c-write 38:89 28
+gap 6 0
+step draw
+253 write 02002a00 00 06 01 d7
+253 write 02002b00 00 00 00 0d
+253 color 32002c00 13048
+253 write 02002b00 00 0e 00 1b
+253 color 32002c00 13048
+253 write 02002a00 00 08 00 09
+253 color 32002c00 56
+253 write 02002b00 00 1c 00 1d
+253 color 32002c00 8
+253 write 02002a00 00 06 01 d7
+253 write 02002b00 01 d0 01 d1
+253 color 32002c00 1864
+253 color 32002c00 1864
+step brightness 0
+log I PUBREMOTE-PANEL: display_set_bl_level: 0 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+253 write 02005100 00
+step brightness 200
+log I PUBREMOTE-PANEL: display_set_bl_level: 200 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+253 write 02005100 c8
+step hbm on
+253 write 02006600 ff
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+253 write 02005100 00
+step brightness 100
+log I PUBREMOTE-PANEL: display_set_bl_level: 100 (is_initialized: 1)
+step hbm off
+253 write 02006600 00
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+253 write 02005100 64
+step touch
+253 i2c-read 38:02 1
+contacts
+253 i2c-read 38:02 1
+253 i2c-read 38:03 6
+contacts 261,564
+253 i2c-read 38:02 1
+253 i2c-read 38:03 12
+contacts 10,20 286,296
+253 i2c-read 38:02 1
+253 i2c-read 38:03 30
+contacts 1,2 3,4 5,6 7,8 3849,3850
+253 i2c-read 38:02 1
+contacts
+253 i2c-read 38:02 1
+contacts
+step off
+log I PUBREMOTE-PANEL: Display sleep
+253 write 02002800
+253 write 02001000
+log E TP: Sleep mode not supported!
+step deinit
+253 pin 21 reset
+board leafblaster_esp32s3_touch_amoled_143_sh8601
+log I PUBREMOTE-DISPLAY-DRIVER: Preinit display driver
+log I PUBREMOTE-SH8601: Preinit SH8601 display driver
+0 pin 42 reset
+0 pin 42 direction output
+0 pin 42 high
+log I PUBREMOTE-PANEL: Initialize SPI bus
+log I PUBREMOTE-PANEL: Install panel IO
+bus clk 10 cs 9 dc -1 data 11 12 13 14 hz 80000000
+log I PUBREMOTE-PANEL: Install SH8601/CO5300 panel driver
+0 pin 21 output
+log I sh8601: LCD panel create success, version: 2.0.1
+0 pin 21 low
+10 pin 21 high
+160 write 02003600 00
+160 write 02003a00 55
+160 write 02001100
+280 write 02001300
+280 write 02002000
+log W sh8601: The 3Ah command has been used and will be overwritten by external initialization sequence
+280 write 02003a00 05
+280 write 02002900
+280 write 02005300 28
+280 write 02006300 ff 03
+280 write 02005100 00 00
+280 write 02005800 00
+290 write 02002000
+290 write 02003600 00
+290 write 02002900
+log I PUBREMOTE-DISPLAY-DRIVER: Testing display communication
+log I PUBREMOTE-SH8601: Testing SH8601Z communication
+290 read 03000400 3
+log I PUBREMOTE-SH8601: Display ID: 33 44 55 (ESP_OK; 0xA5 = untouched)
+log I PUBREMOTE-PANEL: Initialize touch controller FT3168
+290 i2c-write 38:80 46
+290 i2c-write 38:81 3c
+290 i2c-write 38:82 10
+290 i2c-write 38:83 3c
+290 i2c-write 38:84 0a
+290 i2c-write 38:85 14
+290 i2c-write 38:87 02
+290 i2c-write 38:88 0c
+290 i2c-write 38:89 28
+gap 0 0
+step draw
+290 write 02002a00 00 00 01 d1
+290 write 02002b00 00 00 00 0d
+290 color 32002c00 13048
+290 write 02002b00 00 0e 00 1b
+290 color 32002c00 13048
+290 write 02002a00 00 02 00 03
+290 color 32002c00 56
+290 write 02002b00 00 1c 00 1d
+290 color 32002c00 8
+290 write 02002a00 00 00 01 d1
+290 write 02002b00 01 d0 01 d1
+290 color 32002c00 1864
+290 color 32002c00 1864
+step brightness 0
+log I PUBREMOTE-PANEL: display_set_bl_level: 0 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+290 write 02005100 00 00
+step brightness 200
+log I PUBREMOTE-PANEL: display_set_bl_level: 200 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+290 write 02005100 c8 00
+step hbm on
+290 write 02006600 12
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+290 write 02005100 00 00
+step brightness 100
+log I PUBREMOTE-PANEL: display_set_bl_level: 100 (is_initialized: 1)
+step hbm off
+290 write 02006600 10
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+290 write 02005100 64 00
+step touch
+290 i2c-read 38:02 1
+contacts
+290 i2c-read 38:02 1
+290 i2c-read 38:03 6
+contacts 261,564
+290 i2c-read 38:02 1
+290 i2c-read 38:03 12
+contacts 10,20 286,296
+290 i2c-read 38:02 1
+290 i2c-read 38:03 30
+contacts 1,2 3,4 5,6 7,8 3849,3850
+290 i2c-read 38:02 1
+contacts
+290 i2c-read 38:02 1
+contacts
+step off
+log I PUBREMOTE-PANEL: Display sleep
+290 write 02002800
+290 write 02001000
+log E TP: Sleep mode not supported!
+step deinit
+290 pin 21 reset
+board pingumote_esp32s3_touch_amoled_132
+log I PUBREMOTE-DISPLAY-DRIVER: Preinit display driver
+log I PUBREMOTE-SH8601: Preinit SH8601 display driver
+0 pin 11 reset
+0 pin 11 direction output
+0 pin 11 high
+log I PUBREMOTE-PANEL: Initialize SPI bus
+log I PUBREMOTE-PANEL: Install panel IO
+bus clk 4 cs 5 dc -1 data 16 15 7 6 hz 80000000
+log I PUBREMOTE-PANEL: Install SH8601/CO5300 panel driver
+0 pin 12 output
+log I sh8601: LCD panel create success, version: 2.0.1
+0 pin 12 low
+10 pin 12 high
+160 write 02003600 00
+160 write 02003a00 55
+160 write 02001100
+240 write 0200c400 80
+240 write 02005300 20
+241 write 02006300 ff
+242 write 02005100 00
+243 write 02002900
+253 write 02005100 00
+253 write 02002000
+253 write 02003600 00
+253 write 02002900
+log I PUBREMOTE-DISPLAY-DRIVER: Testing display communication
+log I PUBREMOTE-SH8601: Testing SH8601Z communication
+253 read 03000400 3
+log I PUBREMOTE-SH8601: Display ID: 33 44 55 (ESP_OK; 0xA5 = untouched)
+log I PUBREMOTE-PANEL: Initialize touch controller FT3168
+253 pin 8 input falling
+253 pin 13 output
+253 pin 13 low
+263 pin 13 high
+273 i2c-write 38:80 46
+273 i2c-write 38:81 3c
+273 i2c-write 38:82 10
+273 i2c-write 38:83 3c
+273 i2c-write 38:84 0a
+273 i2c-write 38:85 14
+273 i2c-write 38:87 02
+273 i2c-write 38:88 0c
+273 i2c-write 38:89 28
+gap 8 0
+step draw
+273 write 02002a00 00 08 01 d9
+273 write 02002b00 00 00 00 0d
+273 color 32002c00 13048
+273 write 02002b00 00 0e 00 1b
+273 color 32002c00 13048
+273 write 02002a00 00 0a 00 0b
+273 color 32002c00 56
+273 write 02002b00 00 1c 00 1d
+273 color 32002c00 8
+273 write 02002a00 00 08 01 d9
+273 write 02002b00 01 d0 01 d1
+273 color 32002c00 1864
+273 color 32002c00 1864
+step brightness 0
+log I PUBREMOTE-PANEL: display_set_bl_level: 0 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 00
+step brightness 200
+log I PUBREMOTE-PANEL: display_set_bl_level: 200 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 c8
+step hbm on
+273 write 02006600 ff
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 00
+step brightness 100
+log I PUBREMOTE-PANEL: display_set_bl_level: 100 (is_initialized: 1)
+step hbm off
+273 write 02006600 00
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 64
+step touch
+273 i2c-read 38:02 1
+contacts
+273 i2c-read 38:02 1
+273 i2c-read 38:03 6
+contacts 261,564
+273 i2c-read 38:02 1
+273 i2c-read 38:03 12
+contacts 10,20 286,296
+273 i2c-read 38:02 1
+273 i2c-read 38:03 30
+contacts 1,2 3,4 5,6 7,8 3849,3850
+273 i2c-read 38:02 1
+contacts
+273 i2c-read 38:02 1
+contacts
+step off
+log I PUBREMOTE-PANEL: Display sleep
+273 write 02002800
+273 write 02001000
+log E TP: Sleep mode not supported!
+step deinit
+273 pin 8 reset
+273 pin 13 reset
+273 pin 12 reset
+board waveshare_esp32s3_touch_amoled_206
+log I PUBREMOTE-DISPLAY-DRIVER: Preinit display driver
+log I PUBREMOTE-SH8601: Preinit SH8601 display driver
+0 pin 13 reset
+0 pin 13 direction output
+0 pin 13 high
+log I PUBREMOTE-PANEL: Initialize SPI bus
+log I PUBREMOTE-PANEL: Install panel IO
+bus clk 11 cs 12 dc -1 data 4 5 6 7 hz 80000000
+log I PUBREMOTE-PANEL: Install SH8601/CO5300 panel driver
+0 pin 8 output
+log I sh8601: LCD panel create success, version: 2.0.1
+0 pin 8 low
+10 pin 8 high
+160 write 02003600 00
+160 write 02003a00 55
+160 write 02001100
+240 write 0200c400 80
+240 write 02005300 20
+241 write 02006300 ff
+242 write 02005100 00
+243 write 02002900
+253 write 02005100 00
+253 write 02002000
+253 write 02003600 00
+253 write 02002900
+log I PUBREMOTE-DISPLAY-DRIVER: Testing display communication
+log I PUBREMOTE-SH8601: Testing SH8601Z communication
+253 read 03000400 3
+log I PUBREMOTE-SH8601: Display ID: 33 44 55 (ESP_OK; 0xA5 = untouched)
+log I PUBREMOTE-PANEL: Initialize touch controller FT3168
+253 pin 38 input falling
+253 pin 9 output
+253 pin 9 low
+263 pin 9 high
+273 i2c-write 38:80 46
+273 i2c-write 38:81 3c
+273 i2c-write 38:82 10
+273 i2c-write 38:83 3c
+273 i2c-write 38:84 0a
+273 i2c-write 38:85 14
+273 i2c-write 38:87 02
+273 i2c-write 38:88 0c
+273 i2c-write 38:89 28
+gap 22 0
+step draw
+273 write 02002a00 00 16 01 af
+273 write 02002b00 00 00 00 0d
+273 color 32002c00 11480
+273 write 02002b00 00 0e 00 1b
+273 color 32002c00 11480
+273 write 02002a00 00 18 00 19
+273 color 32002c00 56
+273 write 02002b00 00 1c 00 1d
+273 color 32002c00 8
+273 write 02002a00 00 16 01 af
+273 write 02002b00 01 f4 01 f5
+273 color 32002c00 1640
+273 color 32002c00 1640
+step brightness 0
+log I PUBREMOTE-PANEL: display_set_bl_level: 0 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 00
+step brightness 200
+log I PUBREMOTE-PANEL: display_set_bl_level: 200 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 c8
+step hbm on
+273 write 02006600 ff
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 00
+step brightness 100
+log I PUBREMOTE-PANEL: display_set_bl_level: 100 (is_initialized: 1)
+step hbm off
+273 write 02006600 00
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+273 write 02005100 64
+step touch
+273 i2c-read 38:02 1
+contacts
+273 i2c-read 38:02 1
+273 i2c-read 38:03 6
+contacts 261,564
+273 i2c-read 38:02 1
+273 i2c-read 38:03 12
+contacts 10,20 286,296
+273 i2c-read 38:02 1
+273 i2c-read 38:03 30
+contacts 1,2 3,4 5,6 7,8 3849,3850
+273 i2c-read 38:02 1
+contacts
+273 i2c-read 38:02 1
+contacts
+step off
+log I PUBREMOTE-PANEL: Display sleep
+273 write 02002800
+273 write 02001000
+log E TP: Sleep mode not supported!
+step deinit
+273 pin 38 reset
+273 pin 9 reset
+273 pin 8 reset
+board cst9217_test
+log I PUBREMOTE-DISPLAY-DRIVER: Preinit display driver
+log I PUBREMOTE-SH8601: Preinit SH8601 display driver
+0 pin 42 reset
+0 pin 42 direction output
+0 pin 42 high
+log I PUBREMOTE-PANEL: Initialize SPI bus
+log I PUBREMOTE-PANEL: Install panel IO
+bus clk 10 cs 9 dc -1 data 11 12 13 14 hz 80000000
+log I PUBREMOTE-PANEL: Install SH8601/CO5300 panel driver
+0 pin 21 output
+log I sh8601: LCD panel create success, version: 2.0.1
+0 pin 21 low
+10 pin 21 high
+160 write 02003600 00
+160 write 02003a00 55
+160 write 02001100
+240 write 0200c400 80
+240 write 02005300 20
+241 write 02006300 ff
+242 write 02005100 00
+243 write 02002900
+253 write 02005100 00
+253 write 02002000
+253 write 02003600 00
+253 write 02002900
+log I PUBREMOTE-DISPLAY-DRIVER: Testing display communication
+log I PUBREMOTE-SH8601: Testing SH8601Z communication
+253 read 03000400 3
+log I PUBREMOTE-SH8601: Display ID: 33 44 55 (ESP_OK; 0xA5 = untouched)
+log I PUBREMOTE-PANEL: Initialize touch controller CST9217
+253 pin 3 output
+253 pin 3 low
+263 pin 3 high
+313 i2c-write 5a:d1 01
+315 i2c-write 5a:d1 01
+325 i2c-write 5a:d1 fc
+327 i2c-read 5a:ff(no register) 4
+log I CST9217: Checkcode: 0x15253545
+327 i2c-write 5a:d1 f8
+329 i2c-read 5a:ff(no register) 4
+log I CST9217: Resolution X: 9493, Y: 17717
+329 i2c-write 5a:d2 04
+331 i2c-read 5a:ff(no register) 4
+log I CST9217: Chip Type: 0x4535, ProjectID: 0x2515
+gap 6 0
+step draw
+331 write 02002a00 00 06 01 d7
+331 write 02002b00 00 00 00 0d
+331 color 32002c00 13048
+331 write 02002b00 00 0e 00 1b
+331 color 32002c00 13048
+331 write 02002a00 00 08 00 09
+331 color 32002c00 56
+331 write 02002b00 00 1c 00 1d
+331 color 32002c00 8
+331 write 02002a00 00 06 01 d7
+331 write 02002b00 01 d0 01 d1
+331 color 32002c00 1864
+331 color 32002c00 1864
+step brightness 0
+log I PUBREMOTE-PANEL: display_set_bl_level: 0 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+331 write 02005100 00
+step brightness 200
+log I PUBREMOTE-PANEL: display_set_bl_level: 200 (is_initialized: 1)
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+331 write 02005100 c8
+step hbm on
+331 write 02006600 ff
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+331 write 02005100 00
+step brightness 100
+log I PUBREMOTE-PANEL: display_set_bl_level: 100 (is_initialized: 1)
+step hbm off
+331 write 02006600 00
+log I PUBREMOTE-DISPLAY-DRIVER: Setting display brightness
+331 write 02005100 64
+step touch
+331 i2c-write 5a:d0 00
+333 i2c-read 5a:ff(no register) 10
+contacts 293,838
+333 i2c-write 5a:d0 00
+335 i2c-read 5a:ff(no register) 10
+contacts 293,838
+335 i2c-write 5a:d0 00
+337 i2c-read 5a:ff(no register) 10
+contacts
+337 i2c-write 5a:d0 00
+339 i2c-read 5a:ff(no register) 10
+contacts 144,135
+339 i2c-write 5a:d0 00
+341 i2c-read 5a:ff(no register) 10
+contacts
+step off
+log I PUBREMOTE-PANEL: Display sleep
+341 write 02002800
+341 write 02001000
+log E TP: Sleep mode not supported!
+step deinit
+341 pin 3 reset
+341 pin 21 reset
