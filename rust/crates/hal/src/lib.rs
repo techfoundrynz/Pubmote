@@ -216,6 +216,16 @@ pub mod types {
         InternalDma,
         Psram,
     }
+    /// What a firmware image is checked against. Revisions are major * 100 + minor.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ChipVersion {
+        pub revision: u16,
+        /// Version of the factory data in the fuses.
+        pub block_revision: u16,
+        /// Fuses that turn off the check of an image's maximum revisions.
+        pub ignore_max_revision: bool,
+        pub ignore_max_block_revision: bool,
+    }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub struct WifiCountry {

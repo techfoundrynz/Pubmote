@@ -78,7 +78,10 @@ impl<T: Copy> Critical<T> {
 /// Waits on `condvar` until `ready` yields a value. A timed wait on a manual
 /// clock moves the clock and checks once more.
 fn wait<S, R>(
-    state: &sync::Mutex<S>, condvar: &Condvar, timeout_ms: u32, mut ready: impl FnMut(&mut S) -> Option<R>,
+    state: &sync::Mutex<S>,
+    condvar: &Condvar,
+    timeout_ms: u32,
+    mut ready: impl FnMut(&mut S) -> Option<R>,
 ) -> Option<R> {
     let mut guard = state.lock().unwrap();
     if let Some(r) = ready(&mut guard) {

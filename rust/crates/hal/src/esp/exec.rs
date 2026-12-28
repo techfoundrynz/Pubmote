@@ -46,12 +46,8 @@ impl LocalSpawner {
 
 /// Starts an executor. `init` runs on it first and can spawn futures that are not `Send`.
 pub fn start(exec: Exec, init: impl FnOnce(LocalSpawner) + Send + 'static) -> EspResult {
-    let config = TaskConfig {
-        name: exec.name(),
-        stack: exec.stack(),
-        priority: exec.priority(),
-        core: Some(exec.core()),
-    };
+    let config =
+        TaskConfig { name: exec.name(), stack: exec.stack(), priority: exec.priority(), core: Some(exec.core()) };
     task::spawn(config, move || {
         // Made here because it must not move to another thread.
         let executor = leak_internal(Executor::new()).expect("no memory for an executor");
