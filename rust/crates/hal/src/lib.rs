@@ -33,9 +33,7 @@ pub use host::fake;
 #[cfg(target_os = "none")]
 pub use esp::boot;
 pub mod lcd_types;
-pub use backend::{
-    adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sync, system, task, time, timer, wifi_core,
-};
+pub use backend::{adc, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
