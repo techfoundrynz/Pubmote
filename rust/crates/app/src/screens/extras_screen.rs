@@ -42,14 +42,14 @@ fn confirm() {
         FACTORY_RESET => {
             ui_operation_start(
                 "Resetting settings...",
-                Box::new(radio_session_reset_settings),
+                Box::pin(radio_session_reset_settings()),
                 Some(Box::new(|| pm_hal::system::restart())),
             );
         }
         SHIPPING => {
             ui_operation_start(
                 "Preparing for storage...",
-                Box::new(|| Ok(())),
+                Box::pin(async { Ok(()) }),
                 Some(Box::new(|| {
                     if power_management_enter_shipping_mode().is_err() {
                         global(|state| state.set_boot_notice("Unplug USB before entering shipping mode.".into()));

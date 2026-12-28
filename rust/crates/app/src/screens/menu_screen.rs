@@ -79,7 +79,7 @@ pub fn setup_menu_properties() {
             if PENDING_SHUTDOWN.swap(false, SeqCst) {
                 ui_operation_start(
                     "Shutting down...",
-                    Box::new(|| Ok(())),
+                    Box::pin(async { Ok(()) }),
                     Some(Box::new(|| {
                         ui_processing_begin("Shutting down...");
                         enter_sleep();
@@ -111,9 +111,9 @@ pub fn handle_menu_connect() {
     let connecting = connection_get_state() == ConnectionState::Disconnected;
     ui_operation_start(
         if connecting { "Connecting to board..." } else { "Disconnecting..." },
-        Box::new(move || {
+        Box::pin(async move {
             if connecting {
-                connection_switch_comms_mode(comms_get_active_type())?;
+                connection_switch_comms_mode(comms_get_active_type()).await?;
                 connection_set_auto_reconnect(true);
                 connection_connect_to_default_peer();
                 return Ok(());
