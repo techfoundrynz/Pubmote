@@ -62,3 +62,25 @@ pub mod fake {
         change(pool, |s| s.fail = fail);
     }
 }
+/// Changes the size of a raw block, which is aligned to 8 bytes: a null block is
+/// allocated, a new size of 0 frees. Null when out of memory; the old block stays
+/// valid then.
+///
+/// # Safety
+/// `block` is null or comes from this function with the size `old`.
+pub unsafe fn resize(block: *mut u8, old: usize, new: usize, _pool: Pool) -> *mut u8 {
+    use std::alloc::{Layout, alloc, dealloc, realloc};
+    let layout = |size| Layout::from_size_align(size, 8).unwrap();
+    // SAFETY: the sizes are not zero, and the caller promises that `old` is right.
+    unsafe {
+        match (block.is_null(), new) {
+            (true, 0) => core::ptr::null_mut(),
+            (true, _) => alloc(layout(new)),
+            (false, 0) => {
+                dealloc(block, layout(old));
+                core::ptr::null_mut()
+            }
+            (false, _) => realloc(block, layout(old), new),
+        }
+    }
+}

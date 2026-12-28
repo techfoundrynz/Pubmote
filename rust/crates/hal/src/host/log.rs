@@ -40,6 +40,12 @@ pub fn write(level: Level, tag: &CStr, args: fmt::Arguments) {
 pub fn print(args: fmt::Arguments) {
     let _ = println!("{args}");
 }
+/// Writes the queued lines to the console. The fake has no queue.
+pub async fn writer() -> ! {
+    core::future::pending().await
+}
+/// Writes the queued lines now.
+pub fn flush() {}
 pub mod fake {
     use super::*;
     pub fn reset() {

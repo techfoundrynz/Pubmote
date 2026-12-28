@@ -5,22 +5,27 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-libm.workspace = true
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
+libm.workspace = true
+sha2.workspace = true
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 critical-section = { version = "1.2", features = ["std"] }
 embassy-time-driver = { version = "0.2", features = ["tick-hz-1_000_000"] }
+getrandom = "0.4"
 
 [target.'cfg(target_os = "none")'.dependencies]
-embassy-executor = "0.10"
-esp-hal = { version = "1.3.0", features = ["esp32s3", "unstable"] }
-esp-rtos = { version = "0.5.0", features = ["esp32s3", "esp-radio", "esp-alloc", "embassy"] }
+embassy-executor.workspace = true
 esp-alloc = { version = "0.12.0", default-features = false, features = ["esp32s3"] }
-esp-radio-rtos-driver = "0.5.0"
-esp-sync = "0.4.0"
-esp-radio = { version = "=1.0.0-rc.0", features = ["esp32s3", "unstable", "wifi", "esp-now", "ble"] }
-esp-wifi-sys-esp32s3 = "0.4.0"
 esp-bootloader-esp-idf = { version = "0.7.0", features = ["esp32s3"] }
+# Without `exception-handler`: `esp/panic.rs` has its own.
+esp-hal = { version = "1.3.0", default-features = false, features = ["esp32s3", "float-save-restore", "rt", "unstable"] }
+esp-radio = { version = "=1.0.0-rc.0", features = ["esp32s3", "unstable", "wifi", "esp-now", "ble"] }
+esp-radio-rtos-driver = "0.5.0"
+esp-rtos = { version = "0.5.0", features = ["esp32s3", "esp-radio", "esp-alloc", "embassy"] }
+esp-sync = "0.4.0"
+esp-wifi-sys-esp32s3 = "0.4.0"
+xtensa-lx = "0.13.0"
+xtensa-lx-rt = "0.24.0"

@@ -1,6 +1,6 @@
 use super::time;
 use crate::{EspResult, FOREVER};
-use alloc::{string::ToString, sync::Arc};
+use alloc::{string::ToString, sync::Arc, vec::Vec};
 use core::ffi::CStr;
 use std::{
     cell::RefCell,
@@ -133,12 +133,44 @@ impl Interval {
 pub fn find(_name: &CStr) -> Option<TaskHandle> {
     None
 }
-/// Adds the calling task to the task watchdog.
-pub fn wdt_add() -> EspResult {
-    Ok(())
+
+static WATCHDOGS: Mutex<Vec<(&'static CStr, i64)>> = Mutex::new(Vec::new());
+/// An entry in the task watchdog. The holder must call [`feed`](Wdt::feed) at least every 5 s, or the
+/// remote restarts. Dropping it ends the supervision.
+pub struct Wdt(&'static CStr);
+impl Wdt {
+    pub fn new(name: &'static CStr) -> Self {
+        WATCHDOGS.lock().unwrap().push((name, time::now_ms()));
+        Wdt(name)
+    }
+    /// The fake panics here when the last call was more than 5 s ago.
+    pub fn feed(&self) {
+        let now = time::now_ms();
+        let mut all = WATCHDOGS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((name, last)) = all.iter_mut().find(|(name, _)| *name == self.0) {
+            assert!(now - *last <= 5000, "task watchdog: {name:?} was late by {} ms", now - *last - 5000);
+            *last = now;
+        }
+    }
 }
-pub fn wdt_reset() {}
-pub fn wdt_delete() {}
+impl Drop for Wdt {
+    fn drop(&mut self) {
+        let mut all = WATCHDOGS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = all.iter().position(|(name, _)| *name == self.0) {
+            all.remove(index);
+        }
+    }
+}
+pub mod fake {
+    use super::*;
+    pub fn reset() {
+        WATCHDOGS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+    /// The names and the last sign of life (ms) of all watchdog entries.
+    pub fn watchdogs() -> Vec<(&'static CStr, i64)> {
+        WATCHDOGS.lock().unwrap().clone()
+    }
+}
 /// Total context switches are not tracked; true inside an interrupt handler.
 pub fn in_isr() -> bool {
     false

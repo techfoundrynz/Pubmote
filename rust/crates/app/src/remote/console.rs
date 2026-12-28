@@ -176,7 +176,7 @@ fn erase_finished(result: EspResult) {
 }
 async fn erase_command(_argv: &[&str]) -> i32 {
     logi!(TAG, "Erasing flash memory...");
-    if let Err(error) = radio_session_run(Box::new(radio_session_reset_settings), Some(Box::new(erase_finished))) {
+    if let Err(error) = radio_session_run(Box::pin(radio_session_reset_settings()), Box::new(erase_finished)) {
         loge!(TAG, "Failed to queue flash erase: {error}");
         return -1;
     }

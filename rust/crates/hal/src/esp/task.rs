@@ -2,7 +2,7 @@
 //! notifications, stack high-water marks and priority inheritance.
 use super::{
     heap,
-    sync::{IPC, Waiters, block_on},
+    sync::{IPC, Waiters, block_on as wait_until_some},
     time,
 };
 use crate::{EspErr, EspResult, Pool};
@@ -11,7 +11,10 @@ use core::{
     alloc::Layout,
     cell::UnsafeCell,
     ffi::CStr,
-    sync::atomic::{AtomicBool, Ordering::Relaxed},
+    future::Future,
+    pin::pin,
+    sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
+    task::{Context, Poll, RawWaker, RawWakerVTable, Waker},
 };
 use esp_hal::{interrupt::RunLevel, system::Cpu};
 use esp_radio_rtos_driver::{self as rtos, ThreadPtr};
@@ -82,7 +85,8 @@ impl Slot {
         mutexes: 0,
     };
     fn claim(&mut self, name: &'static CStr) {
-        let generation = self.generation.wrapping_add(1) & 0xFF_FFFF;
+        // 24 bits, so that a handle fits into the data of a waker.
+        let generation = self.generation.wrapping_add(1) & 0xff_ffff;
         // The wait queue is reused: the slot has no waiter now.
         let notified = core::mem::replace(&mut self.notified, Waiters::new());
         *self = Slot { used: true, generation, name, notified, ..Slot::FREE };
@@ -96,6 +100,45 @@ static TABLE: Table = Table(UnsafeCell::new([const { Slot::FREE }; SLOTS]));
 fn with<R>(f: impl FnOnce(&mut [Slot; SLOTS]) -> R) -> R {
     // SAFETY: `IPC` is held.
     IPC.lock(|| f(unsafe { &mut *TABLE.0.get() }))
+}
+
+/// The threads that ran when the watchdog fired, one for each core.
+static RUNNING_NOW: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
+/// Call on the core itself.
+pub(super) fn note_running(core: usize) {
+    if RUNNING.load(Relaxed) {
+        RUNNING_NOW[core].store(rtos::current_task().as_ptr() as u32, Relaxed);
+    }
+}
+pub(super) fn running_thread(core: usize) -> u32 {
+    RUNNING_NOW[core].load(Relaxed)
+}
+/// Name of the thread from [`note_running`]. Takes no lock, for the panic handler.
+pub(super) fn running_name(core: usize) -> &'static str {
+    let thread = RUNNING_NOW[core].load(Relaxed);
+    after_crash()
+        .iter()
+        .find(|s| s.used && s.thread.is_some_and(|t| t.as_ptr() as u32 == thread))
+        .and_then(|s| s.name.to_str().ok())
+        .unwrap_or("?")
+}
+/// The table without its lock, to read it after a crash.
+fn after_crash() -> &'static [Slot; SLOTS] {
+    // SAFETY: the caller only reads, and the other core is stopped or changes other slots.
+    unsafe { &*TABLE.0.get() }
+}
+/// Calls `f` with the name, the saved registers and the end of the stack of each thread, for the core
+/// dump. The end is 0 for a stack that this module did not make.
+pub(super) fn each_after_crash(mut f: impl FnMut(&'static CStr, u32, u32)) {
+    for slot in after_crash().iter().filter(|s| s.used) {
+        let Some(thread) = slot.thread else { continue };
+        let end = slot.block.map_or(0, |b| b.base as u32 + (GUARD + b.stack) as u32);
+        f(slot.name, thread.as_ptr() as u32, end);
+    }
+}
+/// Names the calling thread, if this module did not start it.
+pub(super) fn set_name(name: &'static CStr) {
+    current().with(|s| s.name = name);
 }
 
 /// True once the scheduler runs. Before that there is only one context, and no current task.
@@ -142,6 +185,13 @@ impl TaskHandle {
     pub fn name(&self) -> &'static CStr {
         self.with(|s| s.name).unwrap_or(c"")
     }
+}
+/// A running thread by its name (`xTaskGetHandle`).
+pub fn find(name: &CStr) -> Option<TaskHandle> {
+    with(|slots| {
+        let index = slots.iter().position(|s| s.used && !s.ended && s.name == name)?;
+        Some(TaskHandle { slot: index as u8, generation: slots[index].generation })
+    })
 }
 impl Slot {
     fn alive(&mut self, handle: TaskHandle) -> Option<&mut Slot> {
@@ -247,7 +297,6 @@ fn start(config: TaskConfig, block: Block, keep_block: bool, body: Box<dyn FnOnc
             slots[handle.slot as usize].thread = Some(own);
         });
         body();
-        wdt_delete();
         handle.with(|s| s.ended = true);
     });
     handle.with(|s| s.join = Some(join));
@@ -360,18 +409,11 @@ pub fn current() -> TaskHandle {
         TaskHandle { slot: index as u8, generation: slots[index].generation }
     })
 }
-/// A running task by its name (`xTaskGetHandle`).
-pub fn find(name: &CStr) -> Option<TaskHandle> {
-    with(|slots| {
-        let index = slots.iter().position(|s| s.used && !s.ended && s.name == name)?;
-        Some(TaskHandle { slot: index as u8, generation: slots[index].generation })
-    })
-}
 /// `ulTaskNotifyTake(pdTRUE, ..)`: waits for a notification of this task, clears
 /// the count and returns it (0 on timeout).
 pub fn notify_take(timeout_ms: u32) -> u32 {
     let own = current();
-    block_on(timeout_ms, |wait| {
+    wait_until_some(timeout_ms, |wait| {
         own.with(|s| {
             let count = core::mem::take(&mut s.count);
             if count == 0
@@ -383,6 +425,28 @@ pub fn notify_take(timeout_ms: u32) -> u32 {
         })?
     })
     .unwrap_or(0)
+}
+/// Runs a future on this thread, which sleeps while the future waits. For early boot and for long jobs on
+/// their own thread, never for code that runs on an executor. Uses up the notifications of the thread.
+pub fn block_on<F: Future>(future: F) -> F::Output {
+    // The waker data is the task handle itself, so a late wake-up of an ended task does nothing.
+    static WAKER: RawWakerVTable = RawWakerVTable::new(|data| RawWaker::new(data, &WAKER), wake, wake, |_| {});
+    fn wake(data: *const ()) {
+        let data = data.addr() as u32;
+        TaskHandle { slot: data as u8, generation: data >> 8 }.notify();
+    }
+    let own = current();
+    let data = core::ptr::without_provenance(((own.generation << 8) | own.slot as u32) as usize);
+    // SAFETY: the functions of the table accept any data.
+    let waker = unsafe { Waker::from_raw(RawWaker::new(data, &WAKER)) };
+    let mut context = Context::from_waker(&waker);
+    let mut future = pin!(future);
+    loop {
+        if let Poll::Ready(result) = future.as_mut().poll(&mut context) {
+            return result;
+        }
+        notify_take(crate::FOREVER);
+    }
 }
 /// `vTaskDelay(pdMS_TO_TICKS(ms))`.
 pub fn delay_ms(ms: u32) {
@@ -413,12 +477,7 @@ impl Interval {
         early
     }
 }
-/// Adds the calling task to the task watchdog.
-pub fn wdt_add() -> EspResult {
-    Ok(())
-}
-pub fn wdt_reset() {}
-pub fn wdt_delete() {}
+pub use super::wdt::Wdt;
 /// Total context switches are not tracked; true inside an interrupt handler.
 pub fn in_isr() -> bool {
     !RunLevel::current().is_thread()
