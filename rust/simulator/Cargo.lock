@@ -4533,7 +4533,6 @@ dependencies = [
  "pm-services",
  "pm-settings",
  "pm-storage",
- "pm-ui",
 ]
 
 [[package]]

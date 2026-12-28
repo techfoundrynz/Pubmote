@@ -27,8 +27,10 @@ fn main() {
     for function in WRAPPED {
         println!("cargo:rustc-link-arg-bins=-Wl,--wrap={function}");
     }
-    // `boot.rs` of the hardware layer has the function that core 1 calls instead.
-    println!("cargo:rustc-link-arg-bins=-Wl,--wrap=ets_set_appcpu_boot_addr");
+    // `boot.rs` and `psram.rs` of the hardware layer have the functions that `esp-hal` calls instead.
+    for function in ["ets_set_appcpu_boot_addr", "esp_rom_opiflash_exec_cmd"] {
+        println!("cargo:rustc-link-arg-bins=-Wl,--wrap={function}");
+    }
     println!("cargo:rerun-if-changed=pubmote.x");
     // `rust/tools/build.py` sets it, so that a commit alone does not build everything again.
     println!("cargo:rerun-if-env-changed=PUBMOTE_GIT_VERSION");
