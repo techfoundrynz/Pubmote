@@ -28,7 +28,7 @@ impl LedStrip {
         }
         let start = super::time::now_us();
         let ticks: u64 = led_pulses::pulses(grb).map(|p| (p.first_ticks + p.low_ticks) as u64).sum();
-        Timer::after_micros(ticks / 10).await;
+        Timer::after_micros(ticks * 1_000_000 / led_pulses::TICK_HZ as u64).await;
         FRAMES.lock().unwrap().push((start, grb.to_vec()));
         let error = STATE.lock().unwrap().error;
         error.map_or(Ok(()), Err)

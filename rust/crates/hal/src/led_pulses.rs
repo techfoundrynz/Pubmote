@@ -5,6 +5,7 @@ pub const TICK_HZ: u32 = 10_000_000;
 /// The largest strip on our boards has 4.
 pub const MAX_LEDS: usize = 4;
 /// 24 bits for each LED, and the pause after which the LEDs take the colours over.
+#[cfg(target_os = "none")]
 pub const MAX_PULSES: usize = MAX_LEDS * 24 + 1;
 
 /// A level, and then low.

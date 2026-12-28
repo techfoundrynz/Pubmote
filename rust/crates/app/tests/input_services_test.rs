@@ -1,14 +1,21 @@
-//! The haptic, buzzer, LED and IMU tasks on the fake hardware of the default board.
+//! The haptic, buzzer, LED and IMU tasks on fake hardware. A board without a part only
+//! checks that nothing happens.
 use pm_app::{
     haptic::haptic_patterns::HapticFeedbackPattern,
     imu::imu_datatypes::{ImuData, ImuEvent},
     modules::{
         settings_state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
         settings_types::{ImuCalibrationSettings, LedMode, StartupSound},
+        stats::stats_publish_board,
+        telemetry_types::BoardTelemetry,
     },
-    remote::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb},
+    remote::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb, vehicle_state::*},
 };
-use pm_board::{BUZZER_LEVEL, BUZZER_PWM, HAPTIC_EN, LED_COUNT, LED_DATA, QMI8658_ADDR};
+use pm_board::{
+    BUZZER_ENABLED, BUZZER_LEVEL, BUZZER_PWM, HAPTIC_EN, HAPTIC_ENABLED, IMU_ENABLED, LED_COUNT, LED_DATA, LED_ENABLED,
+    QMI8658_ADDR,
+};
+use pm_core::led::Led;
 use pm_hal::{EspErr, fake, fake::exec, fake::pwm::Op, time};
 use std::sync::{
     Arc, Mutex,
@@ -39,6 +46,12 @@ fn haptic_calls() -> HapticCalls {
 #[test]
 fn haptic_lifecycle() {
     let _g = fake::start();
+    if !HAPTIC_ENABLED {
+        exec::block_on(haptic_init());
+        haptic_vibrate(HapticFeedbackPattern::Alert750ms);
+        exec::block_on(haptic_deinit());
+        return assert_eq!(haptic_calls(), HapticCalls::default());
+    }
     let works = Arc::new(AtomicBool::new(true));
     let answers = works.clone();
     fake::i2c::attach(
@@ -87,6 +100,12 @@ fn buzzer_duty() -> u32 {
 #[test]
 fn buzzer_plays_from_init_to_deinit() {
     let _g = fake::start();
+    if !BUZZER_ENABLED {
+        buzzer_init();
+        buzzer_set_tone(523, 100);
+        exec::block_on(buzzer_deinit());
+        return assert!(fake::pwm::ops().is_empty());
+    }
     settings_set_startup_sound(StartupSound::Beep);
     exec::spawn(buzzer_task());
     exec::run_for_ms(100);
@@ -113,7 +132,10 @@ fn buzzer_plays_from_init_to_deinit() {
     assert_eq!(buzzer_duty(), BUZZER_ON);
     exec::run_for_ms(1000);
     assert!(buzzer_sequence_playing());
-    assert_eq!(fake::pwm::ops().iter().rev().find(|op| matches!(op, Op::Timer { .. })).copied(), Some(Op::Timer { timer: 1, freq_hz: 1000, bits: 10 }));
+    assert_eq!(
+        fake::pwm::ops().iter().rev().find(|op| matches!(op, Op::Timer { .. })).copied(),
+        Some(Op::Timer { timer: 1, freq_hz: 1000, bits: 10 })
+    );
 
     exec::block_on(buzzer_deinit());
     assert!(!buzzer_sequence_playing());
@@ -140,6 +162,14 @@ fn color() -> [u8; 3] {
 #[test]
 fn led_frames_startup_and_end() {
     let _g = fake::start();
+    if !LED_ENABLED {
+        exec::spawn(led_task());
+        exec::block_on(led_init());
+        led_set_alert(0xFF0000);
+        exec::run_for_ms(100);
+        exec::block_on(led_deinit());
+        return assert!(fake::led_strip::take_frames().is_empty());
+    }
     settings_set_led_mode(LedMode::Solid);
     settings_set_theme_color(0x0000FF);
     exec::spawn(led_task());
@@ -181,6 +211,9 @@ fn led_frames_startup_and_end() {
 #[test]
 fn charging_led_override_and_restoration() {
     let _g = fake::start();
+    if !LED_ENABLED {
+        return;
+    }
     settings_set_led_mode(LedMode::Solid);
     settings_set_theme_color(0x0000FF);
     exec::spawn(led_task());
@@ -211,7 +244,9 @@ fn charging_led_override_and_restoration() {
     let [r, g, b] = color_at_ms(2600);
     assert!(r > g && g > 0 && b == 0);
     settings_set_led_mode(LedMode::Off);
-    for (i, state) in [LedChargingState::Active, LedChargingState::Complete, LedChargingState::Powered].into_iter().enumerate() {
+    for (i, state) in
+        [LedChargingState::Active, LedChargingState::Complete, LedChargingState::Powered].into_iter().enumerate()
+    {
         led_set_effect_charging(state);
         assert_eq!(color_at_ms(2700 + 100 * i as i64), [0, 0, 0]);
     }
@@ -246,6 +281,12 @@ fn on_gesture(gesture: ImuGesture) {
 #[test]
 fn imu_samples_from_init_to_deinit() {
     let _g = fake::start();
+    if !IMU_ENABLED {
+        exec::block_on(imu_init());
+        assert!(!imu_driver_is_initialized() && imu_latest_data().is_none());
+        assert_eq!(imu_register_gesture_callback(on_gesture), Err(EspErr::NOT_SUPPORTED));
+        return exec::block_on(imu_deinit());
+    }
     let regs = Arc::new(Mutex::new([0u8; 256]));
     let reads = Arc::new(AtomicU32::new(0));
     exec::spawn(imu_task());
@@ -321,4 +362,78 @@ fn imu_calibration_order() {
     // Without a reading nothing is changed.
     let invalid = ImuData { accel_valid: false, ..data };
     assert_eq!(calibrate(invalid, &calibration), invalid);
+}
+
+/// The LED values of a colour, after the transition at its start.
+fn solid(color: u32) -> [u8; 3] {
+    let mut led = Led::new();
+    led.set_solid(color, -1_000_000);
+    let shown = led.frame(0, false);
+    [shown.r, shown.g, shown.b]
+}
+/// Port of `tests/vehicle_alert_test.c`, with the real LED, buzzer and haptic tasks instead of counters.
+#[test]
+fn vehicle_alerts() {
+    use UtilizationStatus::{Caution, Critical, None as Normal, Warning};
+    let _g = fake::start();
+    settings_set_led_mode(LedMode::Solid);
+    settings_set_theme_color(0x0000FF);
+    fake::i2c::attach(
+        DRV_ADDR,
+        Box::new(|_, read| {
+            read.fill(0xE0);
+            Ok(())
+        }),
+    );
+    exec::spawn(led_task());
+    exec::spawn(buzzer_task());
+    exec::spawn(haptic_task());
+    exec::block_on(haptic_init());
+    exec::block_on(led_init());
+    buzzer_init();
+    led_apply_mode();
+    let publish = |duty_cycle, phase_utilization, battery_utilization| {
+        let reading = BoardTelemetry { duty_cycle, phase_utilization, battery_utilization, ..Default::default() };
+        stats_publish_board(&reading, 0);
+    };
+    let vibrations = || fake::log::lines().iter().filter(|l| l.contains("Vibrating with pattern")).count();
+    let stops = || fake::log::lines().iter().filter(|l| l.contains("PUBREMOTE-HAPTIC: Stopping vibration")).count();
+    let tones = || fake::pwm::ops().iter().filter(|op| matches!(op, Op::Duty { channel: 1, duty: BUZZER_ON })).count();
+    publish(69, 0, 0);
+    exec::spawn(vehicle_monitor_task());
+    exec::run_for_ms(300);
+
+    // Current limits must trigger alerts even with duty below every threshold.
+    // Duty, phase, battery; the status, and how often it vibrates and beeps until then.
+    let steps = [
+        (69, 0, 0, Normal, 0, 0),
+        (20, 70, 0, Caution, 1, 0),
+        (20, 80, 0, Warning, 2, 0),
+        (20, 0, -90, Critical, 3, 1),
+        (20, 0, -90, Critical, 3, 1),
+        (20, 0, -80, Warning, 3, 1),
+        (20, -69, 69, Normal, 3, 1),
+        (90, 0, 0, Critical, 4, 2),
+        (0, 0, 0, Normal, 4, 2),
+    ];
+    let mut clears = 0;
+    let mut last = Normal;
+    for (i, (duty, phase, battery, status, haptics, beeps)) in steps.into_iter().enumerate() {
+        publish(duty, phase, battery);
+        exec::run_for_ms(700);
+        let shown = if status == Normal { 0x0000FF } else { get_utilization_color(status) };
+        if LED_ENABLED {
+            assert_eq!(color(), solid(shown), "step {i}");
+        }
+        clears += (status == Normal && last != Normal) as usize;
+        last = status;
+        if HAPTIC_ENABLED {
+            // Each stop is logged twice: when it is asked for, and when the task does it.
+            assert_eq!((vibrations(), stops()), (haptics, 2 * clears), "step {i}");
+        }
+        assert_eq!(tones(), if BUZZER_ENABLED { beeps } else { 0 }, "step {i}");
+    }
+    exec::block_on(haptic_deinit());
+    exec::block_on(led_deinit());
+    exec::block_on(buzzer_deinit());
 }

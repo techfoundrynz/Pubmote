@@ -6,8 +6,8 @@ use pm_app::{
         panel::{display_get_bl_level, display_get_hbm, display_set_bl_level, display_supports_hbm},
     },
     imu::pose_brightness::*,
-    modules::{settings_state::*, settings_types::*},
-    remote::imu::ImuGesture,
+    modules::{settings_state::*, settings_store::nvs_write_int, settings_types::*},
+    remote::{imu::ImuGesture, settings::*},
     screens::stats_screen::{handle_imu_gesture, stats_screen_refresh_brightness},
     utilities::ui_operation::{ui_processing_active, ui_processing_begin, ui_processing_end},
 };
@@ -174,4 +174,29 @@ fn a_pose_from_an_old_stats_session_is_dropped() {
     setup_stats_properties();
     ui.run_pending();
     assert_eq!(now(), (lowered(0, 101), false));
+}
+
+/// Which saved mode is used, for hardware with and without an IMU or HBM.
+#[test]
+fn saved_mode_loading() {
+    use DimmingMode::*;
+    let _g = fake::start();
+    settings_init().unwrap();
+    let load = |saved: Option<u32>, supported: fn(DimmingMode) -> bool| {
+        if let Some(saved) = saved {
+            nvs_write_int("dimming_mode", saved).unwrap();
+        }
+        settings_load(&SettingsChecks { dimming_mode_supported: supported, validate_pins: |_| Ok(()) })
+            .device
+            .dimming_mode
+    };
+    let imu: fn(DimmingMode) -> bool = |mode| pose_brightness_mode_supported(mode, true, true);
+    let no_imu: fn(DimmingMode) -> bool = |mode| pose_brightness_mode_supported(mode, false, true);
+    assert_eq!((load(None, imu), load(None, no_imu)), (Off, Off));
+    for (saved, with, without) in
+        [(0, Off, Off), (2, ScreenOff, Off), (3, Hbm, Off), (4, HbmAlways, HbmAlways), (99, Off, Off), (1, Dim, Off)]
+    {
+        assert_eq!((load(Some(saved), imu), load(Some(saved), no_imu)), (with, without), "{saved}");
+    }
+    assert_eq!(load(Some(4), |mode| pose_brightness_mode_supported(mode, true, false)), Off);
 }

@@ -45,8 +45,7 @@ impl Stick {
         let mut pins = (1..=20).filter(|pin| free >> pin & 1 != 0);
         let (x, y) = (pins.next()?, pins.next()?);
         settings_init().unwrap();
-        let pins =
-            InputPinSettings { js_x_gpio: x, js_y_gpio: y, btn1_gpio: INPUT_PIN_DISABLED, btn1_active_level: 0 };
+        let pins = InputPinSettings { js_x_gpio: x, js_y_gpio: y, btn1_gpio: INPUT_PIN_DISABLED, btn1_active_level: 0 };
         settings_publish_input(&pins, &settings_get_calibration());
         exec::spawn(thumbstick_task(|| ()));
         thumbstick_init();
@@ -174,10 +173,7 @@ fn limits(ui: &Ui, stick: &Stick) {
     ui.advance_ms(600);
     let c = settings_get_calibration();
     assert_eq!((c.x_min, c.x_center, c.x_max, c.deadband as i32), (300, 2000, 3700, STICK_DEADBAND_MAX));
-    assert_eq!(
-        (c.y_min as i32, c.y_center as i32, c.y_max as i32),
-        (STICK_MIN_VAL, STICK_MID_VAL, STICK_MAX_VAL)
-    );
+    assert_eq!((c.y_min as i32, c.y_center as i32, c.y_max as i32), (STICK_MIN_VAL, STICK_MID_VAL, STICK_MAX_VAL));
 }
 
 type Registers = Arc<Mutex<[u8; 256]>>;
