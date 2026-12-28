@@ -44,7 +44,7 @@ fn psram_free() -> usize {
 /// Threads with a [`Guard`]. Zero is a free place.
 static GUARDED: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
 static GUARDS: AtomicUsize = AtomicUsize::new(0);
-const GUARDED_SIZE: usize = 64;
+const GUARDED_SIZE: usize = 512;
 
 fn thread() -> u32 {
     esp_radio_rtos_driver::current_task().as_ptr() as u32 // Only reads a register.
@@ -55,9 +55,9 @@ pub struct Guard {
     /// It belongs to one thread.
     not_send: PhantomData<*const ()>,
 }
-/// While the guard lives, blocks of up to 64 bytes that the calling thread allocates come from internal RAM.
+/// While the guard lives, blocks of up to 512 bytes that the calling thread allocates come from internal RAM.
 /// They may use the reserve, and the allocation fails instead of using PSRAM. For libraries that allocate
-/// small `Arc`s: atomics do not work in PSRAM. Do not hold it across an `await`, or it covers the other tasks
+/// `Arc`s: atomics do not work in PSRAM. A larger `Arc` is not covered. Do not hold it across an `await`, or it covers the other tasks
 /// of the executor too.
 #[must_use]
 pub fn small_blocks_internal() -> Guard {

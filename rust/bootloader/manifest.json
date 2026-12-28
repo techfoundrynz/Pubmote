@@ -1,0 +1,24 @@
+{
+  "boards": {
+    "avaspark_esp32s3_touch_128": {
+      "file": "dio-uart.bin",
+      "config": "af0d5b2444d7c30fb454e6a2ca687802192918923de747ff060db25d23321bfc"
+    },
+    "leafblaster_esp32s3_touch_amoled_143_co5300": {
+      "file": "dio-usb.bin",
+      "config": "3d7682418fe1ef700fe72b80ef75d5a8b099397c72f461be2976489897c09524"
+    },
+    "leafblaster_esp32s3_touch_amoled_143_sh8601": {
+      "file": "dio-usb.bin",
+      "config": "3d7682418fe1ef700fe72b80ef75d5a8b099397c72f461be2976489897c09524"
+    },
+    "pingumote_esp32s3_touch_amoled_132": {
+      "file": "qio-usb.bin",
+      "config": "2084e7c96d520320d717f424a2875bb87c0ffa17278827f8cfdd7415287aec01"
+    },
+    "waveshare_esp32s3_touch_amoled_206": {
+      "file": "dio-usb.bin",
+      "config": "3d7682418fe1ef700fe72b80ef75d5a8b099397c72f461be2976489897c09524"
+    }
+  }
+}
