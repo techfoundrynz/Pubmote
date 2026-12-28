@@ -1,0 +1,21 @@
+[package]
+name = "pm-ui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+build = "build.rs"
+
+[dependencies]
+pm-board.workspace = true
+slint = { workspace = true, features = ["compat-1-2", "renderer-software", "software-renderer-path", "software-renderer-caches"] }
+
+[target.'cfg(target_os = "none")'.dependencies]
+slint = { workspace = true, features = ["libm", "unsafe-single-threaded"] }
+
+[target.'cfg(not(target_os = "none"))'.dependencies]
+slint = { workspace = true, features = ["std"] }
+
+[build-dependencies]
+pm-board.workspace = true
+slint-build = { workspace = true, features = ["compat-1-18", "renderer-software"] }

@@ -1,0 +1,40 @@
+use crate::{EspErr, EspResult};
+use alloc::{boxed::Box, collections::BTreeMap, vec::Vec};
+use std::sync::Mutex;
+
+/// A fake device: gets the written bytes and fills `read` (may be empty).
+pub type Device = Box<dyn FnMut(&[u8], &mut [u8]) -> EspResult + Send>;
+static DEVICES: Mutex<BTreeMap<u8, Device>> = Mutex::new(BTreeMap::new());
+static WRITES: Mutex<Vec<(u8, Vec<u8>)>> = Mutex::new(Vec::new());
+
+/// Creates the shared 100 kHz bus.
+pub fn init(_sda: i32, _scl: i32) -> EspResult {
+    Ok(())
+}
+/// Deletes the bus and all cached devices.
+pub fn deinit() {}
+/// Writes `write`, then reads into `read` with a repeated start. Either may be
+/// empty. Device handles are created on first use, one per address.
+pub fn transfer(addr: u8, write: &[u8], read: &mut [u8], _timeout_ms: i32) -> EspResult {
+    if read.is_empty() {
+        WRITES.lock().unwrap().push((addr, write.to_vec()));
+    }
+    match DEVICES.lock().unwrap().get_mut(&addr) {
+        Some(device) => device(write, read),
+        None => Err(EspErr::INVALID_STATE), // The IDF driver's error for a NACK.
+    }
+}
+pub mod fake {
+    use super::*;
+    pub fn reset() {
+        DEVICES.lock().unwrap().clear();
+        WRITES.lock().unwrap().clear();
+    }
+    pub fn attach(addr: u8, device: Device) {
+        DEVICES.lock().unwrap().insert(addr, device);
+    }
+    /// All write-only transfers: address and bytes (register first).
+    pub fn writes() -> Vec<(u8, Vec<u8>)> {
+        WRITES.lock().unwrap().clone()
+    }
+}

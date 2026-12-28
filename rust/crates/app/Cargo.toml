@@ -1,0 +1,11 @@
+[package]
+name = "pm-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pm-board.workspace = true
+pm-hal.workspace = true
+pm-ui.workspace = true
+libm.workspace = true

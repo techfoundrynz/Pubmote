@@ -1,0 +1,11 @@
+pub fn setup_menu_properties() { todo!() }
+pub fn teardown_menu_properties() { todo!() }
+pub fn handle_menu_connect() { todo!() }
+pub fn handle_menu_pocket_mode() { todo!() }
+pub fn handle_menu_toggle_dimming() { todo!() }
+pub fn handle_menu_toggle_led() { todo!() }
+pub fn handle_open_settings() { todo!() }
+pub fn handle_open_input_calibration() { todo!() }
+pub fn handle_open_pairing() { todo!() }
+pub fn handle_open_about() { todo!() }
+pub fn handle_menu_shutdown() { todo!() }

@@ -1,0 +1,10 @@
+[build]
+target = "xtensa-esp32s3-none-elf"
+jobs = 12
+
+[target.xtensa-esp32s3-none-elf]
+linker = "xtensa-esp32s3-elf-gcc"
+rustflags = ["-C", "link-arg=-Tlinkall.x", "-C", "link-arg=-nostartfiles"]
+
+[unstable]
+build-std = ["core", "alloc"]

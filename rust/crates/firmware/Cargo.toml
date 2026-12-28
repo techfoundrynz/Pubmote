@@ -1,0 +1,32 @@
+[package]
+name = "pubmote"
+version = "0.0.0" # The firmware version comes from platformio.ini.
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "pubmote"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { version = "1.3.0", features = ["esp32s3", "unstable"] }
+esp-rtos = { version = "0.5.0", features = ["esp32s3", "esp-radio", "esp-alloc", "embassy"] }
+esp-alloc = { version = "0.12.0", features = ["esp32s3"] }
+esp-radio = { version = "=1.0.0-rc.0", features = ["esp32s3", "unstable", "wifi", "esp-now", "ble"] }
+esp-bootloader-esp-idf = { version = "0.7.0", features = ["esp32s3"] }
+esp-println = { version = "0.19.0", default-features = false, features = ["esp32s3", "jtag-serial", "critical-section"] }
+slint = { path = "C:/rp/src/slint/api/rs/slint", default-features = false, features = ["compat-1-2", "libm", "unsafe-single-threaded", "renderer-software", "software-renderer-path", "software-renderer-caches"] }
+
+[build-dependencies]
+slint-build = { path = "C:/rp/src/slint/api/rs/build", default-features = false, features = ["sdf-fonts", "compat-1-18"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = 1
