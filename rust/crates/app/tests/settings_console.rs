@@ -4,7 +4,7 @@ mod settings_platform;
 use embassy_futures::poll_once;
 use pm_app::{
     modules::{settings_state::*, settings_types::*},
-    remote::{adc::*, input_settings::*, settings::*, settings_api::*, settings_console::*},
+    remote::{adc::*, input_pins::*, input_settings::*, settings::*, settings_api::*, settings_console::*},
 };
 use pm_core::{command_line::split_arguments, json::Json};
 use pm_hal::{

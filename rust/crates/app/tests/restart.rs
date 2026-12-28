@@ -3,7 +3,9 @@ use pm_app::{
     modules::settings_store::nvs_read_int,
     remote::{
         restart::restart_remote,
-        settings::{save_pairing_data, settings_init},
+        boards::save_pairing_data,
+        settings::settings_init,
+        settings_console::CHECKS,
     },
 };
 use pm_hal::{EspErr, exec::block_on, fake, time::now_ms};
@@ -18,7 +20,7 @@ fn restart() {
 #[test]
 fn saves_the_pairing_first() {
     let _g = fake::start();
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     save_pairing_data();
     assert_eq!(nvs_read_int("paired_count"), Err(EspErr::NVS_NOT_FOUND));
     restart();
@@ -30,7 +32,7 @@ fn saves_the_pairing_first() {
 #[test]
 fn restarts_when_the_save_hangs() {
     let _g = fake::start();
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     save_pairing_data();
     fake::time::use_real_clock();
     restart();

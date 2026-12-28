@@ -4,7 +4,9 @@ use pm_app::{
     modules::settings_store::nvs_read_int,
     remote::{
         console::{Command, ConsoleHooks, Reply, console_task},
-        settings::{save_pairing_data, settings_init},
+        boards::save_pairing_data,
+        settings::settings_init,
+        settings_console::CHECKS,
     },
 };
 use pm_hal::{
@@ -228,7 +230,7 @@ fn plain_commands() {
 fn a_restart_waits_for_the_paired_boards() {
     let _g = fake::start();
     open();
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     // `settings_save_task` does not run here, as if `Worker` was busy.
     save_pairing_data();
     exec::run_until_idle();

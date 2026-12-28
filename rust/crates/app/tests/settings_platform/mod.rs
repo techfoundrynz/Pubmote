@@ -2,7 +2,7 @@
 //! state and the input record are the real modules here.
 use pm_app::{
     modules::{settings_state::*, settings_types::*},
-    remote::settings_api::*,
+    remote::{input_pins::store_input_pins, settings_api::*},
 };
 use pm_hal::EspErr;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};

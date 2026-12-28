@@ -1,6 +1,5 @@
 //! `firmware/src/main.c`: starts all modules in order.
 use crate::{
-    imu::pose_brightness::pose_brightness_mode_supported,
     modules::{diagnostic_log::diagnostic_log_init, game_store::game_store_mount},
     remote::{
         adc::init_adcs,
@@ -16,8 +15,8 @@ use crate::{
         boards::boards_init,
         control_events::{ControlEvents, control_set_listener},
         display::display_off,
-        input_pins::input_pins_validate,
-        settings::{SettingsChecks, settings_init},
+        settings::settings_init,
+        settings_console::CHECKS,
         sleep_timer::reset_sleep_timer,
         startup::startup_cb,
         wake_button_sampler::wake_button_sampler_finish,
@@ -29,15 +28,13 @@ use crate::{
     },
 };
 use alloc::boxed::Box;
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+use embassy_time::{Duration, with_timeout};
 use pm_board as board;
-use pm_drivers::panel::PANEL;
 use pm_hal::{
-    EspErr, check, exec,
+    EspErr, Exec, check, exec,
     log::{Level, set_level},
-    logi, logw,
-    sync::Semaphore,
-    task::{self, TaskConfig},
-    time,
+    logi, logw, task, time,
 };
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-MAIN";
@@ -72,22 +69,15 @@ fn connect_layers() {
 }
 
 /// Starts the display and the IMU at the same time.
-fn init_display_and_imu() {
-    static IMU_READY: Semaphore = Semaphore::new();
-    let imu_task = board::IMU_ENABLED && {
-        let config = TaskConfig { name: c"imu_init", stack: 4096, priority: 1, core: None };
-        let body = || {
-            exec::block_on(imu_init());
-            IMU_READY.give();
-        };
-        task::spawn(config, body).is_ok()
+async fn init_display_and_imu() {
+    static IMU_READY: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+    let imu = async {
+        imu_init().await;
+        IMU_READY.signal(());
     };
-    pm_hal::exec::block_on(display_init());
-    if imu_task {
-        check(if IMU_READY.take(5000) { Ok(()) } else { Err(EspErr::TIMEOUT) });
-    } else {
-        exec::block_on(imu_init());
-    }
+    check(exec::spawn(Exec::System, imu));
+    display_init().await;
+    check(with_timeout(Duration::from_secs(5), IMU_READY.wait()).await.map_err(|_| EspErr::TIMEOUT));
 }
 
 /// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
@@ -113,12 +103,7 @@ pub fn app_main() {
     let power_started = time::now_ms();
     let _ = pm_hal::gpio::install_isr_service();
     init_i2c();
-    settings_init(&SettingsChecks {
-        dimming_mode_supported: |mode| {
-            pose_brightness_mode_supported(mode, board::IMU_ENABLED, PANEL.supports_hbm())
-        },
-        validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
-    });
+    settings_init(&CHECKS);
     boards_init();
     wake_button_sampler_finish(&watchdog);
     // The button is sampled from here on, as in C.
@@ -148,7 +133,7 @@ pub fn app_main() {
 
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
-    init_display_and_imu();
+    exec::block_on(init_display_and_imu());
     tasks::start_vehicle_monitor();
     watchdog.feed();
 

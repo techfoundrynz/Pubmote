@@ -5,9 +5,11 @@ use pm_app::{
     modules::settings_state::{settings_get_device, settings_get_pins},
     remote::{
         console::{ConsoleHooks, console_task},
+        input_pins::*,
         input_settings::settings_load_input_state,
-        remoteinputs::*,
         settings::{settings_init, settings_save_task},
+        remoteinputs::*,
+        settings_console::CHECKS,
     },
 };
 use pm_hal::{
@@ -32,7 +34,7 @@ fn output_until(end: &str) -> String {
 fn pins_change_through_the_console() {
     let _g = fake::start();
     fake::time::use_real_clock();
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     let before = settings_get_pins();
     let free = input_pins_adc_capable_mask() & input_pins_assignable_mask();
     let used = [before.js_x_gpio, before.js_y_gpio, before.btn1_gpio];

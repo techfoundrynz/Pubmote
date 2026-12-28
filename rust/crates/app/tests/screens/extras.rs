@@ -4,7 +4,8 @@ use super::support::*;
 use core::panic::AssertUnwindSafe;
 use pm_app::{
     modules::telemetry_types::RemoteChargeState,
-    remote::powermanagement::{self, RemotePowerState},
+    charge::charge_driver::RemotePowerState,
+    remote::powermanagement,
 };
 use pm_board::PMU_SY6970;
 use pm_hal::{EspErr, exec::block_on, fake, sync::Critical, system::Restarted, task::Wdt};

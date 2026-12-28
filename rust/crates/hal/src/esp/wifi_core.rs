@@ -4,7 +4,7 @@
 //! `esp-radio` owns the driver: its init tables, tasks and interrupts. The rest
 //! calls the driver blob directly, because `esp-radio` cannot set a country with
 //! a channel range or report stop errors.
-use super::phy_cal;
+use super::{heap, phy_cal};
 use crate::{EspErr, EspResult, sync::Mutex, types::WifiCountry};
 use esp_hal::peripherals::WIFI;
 use esp_radio::wifi::{ControllerConfig, WifiController, WifiError};
@@ -50,7 +50,7 @@ pub fn init() -> EspResult {
     // SAFETY: only this module uses the peripheral, and `CONTROLLER` holds the
     // one controller made from it.
     let wifi = unsafe { WIFI::steal() };
-    *controller = Some(WifiController::new(wifi, config).map_err(wifi_error)?);
+    *controller = Some(heap::start_driver(|| WifiController::new(wifi, config).map_err(wifi_error))?);
     drop(controller);
     phy_cal::store();
     Ok(())

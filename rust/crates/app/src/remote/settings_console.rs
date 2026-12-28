@@ -5,9 +5,9 @@ use super::{
 };
 use super::{
     input_pins::*, led::led_is_supported, radio_session::settings_replace_pairing, remoteinputs::input_pins_apply,
-    settings::settings_apply_imu_calibration, sleep_timer,
+    settings::{SettingsChecks, settings_apply_imu_calibration}, sleep_timer,
 };
-use crate::modules::settings_types::SETTINGS_VERSION;
+use crate::{imu::pose_brightness::pose_brightness_mode_supported, modules::settings_types::SETTINGS_VERSION};
 use pm_drivers::panel::PANEL;
 use alloc::string::{String, ToString};
 use alloc::{boxed::Box, vec::Vec};
@@ -26,6 +26,12 @@ pub const PLATFORM: SettingsPlatform = SettingsPlatform {
     apply_imu_calibration: settings_apply_imu_calibration,
     replace_pairing: settings_replace_pairing,
     reset_sleep_timer: sleep_timer::reset_sleep_timer,
+};
+
+/// Decides which stored values this board can use.
+pub const CHECKS: SettingsChecks = SettingsChecks {
+    dimming_mode_supported: |mode| pose_brightness_mode_supported(mode, pm_board::IMU_ENABLED, PANEL.supports_hbm()),
+    validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
 };
 
 /// Replies echo the id of the request, so that a late one is never taken for a
