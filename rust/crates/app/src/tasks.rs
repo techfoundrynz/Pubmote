@@ -4,6 +4,7 @@
 //! start here, and nothing allocates a stack later.
 use crate::{
     boot::check,
+    modules::comms_ble::ble_task,
     remote::{
         connection::connection_task,
         console::{ConsoleHooks, console_task},
@@ -47,6 +48,7 @@ pub fn start_vehicle_monitor() {
 /// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
 pub fn start_radio() {
     spawn(Exec::System, radio_session_task);
+    spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);
     spawn(Exec::Control, receiver_task);
     spawn(Exec::Control, transmitter_task);

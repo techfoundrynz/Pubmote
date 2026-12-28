@@ -489,6 +489,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "bt-hci"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f63b3d6f0ef006d9b87a075705d6c142b03681ad34090659647f0e227c1c667f"
+dependencies = [
+ "bt-hci-transport",
+ "btuuid",
+ "embassy-sync 0.8.0",
+ "embedded-io 0.7.1",
+ "embedded-io-async 0.7.0",
+ "futures-intrusive",
+ "heapless",
+]
+
+[[package]]
 name = "bt-hci-transport"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -503,6 +518,9 @@ name = "btuuid"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f5f48f1e9b0aad0a4f05d17bdeae0fa20ff798e272a03a6940ca27ad9c5a6ae7"
+dependencies = [
+ "uuid",
+]
 
 [[package]]
 name = "bumpalo"
@@ -1838,7 +1856,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03d2d430202f8dfb1492bc37aed60c361e76279a74d62a843a2fb681c01a4d4f"
 dependencies = [
  "allocator-api2 0.3.1",
- "bt-hci",
+ "bt-hci 0.9.0",
  "bt-hci-transport",
  "docsplay",
  "document-features",
@@ -4502,10 +4520,12 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
+ "bt-hci 0.10.1",
  "bytemuck",
  "embassy-futures",
  "embassy-sync 0.9.0",
  "embassy-time",
+ "heapless",
  "libm",
  "miniz_oxide 0.9.1",
  "pm-board",
@@ -4517,6 +4537,7 @@ dependencies = [
  "pm-storage",
  "pm-ui",
  "sha2",
+ "trouble-host",
 ]
 
 [[package]]
@@ -4547,6 +4568,7 @@ dependencies = [
 name = "pm-hal"
 version = "0.0.0"
 dependencies = [
+ "bt-hci-transport",
  "critical-section",
  "embassy-executor",
  "embassy-futures",
@@ -4555,6 +4577,8 @@ dependencies = [
  "embassy-time-driver",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "embedded-io 0.7.1",
+ "embedded-io-async 0.7.0",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
@@ -6127,6 +6151,23 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "trouble-host"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19a566cc37ceaff5cc2a6ff8cc02debd1ee6b95d59ced8830d005da8b080cbe9"
+dependencies = [
+ "bt-hci 0.10.1",
+ "embassy-futures",
+ "embassy-sync 0.8.0",
+ "embassy-time",
+ "embedded-io 0.7.1",
+ "futures",
+ "heapless",
+ "static_cell",
+ "zerocopy",
 ]
 
 [[package]]

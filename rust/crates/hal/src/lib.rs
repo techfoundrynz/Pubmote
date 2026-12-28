@@ -15,7 +15,7 @@ pub use err::{Code, EspErr, EspResult};
 #[macro_use]
 mod log_macros;
 pub mod adc_curve;
-pub mod ble_host;
+pub mod ble;
 pub mod bus;
 pub mod coredump_format;
 mod err;
@@ -52,7 +52,6 @@ pub use host::ram_flash::RamFlash;
 pub use esp::boot;
 
 pub use backend::adc;
-pub use backend::ble;
 pub use backend::console;
 pub use backend::coredump;
 pub use backend::espnow;
