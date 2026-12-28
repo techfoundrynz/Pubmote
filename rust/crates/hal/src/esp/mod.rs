@@ -2,6 +2,7 @@
 pub mod adc;
 pub mod ble_port;
 pub mod boot;
+mod cache;
 mod code_ram;
 pub mod console;
 pub mod coredump;
@@ -18,6 +19,7 @@ pub mod log;
 pub mod nvs;
 mod panic;
 mod phy_cal;
+mod psram;
 pub mod pwm;
 pub mod rng;
 pub mod sleep;

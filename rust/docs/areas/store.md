@@ -8,9 +8,9 @@
 | `hal/src/nvs_flash`, `hal/src/{esp,host}/nvs.rs` | `nvs_flash` of ESP-IDF |
 | `storage/src/littlefs` | littlefs 2.11 in `joltwallet/littlefs` 1.23.4 |
 | `storage/src/fs.rs` | `esp_littlefs`, for the one partition we have |
-| `storage/src/game_store.rs`, `app/src/modules/game_store.rs` | `modules/game_store` |
-| `core/src/settings_types.rs`, `app/src/modules/{settings_state,settings_store}.rs` | `modules/settings`, `modules/settings_store` |
-| `app/src/remote/{settings,input_settings}.rs` | `src/remote/{settings,input_settings}.c` |
+| `storage/src/game_store.rs`, `services/src/game_store.rs` | `modules/game_store` |
+| `settings/src/{types,state,store}.rs` | `modules/settings`, `modules/settings_store` |
+| `settings/src/{records,input_state,input_pins}.rs` | `src/remote/{settings,input_settings}.c` |
 
 NVS and the partition table are in `pm-hal`, because the radio driver there keeps its calibration in NVS.
 

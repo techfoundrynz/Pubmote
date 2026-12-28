@@ -12,6 +12,9 @@ use core::{
 use esp_alloc::{HEAP, HeapRegion, MemoryCapability};
 use esp_hal::system::Cpu;
 
+pub use super::psram::psram_tuning;
+pub use crate::psram_timing::PsramTuning;
+
 /// `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL`: up to this size internal RAM is tried first.
 const ALWAYS_INTERNAL: usize = 512;
 const PSRAM_ADDRESSES: core::ops::Range<usize> = 0x3C00_0000..0x3E00_0000;

@@ -1,10 +1,10 @@
 //! The executors on the host. With the manual clock (tests) all tasks run on the calling thread, driven by
 //! [`fake`]. With the real clock (simulator) each executor has a thread.
 use super::time;
-use crate::{EspErr, EspResult, Exec, jobs};
+use crate::{EspErr, EspResult, Exec, MAX_STARTING, jobs};
 use std::{
     boxed::Box,
-    cell::RefCell,
+    cell::{Cell, RefCell},
     pin::{Pin, pin},
     rc::Rc,
     sync::{Arc, Condvar, Mutex},
@@ -58,6 +58,8 @@ struct Entry {
 #[derive(Default)]
 struct Pool {
     tasks: RefCell<Vec<Rc<Entry>>>,
+    /// Tasks added by [`spawn_local`] since the executors last ran.
+    starting: Cell<usize>,
     bell: Arc<Bell>,
 }
 impl Pool {
@@ -67,6 +69,7 @@ impl Pool {
     }
     /// Polls every task that is ready, once, in the order of spawning. False if there was none.
     fn poll_once(&self) -> bool {
+        self.starting.set(0);
         let tasks = self.tasks.borrow().clone();
         let mut any = false;
         for entry in tasks {
@@ -136,13 +139,23 @@ pub fn start(exec: Exec, init: impl FnOnce(LocalSpawner) + Send + 'static) -> Es
 }
 /// Spawns a permanent task on an executor that runs.
 pub fn spawn(exec: Exec, future: impl Future<Output = ()> + Send + 'static) -> EspResult {
-    spawn_local(exec, move || future)
+    add(exec, move || future)
 }
-/// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon.
+/// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon. Fails if [`MAX_STARTING`]
+/// others wait for that.
 pub fn spawn_local<F: Future<Output = ()> + 'static>(
     exec: Exec,
     make: impl FnOnce() -> F + Send + 'static,
 ) -> EspResult {
+    let starting = if time::fake::is_manual() {
+        // Nothing has polled a new task yet, so on the device it would still wait for its executor.
+        pool().starting.replace(pool().starting.get() + 1)
+    } else {
+        INBOXES.lock().unwrap()[exec as usize].as_ref().map_or(0, |inbox| inbox.0.len())
+    };
+    if starting >= MAX_STARTING { Err(EspErr::NO_MEM) } else { add(exec, make) }
+}
+fn add<F: Future<Output = ()> + 'static>(exec: Exec, make: impl FnOnce() -> F + Send + 'static) -> EspResult {
     if time::fake::is_manual() {
         return local_spawner().spawn(make());
     }
@@ -244,5 +257,6 @@ pub mod fake {
     pub fn reset() {
         let tasks = core::mem::take(&mut *pool().tasks.borrow_mut());
         drop(tasks);
+        pool().starting.set(0);
     }
 }

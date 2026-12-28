@@ -35,6 +35,7 @@ mod led_pulses;
 mod ledc_clock;
 pub mod line_ring;
 pub mod nvs_flash;
+pub mod psram_timing;
 mod ticks;
 pub mod ulp_fsm;
 pub mod wake_sampler;
@@ -96,6 +97,9 @@ pub enum Exec {
     /// Slint and the screens, on the second core.
     Ui,
 }
+/// How many tasks can wait for one executor to start them. More than all permanent tasks, so it does not matter
+/// whether an executor gets to run while others spawn.
+pub const MAX_STARTING: usize = 32;
 impl Exec {
     pub const COUNT: usize = 4;
     pub const fn name(self) -> &'static core::ffi::CStr {

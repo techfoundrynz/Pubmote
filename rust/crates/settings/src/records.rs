@@ -153,7 +153,10 @@ static SAVE_PAIRING: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// Saves the paired devices and the current peer soon. Never waits: [`settings_save_task`] writes the flash and
 /// logs its errors.
 pub fn settings_queue_pairing_save() {
-    *UNSAVED_PAIRING.lock() = Some(settings_get_pairing());
+    // Read under the lock, or two tasks at once could leave the older state.
+    let mut unsaved = UNSAVED_PAIRING.lock();
+    *unsaved = Some(settings_get_pairing());
+    drop(unsaved);
     SAVE_PAIRING.signal(());
 }
 /// Writes what [`settings_queue_pairing_save`] left. Runs on `Worker`, where all settings are written.

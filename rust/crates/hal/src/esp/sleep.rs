@@ -131,6 +131,14 @@ fn arm_wake_sources() -> bool {
         rtc.ext_wakeup1().modify(|_, w| unsafe { w.sel().bits(ext1) });
         rtc.ext_wakeup_conf().modify(|_, w| w.ext_wakeup1_lv().bit(any_high));
     }
+    if sources == 0 {
+        // As in C++, only a reset ends this sleep. `esp-hal` does not sleep without a source, so it gets one that
+        // never comes: EXT1 for any high pad out of none.
+        sources = EXT_EVENT1_TRIG;
+        // SAFETY: no pad is always valid.
+        rtc.ext_wakeup1().modify(|_, w| unsafe { w.sel().bits(0) });
+        rtc.ext_wakeup_conf().modify(|_, w| w.ext_wakeup1_lv().set_bit());
+    }
     // SAFETY: bits of `WakeupSource`. `esp-hal` reads the sources back from here.
     rtc.wakeup_state().modify(|_, w| unsafe { w.wakeup_ena().bits(sources) });
     keep_peripherals

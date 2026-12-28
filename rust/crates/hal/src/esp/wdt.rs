@@ -10,6 +10,8 @@
 //! with interrupts from RAM still running). So the first timeout only counts, and a second one without a
 //! sign of life in between panics. The hardware resets after 3 s.
 //!
+//! Until both run, the watchdog of the RTC domain guards the start, as the bootloader's does before.
+//!
 //! Both signal through CPU interrupt 24 (level 4, as ESP-IDF's), on both cores at once. Its handler gets
 //! the registers of the code it interrupted, which the panic output needs.
 use super::{panic, sync::Critical, system::set_reset_hint, task, time::delay_us as rom_delay_us};
@@ -17,7 +19,8 @@ use crate::{ResetReason, watchdog_table::WatchdogTable};
 use core::ffi::CStr;
 use esp_hal::{
     interrupt::{InterruptHandler, Priority},
-    peripherals::{INTERRUPT_CORE0, INTERRUPT_CORE1, Interrupt, SYSTIMER, TIMG0, TIMG1},
+    peripherals::{INTERRUPT_CORE0, INTERRUPT_CORE1, Interrupt, RTC_TIMER, SYSTIMER, TIMG0, TIMG1},
+    rtc_cntl::{Rtc, RwdtStage},
     system::Cpu,
     time::Duration,
     timer::{PeriodicTimer, systimer::SystemTimer, timg::TimerGroup},
@@ -105,6 +108,21 @@ impl Drop for Wdt {
     }
 }
 
+/// As `CONFIG_BOOTLOADER_WDT_TIME_MS`.
+const BOOT_TIMEOUT_S: u64 = 9;
+fn rtc_watchdog(use_it: impl FnOnce(&mut esp_hal::rtc_cntl::Rwdt)) {
+    // SAFETY: only the start uses it, and later the panic handler or deep sleep, which do not return.
+    use_it(&mut Rtc::new(unsafe { RTC_TIMER::steal() }).rwdt);
+}
+/// Resets the chip if the start hangs. `esp_hal::init` stops the watchdog of the bootloader, so call this right
+/// after it. [`start`] ends it.
+pub(super) fn guard_boot() {
+    rtc_watchdog(|watchdog| {
+        watchdog.set_timeout(RwdtStage::Stage0, Duration::from_secs(BOOT_TIMEOUT_S));
+        watchdog.enable();
+        watchdog.feed();
+    });
+}
 /// Starts both watchdogs. Call on core 0 once both cores ran [`start_core`].
 pub(super) fn start() {
     // Keeps the clock of timer group 1 on.
@@ -112,6 +130,7 @@ pub(super) fn start() {
     core::mem::forget(TimerGroup::new(unsafe { TIMG1::steal() }));
     start!(TIMG0::regs(), TASK_TIMEOUT_MS, 2 * TASK_TIMEOUT_MS);
     start!(TIMG1::regs(), INTERRUPT_TIMEOUT_MS, HARD_RESET_MS);
+    rtc_watchdog(|watchdog| watchdog.disable());
 }
 /// Prepares the calling core: the watchdog interrupt, and the signs of life for the other one.
 pub(super) fn start_core() {
