@@ -100,6 +100,19 @@ fn driver_faults_and_snapshot() {
     assert_eq!(chip(|c| c.fault_reads), 6);
 }
 
+#[test]
+fn charge_current_ignores_failed_reads() {
+    let _g = fake::start();
+    let mut charger = boot(DEFAULT);
+    let mut current = |register| {
+        // Good power and fast charge.
+        chip(|c| (c.registers[0x0B], c.registers[0x12]) = (Some(0x14), register));
+        exec::block_on(charger.power_state()).current
+    };
+    assert_eq!(current(Some(0x80 | 20)), 1000); // Bit 7 is not part of the reading.
+    assert_eq!(current(None), 0);
+}
+
 /// Shipping must refuse USB, failed reads, and failed writes, while retaining
 /// unrelated REG09 configuration and selecting immediate battery cutoff.
 #[test]

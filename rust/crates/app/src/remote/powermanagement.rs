@@ -9,10 +9,7 @@ use super::{
     haptic::{haptic_deinit, haptic_vibrate},
     imu::imu_deinit,
     led::{led_deinit, led_set_effect_none},
-    remoteinputs::{
-        ButtonCallback, ButtonEvent, input_pins_button_enabled, register_primary_button_cb,
-        unregister_primary_button_cb,
-    },
+    remoteinputs::{ButtonEvent, input_pins_button_enabled, register_primary_button_cb, unregister_primary_button_cb},
     settings::settings_flush,
     sleep_timer::{reset_sleep_timer, sleep_timer_init},
     tones::{NOTE_ERROR, NOTE_SUCCESS},
@@ -22,18 +19,18 @@ use crate::{
     boot::check,
     charge::{
         charge_driver::{
-            RemotePowerState, battery_mv_to_percent, charge_driver_deinit, charge_driver_enter_shipping_mode,
-            charge_driver_init, charge_driver_probe_wake_power, charge_driver_supports_shipping_mode,
-            enter_protection_mode, get_power_state,
+            battery_mv_to_percent, charge_driver_deinit, charge_driver_enter_shipping_mode, charge_driver_init,
+            charge_driver_probe_wake_power, charge_driver_supports_shipping_mode, enter_protection_mode,
+            get_power_state,
         },
         charge_time::{charge_time_init, charge_time_sample},
     },
     haptic::haptic_patterns::HapticFeedbackPattern,
     modules::{
         settings_state::settings_get_pins,
-        settings_types::{INPUT_PIN_DISABLED, InputPinSettings},
-        stats::{RemoteStats, stats_publish_power, stats_snapshot, stats_update},
-        telemetry_types::{BoardState, RemoteChargeState},
+        settings_types::INPUT_PIN_DISABLED,
+        stats::{stats_publish_power, stats_snapshot, stats_update},
+        telemetry_types::BoardState,
     },
 };
 use core::{
@@ -47,6 +44,15 @@ use pm_board as board;
 use pm_hal::{
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, exec, gpio, logd, loge, logi, logw, pwm, sleep, system,
     task::Wdt, time, wakeup,
+};
+
+#[cfg(not(target_os = "none"))] // For the table of the tests.
+use {
+    super::remoteinputs::ButtonCallback,
+    crate::{
+        charge::charge_driver::RemotePowerState,
+        modules::{settings_types::InputPinSettings, stats::RemoteStats, telemetry_types::RemoteChargeState},
+    },
 };
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";

@@ -29,7 +29,11 @@ pub fn init() -> EspResult {
 }
 /// `nvs_flash_erase`: clears the whole NVS partition. Needs [`init`] before the next use.
 pub fn erase_all() -> EspResult {
-    state().nvs.erase()
+    let mut state = state();
+    match state.fail {
+        Some(e) => Err(e),
+        None => state.nvs.erase(),
+    }
 }
 /// `nvs_open`: only checks the namespace, or creates it with `write`. The other functions do this themselves.
 pub fn open(namespace: &str, write: bool) -> EspResult {
@@ -71,7 +75,7 @@ pub mod fake {
     pub fn reset() {
         *state() = State::new();
     }
-    /// Makes every later write fail, or work again with `None`.
+    /// Makes every later write and `erase_all` fail, or work again with `None`.
     pub fn fail_writes(error: Option<EspErr>) {
         state().fail = error;
     }
