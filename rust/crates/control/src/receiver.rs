@@ -1,10 +1,4 @@
-use crate::{
-    boards::save_pairing_data,
-    commands::process_board_data,
-    connection::{PairingState, connection_get_pairing_state, connection_get_state},
-    pairing::*,
-    service::Service,
-};
+use crate::{boards::save_pairing_data, commands::process_board_data, connection::{PairingState, connection_get_pairing_state, connection_get_state}, pairing::*, service::Service};
 use crate::{comms::*, stats::*};
 use core::{
     ffi::CStr,
@@ -215,9 +209,11 @@ pub async fn receiver_deinit() -> EspResult {
 #[doc(hidden)]
 pub mod fake {
     use super::*;
+    use crate::pairing::pairing_set_screen_open;
     /// The state after a restart.
     pub fn reset() {
         SERVICE.reset();
         close();
+        pairing_set_screen_open(false);
     }
 }

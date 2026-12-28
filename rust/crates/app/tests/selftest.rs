@@ -1,9 +1,12 @@
 //! The self-test of the hardware, here on the fakes: what it reports, that it always ends, and that it never sends
 //! a packet or touches the user's settings.
+#[path = "../../control/tests/ble_sim/mod.rs"]
+mod ble_sim;
+use ble_sim::{CONNECT, SCAN_ENABLE, attach, sim};
 use pm_app::selftest::selftest_command;
 use pm_hal::{
     CoredumpSummary, ResetReason,
-    fake::{self, ble, console, espnow, exec, gpio, nvs, sleep, system},
+    fake::{self, console, espnow, exec, gpio, nvs, sleep, system},
     time::{delay_ticks, now_ms},
     wakeup,
 };
@@ -41,7 +44,8 @@ const AUTOMATIC: [&str; 18] = [
 
 fn start() -> MutexGuard<'static, ()> {
     let guard = fake::start();
-    settings_init().unwrap();
+    settings_init(&pm_services::settings_console::CHECKS);
+    attach();
     guard
 }
 /// Runs `selftest <names>` and returns its exit code and output.
@@ -90,7 +94,9 @@ fn every_check_ends_and_nothing_is_sent() {
     assert!(now_ms() < 120_000);
 
     assert!(espnow::with(|s| s.sent.is_empty() && s.peers.is_empty() && !s.ready));
-    assert!(ble::with(|s| s.calls.iter().all(|call| !format!("{call:?}").contains("Connect"))));
+    assert!(sim().count(SCAN_ENABLE) > 0);
+    assert_eq!(sim().count(CONNECT), 0);
+    assert!(!fake::ble_port::state().open);
     assert_eq!((nvs::dump(), settings_snapshot().pins), before);
     assert!(sleep::ops().is_empty() && system::restarts() == 0);
 

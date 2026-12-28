@@ -177,8 +177,12 @@ static TX: Channel<CriticalSectionRawMutex, Write, MAX_QUEUED_WRITES> = Channel:
 /// Keeps the parts of a packet together. Only taken without waiting.
 static TX_MUTEX: Mutex<()> = Mutex::new(());
 
-static START: Signal<CriticalSectionRawMutex, Box<ble::Controller>> = Signal::new();
-static STOPPED: Signal<CriticalSectionRawMutex, Box<ble::Controller>> = Signal::new();
+/// Static, not on the heap: it holds locks that the driver uses as well, and atomics do
+/// not work in PSRAM. `ble_task` keeps it locked while BLE is on.
+static CONTROLLER: embassy_sync::mutex::Mutex<CriticalSectionRawMutex, Option<ble::Controller>> =
+    embassy_sync::mutex::Mutex::new(None);
+static START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static STOPPED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// HCI status of the last failed connect call, 0 for none.
 static CONNECT_STATUS: Critical<u8> = Critical::new(0);
 static STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
@@ -551,11 +555,14 @@ fn ble_on_reset(reason: i32) {
 /// nothing while BLE is off.
 pub async fn ble_task() {
     loop {
-        let controller = START.wait().await;
+        START.wait().await;
+        let slot = CONTROLLER.lock().await;
+        let Some(controller) = &*slot else { continue };
         logi!(TAG, "BLE Host Task Started");
         while !shutting_down() {
-            // The stack needs memory only while BLE is on, so it lives on the heap.
-            let end = Box::pin(session(&controller)).await;
+            // The stack needs memory only while BLE is on, so it lives on the heap. Only
+            // this task touches it, and it has no atomics, so PSRAM is fine.
+            let end = Box::pin(session(controller)).await;
             if let Err(reason) = end
                 && !shutting_down()
             {
@@ -570,7 +577,8 @@ pub async fn ble_task() {
             s.writes_in_stack = 0;
         });
         TX.clear();
-        STOPPED.signal(controller);
+        drop(slot);
+        STOPPED.signal(());
     }
 }
 /// The stack, until the shutdown or an error of the controller.
@@ -995,7 +1003,13 @@ pub(super) async fn ble_driver_init() -> EspResult {
         s.rssi = -50;
         s.scanned.clear();
     });
-    let open = || exec::on_worker(|| ble::open(on_controller_event).map(Box::new));
+    let open = || {
+        exec::on_worker(|| {
+            let mut slot = CONTROLLER.try_lock().map_err(|_| EspErr::INVALID_STATE)?;
+            *slot = Some(ble::open(on_controller_event)?);
+            Ok::<_, EspErr>(())
+        })
+    };
     let mut result = open().await;
     // The controller needs large blocks of internal memory. Right after a Wi-Fi deinit
     // they may not be free yet, so a first failure can pass.
@@ -1011,7 +1025,7 @@ pub(super) async fn ble_driver_init() -> EspResult {
         Timer::after_millis(400).await;
         result = open().await;
     }
-    let controller = result.map_err(|error| {
+    result.map_err(|error| {
         loge!(
             TAG,
             "Failed to initialize nimble port; rc={}. Free heap: {} (Internal: {}, Max Block: {})",
@@ -1026,7 +1040,7 @@ pub(super) async fn ble_driver_init() -> EspResult {
     IS_INITIALIZED.store(true, SeqCst);
     STOPPED.reset();
     WAKE.reset();
-    START.signal(controller);
+    START.signal(());
     Ok(())
 }
 
@@ -1049,11 +1063,11 @@ pub(super) async fn ble_driver_deinit() -> EspResult {
     }
     WAKE.signal(());
     // The task closes the link, the connect call and the scan, each with a time limit.
-    let Ok(controller) = with_timeout(STOP_TIMEOUT * 5, STOPPED.wait()).await else {
+    if with_timeout(STOP_TIMEOUT * 5, STOPPED.wait()).await.is_err() {
         loge!(TAG, "nimble_port_stop failed: {}; refusing WiFi handoff", code::ETIMEOUT);
         return Err(EspErr::FAIL);
-    };
-    exec::on_worker(move || drop(controller)).await;
+    }
+    exec::on_worker(|| CONTROLLER.try_lock().map(|mut slot| drop(slot.take())).unwrap_or(())).await;
     STATE.with(|s| s.synced = false);
     IS_INITIALIZED.store(false, SeqCst);
     Ok(())
@@ -1234,6 +1248,9 @@ pub fn reset() {
     WAKE.reset();
     START.reset();
     STOPPED.reset();
+    if let Ok(mut slot) = CONTROLLER.try_lock() {
+        *slot = None;
+    }
     STARTED.reset();
     ROUND_TRIP.reset();
     TX.clear();
