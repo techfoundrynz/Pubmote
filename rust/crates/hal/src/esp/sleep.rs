@@ -180,6 +180,7 @@ pub fn deep_sleep() -> ! {
     let cores = CpuControl::new(unsafe { CPU_CTRL::steal() });
     // This waits until core 1 holds no lock. The next start releases it.
     cores.park_other_core().keep_parked();
+    watchdog.rwdt.feed(); // The wait can take as long as an erase of the flash.
     // SAFETY: interrupts stay off for good, and the other core does not run.
     unsafe {
         let _ = SingleCoreInterruptLock.enter();
