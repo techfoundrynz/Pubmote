@@ -31,7 +31,7 @@ impl LedStrip {
         // SAFETY: as above. The RAM of three channels holds all pulses, so a late interrupt cannot break
         // the signal.
         let channels = unsafe { (RMT_CH0::steal(), RMT_CH1::steal(), RMT_CH2::steal()) };
-        let config = TxConfig::default().with_tick_rate(Some(Rate::from_hz(led_pulses::TICK_HZ)));
+        let config = TxConfig::default().with_tick_rate(Rate::from_hz(led_pulses::TICK_HZ));
         let channel = rmt.async_tx_channel(channels, config).map_err(|_| EspErr::FAIL)?.with_pin(pin_driver);
         Ok(LedStrip { channel, pin })
     }

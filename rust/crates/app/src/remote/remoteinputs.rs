@@ -344,8 +344,9 @@ pub async fn buttons_task(hooks: ButtonHooks) {
     };
     let mut sampling = None;
     loop {
-        // A double-hold comes before a sample of the same time, as the timers in C.
-        match select3(BUTTON_CHANGE.wait(), primary.double_hold_due(), Sampling::next(&mut sampling)).await {
+        // The sample comes first when both are due, because a release then still cancels the double-hold. In C
+        // the hold timer started during a sample, so it ran just after the sample 400 ms later.
+        match select3(BUTTON_CHANGE.wait(), Sampling::next(&mut sampling), primary.double_hold_due()).await {
             Either3::First(None) => {
                 sampling = None;
                 BUTTON_STOPPED.signal(());
@@ -354,9 +355,9 @@ pub async fn buttons_task(hooks: ButtonHooks) {
                 let ticker = Ticker::every(Duration::from_millis(TICK_MS as u64));
                 sampling = Some(Sampling { pin, active_level, button: Button::new(), ticker });
             }
-            Either3::Second(()) => primary.double_hold(),
-            Either3::Third(Some(event)) => primary.handle(event),
-            Either3::Third(None) => {}
+            Either3::Second(Some(event)) => primary.handle(event),
+            Either3::Second(None) => {}
+            Either3::Third(()) => primary.double_hold(),
         }
     }
 }
