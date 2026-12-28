@@ -236,7 +236,8 @@ void acc2_power_set_level(uint8_t level) {
   #define POWER_LEDC_TIMER LEDC_TIMER_3
   #define POWER_TIMER LEDC_TIMER_3
   #define POWER_RESOLUTION LEDC_TIMER_8_BIT
-  #define POWER_MAX_DUTY ((1 << 8) - 1)
+  // Full scale is 2^resolution: one count less leaves a pulse every period at 0%
+  #define POWER_MAX_DUTY (1 << 8)
 
   static bool is_initialized = false;
 
@@ -255,17 +256,16 @@ void acc2_power_set_level(uint8_t level) {
         .intr_type = LEDC_INTR_DISABLE,
         .timer_sel = POWER_TIMER,
         .duty = 0, // Initially off
+        // Inverted in hardware, not in the duty: a new duty only applies from the
+        // next PWM period, and an active-low output would be on until then
+        .flags.output_invert = !ACC2_POWER_ON_LEVEL,
     };
     ledc_channel_config(&channel_conf);
     is_initialized = true;
   }
 
-  uint8_t final_duty = level > 100 ? 100 : level;
+  uint32_t final_duty = level > 100 ? 100 : level;
   final_duty = (final_duty * POWER_MAX_DUTY) / 100;
-
-  #if !ACC2_POWER_ON_LEVEL
-  final_duty = POWER_MAX_DUTY - final_duty;
-  #endif
 
   ledc_set_duty(LEDC_LOW_SPEED_MODE, POWER_LEDC_CHANNEL, final_duty);
   ledc_update_duty(LEDC_LOW_SPEED_MODE, POWER_LEDC_CHANNEL);
