@@ -10,7 +10,7 @@ use super::{
 use crate::modules::settings_types::SETTINGS_VERSION;
 use pm_drivers::panel::PANEL;
 use alloc::string::{String, ToString};
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 use core::fmt;
 use pm_core::json::JsonWriter;
 use pm_hal::exec;
