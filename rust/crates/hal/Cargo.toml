@@ -10,8 +10,8 @@ embassy-time.workspace = true
 libm.workspace = true
 sha2.workspace = true
 embassy-futures.workspace = true
-embassy-sync.workspace = true
-embassy-time.workspace = true
+embedded-hal.workspace = true
+embedded-hal-async.workspace = true
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 critical-section = { version = "1.2", features = ["std"] }

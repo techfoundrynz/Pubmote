@@ -9,6 +9,7 @@ mod c_enum;
 pub mod button;
 pub mod buzzer;
 pub mod command_line;
+pub mod haptic;
 pub mod imu;
 pub mod input_pins;
 pub mod json;

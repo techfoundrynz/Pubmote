@@ -4653,17 +4653,21 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
+ "bytemuck",
  "embassy-futures",
  "embassy-sync 0.9.0",
  "embassy-time",
  "libm",
+ "miniz_oxide 0.9.1",
  "pm-board",
  "pm-core",
  "pm-drivers",
  "pm-hal",
+ "pm-lua",
  "pm-net",
  "pm-storage",
  "pm-ui",
+ "sha2",
 ]
 
 [[package]]
@@ -4675,6 +4679,7 @@ name = "pm-core"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "pm-board",
 ]
 
 [[package]]
@@ -4682,8 +4687,11 @@ name = "pm-drivers"
 version = "0.0.0"
 dependencies = [
  "embassy-time",
+ "embedded-hal 1.0.0",
  "embedded-hal-async",
+ "pm-board",
  "pm-core",
+ "pm-hal",
 ]
 
 [[package]]
@@ -4696,6 +4704,8 @@ dependencies = [
  "embassy-sync 0.9.0",
  "embassy-time",
  "embassy-time-driver",
+ "embedded-hal 1.0.0",
+ "embedded-hal-async",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
@@ -4706,6 +4716,18 @@ dependencies = [
  "esp-wifi-sys-esp32s3",
  "getrandom 0.4.4",
  "libm",
+ "sha2",
+ "xtensa-lx",
+ "xtensa-lx-rt",
+]
+
+[[package]]
+name = "pm-lua"
+version = "0.0.0"
+dependencies = [
+ "cc",
+ "libm",
+ "pm-hal",
 ]
 
 [[package]]
