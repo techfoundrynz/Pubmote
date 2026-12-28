@@ -469,7 +469,9 @@ static void console_stop(void) {
   }
   // Tears down the REPL task, the command list and the USB driver, and puts the VFS back in
   // non-blocking mode so ESP_LOG keeps working without the console.
-  esp_err_t err = s_repl->del(s_repl);
+  // Calling s_repl->del() directly hangs: only a reference to esp_console_stop_repl() links the
+  // ESP-IDF code that wakes the REPL task out of its blocking read.
+  esp_err_t err = esp_console_stop_repl(s_repl);
   s_repl = NULL;
   ESP_LOGI(TAG, "Console stopped (err: %s)", esp_err_to_name(err));
 }
