@@ -87,6 +87,43 @@ fn answers_pass_only_after_a_request() {
     assert_eq!(filter.incoming_data(&answer), Incoming::Drop);
 }
 #[test]
+fn requests_need_their_length() {
+    let mut filter = Filter::default();
+    for (opcode, good) in [
+        (0x02, vec![3]),
+        (0x04, vec![5]),
+        (0x06, (7..100).collect()),
+        (0x08, vec![7, 21]),
+        (0x0a, vec![3]),
+        (0x0c, vec![5]),
+        (0x0e, (5..100).collect()),
+        (0x10, vec![7]),
+        (0x12, (3..100).collect()),
+        (0x16, (5..100).collect()),
+        (0x18, vec![2]),
+        (0x1b, (3..100).collect()),
+        (0x52, (3..100).collect()),
+        (0x1e, vec![]), // we never send an indication
+        (0x20, vec![]),
+        (0xd2, vec![]),
+    ] {
+        for len in 1..100 {
+            let mut att = vec![0; len];
+            att[0] = opcode;
+            let wanted = if good.contains(&len) { Incoming::Pass } else { Incoming::Drop };
+            assert_eq!(filter.incoming_data(&acl(FIRST, len as u16, 4, &att)), wanted, "{opcode:#x}, {len}");
+        }
+    }
+}
+/// The stack then waits for the right answer, and closes the link after 30 s.
+#[test]
+fn a_short_error_answer_is_no_answer() {
+    let mut filter = Filter::default();
+    filter.outgoing(&[0x40, 0, 9, 0, 5, 0, 4, 0, 0x12]);
+    assert_eq!(filter.incoming_data(&acl(FIRST, 4, 4, &[0x01, 0x12, 1, 0])), Incoming::Drop);
+    assert_eq!(filter.incoming_data(&acl(FIRST, 5, 4, &[0x01, 0x12, 1, 0, 0x0e])), Incoming::Pass);
+}
+#[test]
 fn malformed_packets_are_dropped_as_a_whole() {
     let mut filter = Filter::default();
     let next = [0x40, 1 << 4, 2, 0, 1, 2];

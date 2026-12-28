@@ -121,6 +121,7 @@ pub fn start_console() {
         })
     });
     if SELFTEST {
+        spawn(Exec::System, ble_task); // waits for the Bluetooth check, and has no board to connect to
         spawn(Exec::System, selftest_task);
     }
     spawn(Exec::Ui, || async {
