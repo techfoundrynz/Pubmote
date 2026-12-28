@@ -46,6 +46,9 @@ fn create(state: &mut State) -> EspResult<&mut LittleFs<Partition>> {
 pub fn mount() -> EspResult {
     create(&mut lock())?.mount().map_err(|_| EspErr::FAIL)
 }
+pub fn is_mounted() -> bool {
+    lock().fs.as_ref().is_some_and(LittleFs::is_mounted)
+}
 /// `esp_littlefs_format`: erases all files. A mounted file system stays mounted, but open files are gone.
 pub fn format() -> EspResult {
     let mut state = lock();

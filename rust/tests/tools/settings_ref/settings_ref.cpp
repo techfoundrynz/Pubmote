@@ -124,6 +124,15 @@ int main(int argc, char **argv) {
       settings_set_peer(d.mac, d.channel);
       settings_set_pairing_secret(d.secret_code);
       err = save_pairing_data();
+    } else if (cmd == "s_store") { // first number: a `paired_devices` record, without changing the RAM
+      PairedDevice d[MAX_PAIRED_DEVICES];
+      memset(d, 0, sizeof(d));
+      for (int i = 0; i < MAX_PAIRED_DEVICES; i++) {
+        PairedDevice v = device(unsigned(a[0]) + i);
+        memcpy(d[i].mac, v.mac, 6);
+        d[i].channel = v.channel, d[i].secret_code = v.secret_code, d[i].vehicle_type = v.vehicle_type;
+      }
+      err = nvs_write_blob("paired_devices", d, sizeof(d));
     } else if (cmd == "s_active") {
       out = std::to_string(set_active_paired_device(uint8_t(a[0])));
     } else if (cmd == "s_delete") {

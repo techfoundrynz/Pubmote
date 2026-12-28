@@ -3,6 +3,7 @@
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
 use crate::{
+    modules::game_store::game_store_console_command,
     remote::{
         buzzer::buzzer_task,
         connection::connection_task,
@@ -28,7 +29,7 @@ use crate::{
         screen_status::is_splash_screen_active,
     },
 };
-use alloc::vec::Vec;
+use alloc::vec;
 use pm_hal::{Exec, check, exec, log};
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
@@ -83,7 +84,7 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: Vec::new(),
+            commands: vec![game_store_console_command()],
         })
     });
     spawn(Exec::Ui, || async {
