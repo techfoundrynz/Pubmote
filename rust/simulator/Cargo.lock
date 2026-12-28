@@ -4699,6 +4699,9 @@ dependencies = [
 name = "pm-simulator"
 version = "0.0.0"
 dependencies = [
+ "embassy-futures",
+ "embassy-net",
+ "embassy-time",
  "i-slint-core",
  "pm-app",
  "pm-board",

@@ -1,8 +1,9 @@
-//! A router for the fake Wi-Fi station: DHCP, DNS, and room for TCP servers. It runs on the test clock.
+//! A router for the fake Wi-Fi station: DHCP, DNS, and room for TCP servers. The simulator uses it too.
 #![allow(dead_code, reason = "every test file uses a part")]
 use embassy_net::udp::{PacketMetadata, UdpSocket};
-use embassy_net::{Config, Ipv4Address, Ipv4Cidr, Stack, StackResources, StaticConfigV4};
+use embassy_net::{Config, Ipv4Address, Ipv4Cidr, Runner, Stack, StackResources, StaticConfigV4};
 use pm_hal::fake::{exec, wifi_sta};
+use pm_hal::wifi_sta::Interface;
 use std::cell::RefCell;
 use std::net::Ipv4Addr;
 use std::rc::Rc;
@@ -20,20 +21,30 @@ pub struct Seen {
     pub lookups: Vec<String>,
 }
 
-/// The access point must also let the station in: [`wifi_sta::set_link`].
-pub fn start() -> (Stack<'static>, Rc<RefCell<Seen>>) {
+/// The router's own IP stack. Somebody must run its second part.
+pub fn network() -> (Stack<'static>, Runner<'static, Interface>) {
     let config = Config::ipv4_static(StaticConfigV4 {
         address: Ipv4Cidr::new(ROUTER, 24),
         gateway: None,
         dns_servers: Default::default(),
     });
     let resources = Box::leak(Box::new(StackResources::<8>::new()));
-    let (stack, mut runner) = embassy_net::new(wifi_sta::other_end(), config, resources, 1);
+    embassy_net::new(wifi_sta::other_end(), config, resources, 1)
+}
+/// The access point must also let the station in: [`wifi_sta::set_link`].
+pub fn start() -> (Stack<'static>, Rc<RefCell<Seen>>) {
+    let (stack, mut runner) = network();
     let seen = Rc::new(RefCell::new(Seen::default()));
     exec::spawn(async move { runner.run().await });
-    exec::spawn(serve(stack, 67, seen.clone(), dhcp_answer));
-    exec::spawn(serve(stack, 53, seen.clone(), dns_answer));
+    exec::spawn(dhcp(stack, seen.clone()));
+    exec::spawn(dns(stack, seen.clone()));
     (stack, seen)
+}
+pub async fn dhcp(stack: Stack<'static>, seen: Rc<RefCell<Seen>>) {
+    serve(stack, 67, seen, dhcp_answer).await;
+}
+pub async fn dns(stack: Stack<'static>, seen: Rc<RefCell<Seen>>) {
+    serve(stack, 53, seen, dns_answer).await;
 }
 
 async fn serve(stack: Stack<'static>, port: u16, seen: Rc<RefCell<Seen>>, answer: fn(&[u8], &mut Seen) -> Vec<u8>) {
