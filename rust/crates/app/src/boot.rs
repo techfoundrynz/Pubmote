@@ -94,7 +94,7 @@ pub fn app_main() {
 
     // Until the power management task exists, nothing else could recover from an init step that
     // hangs forever.
-    check(task::wdt_add());
+    let watchdog = task::Wdt::new(c"main");
 
     // Held pads ignore any change until the hold of deep sleep is released.
     power_management_preinit();
@@ -108,18 +108,18 @@ pub fn app_main() {
     let _ = pm_hal::gpio::install_isr_service();
     init_i2c();
     let _ = settings_init();
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&watchdog);
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();
     if left > 0 {
         task::delay_ms(left as u32);
     }
-    power_management_check_early_wake();
+    power_management_check_early_wake(&watchdog);
     init_adcs();
     buzzer_init();
     led_init();
-    power_management_init();
-    task::wdt_reset();
+    task::block_on(power_management_init(&watchdog));
+    watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.
     display_prepare();
@@ -135,7 +135,7 @@ pub fn app_main() {
     game_store_mount(); // Never formats the file system if mounting fails.
     init_display_and_imu();
     vehicle_monitor_init();
-    task::wdt_reset();
+    watchdog.feed();
 
     let _ = comms_select_driver(settings_get_active_comms_mode());
     check(radio_session_init());
@@ -147,7 +147,7 @@ pub fn app_main() {
     orchestrator_init();
 
     // The runtime tasks take over the watchdog.
-    task::wdt_delete();
+    drop(watchdog);
     logi!(TAG, "Boot complete");
     ui_navigation_finish_boot();
 }
