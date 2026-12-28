@@ -1,10 +1,10 @@
 {
   "label": "Simulator visual comparison",
-  "total": 102,
+  "total": 105,
   "counts": {
     "identical": 63,
-    "changed": 3,
-    "added": 36
+    "added": 39,
+    "changed": 3
   },
   "pixel_threshold": 2,
   "screens": [
@@ -35,6 +35,12 @@
         240,
         240
       ]
+    },
+    {
+      "name": "round-240/boards-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
     },
     {
       "name": "round-240/boards.png",
@@ -417,6 +423,12 @@
       ]
     },
     {
+      "name": "round-466/boards-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
       "name": "round-466/boards.png",
       "status": "changed",
       "changed_pixels": 24447,
@@ -795,6 +807,12 @@
         410,
         502
       ]
+    },
+    {
+      "name": "square-410x502/boards-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
     },
     {
       "name": "square-410x502/boards.png",

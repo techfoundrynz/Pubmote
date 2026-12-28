@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
 import { Page } from "page.slint";
+import { Navigation } from "navigation-focus.slint";
 
 export struct PairedBoard {
     mac: string,
@@ -15,7 +16,13 @@ export component BoardsScreen inherits Page {
     callback delete-board(int);
     callback pair-new;
 
-    property <int> delete-mode-index: -1;
+    // Board whose actions are shown. Indexes shift when a board is removed.
+    property <int> open-index: -1;
+    property <int> board-count: root.boards.length;
+    changed board-count => {
+        root.open-index = -1;
+        root.restore-focus();
+    }
 
     title: "PAIRING";
     show-back: true;
@@ -55,24 +62,36 @@ export component BoardsScreen inherits Page {
                     spacing: 8px * Theme.scale;
                     alignment: start;
 
-                    for board[idx] in root.boards: AppButton {
-                        first-in-group: !root.show-back && idx == 0;
-                        text: board.mac;
-                        right-text: root.delete-mode-index == board.index ? "Delete"
-                            : (board.is-ble ? "BLE" : "ESP-NOW") + (board.is-active ? " ✓" : "");
-                        variant: root.delete-mode-index == board.index ? "outline" : (board.is-active ? "primary" : "secondary");
-                        button-color: root.delete-mode-index == board.index ? "danger" : "standard";
-                        clicked => {
-                            if (root.delete-mode-index == board.index) {
-                                root.delete-board(board.index);
-                                root.delete-mode-index = -1;
-                            } else {
-                                root.delete-mode-index = -1;
-                                root.select-board(board.index);
+                    for board[idx] in root.boards: VerticalLayout {
+                        spacing: 8px * Theme.scale;
+
+                        row := AppButton {
+                            first-in-group: !root.show-back && idx == 0;
+                            text: board.mac;
+                            right-text: (board.is-ble ? "BLE" : "ESP-NOW") + (board.is-active ? " ✓" : "");
+                            variant: board.is-active ? "primary" : "secondary";
+                            clicked => {
+                                // Closing another board's actions can remove the focused button
+                                if (Navigation.active) { row.focus(); }
+                                root.open-index = root.open-index == board.index ? -1 : board.index;
                             }
                         }
-                        long-clicked => {
-                            root.delete-mode-index = board.index;
+
+                        if root.open-index == board.index: HorizontalLayout {
+                            spacing: 8px * Theme.scale;
+                            AppButton {
+                                horizontal-stretch: 1;
+                                initial-focus: true;
+                                variant: "outline";
+                                text: "Connect";
+                                clicked => { root.select-board(board.index); }
+                            }
+                            AppButton {
+                                horizontal-stretch: 1;
+                                button-color: "danger";
+                                text: "Delete";
+                                clicked => { root.delete-board(board.index); }
+                            }
                         }
                     }
 

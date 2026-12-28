@@ -1,6 +1,6 @@
 ## Simulator visual comparison
 
-102 scenarios: 36 added, 3 changed, 63 identical
+105 scenarios: 39 added, 3 changed, 63 identical
 
 Visual differences are advisory. Rendering and browser interaction errors fail the check.
 
@@ -8,6 +8,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | --- | --- | --- |
 | round-240/about.png | identical | 0.000% |
 | round-240/boards-empty.png | identical | 0.000% |
+| round-240/boards-focus.png | added | — |
 | round-240/boards.png | changed | 12.458% |
 | round-240/charge-estimate.png | identical | 0.000% |
 | round-240/charge-full.png | identical | 0.000% |
@@ -42,6 +43,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-240/wifi.png | identical | 0.000% |
 | round-466/about.png | identical | 0.000% |
 | round-466/boards-empty.png | identical | 0.000% |
+| round-466/boards-focus.png | added | — |
 | round-466/boards.png | changed | 11.258% |
 | round-466/charge-estimate.png | identical | 0.000% |
 | round-466/charge-full.png | identical | 0.000% |
@@ -76,6 +78,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-466/wifi.png | identical | 0.000% |
 | square-410x502/about.png | identical | 0.000% |
 | square-410x502/boards-empty.png | identical | 0.000% |
+| square-410x502/boards-focus.png | added | — |
 | square-410x502/boards.png | changed | 10.634% |
 | square-410x502/charge-estimate.png | identical | 0.000% |
 | square-410x502/charge-full.png | identical | 0.000% |
