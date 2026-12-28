@@ -62,7 +62,7 @@ The bootloader in the ROM of the chip cannot be erased, so the remote can always
 
   Expected: `Hash of data verified.`, then the C++ firmware starts and all settings are as on the day of the backup.
 - **Only the firmware**, and keep what changed since: install a release with the web tool, without "erase". Rust writes settings in the
-  same format.
+  same format. Also run `erase-region 0xE000 0x2000` as in stage 1: after an update over the air the remote would otherwise start the other slot.
 - **The computer does not see the remote.** In deep sleep the USB port is off: hold the power button for a second, or unplug and connect
   USB again, and start the command at that moment. If the firmware crashes too early, connect GPIO 0 to ground (the BOOT button, if the
   board has one) while you connect USB. Then the chip waits for `esptool`.
@@ -76,7 +76,8 @@ bootloader, settings and games stay.
     python -m esptool --chip esp32s3 -p COMx write-flash 0x10000 rust/dist/pingumote_esp32s3_touch_amoled_132-v<version>.selftest.bin
     pio device monitor -p COMx -b 115200 -f log2file
 
-The first command makes the bootloader use the first application slot.
+The first command makes the bootloader use the first application slot. The monitor often connects too late for the first lines: type `reboot` in it
+to see a start from the beginning.
 
 ### 1.1 Does it start?
 
@@ -145,13 +146,13 @@ The Rust code writes the registers of the SY6970. A wrong value could charge the
 
    | Register | Must be | Meaning |
    | --- | --- | --- |
-   | 0x00, 1st value | `1c`, or `5c`, `9c`, `dc` | At most 1500 mA from USB. The upper two bits do not matter |
+   | 0x00, 1st value | `1c` or `5c` | At most 1500 mA from USB, input on |
    | 0x03, 4th value | bit 4 set, bit 5 clear: the first digit is 1, 5, 9 or d | Charging on, 5 V output off |
    | 0x04, 5th value | `10` or `90` | 1024 mA into the battery |
    | 0x05, 6th value | `10` | Stops below 64 mA |
    | 0x06, 7th value | `60` or `62` | Charges up to 4224 mV |
 
-   The charger lowers the current limit in 0x00 by itself on a weak USB port, and 0x04 reads as written. **If 0x04 or 0x06 is higher, disconnect
+   These come from reading the driver, the same values are in `charge_driver_sy6970.cpp`. **If 0x04 or 0x06 is higher, disconnect
    USB** and go back to C++.
 2. Watch the first full charge. The remote must not get hotter than with C++, and the battery must stop at about 4.2 V.
 
