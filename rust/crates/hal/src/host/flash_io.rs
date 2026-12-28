@@ -88,6 +88,7 @@ pub mod fake {
         *state = State { sectors: BTreeMap::new(), running: 0x1_0000, ops_left: None };
         drop(state);
         crate::flash::forget_table();
+        crate::fs::restart();
     }
     /// Address of the running program, for tests that start from the other OTA slot.
     pub fn set_running_address(address: u32) {

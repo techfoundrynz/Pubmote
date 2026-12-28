@@ -9,27 +9,44 @@ use esp_alloc::{HEAP, HeapRegion, MemoryCapability};
 
 /// `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL`: up to this size internal RAM is tried first.
 const ALWAYS_INTERNAL: usize = 512;
+const PSRAM_ADDRESSES: core::ops::Range<usize> = 0x3C00_0000..0x3E00_0000;
 /// `CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL`: ordinary allocations leave this much for callers that
 /// ask for internal or DMA memory.
 const RESERVE: usize = 32 * 1024;
 
-static MIN_INTERNAL: AtomicUsize = AtomicUsize::new(usize::MAX);
-static MIN_PSRAM: AtomicUsize = AtomicUsize::new(usize::MAX);
-
+/// Free bytes and their minimum since boot. Counted here, because `esp_alloc` would walk through all blocks
+/// for each question.
+struct Counter {
+    free: AtomicUsize,
+    minimum: AtomicUsize,
+}
+static INTERNAL: Counter = Counter { free: AtomicUsize::new(0), minimum: AtomicUsize::new(usize::MAX) };
+static PSRAM: Counter = Counter { free: AtomicUsize::new(0), minimum: AtomicUsize::new(usize::MAX) };
+impl Counter {
+    fn free(&self) -> usize {
+        self.free.load(Relaxed)
+    }
+    fn minimum(&self) -> usize {
+        self.minimum.load(Relaxed).min(self.free())
+    }
+}
+/// What a block takes from the heap: its header, and rounding to 16 bytes.
+fn cost(layout: Layout) -> usize {
+    (layout.size() + 8).next_multiple_of(16)
+}
 fn internal_free() -> usize {
-    HEAP.free_caps(MemoryCapability::Internal.into())
+    INTERNAL.free()
 }
 fn psram_free() -> usize {
-    HEAP.free_caps(MemoryCapability::External.into())
+    PSRAM.free()
 }
 unsafe fn take(capability: MemoryCapability, layout: Layout) -> *mut u8 {
     // SAFETY: the caller passes a layout with a size above zero.
     let block = unsafe { HEAP.alloc_caps(capability.into(), layout) };
     if !block.is_null() {
-        match capability {
-            MemoryCapability::Internal => MIN_INTERNAL.fetch_min(internal_free(), Relaxed),
-            _ => MIN_PSRAM.fetch_min(psram_free(), Relaxed),
-        };
+        let counter = if matches!(capability, MemoryCapability::Internal) { &INTERNAL } else { &PSRAM };
+        let free = counter.free.fetch_sub(cost(layout), Relaxed) - cost(layout);
+        counter.minimum.fetch_min(free, Relaxed);
     }
     block
 }
@@ -66,15 +83,24 @@ pub(super) fn allocate(layout: Layout, pool: Pool) -> *mut u8 {
 /// # Safety
 /// `block` must come from [`allocate`] with the same layout.
 pub(super) unsafe fn release(block: *mut u8, layout: Layout) {
+    if block.is_null() {
+        return;
+    }
     // SAFETY: promised by the caller.
     unsafe { HEAP.dealloc(block, layout) }
+    let counter = if PSRAM_ADDRESSES.contains(&(block as usize)) { &PSRAM } else { &INTERNAL };
+    counter.free.fetch_add(cost(layout), Relaxed);
 }
 /// # Safety
 /// The memory must be unused, and it belongs to the heap from now on.
 pub(super) unsafe fn add_region(start: *mut u8, size: usize, pool: Pool) {
-    let capability = if pool == Pool::Psram { MemoryCapability::External } else { MemoryCapability::Internal };
+    let (capability, counter) = match pool {
+        Pool::Psram => (MemoryCapability::External, &PSRAM),
+        _ => (MemoryCapability::Internal, &INTERNAL),
+    };
     // SAFETY: promised by the caller.
     unsafe { HEAP.add_region(HeapRegion::new(start, size, capability.into())) }
+    counter.free.fetch_add(size, Relaxed);
 }
 
 struct Policy;
@@ -212,8 +238,7 @@ pub fn largest_block(pool: Pool) -> usize {
 }
 /// Lowest free size since boot.
 pub fn minimum_free(pool: Pool) -> usize {
-    let internal = MIN_INTERNAL.load(Relaxed).min(internal_free());
-    let psram = MIN_PSRAM.load(Relaxed).min(psram_free());
+    let (internal, psram) = (INTERNAL.minimum(), PSRAM.minimum());
     match pool {
         Pool::Default => internal + psram,
         Pool::Internal | Pool::InternalDma => internal,

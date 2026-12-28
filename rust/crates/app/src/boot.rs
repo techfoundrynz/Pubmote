@@ -9,7 +9,6 @@ use crate::{
         i2c::init_i2c,
         imu::imu_init,
         led::led_init,
-        orchestrator::orchestrator_init,
         powermanagement::*,
         radio_session::radio_start,
         remoteinputs::{buttons_init, thumbstick_init},
@@ -17,6 +16,7 @@ use crate::{
         startup::startup_cb,
         wake_button_sampler::wake_button_sampler_finish,
     },
+    tasks,
     ui::navigation::ui_navigation_finish_boot,
 };
 use pm_board as board;
@@ -77,7 +77,7 @@ fn init_display_and_imu() {
     }
 }
 
-/// Runs on the main task.
+/// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
 pub fn app_main() {
     configure_log_levels();
     if !diagnostic_log_init() {
@@ -107,10 +107,12 @@ pub fn app_main() {
         task::delay_ms(left as u32);
     }
     power_management_check_early_wake(&watchdog);
+    tasks::start_executors();
     init_adcs();
     buzzer_init();
     led_init();
-    pm_hal::exec::block_on(power_management_init(&watchdog));
+    exec::block_on(power_management_init(&watchdog));
+    tasks::start_power();
     watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.
@@ -126,11 +128,15 @@ pub fn app_main() {
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
     init_display_and_imu();
+    tasks::start_vehicle_monitor();
     watchdog.feed();
 
+    tasks::start_radio();
     exec::block_on(radio_start());
-
-    orchestrator_init();
+    if board::TEST_MODE {
+        tasks::start_test_mode();
+    }
+    tasks::start_console();
 
     // The runtime tasks take over the watchdog.
     drop(watchdog);

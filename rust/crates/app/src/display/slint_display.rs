@@ -304,7 +304,7 @@ pub fn display_prepare() {
             panic!("no memory for the chunk buffers");
         }
     }
-    must(exec::spawn(Exec::System, panel_task()), "panel_task");
+    must(exec::spawn_local(Exec::System, panel_task), "panel_task");
 }
 /// Starts the UI and waits for the first frame. The first frame and the Wi-Fi start both need much internal
 /// heap, so they must come one after the other.
