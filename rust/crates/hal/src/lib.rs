@@ -28,7 +28,7 @@ use host as backend;
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
 
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer};
+pub use backend::{adc, console, coredump, gpio, heap, i2c, log, nvs, sync, system, task, time, timer};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
@@ -56,6 +56,20 @@ pub mod types {
         Rising,
         Falling,
         Any,
+    }
+    /// Where the console and the log go. Fixed per board.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub enum ConsolePort {
+        #[default]
+        UsbSerialJtag,
+        /// 115200 baud on the default pins.
+        Uart0,
+    }
+    /// Which task crashed and where, from the core dump partition.
+    #[derive(Clone, PartialEq, Eq, Debug, Default)]
+    pub struct CoredumpSummary {
+        pub exc_task: alloc::string::String,
+        pub backtrace: alloc::vec::Vec<u32>,
     }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum AdcUnit {

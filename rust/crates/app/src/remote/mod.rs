@@ -1,6 +1,7 @@
 //! `firmware/src/remote` in the C++ firmware.
 pub mod adc;
 pub mod buzzer;
+pub mod command_line;
 pub mod commands;
 pub mod connection;
 pub mod console;
@@ -12,6 +13,7 @@ pub mod imu;
 pub mod input_router;
 pub mod input_settings;
 pub mod led;
+pub mod line_editor;
 pub mod orchestrator;
 pub mod pairing;
 pub mod powermanagement;
@@ -24,6 +26,7 @@ pub mod settings_console;
 pub mod sleep_timer;
 pub mod startup;
 pub mod stats;
+pub mod test_mode;
 pub mod time;
 pub mod tones;
 pub mod transmitter;

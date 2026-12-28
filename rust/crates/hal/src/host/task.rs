@@ -129,6 +129,10 @@ impl Interval {
         left > 0
     }
 }
+/// A running task by its name. The fake knows none.
+pub fn find(_name: &CStr) -> Option<TaskHandle> {
+    None
+}
 /// Adds the calling task to the task watchdog.
 pub fn wdt_add() -> EspResult {
     Ok(())

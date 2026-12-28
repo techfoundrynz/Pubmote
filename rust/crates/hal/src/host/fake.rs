@@ -24,13 +24,21 @@ pub fn reset() {
     super::adc::fake::reset();
     super::log::fake::reset();
     super::system::fake::reset();
+    super::heap::fake::reset();
+    super::sync::fake::deny_timed_locks(false);
+    super::console::fake::reset();
+    super::coredump::fake::reset();
 }
 
 pub use super::adc::fake as adc;
+pub use super::console::fake as console;
+pub use super::coredump::fake as coredump;
 pub use super::gpio::fake as gpio;
+pub use super::heap::fake as heap;
 pub use super::i2c::fake as i2c;
 pub use super::log::fake as log;
 pub use super::nvs::fake as nvs;
+pub use super::sync::fake as sync;
 pub use super::system::fake as system;
 pub use super::time::fake as time;
 pub use super::timer::fake as timer;

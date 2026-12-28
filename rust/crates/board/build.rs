@@ -47,6 +47,24 @@ fn get(ini: &Ini, section: &str, key: &str) -> String {
     out + rest
 }
 
+/// The time of this build in the format of C's `__DATE__ " " __TIME__`, but in UTC.
+fn build_date() -> String {
+    println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let seconds = env::var("SOURCE_DATE_EPOCH").map_or(now, |v| v.parse().expect("SOURCE_DATE_EPOCH"));
+    // Civil date from days since 1970, with years that start in March.
+    let days = seconds as i64 / 86400 + 719_468;
+    let (era, day_of_era) = (days / 146_097, days % 146_097);
+    let year = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year + year / 4 - year / 100);
+    let month = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month + 2) / 5 + 1;
+    let names = ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"];
+    let year = year + era * 400 + (month >= 10) as i64;
+    let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+    format!("{} {day:2} {year} {hour:02}:{minute:02}:{second:02}", names[month as usize])
+}
+
 fn main() {
     let root = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../..");
     let ini_path = root.join("platformio.ini");
@@ -121,6 +139,7 @@ fn main() {
     let api = env::var("API_BASE_URL").unwrap_or("https://api.pubmote.com".into());
     let build_id = env::var("BUILD_ID").unwrap_or("00000000".into());
     out += &format!("pub const BUILD_ID: &str = {build_id:?};\n");
+    out += &format!("pub const BUILD_DATE: &str = {:?};\n", build_date());
     out += &format!(
         "pub const BOARD: &str = {board:?};\npub const VERSION: &str = {version:?};\n\
          pub const VERSION_MAJOR: i32 = {};\npub const VERSION_MINOR: i32 = {};\npub const VERSION_PATCH: i32 = {};\n\
