@@ -48,8 +48,8 @@ pub fn write(word: usize, value: u32) {
     ULP.lock().unwrap().memory[word] = value;
 }
 pub mod fake {
-    use super::*;
     pub use super::Armed;
+    use super::*;
     pub fn reset() {
         disarm();
         ULP.lock().unwrap().memory = [0; 128];

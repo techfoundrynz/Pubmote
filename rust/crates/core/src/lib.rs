@@ -6,9 +6,12 @@ extern crate alloc;
 #[macro_use]
 mod c_enum;
 
+pub mod battery;
 pub mod button;
 pub mod buzzer;
 pub mod cformat;
+pub mod charge_estimator;
+pub mod charge_screen_state;
 pub mod command_line;
 pub mod control;
 pub mod haptic;
