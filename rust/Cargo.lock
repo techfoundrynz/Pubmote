@@ -4184,9 +4184,12 @@ name = "pm-app"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "miniz_oxide 0.9.1",
  "pm-board",
  "pm-hal",
+ "pm-lua",
  "pm-ui",
+ "sha2",
 ]
 
 [[package]]
@@ -4214,6 +4217,7 @@ version = "0.0.0"
 dependencies = [
  "cc",
  "libm",
+ "pm-hal",
 ]
 
 [[package]]

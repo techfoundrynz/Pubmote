@@ -4178,9 +4178,12 @@ name = "pm-app"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "miniz_oxide 0.9.1",
  "pm-board",
  "pm-hal",
+ "pm-lua",
  "pm-ui",
+ "sha2",
 ]
 
 [[package]]
@@ -4199,6 +4202,14 @@ dependencies = [
  "esp-rtos",
  "esp-sync",
  "esp-wifi-sys-esp32s3",
+ "libm",
+]
+
+[[package]]
+name = "pm-lua"
+version = "0.0.0"
+dependencies = [
+ "cc",
  "libm",
 ]
 

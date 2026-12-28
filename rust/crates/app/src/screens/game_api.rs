@@ -220,7 +220,7 @@ fn sequence(args: &mut Args) -> Result<usize, Failure> {
         // buzzer's use of an earlier sequence, so nothing else reads or writes the
         // storage now.
         let notes = unsafe {
-            (*NOTES.0.get())[..count].copy_from_slice(&notes[..count]);
+            NOTES.0.get().write(notes);
             core::slice::from_raw_parts(NOTES.0.get().cast(), count)
         };
         buzzer_play_sequence(notes, repeat);
