@@ -39,7 +39,7 @@ A command must never run on `Worker` as a whole and wait for another `Worker` jo
    memory. Not ported.
 2. ESP-IDF: registering `help` twice leaks its argument table. Not ported.
 3. On USB, the terminal is asked for its abilities before the USB input works. So every USB terminal gets the simple mode, after a wait of
-   500 ms, and the answer of a smart terminal ends up in front of the first command. Ported, because `firmware_tool` relies on the simple mode.
+   500 ms, and the answer of a smart terminal ends up in front of the first command. Ported, because another mode would change what `firmware_tool` receives.
 4. ESP-IDF: `sanitize` drops every byte that is not ASCII in the simple mode of `linenoise`. Ported.
 5. ESP-IDF drops USB input when its 256 byte buffer is full. Here the computer waits.
 6. cJSON: after a bad `\u`, half of a following escaped backslash can be skipped, so the string ends elsewhere. Ported.
