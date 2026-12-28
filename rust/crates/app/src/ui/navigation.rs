@@ -9,7 +9,6 @@ use crate::{
     display::event_loop::invoke_from_event_loop,
     modules::settings_state::settings_snapshot,
     remote::{
-        imu::imu_unregister_gesture_callback,
         input_router::*,
         input_settings::settings_calibration_needed,
         powermanagement::power_management_take_shipping_error,

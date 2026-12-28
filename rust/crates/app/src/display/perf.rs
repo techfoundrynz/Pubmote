@@ -1,6 +1,14 @@
 //! What the renderer measures: the counters behind the FPS overlay and the performance log.
-use super::chunks::{FrameStats, TAG};
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use super::{
+    chunks::{FrameStats, TAG},
+    event_loop,
+};
+use core::sync::atomic::{
+    AtomicBool, AtomicU32,
+    Ordering::{Relaxed, SeqCst},
+};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+use embassy_time::{Duration, with_timeout};
 use pm_board::{HOR_RES, VER_RES};
 use pm_hal::{Pool, heap};
 
@@ -23,7 +31,23 @@ pub struct Frame {
     pub dirty_rects: u32,
     pub dirty_px: u32,
 }
+static MEASURE: AtomicBool = AtomicBool::new(false);
+static MEASURED: Signal<CriticalSectionRawMutex, Frame> = Signal::new();
+/// Repaints the whole panel once and returns the times, for the self-test. `None` if the UI does not draw
+/// within a second.
+pub async fn measure_full_frame() -> Option<Frame> {
+    MEASURED.reset();
+    MEASURE.store(true, SeqCst);
+    event_loop::wake();
+    with_timeout(Duration::from_secs(1), MEASURED.wait()).await.ok()
+}
+pub(super) fn measure_wanted() -> bool {
+    MEASURE.load(SeqCst)
+}
 pub fn publish(frame: &Frame) {
+    if frame.dirty_px == (HOR_RES * VER_RES) as u32 && MEASURE.swap(false, SeqCst) {
+        MEASURED.signal(*frame);
+    }
     SLINT_ESP_PREPARE_US.store(frame.prepare_us as u32, Relaxed);
     SLINT_ESP_RENDER_US.store(frame.stats.render_us as u32, Relaxed);
     SLINT_ESP_FLUSH_US.store(frame.stats.wait_us as u32, Relaxed);
