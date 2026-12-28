@@ -6,13 +6,13 @@
 both, and writes a table and an HTML report. The data is the same fixed example data on both sides, so this checks the
 UI and its drawing. It does **not** check which values the firmware puts on the screen.
 
-Result with the same font files on both sides (108 pictures, 2026-12-29):
+Result with the same font files on both sides (108 pictures, 2026-12-29, all areas merged but the last changes of the radio part):
 
 | Panel | Pictures that are equal | Others |
 | --- | ---: | --- |
 | 240x240 | 36 of 36 | |
 | 466x466 | 10 of 36 | 26 pictures: the same 3 pixels at the tip of the "back" arrow, up to 77 of 255 |
-| 410x502 | 10 of 36 | 26 pictures: 3 pixels at the tip of the "back" arrow |
+| 410x502 | 10 of 36 | 26 pictures: 3 pixels at the tip of the "back" arrow, up to 128 of 255 |
 
 "Equal" allows 2 of 255 for each colour. The reason for the arrow pixels is not known. They are in a letter of the icon font, and all
 pictures without the arrow are equal.
