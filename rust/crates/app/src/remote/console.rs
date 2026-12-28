@@ -20,7 +20,7 @@ use pm_core::{
     line_editor::{Event, LineEditor, Names, PROBE, PROBE_TIMEOUT_MS, probe_answered},
 };
 use pm_hal::{
-    ConsolePort, EspErr, EspResult, Pool, console, coredump, exec, heap, loge, logi, system,
+    ConsolePort, EspErr, EspResult, Pool, console, coredump, exec, heap, log, loge, logi, system,
     time::{self, delay_ticks},
 };
 
@@ -63,7 +63,7 @@ struct Shell {
 
 /// Prints to the console, behind all log lines that came before.
 pub async fn console_write(text: String) {
-    log_written().await;
+    log::flush().await;
     console::write(text.as_bytes()).await;
 }
 /// `printf` for console commands. Waits until the text is sent.
@@ -72,9 +72,6 @@ macro_rules! console_print {
     ($($text:tt)*) => { $crate::remote::console::console_write(alloc::format!($($text)*)).await };
 }
 use console_print as print;
-
-/// Waits until the queued log lines are sent, so that all output keeps its order.
-async fn log_written() {}
 
 async fn diagnostics_command(argv: &[&str]) -> i32 {
     match argv {
@@ -158,7 +155,7 @@ async fn get_version(_argv: &[&str]) -> i32 {
 
 async fn reboot_command(_argv: &[&str]) -> i32 {
     logi!(TAG, "Rebooting...");
-    log_written().await;
+    log::flush().await;
     system::restart()
 }
 
@@ -235,7 +232,8 @@ impl Shell {
     /// moves `help` to the end.
     fn new(hooks: ConsoleHooks) -> Shell {
         let mut list = Vec::new();
-        let mut add = |command, help, func| list.push(command_line::Command { command, help: Some(help), hint: None, func });
+        let mut add =
+            |command, help, func| list.push(command_line::Command { command, help: Some(help), hint: None, func });
         let run = |handler: Handler| Action::Run(handler);
         add(
             "version",
@@ -266,11 +264,7 @@ impl Shell {
             run(|argv| Box::pin(console_save_settings(argv))),
         );
         add("crash", "Force a crash to test backtrace decoding", run(|argv| Box::pin(crash_command(argv))));
-        add(
-            "coredump_info",
-            "Check for existence of a core dump",
-            run(|argv| Box::pin(coredump_info_command(argv))),
-        );
+        add("coredump_info", "Check for existence of a core dump", run(|argv| Box::pin(coredump_info_command(argv))));
         add(
             "coredump_print",
             "Print the backtrace from the stored core dump",
@@ -349,7 +343,7 @@ impl Shell {
         );
         let mut editor = LineEditor::new(if dumb { DUMB_PROMPT } else { SMART_PROMPT }, dumb);
         loop {
-            log_written().await;
+            log::flush().await;
             editor.start();
             let event = loop {
                 console::write(&editor.take_output()).await;
