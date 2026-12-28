@@ -1,0 +1,144 @@
+//! Firmware releases: the release list of the server, asset addresses and version
+//! numbers (update_client.c).
+use crate::json::Json;
+use alloc::{format, string::String};
+
+/// Limit for the release list, with a terminator as in C.
+pub const MANIFEST_CAPACITY: usize = 2048;
+/// The list has two levels. The JSON reader is recursive, and a server must not be able to use up the stack.
+const MANIFEST_NESTING: usize = 16;
+
+/// A firmware image that can be installed.
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
+pub struct Asset {
+    pub url: String,
+    pub tag: String,
+}
+/// Newest release per channel, `None` if the channel has none.
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
+pub struct AssetUrls {
+    pub stable: Option<Asset>,
+    pub prerelease: Option<Asset>,
+    pub nightly: Option<Asset>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ManifestError {
+    /// Not what the server should send.
+    Invalid,
+    /// No channel has a release for this board.
+    NoRelease,
+}
+
+/// Only release files of our own repository may start an update. GitHub then redirects to its file server.
+pub fn valid_asset_url(url: &str) -> bool {
+    let Some(repository) = url.strip_prefix("https://github.com/techfoundrynz/") else { return false };
+    let ours = ["Pubmote/releases/download/", "pubmote/releases/download/"].iter().any(|p| repository.starts_with(p));
+    ours && url.len() < 512
+        && url.ends_with(".bin")
+        && url.bytes().all(|c| c.is_ascii_graphic() && !matches!(c, b'?' | b'#' | b'\\'))
+}
+
+/// Address of the release list. `None` for an impossible board name.
+pub fn manifest_url(server: &str, board: &str) -> Option<String> {
+    let valid = (1..=96).contains(&board.len())
+        && board.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_');
+    valid.then(|| format!("{server}/ota/v1/releases?board={board}"))
+}
+pub fn parse_manifest(text: &str) -> Result<AssetUrls, ManifestError> {
+    if nesting(text) > MANIFEST_NESTING {
+        return Err(ManifestError::Invalid);
+    }
+    let root = Json::parse(text).ok_or(ManifestError::Invalid)?;
+    let channel = |name| read_channel(root.get(name)).ok_or(ManifestError::Invalid);
+    let assets =
+        AssetUrls { stable: channel("stable")?, prerelease: channel("prerelease")?, nightly: channel("nightly")? };
+    if assets == AssetUrls::default() { Err(ManifestError::NoRelease) } else { Ok(assets) }
+}
+/// `None` if the entry is missing or wrong, `Some(None)` for a channel without a release.
+fn read_channel(channel: Option<&Json>) -> Option<Option<Asset>> {
+    let channel = match channel? {
+        Json::Null => return Some(None),
+        channel => channel,
+    };
+    let url = channel.get("url")?.as_str()?;
+    let tag = channel.get("tag")?.as_str()?;
+    (valid_asset_url(url) && (1..32).contains(&tag.len())).then(|| Some(Asset { url: url.into(), tag: tag.into() }))
+}
+fn nesting(text: &str) -> usize {
+    let (mut depth, mut deepest) = (0usize, 0);
+    let (mut in_string, mut escaped) = (false, false);
+    for c in text.bytes() {
+        match c {
+            _ if escaped => escaped = false,
+            b'\\' if in_string => escaped = true,
+            b'"' => in_string = !in_string,
+            b'[' | b'{' if !in_string => depth += 1,
+            b']' | b'}' if !in_string => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        deepest = deepest.max(depth);
+    }
+    deepest
+}
+
+/// Compares by major, then minor, then patch.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct FirmwareVersion {
+    pub major: i32,
+    pub minor: i32,
+    pub patch: i32,
+}
+impl FirmwareVersion {
+    /// Like `sscanf(text, "%d.%d.%d")` after an optional `v`: numbers that are missing stay 0, and what follows
+    /// the third one is ignored.
+    pub fn parse(text: &str) -> Self {
+        let mut version = FirmwareVersion::default();
+        let mut rest = without_v(text);
+        for (index, part) in [&mut version.major, &mut version.minor, &mut version.patch].into_iter().enumerate() {
+            if index > 0 {
+                let Some(next) = rest.strip_prefix('.') else { break };
+                rest = next;
+            }
+            let Some((number, next)) = scan_number(rest) else { break };
+            *part = number;
+            rest = next;
+        }
+        version
+    }
+}
+/// The text that `parse_version_string` logs.
+pub fn without_v(text: &str) -> &str {
+    text.strip_prefix(['v', 'V']).unwrap_or(text)
+}
+/// `%d` with a limited range.
+fn scan_number(text: &str) -> Option<(i32, &str)> {
+    let text = text.trim_start_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
+    let (sign, digits) = match text.as_bytes().first()? {
+        b'-' => (-1, &text[1..]),
+        b'+' => (1, &text[1..]),
+        _ => (1, text),
+    };
+    let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+    if end == 0 {
+        return None;
+    }
+    let number = digits[..end].bytes().fold(0i64, |n, c| n.saturating_mul(10).saturating_add((c - b'0').into()));
+    let number = (sign * number).clamp(i32::MIN.into(), i32::MAX.into()) as i32;
+    Some((number, &digits[end..]))
+}
+
+/// The download progress on the screen.
+#[derive(Clone, Default, PartialEq, Eq, Debug)]
+pub struct Progress {
+    last_percent: Option<u64>,
+}
+impl Progress {
+    /// The text for the screen when the percentage has changed. `total` is 0 if the server did not tell.
+    pub fn text(&mut self, done: u64, total: u64) -> Option<String> {
+        let percent = (done * 100).checked_div(total).unwrap_or(0);
+        if self.last_percent.replace(percent) == Some(percent) {
+            return None;
+        }
+        Some(format!("Downloading...\n{percent}%\n{}/{} KB", done / 1024, total / 1024))
+    }
+}

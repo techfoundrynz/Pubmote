@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+pm-board.workspace = true
 pm-core.workspace = true
 pm-hal.workspace = true
 pm-storage.workspace = true
@@ -30,6 +31,8 @@ hmac = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 embassy-net-driver = "0.2"
+# The router of the test network answers DHCP and DNS.
+embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
 rcgen = "0.14"
 # Reference for our own RSA check, and it makes the good and bad signatures.
 rsa = { version = "0.10", default-features = false, features = ["encoding", "hazmat", "pkcs1v15"] }

@@ -139,7 +139,10 @@ pub fn spawn(exec: Exec, future: impl Future<Output = ()> + Send + 'static) -> E
     spawn_local(exec, move || future)
 }
 /// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon.
-pub fn spawn_local<F: Future<Output = ()> + 'static>(exec: Exec, make: impl FnOnce() -> F + Send + 'static) -> EspResult {
+pub fn spawn_local<F: Future<Output = ()> + 'static>(
+    exec: Exec,
+    make: impl FnOnce() -> F + Send + 'static,
+) -> EspResult {
     if time::fake::is_manual() {
         return local_spawner().spawn(make());
     }
@@ -173,6 +176,15 @@ pub async fn run_blocking<R: Send + 'static>(
     let name = name.to_str().unwrap().into();
     std::thread::Builder::new().name(name).stack_size(16 << 20).spawn(job).map_err(|_| EspErr::NO_MEM)?;
     Ok(result.await)
+}
+/// [`run_blocking`] with a stack in PSRAM, for jobs that never touch the flash.
+pub async fn run_blocking_on<R: Send + 'static>(
+    _stack: &'static super::task::PsramStack,
+    name: &'static core::ffi::CStr,
+    bytes: u32,
+    f: impl FnOnce() -> R + Send + 'static,
+) -> EspResult<R> {
+    run_blocking(name, bytes, f).await
 }
 /// Runs a future on the calling thread. Only for early boot and inside [`run_blocking`], never on an executor.
 /// With the manual clock the other tasks run too, and time moves on when all of them wait.

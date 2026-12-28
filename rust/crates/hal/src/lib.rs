@@ -25,6 +25,9 @@ pub mod ble_host;
 pub mod bus;
 pub mod coredump_format;
 mod err;
+#[cfg_attr(not(target_os = "none"), allow(dead_code))]
+#[cfg(target_os = "none")]
+mod esp;
 pub mod flash;
 mod jobs;
 pub mod lcd_types;
@@ -36,10 +39,6 @@ mod ticks;
 pub mod ulp_fsm;
 pub mod wake_sampler;
 pub mod watchdog_table;
-#[cfg_attr(not(target_os = "none"), allow(dead_code))]
-
-#[cfg(target_os = "none")]
-mod esp;
 #[cfg(target_os = "none")]
 use esp as backend;
 
@@ -81,6 +80,7 @@ pub use backend::time;
 pub use backend::timer;
 pub use backend::ulp;
 pub use backend::wifi_core;
+pub use backend::wifi_sta;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
@@ -232,6 +232,23 @@ pub mod types {
         /// Fuses that turn off the check of an image's maximum revisions.
         pub ignore_max_revision: bool,
         pub ignore_max_block_revision: bool,
+    }
+    /// What the Wi-Fi driver reports on its own.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum StationEvent {
+        /// The connection is lost, or a try to connect has failed.
+        Disconnected {
+            reason: u16,
+        },
+        ScanDone,
+    }
+    /// One access point from a scan.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ApRecord {
+        /// Ends with a zero.
+        pub ssid: [u8; 33],
+        pub rssi: i8,
+        pub open: bool,
     }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

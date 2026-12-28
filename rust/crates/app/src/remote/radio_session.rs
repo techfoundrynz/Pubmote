@@ -77,7 +77,7 @@ impl Session {
         self.prepared = true;
         comms_prepare_wifi().await?;
         delay_ticks(20).await;
-        exec::on_worker(wifi_init).await
+        wifi_init().await
     }
     async fn end(&mut self) -> EspResult {
         if !self.owned {
@@ -89,7 +89,7 @@ impl Session {
         if self.prepared {
             wifi_set_auto_reconnect(false);
             if wifi_is_initialized() {
-                exec::on_worker(wifi_uninit).await?;
+                wifi_uninit().await?;
             }
             // A failed hand-over can leave the Wi-Fi driver of ESP-NOW or the BLE host
             // behind.

@@ -109,6 +109,17 @@ pub async fn run_blocking<R: Send + 'static>(
     task::spawn(TaskConfig { name, stack, priority: 3, core: Some(0) }, job)?;
     Ok(result.await)
 }
+/// [`run_blocking`] with a stack in PSRAM, for jobs that never touch the flash.
+pub async fn run_blocking_on<R: Send + 'static>(
+    stack: &'static task::PsramStack,
+    name: &'static core::ffi::CStr,
+    bytes: u32,
+    f: impl FnOnce() -> R + Send + 'static,
+) -> EspResult<R> {
+    let (job, result) = jobs::pack(f);
+    stack.spawn(TaskConfig { name, stack: bytes, priority: 3, core: Some(0) }, job)?;
+    Ok(result.await)
+}
 
 /// Wakes one blocked thread. Wakers point here, and the timer queue may keep one for longer than the thread lives.
 /// So these are never freed, and a thread must accept the late wake of an earlier one.

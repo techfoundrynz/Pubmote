@@ -16,10 +16,11 @@ use core::ffi::CStr;
 use core::net::Ipv4Addr;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use embassy_futures::join::join3;
+use embassy_futures::select::{Either, select};
 use embassy_net::dns::DnsQueryType;
 use embassy_net::driver::Driver;
 use embassy_net::tcp::TcpSocket;
-use embassy_net::{Config, DhcpConfig, Stack, StackResources};
+use embassy_net::{Config, ConfigV4, DhcpConfig, Stack, StackResources};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_sync::signal::Signal;
@@ -64,32 +65,50 @@ static REPLY: Signal<CriticalSectionRawMutex, (u32, Reply)> = Signal::new();
 static NUMBER: AtomicU32 = AtomicU32::new(0);
 /// Set while a [`TcpStream`] exists.
 static IN_USE: AtomicBool = AtomicBool::new(false);
+/// Another connection to an access point begins: the address is void.
+static NEW_LINK: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// Set once the task runs.
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// Forgets the address and asks for a new one as soon as the link is up.
+pub fn new_link() {
+    NEW_LINK.signal(());
+}
+
 /// The task of the executor thread. Never returns.
 ///
-/// `got_ip` runs each time DHCP has delivered an address. `events` is one more
-/// future for the same task, for the driver's own events.
-pub async fn run<D: Driver>(driver: D, got_ip: fn(Ipv4Addr), events: impl Future) {
+/// `got_ip` runs each time DHCP has delivered an address.
+pub async fn run<D: Driver>(driver: D, got_ip: fn(Ipv4Addr)) {
     let mut seed = [0; 8];
     pm_hal::rng::fill(&mut seed);
     let mut dhcp = DhcpConfig::default();
     dhcp.hostname = HOSTNAME.try_into().ok();
+    let config = Config::dhcpv4(dhcp.clone());
     // Above 512 bytes, so this goes to PSRAM.
     let mut resources = Box::new(StackResources::<SOCKETS>::new());
-    let (stack, mut runner) = embassy_net::new(driver, Config::dhcpv4(dhcp), &mut *resources, u64::from_le_bytes(seed));
+    let (stack, mut runner) = embassy_net::new(driver, config, &mut *resources, u64::from_le_bytes(seed));
     RUNNING.store(true, Ordering::Release);
     let addresses = async {
+        let mut has_address = false;
         loop {
-            stack.wait_config_up().await;
-            if let Some(config) = stack.config_v4() {
-                got_ip(config.address.address());
+            let changed =
+                async { if has_address { stack.wait_config_down().await } else { stack.wait_config_up().await } };
+            match select(NEW_LINK.wait(), changed).await {
+                // The stack may miss a link that is down for a moment only, so the station tells us too.
+                Either::First(()) => {
+                    stack.set_config_v4(ConfigV4::Dhcp(dhcp.clone()));
+                    has_address = false;
+                }
+                Either::Second(()) => {
+                    has_address = !has_address;
+                    if has_address && let Some(config) = stack.config_v4() {
+                        got_ip(config.address.address());
+                    }
+                }
             }
-            stack.wait_config_down().await;
         }
     };
-    join3(runner.run(), serve(stack), embassy_futures::join::join(addresses, events)).await;
+    join3(runner.run(), serve(stack), addresses).await;
 }
 
 async fn serve(stack: Stack<'_>) {
@@ -209,4 +228,13 @@ impl Drop for TcpStream {
         let _ = REQUESTS.try_send((0, Work::Close));
         IN_USE.store(false, Ordering::Release);
     }
+}
+
+#[doc(hidden)]
+pub fn reset() {
+    REQUESTS.clear();
+    REPLY.reset();
+    NEW_LINK.reset();
+    IN_USE.store(false, Ordering::Release);
+    RUNNING.store(false, Ordering::Release);
 }
