@@ -4201,9 +4201,12 @@ dependencies = [
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-radio",
+ "esp-radio-rtos-driver",
  "esp-rtos",
+ "esp-sync",
  "esp-wifi-sys-esp32s3",
  "libm",
+ "sha2",
 ]
 
 [[package]]

@@ -4200,6 +4200,7 @@ dependencies = [
  "esp-sync",
  "esp-wifi-sys-esp32s3",
  "libm",
+ "sha2",
 ]
 
 [[package]]

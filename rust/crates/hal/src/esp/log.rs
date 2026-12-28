@@ -1,5 +1,6 @@
 //! `esp_log`: ESP-IDF's line format, a level for each tag and a replaceable output.
 use super::sync::Critical;
+use crate::ConsolePort as Port;
 use alloc::{boxed::Box, vec::Vec};
 use core::{
     ffi::CStr,
@@ -18,14 +19,6 @@ pub enum Level {
 }
 /// Gets one complete line, with color codes and the line feed.
 pub type Output = fn(&[u8]);
-
-/// Which port carries the log.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Port {
-    UsbSerialJtag,
-    /// 115200 baud, set up by the ROM.
-    Uart0,
-}
 
 struct Levels {
     default: Level,

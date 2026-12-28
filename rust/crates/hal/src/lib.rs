@@ -12,6 +12,7 @@ extern crate std;
 mod err;
 pub use err::{Code, EspErr, EspResult};
 pub mod adc_curve;
+pub mod coredump_format;
 
 #[macro_use]
 mod log_macros;
@@ -60,6 +61,20 @@ pub mod types {
         Rising,
         Falling,
         Any,
+    }
+    /// Where the console and the log go. Fixed per board.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub enum ConsolePort {
+        #[default]
+        UsbSerialJtag,
+        /// 115200 baud on the default pins.
+        Uart0,
+    }
+    /// Which task crashed and where, from the core dump partition.
+    #[derive(Clone, PartialEq, Eq, Debug, Default)]
+    pub struct CoredumpSummary {
+        pub exc_task: alloc::string::String,
+        pub backtrace: alloc::vec::Vec<u32>,
     }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum AdcUnit {

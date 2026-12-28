@@ -1,6 +1,6 @@
 //! Starts the chip: clocks, heap, PSRAM, scheduler on both cores, and then the application task.
 use super::{heap, log, system, task, timer};
-use crate::Pool;
+use crate::{ConsolePort, Pool};
 use core::mem::MaybeUninit;
 use esp_hal::{
     clock::CpuClock,
@@ -9,12 +9,10 @@ use esp_hal::{
     timer::timg::TimerGroup,
 };
 
-pub use super::log::Port;
-
 /// What differs between boards.
 #[derive(Clone, Copy)]
 pub struct Config {
-    pub log_port: Port,
+    pub log_port: ConsolePort,
     /// Octal PSRAM. The other kind is quad.
     pub octal_psram: bool,
 }

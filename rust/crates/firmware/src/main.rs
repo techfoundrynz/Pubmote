@@ -1,6 +1,9 @@
 #![no_std]
 #![no_main]
-use pm_hal::boot::{Config, Port, start};
+use pm_hal::{
+    ConsolePort,
+    boot::{Config, start},
+};
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -8,7 +11,7 @@ esp_bootloader_esp_idf::esp_app_desc!();
 fn main() -> ! {
     let small = pm_board::BOARD == "avaspark_esp32s3_touch_128";
     start(
-        Config { log_port: if small { Port::Uart0 } else { Port::UsbSerialJtag }, octal_psram: !small },
+        Config { log_port: if small { ConsolePort::Uart0 } else { ConsolePort::UsbSerialJtag }, octal_psram: !small },
         pm_app::boot::app_main,
     )
 }
