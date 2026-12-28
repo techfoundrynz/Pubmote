@@ -2,8 +2,9 @@
 use crate::Pool;
 use core::{
     alloc::{GlobalAlloc, Layout},
+    marker::PhantomData,
     ptr::null_mut,
-    sync::atomic::{AtomicUsize, Ordering::Relaxed},
+    sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed},
 };
 use esp_alloc::{HEAP, HeapRegion, MemoryCapability};
 
@@ -40,6 +41,45 @@ fn internal_free() -> usize {
 fn psram_free() -> usize {
     PSRAM.free()
 }
+/// Threads with a [`Guard`]. Zero is a free place.
+static GUARDED: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
+static GUARDS: AtomicUsize = AtomicUsize::new(0);
+const GUARDED_SIZE: usize = 64;
+
+fn thread() -> u32 {
+    esp_radio_rtos_driver::current_task().as_ptr() as u32 // Only reads a register.
+}
+/// See [`small_blocks_internal`].
+pub struct Guard {
+    place: &'static AtomicU32,
+    /// It belongs to one thread.
+    not_send: PhantomData<*const ()>,
+}
+/// While the guard lives, blocks of up to 64 bytes that the calling thread allocates come from internal RAM.
+/// They may use the reserve, and the allocation fails instead of using PSRAM. For libraries that allocate
+/// small `Arc`s: atomics do not work in PSRAM. Do not hold it across an `await`, or it covers the other tasks
+/// of the executor too.
+#[must_use]
+pub fn small_blocks_internal() -> Guard {
+    let own = thread();
+    let free = |place: &&AtomicU32| place.compare_exchange(0, own, Relaxed, Relaxed).is_ok();
+    let place = GUARDED.iter().find(free).expect("too many heap guards");
+    GUARDS.fetch_add(1, Relaxed);
+    Guard { place, not_send: PhantomData }
+}
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.place.store(0, Relaxed);
+        GUARDS.fetch_sub(1, Relaxed);
+    }
+}
+fn guarded() -> bool {
+    // A guard is rare, so nearly all allocations end at the first test.
+    GUARDS.load(Relaxed) != 0 && {
+        let own = thread();
+        GUARDED.iter().any(|place| place.load(Relaxed) == own)
+    }
+}
 unsafe fn take(capability: MemoryCapability, layout: Layout) -> *mut u8 {
     // SAFETY: the caller passes a layout with a size above zero.
     let block = unsafe { HEAP.alloc_caps(capability.into(), layout) };
@@ -60,6 +100,7 @@ pub(super) fn allocate(layout: Layout, pool: Pool) -> *mut u8 {
         match pool {
             Pool::Internal | Pool::InternalDma => take(MemoryCapability::Internal, layout),
             Pool::Psram => take(MemoryCapability::External, layout),
+            Pool::Default if layout.size() <= GUARDED_SIZE && guarded() => take(MemoryCapability::Internal, layout),
             Pool::Default => {
                 let internal = || {
                     if internal_free() < RESERVE + layout.size() {
