@@ -81,6 +81,7 @@ pub mod fake {
         CALLBACKS.set(Callbacks { recv: None, send: None, discovery: None });
         BLE_ACTIVE.store(false, SeqCst);
         espnow::reset();
+        comms_ble::reset();
     }
 }
 

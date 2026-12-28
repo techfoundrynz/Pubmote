@@ -144,6 +144,8 @@ struct State {
     gap: Gap,
     scans: u32,
     link: Option<Link>,
+    /// A link that NimBLE does not report yet. It already counts as one.
+    unreported: bool,
     reconnect_at: Option<i64>,
     rssi: i8,
     /// Writes that left `TX` but did not reach the controller yet.
@@ -158,6 +160,7 @@ static STATE: Critical<State> = Critical::new(State {
     gap: Gap::Idle,
     scans: 0,
     link: None,
+    unreported: false,
     reconnect_at: None,
     rssi: -50,
     writes_in_stack: 0,
@@ -180,6 +183,7 @@ static START: Signal<CriticalSectionRawMutex, Box<ble::Controller>> = Signal::ne
 static STOPPED: Signal<CriticalSectionRawMutex, Box<ble::Controller>> = Signal::new();
 /// HCI status of the last failed connect call, 0 for none.
 static CONNECT_STATUS: Critical<u8> = Critical::new(0);
+static STARTED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// HCI status of a finished first round trip.
 static ROUND_TRIP: Signal<CriticalSectionRawMutex, u8> = Signal::new();
 
@@ -227,7 +231,7 @@ fn connect_target() -> Result<(), i32> {
         (Gap::Connecting { .. }, _) => Err(code::EALREADY),
         (Gap::Scanning(_), _) => Err(code::EBUSY),
         // Only one connection is possible.
-        (Gap::Idle, _) if s.link.is_some() => Err(code::ENOMEM),
+        (Gap::Idle, _) if s.link.is_some() || s.unreported => Err(code::ENOMEM),
         (Gap::Idle, None) => Ok(()),
         (Gap::Idle, Some(peer)) => {
             s.gap = Gap::Connecting { peer, cancelled: false };
@@ -301,6 +305,7 @@ fn terminate() {
 /// Runs on the BLE task.
 fn on_controller_event(event: ble::Event) {
     match event {
+        ble::Event::Started => STARTED.signal(()),
         ble::Event::ConnectFailed(status) => CONNECT_STATUS.set(status),
         ble::Event::RemoteFeatures(status) | ble::Event::RemoteVersion(status) => ROUND_TRIP.signal(status),
         ble::Event::WriteSent => STATE.with(|s| s.writes_in_stack = s.writes_in_stack.saturating_sub(1)),
@@ -532,6 +537,7 @@ fn ble_on_reset(reason: i32) {
     loge!(TAG, "BLE host reset; reason={reason}");
     STATE.with(|s| {
         s.synced = false;
+        s.unreported = false;
         s.gap = Gap::Idle;
         s.generation = s.generation.wrapping_add(1);
     });
@@ -557,6 +563,7 @@ pub async fn ble_task() {
         }
         STATE.with(|s| {
             s.link = None;
+            s.unreported = false;
             s.gap = Gap::Idle;
             s.writes_in_stack = 0;
         });
@@ -568,12 +575,18 @@ pub async fn ble_task() {
 async fn session(controller: &ble::Controller) -> Result<(), i32> {
     let mut resources: HostResources<DefaultPacketPool, 1, 1> = HostResources::new();
     let stack: Stack = trouble_host::new(ExternalController::new(controller), &mut resources).build();
-    let mut runner = stack.runner();
-    match select(runner.run_with_handler(&ScanReports), run_host(&stack)).await {
-        Either::First(Ok(())) => Err(code::ECONTROLLER),
-        Either::First(Err(error)) => Err(status_code(&error)),
-        Either::Second(()) => Ok(()),
-    }
+    STARTED.reset();
+    let (mut receiver, mut control, mut sender) = stack.runner().split();
+    // Before the start, these two would poll without a pause.
+    let after_start = async {
+        STARTED.wait().await;
+        select(sender.run(), run_host(&stack)).await
+    };
+    let stack_end = match select3(receiver.run_with_handler(&ScanReports), control.run(), after_start).await {
+        Either3::First(end) | Either3::Second(end) | Either3::Third(Either::First(end)) => end,
+        Either3::Third(Either::Second(())) => return Ok(()),
+    };
+    Err(stack_end.map_or_else(|error| status_code(&error), |()| code::ECONTROLLER))
 }
 async fn run_host(stack: &Stack<'_>) {
     // `trouble-host` leaves out the ends of the first round trips on a new link. The
@@ -647,15 +660,24 @@ async fn connect<'a, 'b>(stack: &'a Stack<'b>, central: &mut Central<'a, Hci<'b>
             Ok(connection) => connection,
             Err(status) => return on_connect_failed(status),
         };
-        let reason = serve(stack, connection, peer).await;
+        STATE.with(|s| (s.gap, s.unreported) = (Gap::Idle, true));
+        let reason = serve(stack, connection).await;
         if link().is_some() {
             return on_disconnected(code::HCI_BASE + reason as i32);
         }
-        // The link was never reported.
-        if reason != CONN_ESTABLISHMENT || attempt == MAX_REATTEMPTS || shutting_down() {
-            STATE.with(|s| s.gap = Gap::Idle);
-            // Another device may have been chosen meanwhile.
-            return schedule_reconnect(RECONNECT_FAST_DELAY_MS);
+        // The link was never reported, and nobody hears of its end. As in C, only NimBLE
+        // itself tries again, after one of the possible reasons.
+        let again = reason == CONN_ESTABLISHMENT && attempt < MAX_REATTEMPTS && !shutting_down();
+        let again = STATE.with(|s| {
+            s.unreported = false;
+            let again = again && s.gap == Gap::Idle;
+            if again {
+                s.gap = Gap::Connecting { peer, cancelled: false };
+            }
+            again
+        });
+        if !again {
+            return;
         }
     }
 }
@@ -707,7 +729,7 @@ async fn create_connection<'a, 'b>(
 }
 
 /// Everything on one link. Returns the HCI reason of its end.
-async fn serve(stack: &Stack<'_>, connection: Connection<'_, DefaultPacketPool>, peer: Addr) -> u8 {
+async fn serve(stack: &Stack<'_>, connection: Connection<'_, DefaultPacketPool>) -> u8 {
     // NimBLE offers these two services, a peer may read the name.
     let mut table: AttributeTable<NoopRawMutex, GAP_SERVICE_ATTRIBUTE_COUNT> = AttributeTable::new();
     let gap = GapConfig::Central(CentralConfig { name: "PubRemote Client", appearance: &appearance::UNKNOWN });
@@ -716,8 +738,8 @@ async fn serve(stack: &Stack<'_>, connection: Connection<'_, DefaultPacketPool>,
     let Ok(gatt) = connection.clone().with_attribute_server(&server) else { return CONN_ESTABLISHMENT };
     let work = async {
         first_round_trips(stack, &connection).await;
-        if !shutting_down() && STATE.with(|s| s.target) == Some(peer) {
-            on_connected(stack, &connection, peer).await;
+        if !shutting_down() && has_target() {
+            on_connected(stack, &connection).await;
         } else {
             connection.disconnect();
         }
@@ -775,13 +797,16 @@ async fn wait_round_trip() {
 }
 
 /// `BLE_GAP_EVENT_CONNECT` in C, and all that follows on this link.
-async fn on_connected(stack: &Stack<'_>, connection: &Connection<'_, DefaultPacketPool>, peer: Addr) {
+async fn on_connected(stack: &Stack<'_>, connection: &Connection<'_, DefaultPacketPool>) {
     let handle = connection.handle();
     let params = connection.params();
+    let address = connection.peer_address();
+    let mut peer = Addr { kind: address.kind.as_raw(), val: [0; 6] };
+    peer.val.copy_from_slice(address.addr.raw());
     TX.clear();
     STATE.with(|s| {
         s.generation = s.generation.wrapping_add(1);
-        s.gap = Gap::Idle;
+        s.unreported = false;
         s.writes_in_stack = 0;
         s.link = Some(Link {
             handle: handle.raw(),
@@ -963,6 +988,7 @@ pub(super) async fn ble_driver_init() -> EspResult {
         s.target = None;
         s.gap = Gap::Idle;
         s.link = None;
+        s.unreported = false;
         s.reconnect_at = None;
         s.rssi = -50;
         s.scanned.clear();
@@ -1189,4 +1215,24 @@ impl CommsDriver for BleDriver {
 
 pub fn ble_is_connected() -> bool {
     link().is_some_and(|l| l.tx != 0)
+}
+
+/// For tests: forgets everything. The tasks of the test must be gone.
+#[cfg(not(target_os = "none"))]
+#[doc(hidden)]
+pub fn reset() {
+    IS_INITIALIZED.store(false, SeqCst);
+    SHUTTING_DOWN.store(true, SeqCst);
+    CALLBACKS.set(Callbacks { recv: None, send: None, discovery: None });
+    STATE.with(|s| {
+        (s.synced, s.generation, s.target, s.gap) = (false, 1, None, Gap::Idle);
+        (s.link, s.unreported, s.reconnect_at, s.rssi, s.writes_in_stack) = (None, false, None, -50, 0);
+        s.scanned.clear();
+    });
+    WAKE.reset();
+    START.reset();
+    STOPPED.reset();
+    STARTED.reset();
+    ROUND_TRIP.reset();
+    TX.clear();
 }

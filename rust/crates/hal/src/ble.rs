@@ -26,6 +26,8 @@ const CID_ATT: u16 = 4;
 /// What the stack does not report. HCI status codes, 0 is success.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Event {
+    /// The stack has set up the controller.
+    Started,
     /// A connect call ended without a connection.
     ConnectFailed(u8),
     /// The first round trips on a new link are done.
@@ -114,6 +116,8 @@ impl Filter {
                 *self = Filter::default();
                 (None, true)
             }
+            // The address was read, the last command of the setup.
+            [0x0e, _, _, 0x09, 0x10, 0, ..] => (Some(Event::Started), true),
             [0x0c, _, status, ..] => (Some(Event::RemoteVersion(*status)), false),
             // Connected, in the short and the long form.
             [0x3e, _, 0x01 | 0x0a, status @ 1..=255, ..] => (Some(Event::ConnectFailed(*status)), true),
