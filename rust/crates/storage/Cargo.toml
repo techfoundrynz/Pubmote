@@ -1,0 +1,9 @@
+[package]
+name = "pm-storage"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pm-core.workspace = true
+pm-hal.workspace = true

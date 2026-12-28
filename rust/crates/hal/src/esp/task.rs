@@ -82,7 +82,7 @@ impl Slot {
         mutexes: 0,
     };
     fn claim(&mut self, name: &'static CStr) {
-        let generation = self.generation.wrapping_add(1);
+        let generation = self.generation.wrapping_add(1) & 0xFF_FFFF;
         // The wait queue is reused: the slot has no waiter now.
         let notified = core::mem::replace(&mut self.notified, Waiters::new());
         *self = Slot { used: true, generation, name, notified, ..Slot::FREE };
@@ -113,6 +113,14 @@ pub struct TaskHandle {
 impl TaskHandle {
     fn with<R>(self, f: impl FnOnce(&mut Slot) -> R) -> Option<R> {
         with(|slots| slots[self.slot as usize].alive(self).map(f))
+    }
+    /// The handle as a number, for wakers. The upper bits of the generation are lost: a clash needs a
+    /// waker that outlives 16 million tasks in the same slot.
+    pub(super) fn to_raw(self) -> u32 {
+        self.generation << 8 | self.slot as u32
+    }
+    pub(super) fn from_raw(raw: u32) -> Self {
+        TaskHandle { slot: raw as u8, generation: raw >> 8 }
     }
     pub fn notify(&self) {
         self.with(|s| {
