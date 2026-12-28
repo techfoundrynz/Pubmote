@@ -1,5 +1,5 @@
 //! Register access for the sensor drivers, so tests can run them on a simulated bus.
-use super::i2c::{i2c_read, i2c_write};
+use pm_hal::i2c::transfer_blocking;
 
 const TIMEOUT_MS: i32 = 500;
 
@@ -8,14 +8,15 @@ pub trait RegisterBus: Sync {
     fn write(&self, addr: u8, reg: u8, value: u8, timeout_ms: i32) -> bool;
     fn read(&self, addr: u8, reg: u8, data: &mut [u8], timeout_ms: i32) -> bool;
 }
+// Blocks, until the haptic and IMU tasks use the async drivers of `pm-drivers`.
 /// The I2C bus that all chips on the board share.
 pub struct SharedI2c;
 impl RegisterBus for SharedI2c {
     fn write(&self, addr: u8, reg: u8, value: u8, timeout_ms: i32) -> bool {
-        i2c_write(addr, reg, &[value], timeout_ms).is_ok()
+        transfer_blocking(addr, &[reg, value], &mut [], timeout_ms).is_ok()
     }
     fn read(&self, addr: u8, reg: u8, data: &mut [u8], timeout_ms: i32) -> bool {
-        i2c_read(addr, reg, data, timeout_ms).is_ok()
+        transfer_blocking(addr, &[reg], data, timeout_ms).is_ok()
     }
 }
 
