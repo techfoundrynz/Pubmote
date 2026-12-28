@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 static RESET: Mutex<ResetReason> = Mutex::new(ResetReason::PowerOn);
 static RESTARTS: AtomicU32 = AtomicU32::new(0);
+static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 
 /// `esp_restart`. The host fake ends the calling thread with a panic whose
 /// payload is [`Restarted`].
@@ -15,6 +16,15 @@ pub fn restart() -> ! {
 pub struct Restarted;
 pub fn reset_reason() -> ResetReason {
     *RESET.lock().unwrap()
+}
+/// The code as the processor reads it, from [`code_in_psram`] or from flash. It starts at the same offset in a page
+/// of 64 KB as in the image. Empty on the host, until a test sets it.
+pub fn program_code() -> &'static [u8] {
+    CODE.lock().unwrap().0
+}
+/// Whether the code runs from PSRAM.
+pub fn code_in_psram() -> bool {
+    CODE.lock().unwrap().1
 }
 /// Hardware random number.
 pub fn random() -> u32 {
@@ -30,9 +40,13 @@ pub mod fake {
     pub fn reset() {
         set_reset_reason(ResetReason::PowerOn);
         RESTARTS.store(0, SeqCst);
+        set_program_code(&[], false);
     }
     pub fn set_reset_reason(reason: ResetReason) {
         *RESET.lock().unwrap() = reason;
+    }
+    pub fn set_program_code(code: &'static [u8], in_psram: bool) {
+        *CODE.lock().unwrap() = (code, in_psram);
     }
     pub fn restarts() -> u32 {
         RESTARTS.load(SeqCst)

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Boots a packed firmware in Espressif's QEMU and prints the console. The only boot test without a remote.
 
-  python rust/tests/tools/boot_qemu.py dist/<board>.merged.bin dist/<board>.elf --expect "Init charge driver"
+  python rust/tests/tools/boot_qemu.py dist/<board>.merged.bin --send help --expect "Boot complete"
 
-Needs esp-qemu (esp_develop_9.2.2_20260417) as QEMU and Espressif's GDB as GDB, or both in PATH.
+Needs esp-qemu (esp_develop_9.2.2_20260417) as QEMU or in PATH.
 
 QEMU does not emulate everything the firmware needs, so this changes a copy of the image:
 - The PLL never reports that it is calibrated. The wait for it is removed.
 - The interrupt status registers cannot be read. The firmware gets constants instead, so it calls the
   handler of every peripheral at each interrupt.
-GDB sets the bit that allows floating point (CPENABLE), which QEMU starts with as 0 on both cores.
+The bit that allows floating point (CPENABLE) is 0 on both cores at first, and an interrupt without it is an
+error. So this also checks that the firmware sets it in time.
 
 What cannot run:
 - LEDs: the RMT peripheral is missing. Build without LED_DATA in platformio.ini (do not commit that).
@@ -21,6 +22,7 @@ import hashlib
 import os
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -77,47 +79,60 @@ def patch(image):
     image[end + 1:end + 33] = hashlib.sha256(image[APP:end + 1]).digest()
 
 
-def boot(image, elf, qemu, gdb, seconds, work, port):
-    flash, log = work / "flash.bin", work / "console.log"
+def boot(image, qemu, seconds, work, port, commands):
+    flash = work / "flash.bin"
     flash.write_bytes(image)
-    commands = [f"target remote 127.0.0.1:{port}"]
-    for function in ("pm_hal::esp::boot::start", "esp_hal::system::multi_core::start::start_core1_run"):
-        commands += [f"hbreak {function}", "continue", "set $cpenable=1", "delete"]
-    commands.append("detach")
     machine = subprocess.Popen(
-        [qemu, "-nographic", "-M", "esp32s3", "-m", "8M", "-S", "-gdb", f"tcp:127.0.0.1:{port}", "-monitor", "none",
-         "-drive", f"file={flash.as_posix()},if=mtd,format=raw", "-serial", f"file:{log.as_posix()}"],
+        [qemu, "-nographic", "-M", "esp32s3", "-m", "8M", "-monitor", "none",
+         "-drive", f"file={flash.as_posix()},if=mtd,format=raw", "-serial", f"tcp:127.0.0.1:{port},server=on"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    log = bytearray()
     try:
-        time.sleep(1)
-        subprocess.run([gdb, "-batch", "-nx", *(arg for line in commands for arg in ("-ex", line)), str(elf)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=60)
-        time.sleep(seconds)
+        # QEMU starts the machine when the console is connected.
+        for _ in range(50):
+            try:
+                console = socket.create_connection(("127.0.0.1", port), timeout=1)
+                break
+            except OSError:
+                time.sleep(0.1)
+        console.settimeout(0.2)
+        start = time.monotonic()
+        # The commands go out in the last third, one each second.
+        times = [(start + seconds * 2 / 3 + n, command) for n, command in enumerate(commands)]
+        while time.monotonic() < start + seconds:
+            if times and time.monotonic() > times[0][0]:
+                console.sendall(times.pop(0)[1].encode() + b"\n")
+            try:
+                data = console.recv(4096)
+            except TimeoutError:
+                continue
+            if not data:
+                break
+            log += data
         if machine.poll() is not None:
             sys.exit(f"QEMU ended with {machine.returncode}")
     finally:
         machine.kill()
         machine.wait()
-    return ESCAPE.sub("", log.read_text(encoding="utf-8", errors="replace").replace("\r", ""))
+    return ESCAPE.sub("", log.decode(errors="replace").replace("\r", ""))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("image", type=Path, help="merged.bin from build.py")
-    parser.add_argument("elf", type=Path)
-    parser.add_argument("--seconds", type=float, default=10, help="how long to run after core 1 started")
+    parser.add_argument("--seconds", type=float, default=10, help="how long to run")
+    parser.add_argument("--send", action="append", default=[], help="a console command; repeatable")
     parser.add_argument("--expect", action="append", default=[], help="text that must be in the log; repeatable")
-    parser.add_argument("--port", type=int, default=3412, help="local port for GDB")
+    parser.add_argument("--port", type=int, default=3412, help="local port for the console")
     parser.add_argument("--flash", type=Path, help="keep the flash content after the run, for check_coredump.py")
     args = parser.parse_args()
     qemu = os.environ.get("QEMU") or shutil.which("qemu-system-xtensa")
-    gdb = os.environ.get("GDB") or shutil.which("xtensa-esp32s3-elf-gdb")
-    if not qemu or not gdb:
-        sys.exit("set QEMU and GDB")
+    if not qemu:
+        sys.exit("set QEMU")
     image = bytearray(args.image.read_bytes())
     patch(image)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
-        log = boot(image, args.elf, qemu, gdb, args.seconds, Path(work), args.port)
+        log = boot(image, qemu, args.seconds, Path(work), args.port, args.send)
         if args.flash:
             shutil.copy(Path(work) / "flash.bin", args.flash)
     lines = [line for line in log.splitlines() if line and not BOOTLOADER.match(line)]

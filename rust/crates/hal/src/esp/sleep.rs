@@ -1,11 +1,7 @@
 //! Deep sleep and its wake sources. `esp-hal` does the sleep itself; the pads
 //! and wake sources are set here, because it does not let us choose EXT0 or EXT1.
 use super::{gpio, log, system, ulp};
-use crate::{
-    EspErr, EspResult, Pull, ResetReason, Retained,
-    wake_sampler::{Bus, EXT_EVENT0_TRIG, EXT_EVENT1_TRIG, SENS_IOMUX_CLK_EN, SENS_SAR_PERI_CLK_GATE_CONF_REG, pad},
-    wakeup,
-};
+use crate::{EspErr, EspResult, Pull, ResetReason, Retained, wake_sampler::{Bus, EXT_EVENT0_TRIG, EXT_EVENT1_TRIG, SENS_IOMUX_CLK_EN, SENS_SAR_PERI_CLK_GATE_CONF_REG, pad}, wakeup};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use esp_hal::{
     peripherals::{LPWR, RTC_IO, RTC_TIMER},
@@ -130,6 +126,14 @@ fn arm_wake_sources() -> bool {
         // SAFETY: only valid pads, checked by `enable_ext1`.
         rtc.ext_wakeup1().modify(|_, w| unsafe { w.sel().bits(ext1) });
         rtc.ext_wakeup_conf().modify(|_, w| w.ext_wakeup1_lv().bit(any_high));
+    }
+    if sources == 0 {
+        // As in C++, only a reset ends this sleep. `esp-hal` does not sleep without a source, so it gets one that
+        // never comes: EXT1 for any high pad out of none.
+        sources = EXT_EVENT1_TRIG;
+        // SAFETY: no pad is always valid.
+        rtc.ext_wakeup1().modify(|_, w| unsafe { w.sel().bits(0) });
+        rtc.ext_wakeup_conf().modify(|_, w| w.ext_wakeup1_lv().set_bit());
     }
     // SAFETY: bits of `WakeupSource`. `esp-hal` reads the sources back from here.
     rtc.wakeup_state().modify(|_, w| unsafe { w.wakeup_ena().bits(sources) });

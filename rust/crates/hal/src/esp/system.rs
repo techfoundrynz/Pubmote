@@ -32,6 +32,15 @@ pub(super) fn elf_sha256() -> [u8; 9] {
     }
     text
 }
+/// The code as the processor reads it, from [`code_in_psram`] or from flash. It starts at the same offset in a page
+/// of 64 KB as in the image.
+pub fn program_code() -> &'static [u8] {
+    super::code_ram::code()
+}
+/// Whether the code runs from PSRAM.
+pub fn code_in_psram() -> bool {
+    super::code_ram::active()
+}
 pub fn reset_reason() -> ResetReason {
     from_number(REASON.load(Relaxed))
 }

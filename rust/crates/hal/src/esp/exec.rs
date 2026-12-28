@@ -1,10 +1,6 @@
 //! The four embassy executors, each on its own `esp-rtos` thread. See `docs/ARCHITECTURE.md`.
-use super::{
-    heap,
-    sync::Critical,
-    task::{self, TaskConfig},
-};
-use crate::{EspErr, EspResult, Exec, Pool, jobs};
+use super::{heap, sync::Critical, task::{self, TaskConfig}};
+use crate::{EspErr, EspResult, Exec, MAX_STARTING, Pool, jobs};
 use alloc::boxed::Box;
 use core::{
     alloc::Layout,
@@ -67,7 +63,8 @@ pub fn start(exec: Exec, init: impl FnOnce(LocalSpawner) + Send + 'static) -> Es
 }
 type Starter = Box<dyn FnOnce(LocalSpawner) + Send>;
 /// Tasks that must start on their own executor.
-static STARTERS: [Channel<CriticalSectionRawMutex, Starter, 8>; Exec::COUNT] = [const { Channel::new() }; Exec::COUNT];
+static STARTERS: [Channel<CriticalSectionRawMutex, Starter, MAX_STARTING>; Exec::COUNT] =
+    [const { Channel::new() }; Exec::COUNT];
 
 /// Runs on each executor. Starts tasks, and restarts the remote if one keeps the executor busy for 5 s.
 async fn attend(exec: Exec, spawner: LocalSpawner) {
@@ -79,7 +76,8 @@ async fn attend(exec: Exec, spawner: LocalSpawner) {
         }
     }
 }
-/// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon.
+/// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon. Fails if [`MAX_STARTING`]
+/// others wait for that.
 pub fn spawn_local<F: Future<Output = ()> + 'static>(
     exec: Exec,
     make: impl FnOnce() -> F + Send + 'static,
