@@ -157,14 +157,14 @@ fn attenuate(unit: AdcUnit, channel: i32) {
         }
     }
 }
-/// One conversion. `None` when another controller had ADC2. It takes about 20 us, so a millisecond only passes when
-/// the hardware is stuck. Then this restarts the remote. ESP-IDF waits with interrupts off, and its watchdog does the
-/// same after 300 ms. An error would be worse: the stick would keep its last value, and the remote would keep sending
-/// it.
+/// One conversion. `None` when another controller had ADC2. It takes about 20 us, longer when
+/// Wi-Fi uses ADC2. If the hardware is stuck, this restarts the remote. ESP-IDF waits with interrupts off, and its
+/// watchdog does the same after 300 ms. An error would be worse: the stick would keep its last value, and the remote
+/// would keep sending it.
 fn convert(unit: AdcUnit, pads: u16) -> Option<u32> {
     let sens = SENS::regs();
     let start = Instant::now();
-    let check = || assert!(start.elapsed() < Duration::from_millis(1), "The ADC does not answer");
+    let check = || assert!(start.elapsed() < Duration::from_millis(250), "The ADC does not answer");
     // SAFETY: `pads` has one bit for each channel.
     unsafe {
         if unit == AdcUnit::One {
