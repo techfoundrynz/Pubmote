@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 bt-hci-transport = "0.1"
 embassy-futures.workspace = true
+embassy-net-driver = "0.2"
 embassy-sync.workspace = true
 embassy-time.workspace = true
 embedded-hal.workspace = true
@@ -18,7 +19,6 @@ sha2.workspace = true
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 critical-section = { version = "1.2", features = ["std"] }
-embassy-net-driver = "0.2"
 embassy-time-driver = { version = "0.2", features = ["tick-hz-1_000_000"] }
 getrandom = "0.4"
 

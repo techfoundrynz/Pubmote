@@ -498,7 +498,7 @@ fn failed_stop_can_be_repeated() {
     for call in [wifi_core::Call::Stop, wifi_core::Call::Deinit] {
         wifi_core::with(|s| s.fail = vec![(call, EspErr::WIFI_STOP_STATE)]);
         assert_eq!(exec::block_on(wifi_uninit()), Err(EspErr::WIFI_STOP_STATE));
-        assert!(wifi_is_initialized());
+        assert!(wifi_is_initialized() && wifi_core::with(|s| s.init));
     }
     // A driver that is stopped already is fine.
     wifi_core::with(|s| s.fail = vec![(wifi_core::Call::Stop, EspErr::WIFI_NOT_STARTED)]);
