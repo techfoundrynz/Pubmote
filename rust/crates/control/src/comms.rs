@@ -1,7 +1,4 @@
-use crate::{
-    comms_ble::{self, BLE_DRIVER},
-    espnow::{self, ESPNOW_DRIVER},
-};
+use crate::{comms_ble::{self, BLE_DRIVER}, espnow::{self, ESPNOW_DRIVER}};
 use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 pub use pm_core::transport::*;
 use pm_hal::{EspResult, exec, sync::Critical};
@@ -85,6 +82,7 @@ pub mod fake {
         CALLBACKS.set(Callbacks { recv: None, send: None, discovery: None });
         BLE_ACTIVE.store(false, SeqCst);
         espnow::reset();
+        comms_ble::reset();
     }
 }
 

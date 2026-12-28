@@ -50,6 +50,8 @@ impl Transport for Port {
 }
 pub mod fake {
     use super::*;
+    /// The port without the filter of [`crate::ble`].
+    pub use super::{Port, open};
     use std::sync::MutexGuard;
     pub struct State {
         pub open: bool,
