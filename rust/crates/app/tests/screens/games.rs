@@ -463,7 +463,7 @@ fn sound_follows_the_setting_and_ends_with_the_game() {
          end";
     let app = play(code);
     handle_game_event(1, 0.0, 0.0);
-    assert!(buzzer_sequence_playing());
+    assert_eq!(buzzer_sequence_playing(), pm_board::BUZZER_ENABLED); // Not every board has one.
     app.state().invoke_game_back();
     app.assert_screen(Screen::Games);
     assert!(!buzzer_sequence_playing());
