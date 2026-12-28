@@ -4,20 +4,27 @@
 //! start here, and nothing allocates a stack later.
 use crate::{
     remote::{
+        buzzer::buzzer_task,
         connection::connection_task,
         console::{ConsoleHooks, console_task},
         display::display_get_frame_count,
+        haptic::{haptic_task, haptic_vibrate},
+        imu::imu_task,
+        led::led_task,
         powermanagement::power_management_task,
         radio_session::radio_session_task,
         receiver::receiver_task,
+        remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
         settings_api::settings_device_changed,
         settings::settings_save_task,
-        sleep_timer::sleep_timer_task,
+        sleep_timer::{reset_sleep_timer, sleep_timer_task},
         test_mode::test_mode_task,
         transmitter::transmitter_task,
         vehicle_state::vehicle_monitor_task,
     },
-    ui::{device_preferences::ui_refresh_device_settings, screen_status::is_splash_screen_active},
+    ui::{
+        device_preferences::ui_refresh_device_settings,
+        navigation::{ui_dispatch_activate, ui_dispatch_activate_edge}, screen_status::is_splash_screen_active},
 };
 use alloc::vec::Vec;
 use pm_hal::{Exec, check, exec, log};
@@ -34,6 +41,20 @@ pub fn start_executors() {
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
     spawn(Exec::Worker, settings_save_task);
+    // These wait for the `..._init` of their module.
+    spawn(Exec::Control, || thumbstick_task(reset_sleep_timer));
+    spawn(Exec::System, || {
+        buttons_task(ButtonHooks {
+            activity: reset_sleep_timer,
+            vibrate: haptic_vibrate,
+            activate: ui_dispatch_activate,
+            activate_edge: ui_dispatch_activate_edge,
+        })
+    });
+    spawn(Exec::System, buzzer_task);
+    spawn(Exec::System, led_task);
+    spawn(Exec::System, haptic_task);
+    spawn(Exec::System, imu_task);
 }
 /// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {

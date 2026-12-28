@@ -121,13 +121,14 @@ pub fn app_main() {
     });
     boards_init();
     wake_button_sampler_finish(&watchdog);
+    // The button is sampled from here on, as in C.
+    tasks::start_executors();
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();
     if left > 0 {
         task::delay_ms(left as u32);
     }
     power_management_check_early_wake(&watchdog);
-    tasks::start_executors();
     init_adcs();
     buzzer_init();
     exec::block_on(led_init());

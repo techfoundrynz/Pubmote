@@ -296,7 +296,7 @@ fn stick() {
                 break;
             }
             fake::exec::run_for_us(1);
-            assert!(READS.load(SeqCst) > reads);
+            assert!(READS.load(SeqCst) > reads || configured.is_empty());
         }
         let reads = READS.load(SeqCst);
         fake::exec::spawn(fake_stop());

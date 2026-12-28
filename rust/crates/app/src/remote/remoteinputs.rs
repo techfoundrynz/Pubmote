@@ -115,6 +115,14 @@ pub async fn thumbstick_task(activity: fn()) {
         STICK_STOPPED.signal(());
     }
 }
+/// Keeps the old value when both compare equal, as in C: the remote then sends the same sign for a zero.
+fn store_if_changed(stored: &mut f32, axis: f32) -> bool {
+    let changed = axis != *stored;
+    if changed {
+        *stored = axis;
+    }
+    changed
+}
 async fn sample_stick(activity: fn()) {
     // Read once: input_pins_apply() starts this again to change the assignment
     let pins = settings_get_pins();
@@ -142,7 +150,7 @@ async fn sample_stick(activity: fn()) {
                 invert: c.invert_x,
             };
             let axis = convert_adc_to_axis(value, &calibration);
-            changed |= REMOTE_DATA.with(|r| core::mem::replace(&mut r.js_x, axis)) != axis;
+            changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_x, axis));
         }
         if let Some(value) = read_axis(y_input, "Y") {
             JOYSTICK_DATA.with(|j| j.y = value as u16);
@@ -155,7 +163,7 @@ async fn sample_stick(activity: fn()) {
                 invert: c.invert_y,
             };
             let axis = convert_adc_to_axis(value, &calibration);
-            changed |= REMOTE_DATA.with(|r| core::mem::replace(&mut r.js_y, axis)) != axis;
+            changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_y, axis));
         }
         if changed {
             activity();
@@ -339,8 +347,9 @@ pub async fn buttons_task(hooks: ButtonHooks) {
     };
     let mut sampling = None;
     loop {
-        // A double-hold comes before a sample of the same time, as the timers in C.
-        match select3(BUTTON_CHANGE.wait(), primary.double_hold_due(), Sampling::next(&mut sampling)).await {
+        // The sample comes first when both are due, because a release then still cancels the double-hold. In C
+        // the hold timer started during a sample, so it ran just after the sample 400 ms later.
+        match select3(BUTTON_CHANGE.wait(), Sampling::next(&mut sampling), primary.double_hold_due()).await {
             Either3::First(None) => {
                 sampling = None;
                 BUTTON_STOPPED.signal(());
@@ -349,9 +358,9 @@ pub async fn buttons_task(hooks: ButtonHooks) {
                 let ticker = Ticker::every(Duration::from_millis(TICK_MS as u64));
                 sampling = Some(Sampling { pin, active_level, button: Button::new(), ticker });
             }
-            Either3::Second(()) => primary.double_hold(),
-            Either3::Third(Some(event)) => primary.handle(event),
-            Either3::Third(None) => {}
+            Either3::Second(Some(event)) => primary.handle(event),
+            Either3::Second(None) => {}
+            Either3::Third(()) => primary.double_hold(),
         }
     }
 }
@@ -415,9 +424,7 @@ pub async fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, St
 
     // Persist before replacing the live inputs so a failed write can be retried.
     let saved = *pins;
-    exec::on_worker(move || settings_save_input_pins(&saved))
-        .await
-        .map_err(|e| (e, format!("Could not save input pins: {}", e.name())))?;
+    exec::on_worker(move || settings_save_input_pins(&saved)).await.map_err(|e| (e, format!("Could not save input pins: {}", e.name())))?;
 
     logi!(
         TAG,
