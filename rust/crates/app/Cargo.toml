@@ -18,6 +18,7 @@ sha2.workspace = true
 libm.workspace = true
 # Views pixel buffers as pixels. Slint uses the same version.
 bytemuck = { version = "1", default-features = false }
+embedded-hal-async.workspace = true
 embassy-futures.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true

@@ -1,14 +1,11 @@
 //! Compares the charger drivers with the C++ drivers and XPowersLib, transfer by
-//! transfer: register, value, timeout, log line and result. The golden files
+//! transfer: register, value, log line and result. The golden files
 //! come from `tests/tools/pmu_golden.cpp`, which makes the same random steps.
-use pm_app::{
-    charge::{axp2101::*, charge_driver::*, sy6970::*},
-    remote::i2c::init_i2c,
-};
-use pm_hal::{
-    Code, EspErr,
-    fake::{self, exec},
-};
+mod common;
+use common::Fake;
+use pm_core::battery::RemotePowerState;
+use pm_drivers::{ChargerError, axp2101::Axp2101, sy6970::*};
+use pm_hal::fake::{self, exec};
 use std::fmt::Write;
 use std::sync::Mutex;
 
@@ -35,8 +32,7 @@ impl Chip {
     /// Adds the log lines since the last entry, without their time.
     fn line(&mut self, text: &str) {
         let lines = fake::log::lines();
-        // The generator has no lines of the bus driver for failed transfers.
-        for line in lines[self.log_lines..].iter().filter(|l| !l.contains("PUBREMOTE-I2C")) {
+        for line in &lines[self.log_lines..] {
             let (level, rest) = line.split_once(" (").unwrap();
             let (_, rest) = rest.split_once(") ").unwrap();
             write!(self.trace, "{level} {rest}").unwrap();
@@ -45,29 +41,28 @@ impl Chip {
         self.trace += text;
         self.trace.push('\n');
     }
-    fn transfer(&mut self, address: u8, write: &[u8], read: &mut [u8]) -> pm_hal::EspResult {
+    fn transfer(&mut self, address: u8, write: &[u8], read: &mut [u8]) -> Option<()> {
         let fail = self.fail_one_in != 0 && self.below(self.fail_one_in) == 0;
-        let timeout = fake::i2c::timeout_ms();
         match (write, read) {
             ([register], [value]) => {
                 if fail {
-                    self.line(&format!("r {address:02X} {register:02X} {timeout} fail"));
-                    return Err(EspErr::FAIL);
+                    self.line(&format!("r {address:02X} {register:02X} fail"));
+                    return None;
                 }
                 *value = self.registers[*register as usize];
-                self.line(&format!("r {address:02X} {register:02X} {timeout} {value:02X}"));
+                self.line(&format!("r {address:02X} {register:02X} {value:02X}"));
             }
             ([register, value], []) => {
                 let end = if fail { " fail" } else { "" };
-                self.line(&format!("w {address:02X} {register:02X} {timeout} {value:02X}{end}"));
+                self.line(&format!("w {address:02X} {register:02X} {value:02X}{end}"));
                 if fail {
-                    return Err(EspErr::FAIL);
+                    return None;
                 }
                 self.registers[*register as usize] = *value;
             }
             _ => panic!("not a single register access"),
         }
-        Ok(())
+        Some(())
     }
 }
 fn chip() -> std::sync::MutexGuard<'static, Chip> {
@@ -77,6 +72,17 @@ fn result(text: String) {
     chip().line(&format!("= {text}"));
 }
 
+fn transfer(address: u8, write: &[u8], read: &mut [u8]) -> Option<()> {
+    chip().transfer(address, write, read)
+}
+/// The error codes of the C++ driver.
+fn code(result: Result<(), ChargerError>) -> i32 {
+    match result {
+        Ok(()) => 0,
+        Err(ChargerError::NoAnswer) => pm_hal::EspErr::FAIL.0,
+        Err(ChargerError::UsbConnected) => pm_hal::EspErr::INVALID_STATE.0,
+    }
+}
 fn power_state(s: RemotePowerState) {
     result(format!(
         "{} {} {} {} {}",
@@ -84,14 +90,15 @@ fn power_state(s: RemotePowerState) {
     ));
 }
 
+const NO_OPTIONS: Sy6970Config = Sy6970Config { dpdm_detect: false, ir_comp_mohm: 0, ir_comp_clamp_mv: 0 };
 fn run(golden: &str, sy6970: Option<Sy6970Config>) {
     let _g = fake::start();
-    fake_reboot();
-    init_i2c();
-    let log_lines = fake::log::lines().len();
-    *chip() = Chip { random: 0, registers: [0; 256], fail_one_in: 0, trace: String::new(), log_lines };
-    let address = if sy6970.is_some() { 0x6A } else { 0x34 };
-    fake::i2c::attach(address, Box::new(move |write, read| chip().transfer(address, write, read)));
+    *chip() = Chip { random: 0, registers: [0; 256], fail_one_in: 0, trace: String::new(), log_lines: 0 };
+    let bus = || Fake(transfer as fn(u8, &[u8], &mut [u8]) -> Option<()>);
+    // Both exist, and the run uses one of them.
+    let mut sy = Sy6970::new(bus(), sy6970.unwrap_or(NO_OPTIONS));
+    let mut axp = Axp2101::new(bus(), 3000);
+    let (mut diagnostics, mut requested) = (ChargeDiagnostics::EMPTY, false);
     let mut clock_us = 0i64;
     for seed in 1..=24u32 {
         clock_us += 1000000;
@@ -111,14 +118,14 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
             }
             c.fail_one_in = failures;
         }
-        let init = if let Some(config) = sy6970 {
-            let connected = exec::block_on(sy6970_probe_wake_power());
+        let init = if sy6970.is_some() {
+            let connected = exec::block_on(sy.probe_wake_power());
             result(format!("{} {}", connected.is_some() as i32, connected.unwrap_or(false) as i32));
-            exec::block_on(sy6970_charge_driver_init_with(config))
+            exec::block_on(sy.init())
         } else {
-            exec::block_on(axp2101_charge_driver_init())
+            exec::block_on(axp.init())
         };
-        result(init.code().to_string());
+        result(code(init).to_string());
         for poll in 0..6 {
             {
                 let mut c = chip();
@@ -138,12 +145,19 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
                 c.fail_one_in = failures;
             }
             if sy6970.is_none() {
-                power_state(exec::block_on(axp2101_get_power_state()));
+                power_state(exec::block_on(axp.power_state()));
                 continue;
             }
-            power_state(exec::block_on(sy6970_get_power_state()));
+            power_state(exec::block_on(sy.power_state()));
+            // The service reads a snapshot after a request for one. The golden
+            // run requests one at polls 1 and 4, and prints the last one then.
+            if requested {
+                diagnostics = exec::block_on(sy.diagnostics());
+                requested = false;
+            }
             if poll == 1 || poll == 4 {
-                let d = sy6970_get_diagnostics();
+                let d = diagnostics;
+                requested = true;
                 let registers: String = d.registers.iter().map(|r| format!(" {r}")).collect();
                 result(format!(
                     "1 {}{registers} | {} {} {} {} {} {}",
@@ -158,16 +172,16 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
             }
         }
         if sy6970.is_some() {
-            exec::block_on(sy6970_disable_watchdog());
-            exec::block_on(sy6970_enable_watchdog());
-            result(exec::block_on(sy6970_enter_protection_mode()).code().to_string());
+            exec::block_on(sy.set_watchdog(false));
+            exec::block_on(sy.set_watchdog(true));
+            result(code(exec::block_on(sy.enter_protection_mode())).to_string());
             chip().registers[0x0B] &= !0x04;
-            result(exec::block_on(sy6970_enter_protection_mode()).code().to_string());
-            exec::block_on(sy6970_charge_driver_deinit());
+            result(code(exec::block_on(sy.enter_protection_mode())).to_string());
+            exec::block_on(sy.deinit());
         } else {
-            exec::block_on(axp2101_disable_watchdog());
-            exec::block_on(axp2101_enable_watchdog());
-            exec::block_on(axp2101_charge_driver_deinit());
+            exec::block_on(axp.set_watchdog(false));
+            exec::block_on(axp.set_watchdog(true));
+            exec::block_on(axp.deinit());
         }
         // Flush the last log lines without an entry of our own.
         let mut c = chip();
@@ -175,7 +189,13 @@ fn run(golden: &str, sy6970: Option<Sy6970Config>) {
         c.trace.pop();
     }
     let ours = chip().trace.clone();
+    // Without the time limit in the fourth column, which the I2C trait does not
+    // have: `sy6970_test.rs` checks the limits.
+    let transfer = |line: &str| line.starts_with("r ") || line.starts_with("w ");
+    let columns =
+        |line: &str| line.split(' ').enumerate().filter(|c| c.0 != 3).map(|c| c.1).collect::<Vec<_>>().join(" ");
     let golden = golden.replace('\r', "");
+    let golden: String = golden.lines().map(|l| if transfer(l) { columns(l) } else { l.into() } + "\n").collect();
     for (n, (ours, c)) in ours.lines().zip(golden.lines()).enumerate() {
         assert_eq!(ours, c, "line {}", n + 1);
     }

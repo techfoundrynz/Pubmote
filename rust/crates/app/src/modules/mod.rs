@@ -1,6 +1,5 @@
 //! `firmware/modules` in the C++ firmware.
 pub mod callback_registry;
-pub mod charge_estimator;
 pub mod comms;
 pub mod comms_ble;
 pub mod conversion_utils;
@@ -15,4 +14,4 @@ pub mod settings_store;
 pub mod settings_types;
 pub mod stats;
 pub mod update_client;
-pub use pm_core::{input_types, protocol, telemetry_types, vesc_utils};
+pub use pm_core::{charge_estimator, input_types, protocol, telemetry_types, vesc_utils};

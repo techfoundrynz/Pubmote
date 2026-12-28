@@ -3,7 +3,7 @@
 //! `wake_hold_test.cpp`. The real functions run; the other modules are
 //! replaced through `powermanagement::fake`.
 use pm_app::{
-    charge::{charge_driver::RemotePowerState, sy6970::sy6970_probe_wake_power},
+    charge::charge_driver::RemotePowerState,
     modules::{settings_types::*, stats::RemoteStats, telemetry_types::RemoteChargeState},
     remote::{
         powermanagement::*,
@@ -198,34 +198,6 @@ fn end_of(f: impl Future) -> End {
 }
 
 // ---- early_wake_test.cpp ----
-
-#[test]
-fn wake_probe_only_reads_the_status_and_fault_registers() {
-    let _g = fake::start();
-    pm_app::remote::i2c::init_i2c();
-    static BUS: Mutex<(u8, bool, Vec<u8>)> = Mutex::new((4, true, Vec::new()));
-    fake::i2c::attach(
-        0x6a,
-        Box::new(|write, read| {
-            // No configuration or write is allowed here.
-            assert!(write.len() == 1 && read.len() == 1 && fake::i2c::timeout_ms() == 20);
-            assert!(write[0] == 0x0b || write[0] == 0x0c);
-            let mut bus = BUS.lock().unwrap();
-            bus.2.push(write[0]);
-            if !bus.1 {
-                return Err(EspErr::FAIL);
-            }
-            read[0] = if write[0] == 0x0b { bus.0 } else { 0 };
-            Ok(())
-        }),
-    );
-    assert_eq!(exec::block_on(sy6970_probe_wake_power()), Some(true));
-    assert_eq!(BUS.lock().unwrap().2, [0x0b, 0x0c, 0x0c]);
-    BUS.lock().unwrap().0 = 0;
-    assert_eq!(exec::block_on(sy6970_probe_wake_power()), Some(false));
-    BUS.lock().unwrap().1 = false;
-    assert_eq!(exec::block_on(sy6970_probe_wake_power()), None);
-}
 
 async fn early_wake() {
     steps::check_early_wake(&wdt()).await;

@@ -1,10 +1,8 @@
 //! Port of `tests/charge_screen_state_test.cpp`.
-use pm_app::screens::charge_screen_state::*;
+use pm_core::charge_screen_state::*;
 
 #[test]
 fn charge_screen_state() {
-    let _g = pm_hal::fake::start();
-
     let mut idle = ChargeScreenIdleState::new();
     assert!(!idle.update(30000)); // No timeout off the charge page.
     idle.enter(1000);

@@ -4657,6 +4657,7 @@ dependencies = [
  "embassy-futures",
  "embassy-sync 0.9.0",
  "embassy-time",
+ "embedded-hal-async",
  "libm",
  "miniz_oxide 0.9.1",
  "pm-board",
@@ -4686,8 +4687,10 @@ name = "pm-drivers"
 version = "0.0.0"
 dependencies = [
  "embassy-time",
+ "embedded-hal 1.0.0",
  "embedded-hal-async",
  "pm-core",
+ "pm-hal",
 ]
 
 [[package]]
@@ -4700,6 +4703,8 @@ dependencies = [
  "embassy-sync 0.9.0",
  "embassy-time",
  "embassy-time-driver",
+ "embedded-hal 1.0.0",
+ "embedded-hal-async",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",

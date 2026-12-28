@@ -1,5 +1,5 @@
 //! Port of `tests/charge_estimator_test.c`, and a comparison with the C code.
-use pm_app::modules::charge_estimator::*;
+use pm_core::charge_estimator::*;
 
 struct Rig {
     model: Box<ChargeEstimateModel>,
@@ -43,7 +43,6 @@ fn rig() -> Rig {
 
 #[test]
 fn learning_and_adaptation() {
-    let _g = pm_hal::fake::start();
     let mut r = rig();
     assert!(charge_estimator_model_valid(&r.model));
     assert_eq!(r.estimate(0, 3800, 400), 0); // No history: no estimate or placeholder.
@@ -105,7 +104,6 @@ fn learning_and_adaptation() {
 
 #[test]
 fn blob_has_the_c_struct_layout() {
-    let _g = pm_hal::fake::start();
     assert_eq!(ChargeEstimateModel::BYTES, core::mem::size_of::<ChargeEstimateModel>());
     assert_eq!(ChargeEstimateModel::BYTES, 3128);
     let mut r = rig();
@@ -138,7 +136,6 @@ fn fnv(mut hash: u64, bytes: &[u8]) -> u64 {
 /// Random charges, bit for bit as the C code: filter states, estimates, model.
 #[test]
 fn random_curves_match_c() {
-    let _g = pm_hal::fake::start();
     let golden = include_str!("../../../tests/golden/charge_estimator.txt").replace('\r', "");
     let mut out = String::new();
     for seed in 1..=40u32 {
