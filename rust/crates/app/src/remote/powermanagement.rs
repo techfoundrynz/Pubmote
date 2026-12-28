@@ -3,12 +3,10 @@
 //! The order of the steps matters: rails go off last, wake sources are armed
 //! after the charger is quiet, and a rejected wake must not start the charger.
 use super::{
-    buzzer::{buzzer_deinit, buzzer_set_tone},
+    buzzer::buzzer_set_tone,
     connection::{ConnectionState, connection_update_state},
-    display::display_off,
-    haptic::{haptic_deinit, haptic_vibrate},
-    imu::imu_deinit,
-    led::{led_deinit, led_set_effect_none},
+    haptic::haptic_vibrate,
+    led::led_set_effect_none,
     remoteinputs::{
         ButtonCallback, ButtonEvent, input_pins_button_enabled, register_primary_button_cb,
         unregister_primary_button_cb,
@@ -43,8 +41,7 @@ use embassy_futures::{poll_once, select::select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_board as board;
 use pm_hal::{
-    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, gpio, logd, loge, logi, logw, pwm, sleep,
-    system,
+    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, gpio, logd, loge, logi, logw, pwm, sleep, system,
     task::{self, Wdt},
     time, wakeup,
 };
@@ -55,6 +52,23 @@ const INT_SETTLE_TIME_MS: i32 = 200;
 const ERROR_NOTE_DURATION: u32 = 500;
 const PMU_INT_NOTE_DURATION: u32 = 100;
 const SHIPPING_ERROR_MARKER: u32 = 0x5348_4950;
+
+// These become `use` lines when the functions wait without blocking.
+async fn buzzer_deinit() {
+    super::buzzer::buzzer_deinit();
+}
+async fn display_off() {
+    super::display::display_off();
+}
+async fn haptic_deinit() {
+    super::haptic::haptic_deinit();
+}
+async fn imu_deinit() {
+    super::imu::imu_deinit();
+}
+async fn led_deinit() {
+    super::led::led_deinit();
+}
 
 /// Declares what this file uses from the other modules: functions that return at
 /// once, then functions that wait. On the device each name is a direct call. The
@@ -374,7 +388,7 @@ fn has_pin(mask: u64, pin: i32) -> bool {
 /// May go straight back to sleep before the charger or accessories start. For
 /// early boot: it blocks the calling thread.
 pub fn power_management_check_early_wake(wdt: &Wdt) {
-    task::block_on(check_early_wake(wdt));
+    exec::block_on(check_early_wake(wdt));
 }
 async fn check_early_wake(wdt: &Wdt) {
     let causes = sleep::wakeup_causes();

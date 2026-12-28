@@ -81,7 +81,7 @@ pub fn wake_button_sampler_finish(wdt: &Wdt) {
     let deadline = time::now_us() + POWER_ON_HOLD_MS as i64 * 1000 + 100_000;
     while wake_button_sampler_result() == WakeButtonSample::Pending && time::now_us() < deadline {
         wdt.feed();
-        task::block_on(time::delay_ticks(5));
+        exec::block_on(time::delay_ticks(5));
     }
     ulp::stop();
     if wake_button_sampler_result() == WakeButtonSample::Pending {

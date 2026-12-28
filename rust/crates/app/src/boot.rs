@@ -100,17 +100,17 @@ pub fn app_main() {
     let _ = pm_hal::gpio::install_isr_service();
     init_i2c();
     let _ = settings_init();
-    wake_button_sampler_finish();
+    wake_button_sampler_finish(&watchdog);
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();
     if left > 0 {
         task::delay_ms(left as u32);
     }
-    power_management_check_early_wake();
+    power_management_check_early_wake(&watchdog);
     init_adcs();
     buzzer_init();
     led_init();
-    power_management_init();
+    pm_hal::exec::block_on(power_management_init(&watchdog));
     watchdog.feed();
 
     // The panel reset overlaps with the haptic setup.

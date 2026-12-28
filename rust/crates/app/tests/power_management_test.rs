@@ -80,24 +80,24 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         charge_driver_deinit: || later(|| call("charger_deinit")),
         charge_driver_enter_shipping_mode: || {
             later(|| {
-            call("charger_cutoff");
-            let (result, removed) = world(|w| (w.cutoff, w.cutoff_removes_power));
-            if result.is_ok() && removed {
-                std::panic::panic_any(PowerRemoved);
-            }
-            result
+                call("charger_cutoff");
+                let (result, removed) = world(|w| (w.cutoff, w.cutoff_removes_power));
+                if result.is_ok() && removed {
+                    std::panic::panic_any(PowerRemoved);
+                }
+                result
             })
         },
         charge_driver_init: || {
             later(|| {
-            call("charger_init");
-            Ok(())
+                call("charger_init");
+                Ok(())
             })
         },
         charge_driver_probe_wake_power: || {
             later(|| {
-            call("probe");
-            world(|w| w.probe_supported.then_some(w.powered))
+                call("probe");
+                world(|w| w.probe_supported.then_some(w.powered))
             })
         },
         charge_driver_supports_shipping_mode: || world(|w| w.shipping_supported),
@@ -108,14 +108,14 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         enter_protection_mode: || later(|| call("protection")),
         get_power_state: || {
             later(|| {
-            call("power");
-            world(|w| RemotePowerState {
-                voltage: w.voltage,
-                charge_state: RemoteChargeState::NotCharging,
-                current: 0,
-                is_powered: w.powered,
-                is_fault: false,
-            })
+                call("power");
+                world(|w| RemotePowerState {
+                    voltage: w.voltage,
+                    charge_state: RemoteChargeState::NotCharging,
+                    current: 0,
+                    is_powered: w.powered,
+                    is_fault: false,
+                })
             })
         },
         haptic_deinit: || later(|| call("haptic_deinit")),
@@ -518,7 +518,10 @@ fn a_button_held_for_10_s_forces_the_shutdown() {
     assert_eq!(end_of(power_management_task()), End::Slept);
     // The time counts from the first look that is not at time 0.
     let lines = fake::log::lines();
-    assert!(lines.iter().any(|l| l.contains("W (10200) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")), "{lines:?}");
+    assert!(
+        lines.iter().any(|l| l.contains("W (10200) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")),
+        "{lines:?}"
+    );
     assert_eq!(count("vibrate"), 1);
 }
 #[test]

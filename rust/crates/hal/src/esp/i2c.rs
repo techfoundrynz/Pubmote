@@ -63,5 +63,5 @@ pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) 
 }
 /// [`transfer`] for early boot and other threads that may block. Never call it on an executor.
 pub fn transfer_blocking(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) -> EspResult {
-    super::task::block_on(transfer(addr, write, read, timeout_ms))
+    super::exec::block_on(transfer(addr, write, read, timeout_ms))
 }

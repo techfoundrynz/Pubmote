@@ -2,7 +2,7 @@
 //! and of the wake stub around them. The ULP program is checked twice: its words
 //! are the ones of ESP-IDF's macro assembler, and a simulator runs those words.
 use pm_app::remote::wake_button_sampler::{WakeButtonSample::*, *};
-use pm_hal::{EspErr, fake, ulp, ulp_fsm, wake_sampler::*};
+use pm_hal::{EspErr, fake, task::Wdt, ulp, ulp_fsm, wake_sampler::*};
 use std::{cell::RefCell, collections::BTreeMap};
 
 const RESULT: usize = 126;
