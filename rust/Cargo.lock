@@ -4526,6 +4526,8 @@ dependencies = [
  "esp-hal",
  "esp-radio",
  "esp-rtos",
+ "esp-wifi-sys-esp32s3",
+ "getrandom 0.4.4",
  "hmac",
  "libm",
  "p256",

@@ -10,20 +10,24 @@ libm.workspace = true
 rustls = { version = "0.23.49", default-features = false, features = ["tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["alloc"] }
 webpki-roots = "1"
-p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "precomputed-tables"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh"] }
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh"] }
-rsa = { version = "0.10", default-features = false, features = ["encoding"] }
+rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
 x25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 chacha20poly1305 = { version = "0.11", default-features = false }
 aes-gcm = { version = "0.11", default-features = false, features = ["aes"] }
-sha2 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false, features = ["oid"] }
 hmac = { version = "0.13", default-features = false }
 # IP stack.
 smoltcp = { version = "0.14", default-features = false, features = ["alloc", "medium-ethernet", "proto-ipv4", "socket-dhcpv4", "socket-dns", "socket-tcp"] }
+
+[target.'cfg(not(target_os = "none"))'.dependencies]
+getrandom = "0.4"
 
 [target.'cfg(target_os = "none")'.dependencies]
 esp-hal = { version = "1.3.0", features = ["esp32s3", "unstable"] }
 esp-rtos = { version = "0.5.0", features = ["esp32s3", "esp-radio", "esp-alloc", "embassy"] }
 esp-alloc = { version = "0.12.0", features = ["esp32s3"] }
 esp-radio = { version = "=1.0.0-rc.0", features = ["esp32s3", "unstable", "wifi", "esp-now", "ble"] }
+esp-wifi-sys-esp32s3 = "0.4.0"
 esp-bootloader-esp-idf = { version = "0.7.0", features = ["esp32s3"] }

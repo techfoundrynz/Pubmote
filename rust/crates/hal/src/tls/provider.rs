@@ -678,7 +678,7 @@ fn p384_verify(key: &[u8], hash: &[u8], sig: &[u8]) -> bool {
 fn rsa_key(der: &[u8]) -> Option<rsa::PublicKey> {
     use rsa::traits::PublicKeyParts;
     let key = rsa::PublicKey::from_pkcs1_der(der).ok()?;
-    (key.n().bits() >= 2048).then_some(key)
+    (key.n().bit_width() >= 2048).then_some(key)
 }
 macro_rules! rsa_pkcs1 {
     ($digest:ty) => {
