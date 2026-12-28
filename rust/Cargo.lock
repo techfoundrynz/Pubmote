@@ -4741,6 +4741,7 @@ version = "0.0.0"
 dependencies = [
  "pm-core",
  "pm-hal",
+ "sha2",
 ]
 
 [[package]]

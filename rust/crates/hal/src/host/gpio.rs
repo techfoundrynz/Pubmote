@@ -42,7 +42,9 @@ pub fn config(pin: i32, mode: Mode, pull: Pull, edge: Edge) -> EspResult {
     Ok(())
 }
 pub fn reset_pin(pin: i32) {
-    change(pin, Op::Reset, |p| *p = Pin { mode: Mode::Input, pull: Pull::Up, held: p.held, level: p.level, ..Pin::default() });
+    change(pin, Op::Reset, |p| {
+        *p = Pin { mode: Mode::Input, pull: Pull::Up, held: p.held, level: p.level, ..Pin::default() }
+    });
 }
 pub fn set_mode(pin: i32, mode: Mode) {
     change(pin, Op::Mode(mode), |p| p.mode = mode);

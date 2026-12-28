@@ -1,6 +1,7 @@
-use crate::ResetReason;
+use crate::{ChipVersion, ResetReason};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use esp_hal::{
+    efuse::{self, DISABLE_BLK_VERSION_MAJOR, DISABLE_WAFER_VERSION_MAJOR},
     peripherals::LPWR,
     rtc_cntl::SocResetReason,
     system::{Cpu, software_reset},
@@ -18,6 +19,19 @@ pub fn reset_reason() -> ResetReason {
 /// Hardware random number.
 pub fn random() -> u32 {
     esp_hal::rng::Rng::new().random()
+}
+/// `efuse_hal_chip_revision` and `efuse_hal_blk_version`.
+pub fn chip_version() -> ChipVersion {
+    let chip = efuse::chip_revision();
+    let (block_major, block_minor) = efuse::block_version();
+    // On chips v0.0 with fuse data v1.1 the bits of the revision have another use.
+    let first_silicon = chip.minor & 7 == 0 && (block_major, block_minor) == (1, 1);
+    ChipVersion {
+        revision: if first_silicon { 0 } else { chip.major as u16 * 100 + chip.minor as u16 },
+        block_revision: block_major as u16 * 100 + block_minor as u16,
+        ignore_max_revision: efuse::read_bit(DISABLE_WAFER_VERSION_MAJOR),
+        ignore_max_block_revision: efuse::read_bit(DISABLE_BLK_VERSION_MAJOR),
+    }
 }
 
 const REASONS: [ResetReason; 16] = [

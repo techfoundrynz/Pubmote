@@ -32,10 +32,10 @@ pub use host::fake;
 #[cfg(not(target_os = "none"))]
 pub use host::ram_flash::RamFlash;
 
+pub use backend::{adc, exec, gpio, heap, i2c, log, nvs, rng, sync, system, task, time, timer, wifi_core};
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
-pub use backend::{adc, exec, gpio, heap, i2c, log, nvs, rng, sync, system, task, time, timer, wifi_core};
 
 pub mod flash;
 pub mod nvs_flash;
@@ -150,6 +150,16 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// What a firmware image is checked against. Revisions are major * 100 + minor.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ChipVersion {
+        pub revision: u16,
+        /// Version of the factory data in the fuses.
+        pub block_revision: u16,
+        /// Fuses that turn off the check of an image's maximum revisions.
+        pub ignore_max_revision: bool,
+        pub ignore_max_block_revision: bool,
     }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
