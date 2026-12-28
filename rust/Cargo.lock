@@ -4194,6 +4194,14 @@ name = "pm-board"
 version = "0.0.0"
 
 [[package]]
+name = "pm-core"
+version = "0.0.0"
+dependencies = [
+ "libm",
+ "pm-board",
+]
+
+[[package]]
 name = "pm-hal"
 version = "0.0.0"
 dependencies = [

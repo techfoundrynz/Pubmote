@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/board", "crates/hal", "crates/ui", "crates/app"]
+members = ["crates/board", "crates/core", "crates/hal", "crates/ui", "crates/app"]
 exclude = ["crates/firmware", "simulator"]
 
 [workspace.package]
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 pm-board = { path = "crates/board" }
+pm-core = { path = "crates/core" }
 pm-hal = { path = "crates/hal" }
 pm-ui = { path = "crates/ui" }
 pm-app = { path = "crates/app" }

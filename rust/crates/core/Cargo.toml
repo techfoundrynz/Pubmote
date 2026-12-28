@@ -1,0 +1,9 @@
+[package]
+name = "pm-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pm-board.workspace = true
+libm.workspace = true
