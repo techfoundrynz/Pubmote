@@ -32,6 +32,8 @@ static void transport_channel_set(uint8_t channel) {
   settings_set_channel(channel);
 }
 
+// NVS rejects keys longer than 15 characters
+#define SETTINGS_VERSION_KEY "settings_ver"
 #define BL_LEVEL_KEY "bl_level"
 #define BL_LEVEL_DEFAULT 200
 #define SCREEN_ROTATION_KEY "screen_rotation"
@@ -461,8 +463,8 @@ esp_err_t settings_init() {
   // Temporary value to store read settings
   uint32_t temp_setting_value;
   // Migrate stored settings here when the settings version changes.
-  if (nvs_read_int("settings_version", &temp_setting_value) != ESP_OK || temp_setting_value != SETTINGS_VERSION) {
-    nvs_write_int("settings_version", SETTINGS_VERSION);
+  if (nvs_read_int(SETTINGS_VERSION_KEY, &temp_setting_value) != ESP_OK || temp_setting_value != SETTINGS_VERSION) {
+    nvs_write_int(SETTINGS_VERSION_KEY, SETTINGS_VERSION);
   }
   device_settings.bl_level =
       nvs_read_int(BL_LEVEL_KEY, &temp_setting_value) == ESP_OK ? (uint8_t)temp_setting_value : BL_LEVEL_DEFAULT;
