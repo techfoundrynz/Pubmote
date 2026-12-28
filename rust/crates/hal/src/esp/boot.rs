@@ -37,8 +37,16 @@ unsafe extern "C" {
 static mut HEAP_CACHE: MaybeUninit<[u8; CACHE_FREE]> = MaybeUninit::uninit();
 static mut CORE1_STACK: Stack<4096> = Stack::new();
 
+/// Every interrupt saves the floating point registers, which is an error without this bit. Its value after a reset
+/// is undefined, and `esp-hal` does not set it. Interrupts of QEMU need it.
+fn enable_fpu() {
+    // SAFETY: changes no register that the compiler knows.
+    unsafe { core::arch::asm!("wsr.cpenable {0}", "rsync", in(reg) 1) }
+}
+
 /// Never returns. `main` runs as FreeRTOS' main task: priority 1, core 0, 8 KB stack.
 pub fn start(config: Config, main: fn()) -> ! {
+    enable_fpu();
     console::set_port(config.log_port);
     system::init_reset_reason();
     let p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));

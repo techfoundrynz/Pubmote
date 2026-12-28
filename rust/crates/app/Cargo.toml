@@ -6,34 +6,14 @@ publish.workspace = true
 
 [dependencies]
 pm-board.workspace = true
-pm-core.workspace = true
-pm-drivers.workspace = true
 pm-hal.workspace = true
+pm-settings.workspace = true
+pm-control.workspace = true
 pm-net.workspace = true
-pm-storage.workspace = true
-pm-ui.workspace = true
-pm-lua.workspace = true
-miniz_oxide.workspace = true
-sha2.workspace = true
-libm.workspace = true
-# Views pixel buffers as pixels. Slint uses the same version.
-bytemuck = { version = "1", default-features = false }
-embassy-futures.workspace = true
+pm-services.workspace = true
+pm-screens.workspace = true
 embassy-sync.workspace = true
 embassy-time.workspace = true
-heapless = "0.9"
-bt-hci = "0.10"
-# Bluetooth host stack. Its sizes are in `.cargo/config.toml`.
-trouble-host = { version = "0.8", default-features = false, features = [
-    "central",
-    "connection-params-update",
-    "default-packet-pool",
-    "gatt",
-    "scan",
-] }
-
-[dev-dependencies]
-bt-hci-transport = "0.1"
 
 [lints]
 workspace = true

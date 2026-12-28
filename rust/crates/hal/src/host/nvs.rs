@@ -29,7 +29,11 @@ pub fn init() -> EspResult {
 }
 /// `nvs_flash_erase`: clears the whole NVS partition. Needs [`init`] before the next use.
 pub fn erase_all() -> EspResult {
-    state().nvs.erase()
+    let mut state = state();
+    match state.fail {
+        Some(e) => Err(e),
+        None => state.nvs.erase(),
+    }
 }
 /// `nvs_open`: only checks the namespace, or creates it with `write`. The other functions do this themselves.
 pub fn open(namespace: &str, write: bool) -> EspResult {
@@ -71,7 +75,7 @@ pub mod fake {
     pub fn reset() {
         *state() = State::new();
     }
-    /// Makes every later write fail, or work again with `None`.
+    /// Makes every later write and `erase_all` fail, or work again with `None`.
     pub fn fail_writes(error: Option<EspErr>) {
         state().fail = error;
     }
@@ -84,6 +88,17 @@ pub mod fake {
         let nvs = &mut state().nvs;
         let entries = nvs.entries().into_iter();
         entries.map(|(ns, key, t)| (nvs.get(&ns, &key, t).unwrap(), (ns, key))).map(|(v, k)| (k, v)).collect()
+    }
+    /// The power fails after `ops` more flash operations. `bytes` of the next one still reach the flash.
+    pub fn cut_power(ops: u32, bytes: usize) {
+        let flash = &mut state().nvs.flash;
+        (flash.cut_after, flash.cut_bytes) = (Some(ops), bytes);
+    }
+    /// The remote restarts with the flash as it is. Needs [`init`](super::init).
+    pub fn restart() {
+        let nvs = &mut state().nvs;
+        nvs.deinit();
+        nvs.flash.restore_power();
     }
     /// The partition content, as in the device's flash.
     pub fn image() -> Vec<u8> {

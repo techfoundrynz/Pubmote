@@ -29,9 +29,11 @@ pub fn open() -> EspResult<Port> {
     // SAFETY: only this function uses the peripheral, and the last port is dropped
     // before the next one is opened.
     let bt = unsafe { BT::steal() };
-    let port = BleConnector::new(bt, config).map_err(|error| {
-        loge!(TAG, "{error}");
-        EspErr::INVALID_ARG
+    let port = heap::start_driver(|| {
+        BleConnector::new(bt, config).map_err(|error| {
+            loge!(TAG, "{error}");
+            EspErr::INVALID_ARG
+        })
     })?;
     phy_cal::store();
     Ok(port)

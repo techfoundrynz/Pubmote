@@ -29,3 +29,4 @@ pub mod timer;
 pub mod ulp;
 mod wdt;
 pub mod wifi_core;
+pub mod wifi_sta;

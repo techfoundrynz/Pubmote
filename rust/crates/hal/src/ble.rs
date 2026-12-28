@@ -214,11 +214,22 @@ impl Filter {
         if u16::from_le_bytes([cid0, cid1]) != CID_ATT {
             return true;
         }
+        // The stack reads the parameters of most packets without a look at the length.
         match payload[0] {
             0x1b | 0x1d => len >= 3,
+            0x01 if len != 5 => false, // the error answer
             // Other odd numbers are answers.
             opcode if opcode & 1 != 0 => core::mem::take(&mut self.request_pending),
-            _ => true,
+            0x02 | 0x0a => len == 3,
+            0x04 | 0x0c => len == 5,
+            0x06 => len >= 7,
+            0x08 => len == 7 || len == 21,
+            // With a UUID of 16 bytes the stack reads one byte too many.
+            0x10 => len == 7,
+            0x0e | 0x16 => len >= 5,
+            0x12 | 0x52 => len >= 3,
+            0x18 => len == 2,
+            _ => false,
         }
     }
     /// `packet`: event code, length and data. Returns what to report, and false if the

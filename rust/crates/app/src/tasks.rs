@@ -2,40 +2,76 @@
 //!
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
-use crate::{
-    boot::check,
-    modules::comms_ble::ble_task,
-    remote::{
-        connection::connection_task,
-        console::{ConsoleHooks, console_task},
-        display::display_get_frame_count,
-        powermanagement::power_management_task,
-        radio_session::radio_session_task,
-        receiver::receiver_task,
-        settings_api::settings_device_changed,
-        settings::settings_save_task,
-        sleep_timer::sleep_timer_task,
-        test_mode::test_mode_task,
-        transmitter::transmitter_task,
-        vehicle_state::vehicle_monitor_task,
-    },
-    ui::{device_preferences::ui_refresh_device_settings, screen_status::is_splash_screen_active},
+use alloc::vec;
+use pm_control::{
+    comms_ble::ble_task,
+    connection::connection_task,
+    receiver::receiver_task,
+    remoteinputs::{ButtonHooks, buttons_task, thumbstick_task},
+    test_mode::test_mode_task,
+    transmitter::transmitter_task,
 };
-use alloc::vec::Vec;
-use pm_hal::{Exec, exec, log};
+use pm_hal::{Exec, check, exec, log};
+use pm_screens::{
+    display::{
+        display_get_frame_count,
+        slint_display::{panel_task, stick_navigation_task, ui_task},
+    },
+    ui::{
+        device_preferences::ui_refresh_device_settings,
+        navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
+        screen_status::is_splash_screen_active,
+    },
+};
+use pm_services::{
+    buzzer::buzzer_task,
+    console::{ConsoleHooks, console_task},
+    game_store::game_store_console_command,
+    haptic::{haptic_task, haptic_vibrate},
+    imu::imu_task,
+    led::led_task,
+    powermanagement::power_management_task,
+    radio_session::radio_session_task,
+    sleep_timer::{reset_sleep_timer, sleep_timer_task},
+    vehicle_state::vehicle_monitor_task,
+};
+use pm_settings::{records::settings_save_task, schema::settings_device_changed};
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
 }
 
-/// Starts the executors of core 0. `Ui` starts with the display.
+/// Starts the executors of core 0, and the tasks that wait for the `_init` function of their module. `Ui` starts
+/// with the display.
 pub fn start_executors() {
     for executor in [Exec::System, Exec::Control, Exec::Worker] {
         check(exec::start(executor, |_| ()));
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+    spawn(Exec::System, || {
+        buttons_task(ButtonHooks {
+            activity: reset_sleep_timer,
+            vibrate: haptic_vibrate,
+            activate: ui_dispatch_activate,
+            activate_edge: ui_dispatch_activate_edge,
+        })
+    });
+    spawn(Exec::System, buzzer_task);
+    spawn(Exec::System, led_task);
+    spawn(Exec::System, haptic_task);
+    spawn(Exec::System, imu_task);
+    spawn(Exec::Control, || thumbstick_task(reset_sleep_timer));
     spawn(Exec::Worker, settings_save_task);
+}
+/// After `display_prepare`: starts the panel, then reads the touch controller.
+pub fn start_panel() {
+    spawn(Exec::System, panel_task);
+}
+/// Before `display_init`, which waits for the first frame.
+pub fn start_ui() {
+    check(exec::start(Exec::Ui, |spawner| check(spawner.spawn(ui_task()))));
+    spawn(Exec::Control, stick_navigation_task);
 }
 /// After `power_management_init`, when the buzzer, LED and haptic tasks run.
 pub fn start_power() {
@@ -47,6 +83,9 @@ pub fn start_vehicle_monitor() {
 }
 /// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
 pub fn start_radio() {
+    // Both wait until the Wi-Fi station starts.
+    spawn(Exec::System, pm_net::wifi::wifi_task);
+    spawn(Exec::System, pm_net::wifi::net_task);
     spawn(Exec::System, radio_session_task);
     spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);
@@ -63,7 +102,7 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: Vec::new(),
+            commands: vec![game_store_console_command()],
         })
     });
     spawn(Exec::Ui, || async {

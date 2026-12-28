@@ -50,3 +50,26 @@ fn release_list_and_asset() {
         std::fs::write(path, &image).unwrap();
     }
 }
+
+/// The released image of the C++ firmware, from GitHub into the fake flash.
+#[test]
+#[ignore = "needs the internet"]
+fn installs_the_newest_release() {
+    use pm_net::update::{OtaControl, fetch_manifest, install};
+    struct Always;
+    impl OtaControl for Always {
+        fn cancelled(&self) -> bool {
+            false
+        }
+        fn begin_commit(&self) -> bool {
+            true
+        }
+    }
+    let _g = pm_hal::fake::start();
+    let list = "https://api.pubmote.com/ota/v1/releases?board=pingumote_esp32s3_touch_amoled_132";
+    let stable = pm_hal::fake::exec::block_on(fetch_manifest(&RealNetwork, list)).unwrap().stable.unwrap();
+    let show = |text: &str| println!("{}", text.replace('\n', " "));
+    let result = pm_hal::fake::exec::block_on(install(&RealNetwork, &stable.url, show, &Always));
+    assert_eq!(result, Ok(()));
+    assert_eq!(pm_hal::flash::boot_partition().unwrap().address, 0x70_0000);
+}

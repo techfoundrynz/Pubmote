@@ -41,11 +41,30 @@ impl TimeProvider for NoClock {
     }
 }
 
-/// Made on first use and then kept. rustls counts references to its settings with
-/// atomics, and on the ESP32-S3 those do not work in PSRAM. All of them are in
-/// here, a connection adds none. Small blocks go to internal RAM only while
-/// enough of it is free, so making this once is also the safest.
+/// Made on first use and then kept.
+///
+/// rustls counts references with atomics, and on the ESP32-S3 those do not work in
+/// PSRAM. The allocator gives blocks of up to 512 bytes internal RAM
+/// when a thread on core 0 asks. So this module must only be used there. A
+/// connection adds a few small ones, for the session tickets that a server sends.
 static CONFIG: Mutex<Option<Arc<ClientConfig>>> = Mutex::new(None);
+
+/// Limit of `pm_hal::heap` for blocks that always get internal RAM.
+#[cfg(target_pointer_width = "32")]
+const SMALL_BLOCK: usize = 512;
+/// The two counters are in the same block as the contents.
+#[cfg(target_pointer_width = "32")]
+const _: () = {
+    const fn fits<T>() -> bool {
+        size_of::<T>() + 2 * size_of::<usize>() <= SMALL_BLOCK
+    }
+    assert!(fits::<ClientConfig>());
+    assert!(fits::<rustls::crypto::CryptoProvider>());
+    assert!(fits::<verify::Verifier>());
+    assert!(fits::<NoClock>());
+    // What a connection adds: the certificates of the server and a ticket.
+    assert!(fits::<rustls::pki_types::CertificateDer>() && fits::<Vec<u8>>());
+};
 
 #[doc(hidden)]
 pub fn client_config() -> Result<Arc<ClientConfig>, Error> {

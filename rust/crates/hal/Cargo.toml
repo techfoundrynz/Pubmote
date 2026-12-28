@@ -18,11 +18,14 @@ sha2.workspace = true
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 critical-section = { version = "1.2", features = ["std"] }
+embassy-net-driver = "0.2"
 embassy-time-driver = { version = "0.2", features = ["tick-hz-1_000_000"] }
 getrandom = "0.4"
 
 [target.'cfg(target_os = "none")'.dependencies]
 embassy-executor.workspace = true
+# Timers also work on plain threads (`exec::block_on`). The default queue accepts executor tasks only.
+embassy-time = { workspace = true, features = ["generic-queue-64"] }
 esp-alloc = { version = "0.12.0", default-features = false, features = ["esp32s3"] }
 esp-bootloader-esp-idf = { version = "0.7.0", features = ["esp32s3"] }
 # Without `exception-handler`: `esp/panic.rs` has its own.

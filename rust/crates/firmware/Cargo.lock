@@ -1487,6 +1487,7 @@ dependencies = [
  "critical-section",
  "document-features",
  "embassy-time-driver",
+ "embassy-time-queue-utils",
  "embedded-hal 0.2.7",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
@@ -4520,29 +4521,36 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
- "bt-hci 0.10.1",
- "bytemuck",
- "embassy-futures",
  "embassy-sync 0.9.0",
  "embassy-time",
- "heapless",
- "libm",
- "miniz_oxide 0.9.1",
  "pm-board",
- "pm-core",
- "pm-drivers",
+ "pm-control",
  "pm-hal",
- "pm-lua",
  "pm-net",
- "pm-storage",
- "pm-ui",
- "sha2",
- "trouble-host",
+ "pm-screens",
+ "pm-services",
+ "pm-settings",
 ]
 
 [[package]]
 name = "pm-board"
 version = "0.0.0"
+
+[[package]]
+name = "pm-control"
+version = "0.0.0"
+dependencies = [
+ "bt-hci 0.10.1",
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "heapless",
+ "pm-board",
+ "pm-core",
+ "pm-hal",
+ "pm-settings",
+ "trouble-host",
+]
 
 [[package]]
 name = "pm-core"
@@ -4572,6 +4580,7 @@ dependencies = [
  "critical-section",
  "embassy-executor",
  "embassy-futures",
+ "embassy-net-driver",
  "embassy-sync 0.9.0",
  "embassy-time",
  "embassy-time-driver",
@@ -4618,6 +4627,7 @@ dependencies = [
  "p256",
  "p384",
  "pkcs1",
+ "pm-board",
  "pm-core",
  "pm-hal",
  "pm-storage",
@@ -4627,6 +4637,57 @@ dependencies = [
  "smoltcp",
  "webpki-roots",
  "x25519-dalek",
+]
+
+[[package]]
+name = "pm-screens"
+version = "0.0.0"
+dependencies = [
+ "bytemuck",
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "libm",
+ "miniz_oxide 0.9.1",
+ "pm-board",
+ "pm-control",
+ "pm-core",
+ "pm-drivers",
+ "pm-hal",
+ "pm-lua",
+ "pm-services",
+ "pm-settings",
+ "pm-ui",
+ "sha2",
+]
+
+[[package]]
+name = "pm-services"
+version = "0.0.0"
+dependencies = [
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "embedded-hal-async",
+ "pm-board",
+ "pm-control",
+ "pm-core",
+ "pm-drivers",
+ "pm-hal",
+ "pm-net",
+ "pm-settings",
+ "pm-storage",
+]
+
+[[package]]
+name = "pm-settings"
+version = "0.0.0"
+dependencies = [
+ "embassy-sync 0.9.0",
+ "libm",
+ "pm-board",
+ "pm-core",
+ "pm-hal",
 ]
 
 [[package]]
