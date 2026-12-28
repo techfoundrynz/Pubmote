@@ -10,7 +10,7 @@ static REASON: AtomicU32 = AtomicU32::new(ResetReason::Unknown as u32);
 
 /// `esp_restart`. The last log lines go out first.
 pub fn restart() -> ! {
-    super::log::flush();
+    super::log::flush_polling();
     software_reset()
 }
 /// For the panic handler: resets without anything else.

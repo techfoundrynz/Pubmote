@@ -374,7 +374,7 @@ fn has_pin(mask: u64, pin: i32) -> bool {
 /// May go straight back to sleep before the charger or accessories start. For
 /// early boot: it blocks the calling thread.
 pub fn power_management_check_early_wake(wdt: &Wdt) {
-    task::block_on(check_early_wake(wdt));
+    exec::block_on(check_early_wake(wdt));
 }
 async fn check_early_wake(wdt: &Wdt) {
     let causes = sleep::wakeup_causes();

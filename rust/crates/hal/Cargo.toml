@@ -5,8 +5,6 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-embassy-sync.workspace = true
-embassy-time.workspace = true
 libm.workspace = true
 sha2.workspace = true
 embassy-futures.workspace = true

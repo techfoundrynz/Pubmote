@@ -14,7 +14,12 @@ ESP_HAL_CONFIG_INSTRUCTION_CACHE_SIZE = "32KB"
 ESP_HAL_CONFIG_DATA_CACHE_SIZE = "32KB"
 ESP_HAL_CONFIG_DATA_CACHE_LINE_SIZE = "64B"
 ESP_RTOS_CONFIG_TICK_RATE_HZ = "1000"
-ESP_ALLOC_CONFIG_MAX_REGIONS = "5"
+# As ESP-IDF. The user interface and Lua keep thousands of small blocks, and the default algorithm walks
+# a list of the free ones with interrupts off.
+ESP_ALLOC_CONFIG_HEAP_ALGORITHM = "TLSF"
+ESP_ALLOC_CONFIG_TLSF_MAX_ALLOCATION = "8388608"
+# The rest of the cache RAM, the main RAM and PSRAM. Each costs 2.6 KB of internal RAM.
+ESP_ALLOC_CONFIG_MAX_REGIONS = "3"
 # Calibrate the radio partly, with the stored data, and not at all after deep sleep.
 ESP_PHY_CONFIG_PHY_FULL_CALIBRATION = "false"
 ESP_PHY_CONFIG_PHY_SKIP_CALIBRATION_AFTER_DEEP_SLEEP = "true"

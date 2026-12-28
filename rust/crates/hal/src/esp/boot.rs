@@ -1,6 +1,6 @@
 //! Starts the chip: clocks, heap, PSRAM, scheduler on both cores, and then the application task.
 pub use super::panic::panicked;
-use super::{code_ram, coredump, heap, log, system, task, timer, wdt};
+use super::{code_ram, console, coredump, heap, idle as idle_hook, system, task, timer, wdt};
 use crate::{ConsolePort, Pool};
 use core::mem::MaybeUninit;
 use esp_hal::{
@@ -22,17 +22,16 @@ pub struct Config {
 
 const TAG: &core::ffi::CStr = c"boot";
 
-const BOOTLOADER_RAM: usize = esp_bootloader_esp_idf::RECLAIMED_MEMORY_SIZE & !7;
+/// How soon the stack of an ended thread is free again.
+const IDLE_PERIOD_MS: u32 = 50;
 const CACHE_FREE: usize = 32 * 1024;
 
 unsafe extern "C" {
-    /// All internal RAM between the statics and the stack of the boot context, see `pubmote.x`.
+    /// All internal RAM behind the statics. The bootloader ran in the last 64 KB of it, and the ROM code
+    /// that starts core 1 has its stack there.
     static mut _pm_heap_start: u8;
     static mut _pm_heap_end: u8;
 }
-/// RAM of the bootloader, and the stack of the ROM code that starts core 1.
-#[esp_hal::ram(reclaimed)]
-static mut HEAP_BOOTLOADER: MaybeUninit<[u8; BOOTLOADER_RAM]> = MaybeUninit::uninit();
 /// What the data cache leaves free of its RAM.
 #[unsafe(link_section = ".dcache_reclaimed_uninit")]
 static mut HEAP_CACHE: MaybeUninit<[u8; CACHE_FREE]> = MaybeUninit::uninit();
@@ -40,15 +39,11 @@ static mut CORE1_STACK: Stack<4096> = Stack::new();
 
 /// Never returns. `main` runs as FreeRTOS' main task: priority 1, core 0, 8 KB stack.
 pub fn start(config: Config, main: fn()) -> ! {
-    log::set_port(config.log_port);
+    console::set_port(config.log_port);
     system::init_reset_reason();
     let p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
     // SAFETY: nothing else uses this memory, and this function runs once.
-    unsafe {
-        let start = &raw mut _pm_heap_start;
-        heap::add_region(start, &raw mut _pm_heap_end as usize - start as usize, Pool::Internal);
-        heap::add_region((&raw mut HEAP_CACHE).cast(), CACHE_FREE, Pool::Internal);
-    }
+    unsafe { heap::add_region((&raw mut HEAP_CACHE).cast(), CACHE_FREE, Pool::Internal) };
     let mode = if config.octal_psram { PsramMode::OctalSpi } else { PsramMode::QuadSpi };
     let psram = Psram::new(p.PSRAM, PsramConfig { mode, ..Default::default() });
     let (start, mut size) = psram.raw_parts();
@@ -67,13 +62,16 @@ pub fn start(config: Config, main: fn()) -> ! {
     }
     core::mem::forget(psram);
 
-    esp_rtos::start(TimerGroup::new(p.TIMG0).timer0);
+    esp_rtos::start_with_idle_hook(TimerGroup::new(p.TIMG0).timer0, idle_hook::hook);
     task::set_running();
     // SAFETY: core 1 gets the stack, and nothing else uses it.
     let core1_stack = unsafe { &mut *(&raw mut CORE1_STACK) };
     esp_rtos::start_second_core(p.CPU_CTRL, core1_stack, || idle(c"IDLE1", || ()));
     // SAFETY: core 1 has left the ROM, so nothing uses this memory any more.
-    unsafe { heap::add_region((&raw mut HEAP_BOOTLOADER).cast(), BOOTLOADER_RAM, Pool::Internal) };
+    unsafe {
+        let start = &raw mut _pm_heap_start;
+        heap::add_region(start, &raw mut _pm_heap_end as usize - start as usize, Pool::Internal);
+    }
     timer::start();
     coredump::check_boot();
     let config = task::TaskConfig { name: c"main", stack: 8192, priority: 1, core: Some(0) };
@@ -91,6 +89,6 @@ fn idle(name: &'static core::ffi::CStr, work: fn()) -> ! {
     loop {
         work();
         alive.feed();
-        task::delay_ms(10);
+        task::delay_ms(IDLE_PERIOD_MS);
     }
 }
