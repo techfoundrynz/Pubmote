@@ -44,8 +44,8 @@ pub fn print(args: fmt::Arguments) {
 pub async fn writer() -> ! {
     core::future::pending().await
 }
-/// Writes the queued lines now.
-pub fn flush() {}
+/// Waits until the queued lines are written. The fake has no queue.
+pub async fn flush() {}
 pub mod fake {
     use super::*;
     pub fn reset() {

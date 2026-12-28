@@ -8,10 +8,7 @@ use crate::modules::{
     telemetry_types::{BoardTelemetry, RemoteChargeState, SwitchState},
 };
 use core::ffi::CStr;
-use pm_hal::{
-    Code, loge, logi,
-    task::{self, TaskConfig},
-};
+use pm_hal::{logi, time::delay_ticks};
 
 const TAG: &CStr = c"TEST_MODE";
 
@@ -48,20 +45,15 @@ pub fn test_mode_step(speed: &mut f32, ticks: &mut u32) {
     stats_update();
 }
 
-pub fn test_mode_init() {
+/// Runs on the `System` executor, if `pm_board::TEST_MODE`.
+pub async fn test_mode_task() {
     logi!(TAG, "Initializing test mode...");
-    let config = TaskConfig { name: c"test_mode_task", stack: 4096, priority: 5, core: None };
-    let result = task::spawn(config, || {
-        task::delay_ms(5000);
-        connection_update_state(ConnectionState::Connected);
-        let (mut speed, mut ticks) = (0.0, 0);
-        loop {
-            test_mode_step(&mut speed, &mut ticks);
-            task::delay_ms(15);
-        }
-    });
-    match result {
-        Ok(_) => logi!(TAG, "test_mode_task created successfully"),
-        Err(_) => loge!(TAG, "Failed to create test_mode_task! error: {}", result.code()),
+    logi!(TAG, "test_mode_task created successfully");
+    delay_ticks(5000).await;
+    connection_update_state(ConnectionState::Connected);
+    let (mut speed, mut ticks) = (0.0, 0);
+    loop {
+        test_mode_step(&mut speed, &mut ticks);
+        delay_ticks(15).await;
     }
 }

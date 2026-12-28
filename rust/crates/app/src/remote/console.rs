@@ -20,7 +20,7 @@ use pm_core::{
     line_editor::{Event, LineEditor, Names, PROBE, PROBE_TIMEOUT_MS, probe_answered},
 };
 use pm_hal::{
-    Code, ConsolePort, EspErr, EspResult, Pool, console, coredump, exec, heap, loge, logi, system,
+    ConsolePort, EspErr, EspResult, Pool, console, coredump, exec, heap, loge, logi, system,
     time::{self, delay_ticks},
 };
 
@@ -35,7 +35,8 @@ const AGREEING_POLLS: u32 = 4;
 
 /// Gets the arguments, with the command name first, and returns the exit code.
 pub type Handler = for<'a> fn(&'a [&'a str]) -> Reply<'a>;
-pub type Reply<'a> = Pin<Box<dyn Future<Output = i32> + Send + 'a>>;
+/// Not `Send`: the console driver of the device stays on one core.
+pub type Reply<'a> = Pin<Box<dyn Future<Output = i32> + 'a>>;
 pub type Command = command_line::Command<Handler>;
 
 /// What the console needs from the crates above it.
@@ -176,7 +177,7 @@ fn erase_finished(result: EspResult) {
 }
 async fn erase_command(_argv: &[&str]) -> i32 {
     logi!(TAG, "Erasing flash memory...");
-    if let Err(error) = radio_session_run(Box::new(radio_session_reset_settings), Some(Box::new(erase_finished))) {
+    if let Err(error) = radio_session_run(Box::pin(radio_session_reset_settings()), Box::new(erase_finished)) {
         loge!(TAG, "Failed to queue flash erase: {error}");
         return -1;
     }
@@ -388,12 +389,9 @@ async fn probe() -> bool {
 /// Returns when enough polls in a row found this state.
 async fn usb_becomes(connected: bool) {
     let mut agree = 0;
-    loop {
-        agree = if console::usb_connected().await == connected { agree + 1 } else { 0 };
-        if agree == AGREEING_POLLS {
-            return;
-        }
+    while agree < AGREEING_POLLS {
         delay_ticks(POLL_MS).await;
+        agree = if console::usb_connected().await == connected { agree + 1 } else { 0 };
     }
 }
 
@@ -417,7 +415,6 @@ pub async fn console_task(hooks: ConsoleHooks) {
     if !console::usb_connected().await {
         logi!(TAG, "No USB host attached; console deferred");
         usb_becomes(true).await;
-        delay_ticks(POLL_MS).await;
     }
     loop {
         logi!(TAG, "Initializing console");
@@ -426,9 +423,7 @@ pub async fn console_task(hooks: ConsoleHooks) {
             stop.signal(());
         };
         join(shell.repl(&stop), detached).await;
-        logi!(TAG, "Console stopped (err: {})", Ok(()).code());
-        delay_ticks(POLL_MS).await;
+        logi!(TAG, "Console stopped (err: {})", EspErr(0).name());
         usb_becomes(true).await;
-        delay_ticks(POLL_MS).await;
     }
 }

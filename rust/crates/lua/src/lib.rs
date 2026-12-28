@@ -9,9 +9,9 @@
 extern crate alloc;
 
 pub mod cformat;
-#[cfg(target_arch = "xtensa")]
-mod jump;
 pub mod libc;
 mod vm;
+#[cfg(target_arch = "xtensa")]
+mod jump;
 
 pub use vm::{Arg, Args, Config, Failure, Function, Type, Vm};

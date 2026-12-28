@@ -19,7 +19,7 @@ use core::{
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
 use embassy_futures::select::{Either3, select3};
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, Instant, Ticker, Timer};
 use pm_board as board;
 use pm_core::{
@@ -417,11 +417,9 @@ fn release_unused_pin(gpio: i8, pins: &InputPinSettings) {
     }
     gpio::reset_pin(gpio as i32);
 }
-/// Validates, saves and applies live: the inputs start again, no reboot needed. Do not drop the future before
-/// its end, or the inputs stay off.
-pub async fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, String)> {
-    static LOCK: Mutex<CriticalSectionRawMutex, ()> = Mutex::new(());
-    let _guard = LOCK.lock().await;
+/// Validates, saves and applies live: the inputs start again, no reboot needed. Call it on `Worker`: it writes
+/// flash, and then blocks until the tasks have stopped, at most 10 ms.
+pub fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, String)> {
     input_pins_validate(pins)?;
     let previous = settings_get_pins();
     if previous == *pins {
@@ -430,10 +428,7 @@ pub async fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, St
     }
 
     // Persist before replacing the live inputs so a failed write can be retried.
-    let saved = *pins;
-    exec::on_worker(move || settings_save_input_pins(&saved))
-        .await
-        .map_err(|e| (e, format!("Could not save input pins: {}", e.name())))?;
+    settings_save_input_pins(pins).map_err(|e| (e, format!("Could not save input pins: {}", e.name())))?;
 
     logi!(
         TAG,
@@ -443,8 +438,11 @@ pub async fn input_pins_apply(pins: &InputPinSettings) -> Result<(), (EspErr, St
         pins.btn1_gpio,
         pins.btn1_active_level
     );
-    thumbstick_stop().await;
-    buttons_deinit().await;
+    // `Worker` may block, and these tasks run on other executors.
+    exec::block_on(async {
+        thumbstick_stop().await;
+        buttons_deinit().await;
+    });
 
     for gpio in [previous.js_x_gpio, previous.js_y_gpio, previous.btn1_gpio] {
         release_unused_pin(gpio, pins);

@@ -1,10 +1,11 @@
-//! Starts and ends the display: panel task, UI task and input polling task.
+//! Starts the display: panel task, UI task and stick navigation task.
 use super::{
     chunks::{ACCUMULATORS, ChunkBuffers},
     event_loop::{self, UiWindowAdapter},
     page_cache::{PageSlideState, PageSource},
-    panel::{self, panel_init, panel_is_initialized},
+    panel::{self, panel_is_initialized},
     perf,
+    touch::run_touch,
     ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation},
 };
 use crate::{
@@ -14,7 +15,7 @@ use crate::{
     },
     remote::{input_router::input_router_poll_stick, remoteinputs::remote_data, sleep_timer::reset_sleep_timer},
     ui::{
-        navigation::{ui_navigation_init, ui_navigation_prepare_shutdown},
+        navigation::ui_navigation_init,
         slint_window::{get_slint_window, set_slint_window, ui_window_exists},
         ui_local::ui_local,
     },
@@ -24,12 +25,18 @@ use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+use embassy_time::{Duration, with_timeout};
 use pm_board::{DEBUG_MEMORY, HOR_RES, SHOW_FPS, VER_RES};
+use pm_drivers::{
+    panel::{LcdPanel, PANEL},
+    touch::TOUCH,
+};
 use pm_hal::{
-    EspResult, Pool, heap,
-    sync::{Critical, Semaphore},
-    task::{self, TaskConfig, delay_ms},
-    time::now_ms,
+    EspResult, Exec, Pool, exec, heap,
+    sync::Critical,
+    task,
+    time::{delay_ticks, now_ms},
 };
 use pm_ui::{
     AppWindow, DisplayTouchPoint, Screen, Theme, UiState,
@@ -50,8 +57,10 @@ pub const LIVE_ROTATION: bool = false;
 /// which these panels show as seams.
 pub const CHUNK_LINES: usize = (VER_RES as usize / 30) & !1;
 
-static FIRST_FRAME_COMPLETE: Semaphore = Semaphore::new();
-static PANEL_READY: Semaphore = Semaphore::new();
+static FIRST_FRAME_COMPLETE: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+/// Hands the panel from the task that starts it to the UI task.
+static PANEL_READY: Signal<CriticalSectionRawMutex, LcdPanel> = Signal::new();
+const START_TIMEOUT: Duration = Duration::from_secs(5);
 static PREPARED: AtomicBool = AtomicBool::new(false);
 /// Waits here from [`display_prepare`] until the UI task takes them.
 static CHUNK_BUFFERS: Critical<Option<ChunkBuffers>> = Critical::new(None);
@@ -132,7 +141,7 @@ fn display_first_frame() {
     if let Some(window) = get_slint_window() {
         window.global::<UiState>().set_splash_visible(true);
     }
-    FIRST_FRAME_COMPLETE.give();
+    FIRST_FRAME_COMPLETE.signal(());
 }
 fn page_slide_state() -> PageSlideState {
     let Some(window) = get_slint_window() else {
@@ -173,7 +182,19 @@ fn create_window() -> Rc<UiWindowAdapter> {
     set_slint_window(Some(window));
     event_loop::take_adapter().unwrap()
 }
-fn slint_event_loop() {
+/// Starts the panel and then reads the touch controller for ever. On `System`, from [`display_prepare`] on.
+/// Needs the I2C bus.
+pub async fn panel_task() {
+    let panel = LcdPanel::start(&PANEL).await;
+    let panel = panel.unwrap_or_else(|e| panic!("ESP_ERROR_CHECK failed: {e:?} in panel_init"));
+    panel::set_initialized();
+    PANEL_READY.signal(panel);
+    if let Some(config) = &TOUCH {
+        run_touch(config).await;
+    }
+}
+/// The Slint event loop. On `Ui`, from [`display_init`] on. Not `Send`.
+pub async fn ui_task() {
     pm_hal::logi!(TAG, "Slint task started");
     let buffers = CHUNK_BUFFERS.with(|b| b.take()).expect("display_prepare was not called");
     // Ordinary frames and cached page rows share the internal SRAM DMA chunks.
@@ -185,6 +206,8 @@ fn slint_event_loop() {
     mem_mark("pre AppWindow");
     let adapter = create_window();
     mem_mark("post AppWindow");
+    // The callbacks may already set the brightness.
+    let panel = with_timeout(START_TIMEOUT, PANEL_READY.wait()).await.expect("the panel did not start within 5 s");
     ui_navigation_init(pm_hal::system::reset_reason());
     mem_mark("post callbacks");
     panel::display_set_bl_level(0);
@@ -200,11 +223,7 @@ fn slint_event_loop() {
     if let Some(window) = get_slint_window() {
         window.show().unwrap();
     }
-    UiLoop::new(adapter, buffers, loop_config()).run();
-    // The C++ event loop deletes its own task here, so the cleanup after it never runs and the
-    // window stays. `display_deinit` waits a second for it and goes on. Kept: the remote powers
-    // off or restarts next, and an earlier power-off would be a visible change.
-    core::mem::forget(wdt_feed_timer);
+    UiLoop::new(adapter, panel, buffers, loop_config()).run().await
 }
 
 #[derive(Default)]
@@ -244,7 +263,9 @@ impl FpsOverlay {
         });
     }
 }
-fn slint_input_task() {
+/// `slint_input_task`: moves the focus with the stick, and decides whether the stick controls the board.
+/// On `Control`, from [`display_init`] on.
+pub async fn stick_navigation_task() {
     let mut overlay = FpsOverlay::default();
     loop {
         if ui_window_exists() {
@@ -254,14 +275,10 @@ fn slint_input_task() {
                 overlay.poll();
             }
         }
-        delay_ms(30);
+        delay_ticks(30).await;
     }
 }
 
-fn prepare_panel() {
-    must(panel_init(), "panel_init");
-    PANEL_READY.give();
-}
 /// Begins panel setup without starting UI tasks; [`display_init`] joins it.
 pub fn display_prepare() {
     if PREPARED.swap(true, SeqCst) {
@@ -287,54 +304,31 @@ pub fn display_prepare() {
             panic!("no memory for the chunk buffers");
         }
     }
-    let config = TaskConfig { name: c"panel_init", stack: 4096, priority: 1, core: None };
-    if task::spawn(config, prepare_panel).is_err() {
-        prepare_panel();
-    }
+    must(exec::spawn_local(Exec::System, panel_task), "panel_task");
 }
-pub fn display_init() {
+/// Starts the UI and waits for the first frame. The first frame and the Wi-Fi start both need much internal
+/// heap, so they must come one after the other.
+pub async fn display_init() {
     display_prepare();
-    assert!(PANEL_READY.take(5000), "the panel did not start within 5 s");
-    // Menus use about 17 KiB of this in the C++ firmware. The high-water mark can miss overflows by
-    // large frames, so see "UI stack sizing" in docs/render-performance.md before shrinking it.
-    // Internal SRAM, because flash writes disable the cache that a PSRAM stack needs.
-    let config = TaskConfig { name: c"slint_event_loop", stack: 32 * 1024, priority: 20, core: Some(1) };
-    must(task::spawn(config, slint_event_loop).map(|_| ()), "slint_event_loop");
-    // On core 0, which leaves core 1 to the event loop.
-    let config = TaskConfig { name: c"slint_input_task", stack: 2048, priority: 20, core: Some(0) };
-    must(task::spawn(config, slint_input_task).map(|_| ()), "slint_input_task");
-    // The first frame and the Wi-Fi start both need much internal heap. Do one after the other.
-    assert!(FIRST_FRAME_COMPLETE.take(5000), "no frame within 5 s");
-}
-pub fn display_deinit() {
-    pm_hal::logi!(TAG, "Deinit display");
-    ui_navigation_prepare_shutdown();
-    panel::display_set_bl_level(0);
-    if ui_window_exists() {
-        // Only the UI task may destroy the window: it owns Slint timers.
-        event_loop::quit_event_loop();
-        for _ in 0..100 {
-            if !ui_window_exists() {
-                break;
-            }
-            delay_ms(10);
-        }
-        if ui_window_exists() {
-            pm_hal::logw!(TAG, "Slint event loop did not exit; leaving the window allocated");
-        }
-    }
-    delay_ms(100);
-    panel::panel_deinit();
+    let init = |spawner: exec::LocalSpawner| must(spawner.spawn(ui_task()), "ui_task");
+    must(exec::start(Exec::Ui, init), "the UI executor");
+    must(exec::spawn(Exec::Control, stick_navigation_task()), "stick_navigation_task");
+    with_timeout(START_TIMEOUT, FIRST_FRAME_COMPLETE.wait()).await.expect("no frame within 5 s");
 }
 #[cfg(not(target_os = "none"))]
 pub mod fake {
     use super::*;
-    /// Undoes [`display_prepare`] for the next test.
+    use crate::ui::slint_window::{set_platform_ready, set_ui_task};
+    /// Ends all tasks and undoes [`display_prepare`] and [`display_init`].
     pub fn reset() {
+        pm_hal::fake::exec::reset();
+        set_slint_window(None);
+        set_ui_task(None);
+        set_platform_ready(false);
         PREPARED.store(false, SeqCst);
         CHUNK_BUFFERS.with(|b| b.take());
-        PANEL_READY.take(0);
-        FIRST_FRAME_COMPLETE.take(0);
+        PANEL_READY.reset();
+        FIRST_FRAME_COMPLETE.reset();
         panel::fake::reset();
     }
 }

@@ -20,12 +20,14 @@ pub mod bus;
 pub mod coredump_format;
 mod err;
 pub mod flash;
+pub mod fs;
 mod jobs;
 pub mod lcd_types;
 #[cfg_attr(not(target_os = "none"), allow(dead_code))]
 mod led_pulses;
 mod ledc_clock;
 pub mod line_ring;
+pub mod littlefs;
 pub mod nvs_flash;
 mod ticks;
 pub mod ulp_fsm;
@@ -216,6 +218,16 @@ pub mod types {
         /// Internal and DMA-capable.
         InternalDma,
         Psram,
+    }
+    /// What a firmware image is checked against. Revisions are major * 100 + minor.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub struct ChipVersion {
+        pub revision: u16,
+        /// Version of the factory data in the fuses.
+        pub block_revision: u16,
+        /// Fuses that turn off the check of an image's maximum revisions.
+        pub ignore_max_revision: bool,
+        pub ignore_max_block_revision: bool,
     }
     /// `wifi_country_t`.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

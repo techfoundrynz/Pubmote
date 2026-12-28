@@ -30,9 +30,9 @@ pub fn reset() {
     super::log::fake::reset();
     super::pwm::fake::reset();
     super::system::fake::reset();
+    super::task::fake::reset();
     super::sleep::fake::reset();
     super::ulp::fake::reset();
-    super::task::fake::reset();
     super::heap::fake::reset();
     super::sync::fake::deny_timed_locks(false);
     super::console::fake::reset();

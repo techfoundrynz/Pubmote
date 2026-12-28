@@ -5,6 +5,7 @@
 use super::{
     buzzer::{buzzer_deinit, buzzer_set_tone},
     connection::{ConnectionState, connection_update_state},
+    display::display_off,
     haptic::{haptic_deinit, haptic_vibrate},
     imu::imu_deinit,
     led::{led_deinit, led_set_effect_none},
@@ -42,10 +43,8 @@ use embassy_futures::{poll_once, select::select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_board as board;
 use pm_hal::{
-    exec,
-    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, gpio, logd, loge, logi, logw, pwm, sleep, system,
-    task::Wdt,
-    time, wakeup,
+    Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, exec, gpio, logd, loge, logi, logw, pwm, sleep, system,
+    task::Wdt, time, wakeup,
 };
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";
@@ -54,11 +53,6 @@ const INT_SETTLE_TIME_MS: i32 = 200;
 const ERROR_NOTE_DURATION: u32 = 500;
 const PMU_INT_NOTE_DURATION: u32 = 100;
 const SHIPPING_ERROR_MARKER: u32 = 0x5348_4950;
-
-// This becomes a `use` line when the function waits without blocking.
-async fn display_off() {
-    super::display::display_off();
-}
 
 /// Declares what this file uses from the other modules: functions that return at
 /// once, then functions that wait. On the device each name is a direct call. The
