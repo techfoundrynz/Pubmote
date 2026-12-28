@@ -13,8 +13,8 @@ RANGES = {'u8': (0, 2**8 - 1), 'i8': (-2**7, 2**7 - 1), 'u16': (0, 2**16 - 1), '
           'u32': (0, 2**32 - 1), 'i32': (-2**31, 2**31 - 1), 'u64': (0, 2**64 - 1), 'i64': (-2**63, 2**63 - 1)}
 TYPES = [*RANGES, 'str', 'blob']
 # What the firmware and the Wi-Fi driver keep in NVS.
-FIRMWARE = [('nvs', k, 'u32') for k in ('settings_version', 'bl_level', 'theme_color', 'auto_off_time', 'imu_off_x',
-                                       'paired_count', 'default_index', 'paired_blob_ver', 'wifi_ssid_l')]
+FIRMWARE = [('nvs', k, 'u32') for k in ('settings_version', 'settings_ver', 'bl_level', 'theme_color', 'auto_off_time',
+                                       'imu_off_x', 'paired_count', 'default_index', 'paired_blob_ver', 'wifi_ssid_l')]
 FIRMWARE += [('nvs', 'wifi_ssid', 'str'), ('nvs', 'wifi_password', 'str'), ('nvs', 'paired_devices', 'blob'),
              ('nvs', 'input_state', 'blob'), ('nvs', 'charge_profile', 'blob'), ('nvs.net80211', 'sta.ssid', 'blob'),
              ('nvs.net80211', 'sta.pswd', 'blob'), ('nvs.net80211', 'opmode', 'u8'), ('phy', 'cal_data', 'blob'),
