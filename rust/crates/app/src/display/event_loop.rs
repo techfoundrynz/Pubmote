@@ -94,6 +94,17 @@ impl UiWindowAdapter {
         let alignment = DirtyRegionAlignment::new(self.size.width as u16, self.size.height as u16);
         self.renderer.set_dirty_region_alignment(alignment);
     }
+    /// The next frame repaints the whole panel, also if nothing in the UI changed.
+    pub fn forget_panel(&self) {
+        self.renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
+        self.repaint_all();
+    }
+    /// After a full repaint: draws only changes again.
+    pub fn repaint_done(&self) {
+        self.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+        self.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+        self.full_repaint_pending.set(false);
+    }
     /// Repaints the whole panel with the next change.
     pub fn repaint_all(&self) {
         self.set_full_alignment();
