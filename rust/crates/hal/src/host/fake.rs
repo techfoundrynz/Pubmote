@@ -27,6 +27,7 @@ pub fn reset() {
     super::log::fake::reset();
     super::pwm::fake::reset();
     super::system::fake::reset();
+    super::wifi_core::fake::reset();
 }
 
 pub use super::adc::fake as adc;
@@ -40,3 +41,4 @@ pub use super::pwm::fake as pwm;
 pub use super::system::fake as system;
 pub use super::time::fake as time;
 pub use super::timer::fake as timer;
+pub use super::wifi_core::fake as wifi_core;
