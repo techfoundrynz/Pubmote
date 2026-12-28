@@ -15,7 +15,7 @@ pub struct Config {
     pub code_in_psram: bool,
 }
 
-const TAG: &core::ffi::CStr = c"boot";
+const TAG: &core::ffi::CStr = c"mmu_psram";
 
 /// How soon the stack of an ended thread is free again.
 const IDLE_PERIOD_MS: u32 = 50;
