@@ -12,12 +12,7 @@ use pm_core::{
     telemetry_types::BoardTelemetry,
 };
 use pm_hal::{EspErr, fake, fake::exec, fake::pwm::Op, time};
-use pm_services::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb};
 use pm_services::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb, vehicle_state::*};
-use pm_settings::{
-    state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
-    types::{ImuCalibrationSettings, LedMode, StartupSound},
-};
 use pm_settings::{
     state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
     types::{ImuCalibrationSettings, LedMode, StartupSound},

@@ -1,8 +1,10 @@
 //! Starts the firmware and reaches into it where the controls need more than hardware.
 use crate::receiver::Mac;
 use pm_screens::{display::event_loop::invoke_from_event_loop, ui::slint_window::get_slint_window};
-use pm_settings::{state::{settings_get_calibration, settings_get_pairing, settings_get_pins, settings_publish_pairing}, types::{CalibrationSettings, PairedDevice, PairingSettings}, input_state::settings_store_input_state, records::{save_pairing_data, settings_flush, settings_init}};
+use pm_settings::{state::{settings_get_calibration, settings_get_pairing, settings_get_pins, settings_publish_pairing}, types::{CalibrationSettings, PairedDevice, PairingSettings}, input_state::settings_store_input_state, records::{settings_flush, settings_init}};
+use pm_control::boards::save_pairing_data;
 use pm_hal::EspResult;
+use pm_services::settings_console::CHECKS;
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
 /// The task that ESP-IDF calls `main`. It starts all others and ends.
@@ -13,7 +15,7 @@ pub fn start() {
 }
 /// Saves the settings of a remote that is calibrated and paired with this board. Call it before [`start`].
 pub fn prepare(mac: Mac, channel: u8, secret: u32, vehicle: u8) -> EspResult {
-    settings_init()?;
+    settings_init(&CHECKS);
     let full = CalibrationSettings { x_min: 1, x_max: 4095, x_center: 2048, y_min: 1, y_max: 4095, y_center: 2048, ..settings_get_calibration() };
     settings_store_input_state(&settings_get_pins(), &full)?;
     let mut devices = settings_get_pairing().devices;

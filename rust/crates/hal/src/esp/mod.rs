@@ -30,4 +30,3 @@ pub mod ulp;
 mod wdt;
 pub mod wifi_core;
 pub mod wifi_sta;
-pub use crate::ble_host as ble;

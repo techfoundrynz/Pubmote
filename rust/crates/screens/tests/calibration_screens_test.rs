@@ -7,6 +7,8 @@ use pm_screens::{
     ui_operation::{TEST_HOOKS, TestHooks, ui_processing_active},
 };
 use pm_services::imu::*;
+use pm_services::settings_console::CHECKS;
+use pm_settings::input_pins::*;
 use pm_settings::{
     records::settings_init,
     state::*,
@@ -46,7 +48,7 @@ impl Stick {
         let free = input_pins_adc_capable_mask() & input_pins_assignable_mask() & !input_pins_reserved_mask();
         let mut pins = (1..=20).filter(|pin| free >> pin & 1 != 0);
         let (x, y) = (pins.next()?, pins.next()?);
-        settings_init().unwrap();
+        settings_init(&CHECKS);
         let pins = InputPinSettings { js_x_gpio: x, js_y_gpio: y, btn1_gpio: INPUT_PIN_DISABLED, btn1_active_level: 0 };
         settings_publish_input(&pins, &settings_get_calibration());
         exec::spawn(thumbstick_task(|| ()));
@@ -152,7 +154,7 @@ fn all_steps(ui: &Ui, stick: &Stick) {
     };
     assert_eq!(settings_get_calibration(), expected);
     settings_set_calibration(&before);
-    settings_init().unwrap(); // Reads what was written.
+    settings_init(&CHECKS); // Reads what was written.
     assert_eq!(settings_get_calibration(), expected);
 }
 
@@ -228,7 +230,7 @@ fn accel(ui: &Ui) -> [f32; 3] {
 fn imu_calibration() {
     let _g = fake::start();
     let ui = Ui::new();
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     start(&ui);
     open(&ui, Screen::ImuCalibration);
     assert!(!ui.state().get_imu_calibration_enabled());
@@ -308,6 +310,6 @@ fn imu_calibration() {
     let saved = settings_get_imu();
     assert_eq!((saved.accel_y_offset, saved.accel_z_offset, saved.invert_z), (0.5, -0.25, false));
     settings_set_imu(&original);
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     assert_eq!(settings_get_imu(), saved);
 }

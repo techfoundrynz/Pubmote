@@ -12,6 +12,7 @@ use pm_screens::{
     ui_operation::{ui_processing_active, ui_processing_begin, ui_processing_end},
 };
 use pm_services::imu::ImuGesture;
+use pm_services::settings_console::CHECKS;
 use pm_settings::{dimming::*, records::*, state::*, store::nvs_write_int, types::*};
 use pm_ui::Screen;
 
@@ -180,7 +181,7 @@ fn a_pose_from_an_old_stats_session_is_dropped() {
 fn saved_mode_loading() {
     use DimmingMode::*;
     let _g = fake::start();
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     let load = |saved: Option<u32>, supported: fn(DimmingMode) -> bool| {
         if let Some(saved) = saved {
             nvs_write_int("dimming_mode", saved).unwrap();

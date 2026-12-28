@@ -1,6 +1,8 @@
 //! Changing the input pins while the stick and button tasks run.
 use pm_control::remoteinputs::*;
 use pm_hal::{EspErr, Pull, fake, fake::exec, time};
+use pm_services::settings_console::CHECKS;
+use pm_settings::input_pins::*;
 use pm_settings::{
     records::*,
     state::{settings_get_calibration, settings_get_pins, settings_publish_input},
@@ -39,7 +41,7 @@ fn pins_change_while_the_inputs_run() {
         fake::adc::set(pin as i32, raw);
         fake::gpio::drive(pin as i32, true);
     }
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     let mut calibration = settings_get_calibration();
     (calibration.x_min, calibration.y_min) = (111, 222);
     settings_publish_input(&pins(a, b, INPUT_PIN_DISABLED), &calibration);
@@ -59,16 +61,16 @@ fn pins_change_while_the_inputs_run() {
 
     // Nothing changes: not even a restart of the tasks.
     fake::adc::take_configured();
-    input_pins_apply(&pins(a, b, INPUT_PIN_DISABLED)).unwrap();
+    exec::block_on(input_pins_apply(&pins(a, b, INPUT_PIN_DISABLED))).unwrap();
     exec::run_for_ms(50);
     assert!(fake::adc::take_configured().is_empty());
 
     // Bad pins and a failed write leave everything as it was.
-    let (error, reason) = input_pins_apply(&pins(a, a, INPUT_PIN_DISABLED)).unwrap_err();
+    let (error, reason) = exec::block_on(input_pins_apply(&pins(a, a, INPUT_PIN_DISABLED))).unwrap_err();
     assert_eq!(error, EspErr::INVALID_ARG);
     assert!(!reason.is_empty());
     fake::nvs::fail_writes(Some(EspErr::NO_MEM));
-    let (error, reason) = input_pins_apply(&pins(a, c, d)).unwrap_err();
+    let (error, reason) = exec::block_on(input_pins_apply(&pins(a, c, d))).unwrap_err();
     assert_eq!((error, reason.as_str()), (EspErr::NO_MEM, "Could not save input pins: ESP_ERR_NO_MEM"));
     fake::nvs::fail_writes(None);
     exec::run_for_ms(50);
@@ -78,7 +80,7 @@ fn pins_change_while_the_inputs_run() {
 
     // Y moves and the button gets a pin. X keeps its calibration, the old Y pin is released.
     let start = time::now_ms();
-    input_pins_apply(&pins(a, c, d)).unwrap();
+    exec::block_on(input_pins_apply(&pins(a, c, d))).unwrap();
     assert!(time::now_ms() - start <= 10, "waited {} ms", time::now_ms() - start);
     assert_eq!((remote_data().js_x, remote_data().js_y), (0.0, 0.0)); // Neutral until the first new sample.
     assert_eq!(settings_get_calibration().x_min, 111);
@@ -93,17 +95,17 @@ fn pins_change_while_the_inputs_run() {
     assert_eq!(press(d), 1);
 
     // Everything off: the stick is neutral and its task is out of the watchdog.
-    input_pins_apply(&pins(INPUT_PIN_DISABLED, INPUT_PIN_DISABLED, INPUT_PIN_DISABLED)).unwrap();
+    exec::block_on(input_pins_apply(&pins(INPUT_PIN_DISABLED, INPUT_PIN_DISABLED, INPUT_PIN_DISABLED))).unwrap();
     exec::run_for_ms(50);
     assert_eq!((remote_data().js_x, remote_data().js_y, watchdogs()), (0.0, 0.0, 0));
     assert_eq!(fake::gpio::pin(d as i32).pull, Pull::Up); // As `gpio_reset_pin` leaves it.
     assert_eq!(press(d), 0);
 
     // And on again; the saved pins are the last ones.
-    input_pins_apply(&pins(a, INPUT_PIN_DISABLED, d)).unwrap();
+    exec::block_on(input_pins_apply(&pins(a, INPUT_PIN_DISABLED, d))).unwrap();
     exec::run_for_ms(50);
     assert_eq!((remote_data().js_x, remote_data().js_y, watchdogs()), (old.js_x, 0.0, 1));
     assert_eq!(press(d), 1);
-    settings_init().unwrap();
+    settings_init(&CHECKS);
     assert_eq!(settings_get_pins(), pins(a, INPUT_PIN_DISABLED, d));
 }
