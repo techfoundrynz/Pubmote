@@ -4,6 +4,8 @@
 //! buffers owned by the caller. That suits the remote, because the buffers can
 //! live in PSRAM.
 mod provider;
+#[doc(hidden)]
+pub mod rsa;
 mod verify;
 
 use crate::stream::{Stream, StreamErr};
