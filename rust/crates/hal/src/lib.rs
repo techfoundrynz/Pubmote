@@ -33,9 +33,6 @@ pub use host::fake;
 pub use esp::boot;
 pub use backend::{adc, gpio, heap, i2c, log, nvs, rng, sync, system, task, time, timer, wifi_core};
 
-pub mod stream;
-pub mod tls;
-
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
 

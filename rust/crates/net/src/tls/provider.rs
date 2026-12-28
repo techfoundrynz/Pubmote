@@ -18,24 +18,20 @@ use rsa::pkcs1::DecodeRsaPublicKey;
 use rsa::rand_core::{TryCryptoRng, TryRng};
 use rsa::signature::hazmat::PrehashVerifier;
 use rustls::crypto::cipher::{
-    AeadKey, InboundOpaqueMessage, InboundPlainMessage, Iv, KeyBlockShape, MessageDecrypter,
-    MessageEncrypter, NONCE_LEN, Nonce, OutboundOpaqueMessage, OutboundPlainMessage,
-    PrefixedPayload, Tls12AeadAlgorithm, Tls13AeadAlgorithm, UnsupportedOperationError,
-    make_tls12_aad, make_tls13_aad,
+    AeadKey, InboundOpaqueMessage, InboundPlainMessage, Iv, KeyBlockShape, MessageDecrypter, MessageEncrypter,
+    NONCE_LEN, Nonce, OutboundOpaqueMessage, OutboundPlainMessage, PrefixedPayload, Tls12AeadAlgorithm,
+    Tls13AeadAlgorithm, UnsupportedOperationError, make_tls12_aad, make_tls13_aad,
 };
 use rustls::crypto::tls12::PrfUsingHmac;
 use rustls::crypto::tls13::HkdfUsingHmac;
 use rustls::crypto::{
-    ActiveKeyExchange, CipherSuiteCommon, CryptoProvider, GetRandomFailed, KeyExchangeAlgorithm,
-    KeyProvider, SecureRandom, SharedSecret, SupportedKxGroup, WebPkiSupportedAlgorithms, hash,
-    hmac as tls_hmac,
+    ActiveKeyExchange, CipherSuiteCommon, CryptoProvider, GetRandomFailed, KeyExchangeAlgorithm, KeyProvider,
+    SecureRandom, SharedSecret, SupportedKxGroup, WebPkiSupportedAlgorithms, hash, hmac as tls_hmac,
 };
-use rustls::pki_types::{
-    AlgorithmIdentifier, InvalidSignature, PrivateKeyDer, SignatureVerificationAlgorithm, alg_id,
-};
+use rustls::pki_types::{AlgorithmIdentifier, InvalidSignature, PrivateKeyDer, SignatureVerificationAlgorithm, alg_id};
 use rustls::{
-    CipherSuite, ConnectionTrafficSecrets, ContentType, Error, NamedGroup, PeerMisbehaved,
-    ProtocolVersion, SignatureScheme, SupportedCipherSuite, Tls12CipherSuite, Tls13CipherSuite,
+    CipherSuite, ConnectionTrafficSecrets, ContentType, Error, NamedGroup, PeerMisbehaved, ProtocolVersion,
+    SignatureScheme, SupportedCipherSuite, Tls12CipherSuite, Tls13CipherSuite,
 };
 use sha2::{Digest, Sha256, Sha384, Sha512};
 
@@ -79,7 +75,7 @@ struct HwRandom;
 
 impl SecureRandom for HwRandom {
     fn fill(&self, buf: &mut [u8]) -> Result<(), GetRandomFailed> {
-        crate::rng::fill(buf);
+        pm_hal::rng::fill(buf);
         Ok(())
     }
 }
@@ -91,16 +87,16 @@ impl TryRng for CryptoRandom {
     type Error = core::convert::Infallible;
     fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
         let mut b = [0; 4];
-        crate::rng::fill(&mut b);
+        pm_hal::rng::fill(&mut b);
         Ok(u32::from_le_bytes(b))
     }
     fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
         let mut b = [0; 8];
-        crate::rng::fill(&mut b);
+        pm_hal::rng::fill(&mut b);
         Ok(u64::from_le_bytes(b))
     }
     fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
-        crate::rng::fill(dst);
+        pm_hal::rng::fill(dst);
         Ok(())
     }
 }
@@ -111,10 +107,7 @@ impl TryCryptoRng for CryptoRandom {}
 struct NoClientKeys;
 
 impl KeyProvider for NoClientKeys {
-    fn load_private_key(
-        &self,
-        _key: PrivateKeyDer<'static>,
-    ) -> Result<Arc<dyn rustls::sign::SigningKey>, Error> {
+    fn load_private_key(&self, _key: PrivateKeyDer<'static>) -> Result<Arc<dyn rustls::sign::SigningKey>, Error> {
         Err(Error::General("no client keys".into()))
     }
 }
@@ -157,9 +150,7 @@ macro_rules! sha {
         }
         impl tls_hmac::Hmac for ShaHmac<$digest> {
             fn with_key(&self, key: &[u8]) -> Box<dyn tls_hmac::Key> {
-                Box::new(HmacKey(
-                    Hmac::<$digest>::new_from_slice(key).expect("HMAC takes any key length"),
-                ))
+                Box::new(HmacKey(Hmac::<$digest>::new_from_slice(key).expect("HMAC takes any key length")))
             }
             fn hash_output_len(&self) -> usize {
                 <$digest as Digest>::output_size()
@@ -212,28 +203,14 @@ macro_rules! aead {
             fn new(key: &[u8]) -> Self {
                 <$type as KeyInit>::new_from_slice(key).expect("rustls passes KEY_LEN bytes")
             }
-            fn seal(
-                &self,
-                nonce: &[u8; NONCE_LEN],
-                aad: &[u8],
-                data: &mut [u8],
-            ) -> Option<[u8; TAG_LEN]> {
-                self.encrypt_inout_detached(&(*nonce).into(), aad, data.into())
-                    .ok()
-                    .map(Into::into)
+            fn seal(&self, nonce: &[u8; NONCE_LEN], aad: &[u8], data: &mut [u8]) -> Option<[u8; TAG_LEN]> {
+                self.encrypt_inout_detached(&(*nonce).into(), aad, data.into()).ok().map(Into::into)
             }
-            fn open(
-                &self,
-                nonce: &[u8; NONCE_LEN],
-                aad: &[u8],
-                data: &mut [u8],
-                tag: &[u8],
-            ) -> bool {
+            fn open(&self, nonce: &[u8; NONCE_LEN], aad: &[u8], data: &mut [u8], tag: &[u8]) -> bool {
                 let Ok(tag) = <[u8; TAG_LEN]>::try_from(tag) else {
                     return false;
                 };
-                self.decrypt_inout_detached(&(*nonce).into(), aad, data.into(), &tag.into())
-                    .is_ok()
+                self.decrypt_inout_detached(&(*nonce).into(), aad, data.into(), &tag.into()).is_ok()
             }
             fn secrets(key: AeadKey, iv: Iv) -> ConnectionTrafficSecrets {
                 ConnectionTrafficSecrets::$secrets { key, iv }
@@ -262,37 +239,22 @@ impl<A: Aead> Tls13AeadAlgorithm for RecordAead<A> {
     fn key_len(&self) -> usize {
         A::KEY_LEN
     }
-    fn extract_keys(
-        &self,
-        key: AeadKey,
-        iv: Iv,
-    ) -> Result<ConnectionTrafficSecrets, UnsupportedOperationError> {
+    fn extract_keys(&self, key: AeadKey, iv: Iv) -> Result<ConnectionTrafficSecrets, UnsupportedOperationError> {
         Ok(A::secrets(key, iv))
     }
 }
 
 impl<A: Aead> MessageEncrypter for Tls13Record<A> {
-    fn encrypt(
-        &mut self,
-        msg: OutboundPlainMessage<'_>,
-        seq: u64,
-    ) -> Result<OutboundOpaqueMessage, Error> {
+    fn encrypt(&mut self, msg: OutboundPlainMessage<'_>, seq: u64) -> Result<OutboundOpaqueMessage, Error> {
         let total_len = self.encrypted_payload_len(msg.payload.len());
         let mut payload = PrefixedPayload::with_capacity(total_len);
         payload.extend_from_chunks(&msg.payload);
         payload.extend_from_slice(&[u8::from(msg.typ)]);
         let nonce = Nonce::new(&self.iv, seq).0;
-        let tag = self
-            .aead
-            .seal(&nonce, &make_tls13_aad(total_len), payload.as_mut())
-            .ok_or(Error::EncryptError)?;
+        let tag = self.aead.seal(&nonce, &make_tls13_aad(total_len), payload.as_mut()).ok_or(Error::EncryptError)?;
         payload.extend_from_slice(&tag);
         // TLS 1.3 hides the record type and keeps the 1.2 version number (RFC 8446, 5.1).
-        Ok(OutboundOpaqueMessage::new(
-            ContentType::ApplicationData,
-            ProtocolVersion::TLSv1_2,
-            payload,
-        ))
+        Ok(OutboundOpaqueMessage::new(ContentType::ApplicationData, ProtocolVersion::TLSv1_2, payload))
     }
     fn encrypted_payload_len(&self, payload_len: usize) -> usize {
         payload_len + 1 + TAG_LEN
@@ -300,16 +262,9 @@ impl<A: Aead> MessageEncrypter for Tls13Record<A> {
 }
 
 impl<A: Aead> MessageDecrypter for Tls13Record<A> {
-    fn decrypt<'a>(
-        &mut self,
-        mut msg: InboundOpaqueMessage<'a>,
-        seq: u64,
-    ) -> Result<InboundPlainMessage<'a>, Error> {
+    fn decrypt<'a>(&mut self, mut msg: InboundOpaqueMessage<'a>, seq: u64) -> Result<InboundPlainMessage<'a>, Error> {
         let payload = &mut msg.payload;
-        let plain_len = payload
-            .len()
-            .checked_sub(TAG_LEN)
-            .ok_or(Error::DecryptError)?;
+        let plain_len = payload.len().checked_sub(TAG_LEN).ok_or(Error::DecryptError)?;
         let nonce = Nonce::new(&self.iv, seq).0;
         let aad = make_tls13_aad(payload.len());
         let (data, tag) = payload.split_at_mut(plain_len);
@@ -368,11 +323,7 @@ impl<A: Aead> Tls12AeadAlgorithm for RecordAead<A> {
 }
 
 impl<A: Aead> MessageEncrypter for Tls12Record<A> {
-    fn encrypt(
-        &mut self,
-        msg: OutboundPlainMessage<'_>,
-        seq: u64,
-    ) -> Result<OutboundOpaqueMessage, Error> {
+    fn encrypt(&mut self, msg: OutboundPlainMessage<'_>, seq: u64) -> Result<OutboundOpaqueMessage, Error> {
         let total_len = self.encrypted_payload_len(msg.payload.len());
         let mut payload = PrefixedPayload::with_capacity(total_len);
         // The nonce counts up from the start value, so it never repeats for a key.
@@ -380,10 +331,7 @@ impl<A: Aead> MessageEncrypter for Tls12Record<A> {
         payload.extend_from_slice(&nonce[NONCE_LEN - Self::EXPLICIT..]);
         payload.extend_from_chunks(&msg.payload);
         let aad = make_tls12_aad(seq, msg.typ, msg.version, msg.payload.len());
-        let tag = self
-            .aead
-            .seal(&nonce, &aad, &mut payload.as_mut()[Self::EXPLICIT..])
-            .ok_or(Error::EncryptError)?;
+        let tag = self.aead.seal(&nonce, &aad, &mut payload.as_mut()[Self::EXPLICIT..]).ok_or(Error::EncryptError)?;
         payload.extend_from_slice(&tag);
         Ok(OutboundOpaqueMessage::new(msg.typ, msg.version, payload))
     }
@@ -393,17 +341,10 @@ impl<A: Aead> MessageEncrypter for Tls12Record<A> {
 }
 
 impl<A: Aead> MessageDecrypter for Tls12Record<A> {
-    fn decrypt<'a>(
-        &mut self,
-        mut msg: InboundOpaqueMessage<'a>,
-        seq: u64,
-    ) -> Result<InboundPlainMessage<'a>, Error> {
+    fn decrypt<'a>(&mut self, mut msg: InboundOpaqueMessage<'a>, seq: u64) -> Result<InboundPlainMessage<'a>, Error> {
         let (typ, version) = (msg.typ, msg.version);
         let payload = &mut msg.payload;
-        let plain_len = payload
-            .len()
-            .checked_sub(Self::EXPLICIT + TAG_LEN)
-            .ok_or(Error::DecryptError)?;
+        let plain_len = payload.len().checked_sub(Self::EXPLICIT + TAG_LEN).ok_or(Error::DecryptError)?;
         // Checked before decrypting, so an oversized record costs no work.
         if plain_len > MAX_FRAGMENT_LEN {
             return Err(Error::PeerSentOversizedRecord);
@@ -467,10 +408,8 @@ macro_rules! tls12 {
         };
     };
 }
-static ECDSA_SCHEMES: &[SignatureScheme] = &[
-    SignatureScheme::ECDSA_NISTP256_SHA256,
-    SignatureScheme::ECDSA_NISTP384_SHA384,
-];
+static ECDSA_SCHEMES: &[SignatureScheme] =
+    &[SignatureScheme::ECDSA_NISTP256_SHA256, SignatureScheme::ECDSA_NISTP384_SHA384];
 static RSA_SCHEMES: &[SignatureScheme] = &[
     SignatureScheme::RSA_PSS_SHA256,
     SignatureScheme::RSA_PSS_SHA384,
@@ -479,54 +418,12 @@ static RSA_SCHEMES: &[SignatureScheme] = &[
     SignatureScheme::RSA_PKCS1_SHA384,
     SignatureScheme::RSA_PKCS1_SHA512,
 ];
-tls12!(
-    TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-    ChaCha20Poly1305,
-    SHA256,
-    HMAC_SHA256,
-    ECDSA_SCHEMES,
-    u64::MAX
-);
-tls12!(
-    TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
-    ChaCha20Poly1305,
-    SHA256,
-    HMAC_SHA256,
-    RSA_SCHEMES,
-    u64::MAX
-);
-tls12!(
-    TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-    Aes128Gcm,
-    SHA256,
-    HMAC_SHA256,
-    ECDSA_SCHEMES,
-    GCM_RECORDS
-);
-tls12!(
-    TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-    Aes128Gcm,
-    SHA256,
-    HMAC_SHA256,
-    RSA_SCHEMES,
-    GCM_RECORDS
-);
-tls12!(
-    TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-    Aes256Gcm,
-    SHA384,
-    HMAC_SHA384,
-    ECDSA_SCHEMES,
-    GCM_RECORDS
-);
-tls12!(
-    TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-    Aes256Gcm,
-    SHA384,
-    HMAC_SHA384,
-    RSA_SCHEMES,
-    GCM_RECORDS
-);
+tls12!(TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, ChaCha20Poly1305, SHA256, HMAC_SHA256, ECDSA_SCHEMES, u64::MAX);
+tls12!(TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, ChaCha20Poly1305, SHA256, HMAC_SHA256, RSA_SCHEMES, u64::MAX);
+tls12!(TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, Aes128Gcm, SHA256, HMAC_SHA256, ECDSA_SCHEMES, GCM_RECORDS);
+tls12!(TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, Aes128Gcm, SHA256, HMAC_SHA256, RSA_SCHEMES, GCM_RECORDS);
+tls12!(TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, Aes256Gcm, SHA384, HMAC_SHA384, ECDSA_SCHEMES, GCM_RECORDS);
+tls12!(TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, Aes256Gcm, SHA384, HMAC_SHA384, RSA_SCHEMES, GCM_RECORDS);
 
 // ---- Key exchange -----------------------------------------------------------
 
@@ -552,9 +449,7 @@ impl SupportedKxGroup for X25519 {
 impl ActiveKeyExchange for X25519Exchange {
     fn complete(self: Box<Self>, peer: &[u8]) -> Result<SharedSecret, Error> {
         let peer = <[u8; 32]>::try_from(peer).map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
-        let shared = self
-            .secret
-            .diffie_hellman(&x25519_dalek::PublicKey::from(peer));
+        let shared = self.secret.diffie_hellman(&x25519_dalek::PublicKey::from(peer));
         // A low-order point would give a secret everybody knows (RFC 8446, 7.4.2).
         if !shared.was_contributory() {
             return Err(PeerMisbehaved::InvalidKeyShare.into());
@@ -598,8 +493,7 @@ macro_rules! nist_kx {
                 if peer.first() != Some(&4) {
                     return Err(PeerMisbehaved::InvalidKeyShare.into());
                 }
-                let peer = $curve::PublicKey::from_sec1_bytes(peer)
-                    .map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
+                let peer = $curve::PublicKey::from_sec1_bytes(peer).map_err(|_| PeerMisbehaved::InvalidKeyShare)?;
                 let shared = self.secret.diffie_hellman(&peer);
                 Ok(SharedSecret::from(&shared.raw_secret_bytes()[..]))
             }
@@ -632,17 +526,8 @@ impl fmt::Debug for Verifier {
 }
 
 impl SignatureVerificationAlgorithm for Verifier {
-    fn verify_signature(
-        &self,
-        public_key: &[u8],
-        message: &[u8],
-        signature: &[u8],
-    ) -> Result<(), InvalidSignature> {
-        if (self.verify)(public_key, message, signature) {
-            Ok(())
-        } else {
-            Err(InvalidSignature)
-        }
+    fn verify_signature(&self, public_key: &[u8], message: &[u8], signature: &[u8]) -> Result<(), InvalidSignature> {
+        if (self.verify)(public_key, message, signature) { Ok(()) } else { Err(InvalidSignature) }
     }
     fn public_key_alg_id(&self) -> AlgorithmIdentifier {
         self.key
@@ -655,10 +540,9 @@ impl SignatureVerificationAlgorithm for Verifier {
 macro_rules! ecdsa {
     ($curve:ident) => {
         |key, hash, sig| {
-            let (Ok(key), Ok(sig)) = (
-                $curve::ecdsa::VerifyingKey::from_sec1_bytes(key),
-                $curve::ecdsa::Signature::from_der(sig),
-            ) else {
+            let (Ok(key), Ok(sig)) =
+                ($curve::ecdsa::VerifyingKey::from_sec1_bytes(key), $curve::ecdsa::Signature::from_der(sig))
+            else {
                 return false;
             };
             key.verify_prehash(hash, &sig).is_ok()
@@ -683,13 +567,10 @@ fn rsa_key(der: &[u8]) -> Option<rsa::PublicKey> {
 macro_rules! rsa_pkcs1 {
     ($digest:ty) => {
         |key, message, sig| {
-            let (Some(key), Ok(sig)) = (rsa_key(key), rsa::pkcs1v15::Signature::try_from(sig))
-            else {
+            let (Some(key), Ok(sig)) = (rsa_key(key), rsa::pkcs1v15::Signature::try_from(sig)) else {
                 return false;
             };
-            rsa::pkcs1v15::VerifyingKey::<$digest>::new(key)
-                .verify_prehash(&<$digest>::digest(message), &sig)
-                .is_ok()
+            rsa::pkcs1v15::VerifyingKey::<$digest>::new(key).verify_prehash(&<$digest>::digest(message), &sig).is_ok()
         }
     };
 }
@@ -700,9 +581,7 @@ macro_rules! rsa_pss {
             let (Some(key), Ok(sig)) = (rsa_key(key), rsa::pss::Signature::try_from(sig)) else {
                 return false;
             };
-            rsa::pss::VerifyingKey::<$digest>::new(key)
-                .verify_prehash(&<$digest>::digest(message), &sig)
-                .is_ok()
+            rsa::pss::VerifyingKey::<$digest>::new(key).verify_prehash(&<$digest>::digest(message), &sig).is_ok()
         }
     };
 }

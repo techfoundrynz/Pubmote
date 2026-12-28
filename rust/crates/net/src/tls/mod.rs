@@ -10,14 +10,12 @@ use crate::stream::{Stream, StreamErr};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::ffi::CStr;
+use pm_hal::sync::Mutex;
 use rustls::client::UnbufferedClientConnection;
 use rustls::pki_types::{ServerName, UnixTime};
 use rustls::time_provider::TimeProvider;
 use rustls::unbuffered::{ConnectionState, EncodeError, EncryptError, UnbufferedStatus};
 use rustls::{ClientConfig, Error};
-
-#[doc(hidden)]
-pub use provider::provider;
 
 const TAG: &CStr = c"esp-tls";
 
@@ -26,6 +24,8 @@ const RECORD: usize = 5 + 16384 + 2048;
 /// A certificate chain can be spread over several records and is only read as a
 /// whole. More than this is not a sane server.
 const INCOMING_MAX: usize = 4 * RECORD;
+/// Time limit for the goodbye message.
+const FINISH_MS: u32 = 500;
 /// Largest piece of plaintext sent in one record.
 const SEND_CHUNK: usize = 4096;
 
@@ -39,11 +39,22 @@ impl TimeProvider for NoClock {
     }
 }
 
+/// Made on first use and then kept. rustls counts references to its settings with
+/// atomics, and on the ESP32-S3 those do not work in PSRAM. All of them are in
+/// here, a connection adds none. Small blocks go to internal RAM only while
+/// enough of it is free, so making this once is also the safest.
+static CONFIG: Mutex<Option<Arc<ClientConfig>>> = Mutex::new(None);
+
 #[doc(hidden)]
 pub fn client_config() -> Result<Arc<ClientConfig>, Error> {
-    let provider = provider::provider();
+    let mut cached = CONFIG.lock();
+    if let Some(config) = &*cached {
+        return Ok(config.clone());
+    }
+    let provider = Arc::new(provider::provider());
+    let first = Arc::as_ptr(&provider).addr();
     let verifier = verify::Verifier { algorithms: provider.signature_verification_algorithms };
-    let mut config = ClientConfig::builder_with_details(Arc::new(provider), Arc::new(NoClock))
+    let mut config = ClientConfig::builder_with_details(provider, Arc::new(NoClock))
         .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])?
         // "Dangerous" means a verifier of our own. It checks chain, usage and
         // name, but no dates.
@@ -51,7 +62,22 @@ pub fn client_config() -> Result<Arc<ClientConfig>, Error> {
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
     config.resumption = rustls::client::Resumption::disabled();
-    Ok(Arc::new(config))
+    let config = Arc::new(config);
+    let last = Arc::as_ptr(&config).addr();
+    if !(atomics_work_at(first) && atomics_work_at(last)) {
+        return Err(Error::General("not enough internal memory".into()));
+    }
+    Ok(cached.insert(config).clone())
+}
+
+#[cfg(target_os = "none")]
+fn atomics_work_at(address: usize) -> bool {
+    // The internal data RAM of the ESP32-S3.
+    (0x3FC8_8000..0x3FD0_0000).contains(&address)
+}
+#[cfg(not(target_os = "none"))]
+fn atomics_work_at(_address: usize) -> bool {
+    true
 }
 
 pub struct TlsStream<S: Stream> {
@@ -80,15 +106,13 @@ enum Need {
 impl<S: Stream> TlsStream<S> {
     /// Handshake with full verification of the certificate chain and of `host`.
     /// The time limit applies to each wait for the network, not to the sum.
-    pub fn connect(socket: S, host: &str, timeout_ms: u32) -> Result<Self, StreamErr> {
+    pub async fn connect(socket: S, host: &str, timeout_ms: u32) -> Result<Self, StreamErr> {
         let new = || {
-            let name = ServerName::try_from(host)
-                .map_err(|_| Error::General("invalid host name".into()))?
-                .to_owned();
+            let name = ServerName::try_from(host).map_err(|_| Error::General("invalid host name".into()))?.to_owned();
             UnbufferedClientConnection::new(client_config()?, name)
         };
         let tls = new().map_err(|e| {
-            crate::loge!(TAG, "Failed to set client configurations: {e}");
+            pm_hal::loge!(TAG, "Failed to set client configurations: {e}");
             StreamErr::Failed
         })?;
         let mut stream = TlsStream {
@@ -102,24 +126,30 @@ impl<S: Stream> TlsStream<S> {
             closed: false,
         };
         loop {
-            match stream.advance(&[], timeout_ms)? {
-                Need::Read => stream.fill(timeout_ms)?,
+            match stream.advance(&[], timeout_ms).await? {
+                Need::Read => stream.fill(timeout_ms).await?,
                 Need::Ready => return Ok(stream),
                 Need::Closed => return Err(StreamErr::Failed),
             }
         }
     }
 
+    #[doc(hidden)]
+    pub fn socket_mut(&mut self) -> &mut S {
+        &mut self.socket
+    }
+
     /// Lets rustls work until it needs something. Sends `data` as soon as that is
     /// possible, in which case the result is `Ready`.
-    fn advance(&mut self, data: &[u8], timeout_ms: u32) -> Result<Need, StreamErr> {
+    async fn advance(&mut self, data: &[u8], timeout_ms: u32) -> Result<Need, StreamErr> {
         let Self { socket, tls, incoming, filled, outgoing, plain, plain_pos, .. } = self;
         loop {
             let UnbufferedStatus { mut discard, state } = tls.process_tls_records(&mut incoming[..*filled]);
             let need = match state.map_err(|e| log_error(&e)) {
                 Err(e) => {
-                    // rustls has queued an alert that tells the server why.
-                    send_alert(tls, socket, outgoing, timeout_ms);
+                    incoming.copy_within(discard..*filled, 0);
+                    *filled -= discard;
+                    send_alert(tls, &mut incoming[..*filled], socket, outgoing, timeout_ms).await;
                     return Err(e);
                 }
                 Ok(ConnectionState::ReadTraffic(mut records)) => {
@@ -143,7 +173,7 @@ impl<S: Stream> TlsStream<S> {
                     None
                 }
                 Ok(ConnectionState::TransmitTlsData(state)) => {
-                    socket.write_all(outgoing, timeout_ms)?;
+                    socket.write_all(outgoing, timeout_ms).await?;
                     outgoing.clear();
                     state.done();
                     None
@@ -156,7 +186,7 @@ impl<S: Stream> TlsStream<S> {
                             Err(EncryptError::InsufficientSize(e)) => Err(Some(e.required_size)),
                             Err(_) => Err(None),
                         })?;
-                        socket.write_all(outgoing, timeout_ms)?;
+                        socket.write_all(outgoing, timeout_ms).await?;
                         outgoing.clear();
                     }
                     Some(Need::Ready)
@@ -177,15 +207,15 @@ impl<S: Stream> TlsStream<S> {
     }
 
     /// Reads more bytes from the socket.
-    fn fill(&mut self, timeout_ms: u32) -> Result<(), StreamErr> {
+    async fn fill(&mut self, timeout_ms: u32) -> Result<(), StreamErr> {
         if self.filled == self.incoming.len() {
             if self.incoming.len() >= INCOMING_MAX {
-                crate::loge!(TAG, "Handshake message too long");
+                pm_hal::loge!(TAG, "Handshake message too long");
                 return Err(StreamErr::Failed);
             }
             self.incoming.resize(self.incoming.len() + RECORD, 0);
         }
-        match self.socket.read(&mut self.incoming[self.filled..], timeout_ms)? {
+        match self.socket.read(&mut self.incoming[self.filled..], timeout_ms).await? {
             // Without the TLS close message this may be an attacker who cuts the
             // data short, so it is an error.
             0 => Err(StreamErr::Failed),
@@ -198,15 +228,15 @@ impl<S: Stream> TlsStream<S> {
 }
 
 impl<S: Stream> Stream for TlsStream<S> {
-    fn read(&mut self, buf: &mut [u8], timeout_ms: u32) -> Result<usize, StreamErr> {
+    async fn read(&mut self, buf: &mut [u8], timeout_ms: u32) -> Result<usize, StreamErr> {
         while self.plain_pos == self.plain.len() {
             if self.closed {
                 return Ok(0);
             }
-            match self.advance(&[], timeout_ms)? {
+            match self.advance(&[], timeout_ms).await? {
                 Need::Closed => self.closed = true,
                 _ if self.plain_pos < self.plain.len() => {}
-                _ => self.fill(timeout_ms)?,
+                _ => self.fill(timeout_ms).await?,
             }
         }
         let count = buf.len().min(self.plain.len() - self.plain_pos);
@@ -215,20 +245,21 @@ impl<S: Stream> Stream for TlsStream<S> {
         Ok(count)
     }
 
-    fn write(&mut self, data: &[u8], timeout_ms: u32) -> Result<usize, StreamErr> {
+    async fn write(&mut self, data: &[u8], timeout_ms: u32) -> Result<usize, StreamErr> {
         let data = &data[..data.len().min(SEND_CHUNK)];
-        match self.advance(data, timeout_ms)? {
+        match self.advance(data, timeout_ms).await? {
             Need::Ready => Ok(data.len()),
             _ => Err(StreamErr::Failed),
         }
     }
-}
 
-impl<S: Stream> Drop for TlsStream<S> {
-    /// Says goodbye, as `mbedtls_ssl_close_notify` does. Does not wait long: the
-    /// connection is given up anyway.
-    fn drop(&mut self) {
-        let UnbufferedStatus { state, .. } = self.tls.process_tls_records(&mut []);
+    /// `mbedtls_ssl_close_notify`. Gives up quickly: the connection ends anyway.
+    async fn finish(&mut self) {
+        // Data that nobody read may be in the way.
+        if self.closed || !matches!(self.advance(&[], FINISH_MS).await, Ok(Need::Ready)) {
+            return;
+        }
+        let UnbufferedStatus { state, .. } = self.tls.process_tls_records(&mut self.incoming[..self.filled]);
         if let Ok(ConnectionState::WriteTraffic(mut state)) = state {
             self.outgoing.clear();
             let queued = append(&mut self.outgoing, |buf| match state.queue_close_notify(buf) {
@@ -237,9 +268,10 @@ impl<S: Stream> Drop for TlsStream<S> {
                 Err(_) => Err(None),
             });
             if queued.is_ok() {
-                let _ = self.socket.write(&self.outgoing, 0);
+                let _ = self.socket.write_all(&self.outgoing, FINISH_MS).await;
             }
         }
+        self.socket.finish().await;
     }
 }
 
@@ -261,30 +293,34 @@ fn append(
 }
 
 fn log_error(error: &Error) -> StreamErr {
-    crate::loge!(TAG, "TLS error: {error}");
+    pm_hal::loge!(TAG, "TLS error: {error}");
     StreamErr::Failed
 }
 
-fn send_alert<S: Stream>(
+/// After an error rustls has queued one alert that tells the server why.
+///
+/// Asks rustls only once: the alert comes before it looks at `incoming` again. It
+/// must be the same buffer as before, or rustls panics.
+async fn send_alert<S: Stream>(
     tls: &mut UnbufferedClientConnection,
+    incoming: &mut [u8],
     socket: &mut S,
     outgoing: &mut Vec<u8>,
     timeout_ms: u32,
 ) {
-    outgoing.clear();
-    while let UnbufferedStatus { state: Ok(ConnectionState::EncodeTlsData(mut state)), .. } =
-        tls.process_tls_records(&mut [])
+    if let UnbufferedStatus { state: Ok(ConnectionState::EncodeTlsData(mut state)), .. } =
+        tls.process_tls_records(incoming)
     {
+        outgoing.clear();
         let encoded = append(outgoing, |buf| match state.encode(buf) {
             Ok(len) => Ok(len),
             Err(EncodeError::InsufficientSize(e)) => Err(Some(e.required_size)),
             Err(_) => Err(None),
         });
-        if encoded.is_err() {
-            return;
+        if encoded.is_ok() {
+            let _ = socket.write_all(outgoing, timeout_ms).await;
         }
     }
-    let _ = socket.write_all(outgoing, timeout_ms);
 }
 
 /// Extra trust anchors for tests with a local server. Does not exist on the
@@ -293,20 +329,18 @@ fn send_alert<S: Stream>(
 pub mod fake {
     use super::*;
     use rustls::pki_types::{CertificateDer, TrustAnchor};
-    use std::sync::Mutex;
-
     static ROOTS: Mutex<Vec<TrustAnchor<'static>>> = Mutex::new(Vec::new());
 
     /// Trusts this CA certificate (DER) in addition to the public roots.
     pub fn add_root(der: &[u8]) {
         let der = CertificateDer::from_slice(der);
         let anchor = webpki::anchor_from_trusted_cert(&der).expect("a CA certificate");
-        ROOTS.lock().unwrap().push(anchor.to_owned());
+        ROOTS.lock().push(anchor.to_owned());
     }
     pub fn reset() {
-        ROOTS.lock().unwrap().clear();
+        ROOTS.lock().clear();
     }
     pub(super) fn roots() -> Vec<TrustAnchor<'static>> {
-        ROOTS.lock().unwrap().clone()
+        ROOTS.lock().clone()
     }
 }

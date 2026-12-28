@@ -74,10 +74,8 @@ fn verify_chain(
     intermediates: &[CertificateDer<'_>],
     roots: &[TrustAnchor<'_>],
 ) -> Result<(), webpki::Error> {
-    let mut starts: Vec<u64> = core::iter::once(end_entity)
-        .chain(intermediates)
-        .filter_map(|cert| not_before(cert))
-        .collect();
+    let mut starts: Vec<u64> =
+        core::iter::once(end_entity).chain(intermediates).filter_map(|cert| not_before(cert)).collect();
     starts.sort_unstable();
     starts.dedup();
     let mut last = webpki::Error::BadDer;
@@ -137,11 +135,8 @@ fn not_before(cert: &[u8]) -> Option<u64> {
     let (SEQUENCE, validity, _) = der(tbs)? else { return None };
     let (tag, text, _) = der(validity)?;
     let digits = text.strip_suffix(b"Z")?;
-    let number = |digits: &[u8]| {
-        digits
-            .iter()
-            .try_fold(0u64, |n, c| c.is_ascii_digit().then(|| n * 10 + u64::from(c - b'0')))
-    };
+    let number =
+        |digits: &[u8]| digits.iter().try_fold(0u64, |n, c| c.is_ascii_digit().then(|| n * 10 + u64::from(c - b'0')));
     let (year, rest) = match tag {
         // UTCTime: 50 to 99 means 19xx (RFC 5280, 4.1.2.5.1).
         0x17 if digits.len() == 12 => {

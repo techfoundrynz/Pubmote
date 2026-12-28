@@ -6,20 +6,6 @@ publish.workspace = true
 
 [dependencies]
 libm.workspace = true
-# TLS for the updater. All pure Rust, no C and no assembly files.
-rustls = { version = "0.23.49", default-features = false, features = ["tls12"] }
-rustls-webpki = { version = "0.103", default-features = false, features = ["alloc"] }
-webpki-roots = "1"
-p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh"] }
-p384 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh"] }
-rsa = { version = "0.10", default-features = false, features = ["encoding", "pkcs1v15"] }
-x25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
-chacha20poly1305 = { version = "0.11", default-features = false }
-aes-gcm = { version = "0.11", default-features = false, features = ["aes"] }
-sha2 = { version = "0.11", default-features = false, features = ["oid"] }
-hmac = { version = "0.13", default-features = false }
-# IP stack.
-smoltcp = { version = "0.14", default-features = false, features = ["alloc", "medium-ethernet", "proto-ipv4", "socket-dhcpv4", "socket-dns", "socket-tcp"] }
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 getrandom = "0.4"
