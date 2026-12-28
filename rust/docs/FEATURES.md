@@ -1,7 +1,7 @@
 # Features of the C++ firmware
 
-This list is the checklist of the port. It was made from the C++ source at commit `f7a3cca6`
-(firmware 0.11.6) without looking at the Rust code. Paths without a leading folder such as `docs/`
+This list is the checklist of the port. It was made from the C++ source at commit `330bb41e`
+(firmware 0.11.7) without looking at the Rust code. Paths without a leading folder such as `docs/`
 are relative to `firmware/`. "Rust location / status" stays empty until someone has checked the
 feature in the Rust code: write the file and function, and `host` or `device` for how it was
 tested. Nothing here is a claim that a feature works.
@@ -23,7 +23,7 @@ Tick a box only when the behaviour is ported and a test or a review backs it.
 | 11. Connection and pairing | 18 |
 | 12. Inputs | 18 |
 | 13. Power, sleep and wake | 20 |
-| 14. Charging | 13 |
+| 14. Charging | 14 |
 | 15. Haptics, IMU, LED, buzzer | 26 |
 | 16. Display and touch | 16 |
 | 17. Slint platform loop | 11 |
@@ -41,11 +41,11 @@ Tick a box only when the behaviour is ported and a test or a review backs it.
 | 29. Games | 16 |
 | 30. Crash handling | 7 |
 | 31. Test mode and tools | 9 |
-| 32. Every named constant | 257 |
+| 32. Every named constant | 259 |
 | 33. Every wait and timer with a number | 66 |
 | 34. Every UI timer and animation | 35 |
 | 35. Log tags | 52 |
-| Total | 830 |
+| Total | 833 |
 
 ## 1. Tasks
 
@@ -123,7 +123,7 @@ Values from build flags. The board crate takes them from platformio.ini.
 | [ ] | 3.4 | pingumote_esp32s3_touch_amoled_132: 466x466 CO5300 gap 8, FT3168, SY6970, PMU_INT 14, QMI8658 at 0x6B, DRV2605 EN 45, 4 LEDs on 42, ACC1 39, ACC2 46 active low, buzzer 48, button 3, stick Y 10, QIO flash | `platformio.ini:255` |  |
 | [ ] | 3.5 | waveshare_esp32s3_touch_amoled_206: 410x502 CO5300 gap 22, FT3168, AXP2101, QMI8658, button 0, square UI | `platformio.ini:265` |  |
 | [ ] | 3.6 | SHOW_FPS and SLINT_PERF_LOG switches, both off | `platformio.ini:49` |  |
-| [ ] | 3.7 | Firmware version 0.11.6 and BUILD_ID (md5 of board, version, date; 8 hex digits) | `prebuild_hook.py:43` |  |
+| [ ] | 3.7 | Firmware version 0.11.7 and BUILD_ID (md5 of board, version, date; 8 hex digits) | `prebuild_hook.py:43` |  |
 | [ ] | 3.8 | Defaults when a flag is missing: colours, UI shape, LED count, polarity, API URL, battery range | `modules/config/include/config.h:4` |  |
 | [ ] | 3.9 | Package output names: board-vX.Y.Z.variant.{zip,bin,elf}, zip with bootloader, partitions, firmware.bin, firmware.elf and littlefs | `postbuild_hook.py:46` |  |
 
@@ -147,33 +147,33 @@ Namespace `nvs`. Every number is a U32 entry unless said otherwise. Bad or missi
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
 | [ ] | 5.1 | Namespace name | `modules/settings_store/src/settings_store.c:9` |  |
-| [ ] | 5.2 | NVS is erased when it reports no free pages or a newer version | `src/remote/settings.c:388` |  |
-| [ ] | 5.3 | `settings_version`: written as 1 at boot | `src/remote/settings.c:464` |  |
-| [ ] | 5.4 | `bl_level`: brightness, default 200, 10 to 255 | `src/remote/settings.c:35` |  |
-| [ ] | 5.5 | `screen_rotation`: default 0, 0 to 3 | `src/remote/settings.c:37` |  |
-| [ ] | 5.6 | `auto_off_time`: default 2 (5 minutes); off, 2, 5, 10, 20, 30 minutes | `src/remote/settings.c:38` |  |
-| [ ] | 5.7 | `temp_units`: default 0 (Celsius) | `src/remote/settings.c:479` |  |
-| [ ] | 5.8 | `distance_units`: default 0 (metric) | `src/remote/settings.c:481` |  |
-| [ ] | 5.9 | `startup_sound`: default 1 (beep); off, beep, melody | `src/remote/settings.c:485` |  |
-| [ ] | 5.10 | `theme_color`: default 0x2095F6, 0 to 0xFFFFFF | `src/remote/settings.c:490` |  |
-| [ ] | 5.11 | `battery_display`: default 0 (percent), 1 is volts | `src/remote/settings.c:492` |  |
-| [ ] | 5.12 | `sec_stat_disp`: default 0; duty, temperatures, trip | `src/remote/settings.c:496` |  |
-| [ ] | 5.13 | `pocket_mode`: default 0 | `src/remote/settings.c:501` |  |
-| [ ] | 5.14 | `stats_dp`: double press on the ride screen, default 1 (open menu) | `src/remote/settings.c:503` |  |
-| [ ] | 5.15 | `dimming_mode`: default 0; off, 50 %, screen off, HBM raised, HBM always; unsupported modes become off | `src/remote/settings.c:507` |  |
-| [ ] | 5.16 | `led_mode`: default 1 (solid); off, solid, rainbow | `src/remote/settings.c:518` |  |
+| [ ] | 5.2 | NVS is erased when it reports no free pages or a newer version | `src/remote/settings.c:390` |  |
+| [ ] | 5.3 | `settings_ver`: written as 1 at boot when missing or different; older firmware tried `settings_version`, 16 characters, which NVS rejects | `src/remote/settings.c:36` |  |
+| [ ] | 5.4 | `bl_level`: brightness, default 200, 10 to 255 | `src/remote/settings.c:37` |  |
+| [ ] | 5.5 | `screen_rotation`: default 0, 0 to 3 | `src/remote/settings.c:39` |  |
+| [ ] | 5.6 | `auto_off_time`: default 2 (5 minutes); off, 2, 5, 10, 20, 30 minutes | `src/remote/settings.c:40` |  |
+| [ ] | 5.7 | `temp_units`: default 0 (Celsius) | `src/remote/settings.c:481` |  |
+| [ ] | 5.8 | `distance_units`: default 0 (metric) | `src/remote/settings.c:483` |  |
+| [ ] | 5.9 | `startup_sound`: default 1 (beep); off, beep, melody | `src/remote/settings.c:487` |  |
+| [ ] | 5.10 | `theme_color`: default 0x2095F6, 0 to 0xFFFFFF | `src/remote/settings.c:492` |  |
+| [ ] | 5.11 | `battery_display`: default 0 (percent), 1 is volts | `src/remote/settings.c:494` |  |
+| [ ] | 5.12 | `sec_stat_disp`: default 0; duty, temperatures, trip | `src/remote/settings.c:498` |  |
+| [ ] | 5.13 | `pocket_mode`: default 0 | `src/remote/settings.c:503` |  |
+| [ ] | 5.14 | `stats_dp`: double press on the ride screen, default 1 (open menu) | `src/remote/settings.c:505` |  |
+| [ ] | 5.15 | `dimming_mode`: default 0; off, 50 %, screen off, HBM raised, HBM always; unsupported modes become off | `src/remote/settings.c:509` |  |
+| [ ] | 5.16 | `led_mode`: default 1 (solid); off, solid, rainbow | `src/remote/settings.c:520` |  |
 | [ ] | 5.17 | `wifi_ssid` (string, up to 32 bytes) with `wifi_ssid_l` | `src/remote/settings_api.c:199` |  |
 | [ ] | 5.18 | `wifi_password` (string, up to 64 bytes) with `wifi_key_l` | `src/remote/settings_api.c:207` |  |
 | [ ] | 5.19 | `input_state`: 32-byte blob, version 1, four pins, calibration, complete marker 0x49504e31 | `src/remote/input_settings.c:53` |  |
-| [ ] | 5.20 | `imu_off_x`, `_y`, `_z`: offsets times 1000 as signed values | `src/remote/settings.c:312` |  |
-| [ ] | 5.21 | `imu_inv_x`, `_y`, `_z`, `imu_swap_xy`; defaults from the board flags | `src/remote/settings.c:321` |  |
-| [ ] | 5.22 | `paired_count`, `default_index`, `paired_blob_ver` = 3 | `src/remote/settings.c:254` |  |
-| [ ] | 5.23 | `paired_devices`: blob of 5 records (MAC, channel, secret, vehicle type); bit 7 of the channel marks BLE | `src/remote/settings.c:261` |  |
+| [ ] | 5.20 | `imu_off_x`, `_y`, `_z`: offsets times 1000 as signed values | `src/remote/settings.c:314` |  |
+| [ ] | 5.21 | `imu_inv_x`, `_y`, `_z`, `imu_swap_xy`; defaults from the board flags | `src/remote/settings.c:323` |  |
+| [ ] | 5.22 | `paired_count`, `default_index`, `paired_blob_ver` = 3 | `src/remote/settings.c:256` |  |
+| [ ] | 5.23 | `paired_devices`: blob of 5 records (MAC, channel, secret, vehicle type); bit 7 of the channel marks BLE | `src/remote/settings.c:263` |  |
 | [ ] | 5.24 | `charge_profile`: blob with version 0x43455431 and 26 x 10 cells | `src/charge/charge_time.c:22` |  |
 | [ ] | 5.25 | Game scores: `<id>_hi`, or `g` plus 7 bytes of the SHA-256 of the id when it is longer than 11 characters | `src/screens/game_screen.cpp:539` |  |
 | [ ] | 5.26 | Stick calibration defaults: 0, 2046, 4095, deadband 10, expo 1, no inversion | `src/remote/adc.h:12` |  |
 | [ ] | 5.27 | Settings changes use a field mask, so two writers do not overwrite each other | `modules/settings/include/remote/settings_state.h:24` |  |
-| [ ] | 5.28 | Factory reset erases NVS on the worker, blocks pending charge profile saves, and restarts only on success | `src/remote/settings.c:305` |  |
+| [ ] | 5.28 | Factory reset erases NVS on the worker, blocks pending charge profile saves, and restarts only on success | `src/remote/settings.c:307` |  |
 | [ ] | 5.29 | Typed setters validate and save strings through the same path as the console | `src/remote/settings_api.c:361` |  |
 
 ## 6. Settings console fields
@@ -341,7 +341,7 @@ Stick handling is control path: same numbers, same order.
 | [ ] | 13.3 | Auto-off timer: rearmed by input, movement, packets; 0 disables; a queued expiry is ignored after a change | `src/remote/sleep_timer.c:53` |  |
 | [ ] | 13.4 | Auto-off starts the normal shutdown; board packets keep a connected remote awake | `src/remote/powermanagement.c:490` |  |
 | [ ] | 13.5 | Battery below 3000 mV without power: error tone, 500 ms, protection sleep | `src/remote/powermanagement.c:571` |  |
-| [ ] | 13.6 | Protection mode of the charger driver | `src/charge/charge_driver.c:138` |  |
+| [ ] | 13.6 | Protection mode of the charger driver | `src/charge/charge_driver.c:159` |  |
 | [ ] | 13.7 | Shutdown order: disconnect, haptic pulse, panel off, LED off, wait for release, IMU, haptic, LED, buzzer, charger, rails, holds | `src/remote/powermanagement.c:425` |  |
 | [ ] | 13.8 | Shutdown feedback: 750 ms haptic and up to 1 s wait | `src/remote/powermanagement.c:448` |  |
 | [ ] | 13.9 | Wake sources: button and PMU on EXT1; PMU on EXT0 when the button is active high | `src/remote/powermanagement.c:170` |  |
@@ -361,19 +361,20 @@ Stick handling is control path: same numbers, same order.
 
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
-| [ ] | 14.1 | Driver choice by build flag: SY6970, AXP2101, ADC only | `src/charge/charge_driver.c:10` |  |
-| [ ] | 14.2 | Percent from voltage with the discharge curve | `src/charge/charge_driver.c:73` |  |
-| [ ] | 14.3 | Charge states: unknown, not charging, charging, done; power and fault flags | `modules/config/include/remote/telemetry_types.h:26` |  |
-| [ ] | 14.4 | SY6970: 1500 mA input, 4224 mV, 128 mA precharge, 1024 mA, watchdog 40 s, IR compensation, optional DP/DM detection | `src/charge/sy6970/charge_driver_sy6970.cpp:165` |  |
-| [ ] | 14.5 | SY6970: IR compensation values per board | `src/charge/sy6970/charge_driver_sy6970.cpp:33` |  |
-| [ ] | 14.6 | SY6970: logs configuration when power is present and it does not charge | `src/charge/sy6970/charge_driver_sy6970.cpp:60` |  |
-| [ ] | 14.7 | SY6970: power-good read for the early wake check without touching the setup | `src/charge/sy6970/charge_driver_sy6970.cpp:43` |  |
-| [ ] | 14.8 | SY6970: shipping mode register writes with read back | `src/charge/sy6970/charge_driver_sy6970.cpp:118` |  |
-| [ ] | 14.9 | SY6970: snapshot for the About page (12 rows) | `src/screens/about_screen.cpp:22` |  |
-| [ ] | 14.10 | AXP2101: 4.2 V, 1000 mA, interrupts, battery gauge | `src/charge/axp2101/charge_driver_axp2101.cpp:18` |  |
-| [ ] | 14.11 | ADC battery: 3 samples 1 ms apart, factor per board | `src/charge/adc/charge_driver_adc.c:20` |  |
-| [ ] | 14.12 | Charge time estimate: 26 voltage and 10 current bins, 15 s settle, 10 s gap limit, 12 h session, 4 sessions of history, age 8 | `modules/charge_estimator/src/charge_estimator.c:4` |  |
-| [ ] | 14.13 | Profile is saved on the worker after a complete charge only | `src/charge/charge_time.c:22` |  |
+| [ ] | 14.1 | Driver choice by build flag: SY6970, AXP2101, ADC only | `src/charge/charge_driver.c:12` |  |
+| [ ] | 14.2 | SY6970 and AXP2101 init is tried 3 times with 10 ms between; only the chip ID read can fail, before anything is configured. Each failed try but the last logs a warning. ADC boards do not retry | `src/charge/charge_driver.c:28` |  |
+| [ ] | 14.3 | Percent from voltage with the discharge curve | `src/charge/charge_driver.c:94` |  |
+| [ ] | 14.4 | Charge states: unknown, not charging, charging, done; power and fault flags | `modules/config/include/remote/telemetry_types.h:26` |  |
+| [ ] | 14.5 | SY6970: 1500 mA input, 4224 mV, 128 mA precharge, 1024 mA, watchdog 40 s, IR compensation, optional DP/DM detection | `src/charge/sy6970/charge_driver_sy6970.cpp:165` |  |
+| [ ] | 14.6 | SY6970: IR compensation values per board | `src/charge/sy6970/charge_driver_sy6970.cpp:33` |  |
+| [ ] | 14.7 | SY6970: logs configuration when power is present and it does not charge | `src/charge/sy6970/charge_driver_sy6970.cpp:60` |  |
+| [ ] | 14.8 | SY6970: power-good read for the early wake check without touching the setup | `src/charge/sy6970/charge_driver_sy6970.cpp:43` |  |
+| [ ] | 14.9 | SY6970: shipping mode register writes with read back | `src/charge/sy6970/charge_driver_sy6970.cpp:118` |  |
+| [ ] | 14.10 | SY6970: snapshot for the About page (12 rows) | `src/screens/about_screen.cpp:22` |  |
+| [ ] | 14.11 | AXP2101: 4.2 V, 1000 mA, interrupts, battery gauge | `src/charge/axp2101/charge_driver_axp2101.cpp:18` |  |
+| [ ] | 14.12 | ADC battery: 3 samples 1 ms apart, factor per board | `src/charge/adc/charge_driver_adc.c:20` |  |
+| [ ] | 14.13 | Charge time estimate: 26 voltage and 10 current bins, 15 s settle, 10 s gap limit, 12 h session, 4 sessions of history, age 8 | `modules/charge_estimator/src/charge_estimator.c:4` |  |
+| [ ] | 14.14 | Profile is saved on the worker after a complete charge only | `src/charge/charge_time.c:22` |  |
 
 ## 15. Haptics, IMU, LED, buzzer
 
@@ -656,257 +657,259 @@ Collected by script from the first-party sources. SH8601 command names and bit m
 | [ ] | 32.4 | `BAT_ADC_F` = `0` | `src/charge/adc/charge_driver_adc.h:14` |  |
 | [ ] | 32.5 | `AXP2101_ADDR` = `0x34` | `src/charge/axp2101/charge_driver_axp2101.cpp:18` |  |
 | [ ] | 32.6 | `AXP2101_DEBUG` = `1` | `src/charge/axp2101/charge_driver_axp2101.cpp:19` |  |
-| [ ] | 32.7 | `SY6970_ADDR` = `0x6A` | `src/charge/sy6970/charge_driver_sy6970.cpp:21` |  |
-| [ ] | 32.8 | `SY6970_DEBUG` = `0` | `src/charge/sy6970/charge_driver_sy6970.cpp:22` |  |
-| [ ] | 32.9 | `SY6970_DPDM_DETECT` = `1` | `src/charge/sy6970/charge_driver_sy6970.cpp:27` |  |
-| [ ] | 32.10 | `SY6970_IR_COMP_MOHM` = `80` | `src/charge/sy6970/charge_driver_sy6970.cpp:33` |  |
-| [ ] | 32.11 | `SY6970_IR_COMP_CLAMP_MV` = `128` | `src/charge/sy6970/charge_driver_sy6970.cpp:36` |  |
-| [ ] | 32.12 | `power` = `PPM.readRegister(0x0B)` | `src/charge/sy6970/charge_driver_sy6970.cpp:109` |  |
-| [ ] | 32.13 | `config` = `PPM.readRegister(0x09)` | `src/charge/sy6970/charge_driver_sy6970.cpp:110` |  |
-| [ ] | 32.14 | `charge_current` = `status == PowersSY6970::CHARGE_STATE_NO_CHARGE ? 0 : PPM.readRegister(0x12)` | `src/charge/sy6970/charge_driver_sy6970.cpp:258` |  |
-| [ ] | 32.15 | `power_status` = `PPM.readRegister(0x0B)` | `src/charge/sy6970/charge_driver_sy6970.cpp:281` |  |
-| [ ] | 32.16 | `reg00` = `i2c_read(SY6970_ADDR, 0x00, &input, 1, 100) == ESP_OK ? input : -1` | `src/charge/sy6970/charge_driver_sy6970.cpp:289` |  |
-| [ ] | 32.17 | `reg03` = `i2c_read(SY6970_ADDR, 0x03, &config, 1, 100) == ESP_OK ? config : -1` | `src/charge/sy6970/charge_driver_sy6970.cpp:290` |  |
-| [ ] | 32.18 | `reg13` = `i2c_read(SY6970_ADDR, 0x13, &limits, 1, 100) == ESP_OK ? limits : -1` | `src/charge/sy6970/charge_driver_sy6970.cpp:291` |  |
-| [ ] | 32.19 | `fault_latched` = `PPM.readRegister(0x0C)` | `src/charge/sy6970/charge_driver_sy6970.cpp:298` |  |
-| [ ] | 32.20 | `fault_current` = `PPM.readRegister(0x0C)` | `src/charge/sy6970/charge_driver_sy6970.cpp:299` |  |
-| [ ] | 32.21 | `sampled_at` = `(uint32_t)(esp_timer_get_time() / 1000)` | `src/charge/sy6970/charge_driver_sy6970.cpp:300` |  |
-| [ ] | 32.22 | `LCD_PIXEL_CLOCK_HZ` = `(20 * 1000 * 1000)` | `src/display/gc9a01/display_driver_gc9a01.h:10` |  |
-| [ ] | 32.23 | `SW_ROTATE` = `1` | `src/display/panel.cpp:25` |  |
-| [ ] | 32.24 | `LCD_HOST` = `SPI2_HOST` | `src/display/panel.cpp:34` |  |
-| [ ] | 32.25 | `LCD_CMD_BITS` = `8` | `src/display/panel.cpp:35` |  |
-| [ ] | 32.26 | `LCD_PARAM_BITS` = `8` | `src/display/panel.cpp:36` |  |
-| [ ] | 32.27 | `LCD_OPCODE_WRITE_CMD` = `(0x02ULL)` | `src/display/sh8601/display_driver_sh8601.c:15` |  |
-| [ ] | 32.28 | `LCD_OPCODE_READ_CMD` = `(0x03ULL)` | `src/display/sh8601/display_driver_sh8601.c:16` |  |
-| [ ] | 32.29 | `LCD_OPCODE_WRITE_COLOR` = `(0x32ULL)` | `src/display/sh8601/display_driver_sh8601.c:17` |  |
-| [ ] | 32.30 | `USE_QSPI_INTERFACE` = `1` | `src/display/sh8601/display_driver_sh8601.c:18` |  |
-| [ ] | 32.31 | `LCD_PIXEL_CLOCK_HZ` = `(80 * 1000 * 1000)` | `src/display/sh8601/display_driver_sh8601.h:12` |  |
-| [ ] | 32.32 | `SH8601_MAXWIDTH` = `480` | `src/display/sh8601/display_driver_sh8601.h:14` |  |
-| [ ] | 32.33 | `SH8601_MAXHEIGHT` = `480` | `src/display/sh8601/display_driver_sh8601.h:15` |  |
-| [ ] | 32.34 | `SH8601_SLPIN_DELAY` = `120` | `src/display/sh8601/display_driver_sh8601.h:18` |  |
-| [ ] | 32.35 | `SH8601_SLPOUT_DELAY` = `120` | `src/display/sh8601/display_driver_sh8601.h:19` |  |
-| [ ] | 32.36 | `SH8601_HBMCTL_OFF` = `0x10` | `src/display/sh8601/display_driver_sh8601.h:81` |  |
-| [ ] | 32.37 | `SH8601_HBMCTL_ON` = `0x12` | `src/display/sh8601/display_driver_sh8601.h:82` |  |
-| [ ] | 32.38 | `SH8601_MADCTL_X_AXIS_FLIP` = `0x02` | `src/display/sh8601/display_driver_sh8601.h:115` |  |
-| [ ] | 32.39 | `SH8601_MADCTL_Y_AXIS_FLIP` = `0x05` | `src/display/sh8601/display_driver_sh8601.h:116` |  |
-| [ ] | 32.40 | `SH8601_MADCTL_RGB` = `0x00` | `src/display/sh8601/display_driver_sh8601.h:119` |  |
-| [ ] | 32.41 | `SH8601_MADCTL_BGR` = `0x08` | `src/display/sh8601/display_driver_sh8601.h:120` |  |
-| [ ] | 32.42 | `SH8601_MADCTL_COLOR_ORDER` = `SH8601_MADCTL_RGB` | `src/display/sh8601/display_driver_sh8601.h:121` |  |
-| [ ] | 32.43 | `DRV2605_ADDR` = `0x5A` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:12` |  |
-| [ ] | 32.44 | `LRA_RATED_VOLTAGE` = `1.2f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:15` |  |
-| [ ] | 32.45 | `LRA_OVERDRIVE_VOLTAGE` = `2.4f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:16` |  |
-| [ ] | 32.46 | `LRA_FREQUENCY` = `170.0f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:17` |  |
-| [ ] | 32.47 | `LRA_IMPEDANCE` = `9.0f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:18` |  |
-| [ ] | 32.48 | `DRV2605_BEGIN_ATTEMPTS` = `3` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:23` |  |
-| [ ] | 32.49 | `DRV2606_MAX_INIT_WAIT_MS` = `300` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:197` |  |
-| [ ] | 32.50 | `DRV2605_INIT_POLL_INTERVAL_MS` = `20` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:198` |  |
-| [ ] | 32.51 | `BRIGHTNESS_SWITCH_DEBOUNCE_MS` = `500` | `src/imu/brightness_switch.c:3` |  |
-| [ ] | 32.52 | `alpha` = `dt / (300.0f + dt)` | `src/imu/movement_detector.c:27` |  |
-| [ ] | 32.53 | `FILTER_MS` = `150.0f` | `src/imu/raise_detector.c:6` |  |
-| [ ] | 32.54 | `ENTER_Z` = `0.75f` | `src/imu/raise_detector.c:7` |  |
-| [ ] | 32.55 | `EXIT_Z` = `0.55f` | `src/imu/raise_detector.c:8` |  |
-| [ ] | 32.56 | `PICKUP_RESIDUAL_G` = `0.12f` | `src/imu/raise_detector.c:9` |  |
-| [ ] | 32.57 | `MIN_ACCEL_G` = `0.8f` | `src/imu/raise_detector.c:10` |  |
-| [ ] | 32.58 | `MAX_ACCEL_G` = `1.2f` | `src/imu/raise_detector.c:11` |  |
-| [ ] | 32.59 | `MAX_RAISED_MS` = `15000` | `src/imu/raise_detector.c:12` |  |
-| [ ] | 32.60 | `ARM_MS` = `2500` | `src/imu/raise_detector.c:13` |  |
-| [ ] | 32.61 | `SAMPLE_GAP_MS` = `250` | `src/imu/raise_detector.c:14` |  |
-| [ ] | 32.62 | `INVALID_MS` = `500` | `src/imu/raise_detector.c:15` |  |
-| [ ] | 32.63 | `STICK_ADC_BITWIDTH` = `ADC_BITWIDTH_12` | `src/remote/adc.h:11` |  |
-| [ ] | 32.64 | `STICK_MAX_VAL` = `((1 << STICK_ADC_BITWIDTH) - 1)` | `src/remote/adc.h:12` |  |
-| [ ] | 32.65 | `STICK_MID_VAL` = `((STICK_MAX_VAL / 2) - 1)` | `src/remote/adc.h:13` |  |
-| [ ] | 32.66 | `STICK_MIN_VAL` = `0` | `src/remote/adc.h:14` |  |
-| [ ] | 32.67 | `STICK_DEADBAND` = `10` | `src/remote/adc.h:15` |  |
-| [ ] | 32.68 | `STICK_DEADBAND_MAX` = `(STICK_MAX_VAL / 8)` | `src/remote/adc.h:16` |  |
-| [ ] | 32.69 | `STICK_EXPO` = `1` | `src/remote/adc.h:17` |  |
-| [ ] | 32.70 | `INVERT_Y_AXIS` = `0` | `src/remote/adc.h:21` |  |
-| [ ] | 32.71 | `INVERT_X_AXIS` = `0` | `src/remote/adc.h:24` |  |
-| [ ] | 32.72 | `BUZZER_DELAY_MS` = `50` | `src/remote/buzzer.c:25` |  |
-| [ ] | 32.73 | `BUZZER_CHANNEL` = `LEDC_CHANNEL_1` | `src/remote/buzzer.c:26` |  |
-| [ ] | 32.74 | `BUZZER_TIMER` = `LEDC_TIMER_1` | `src/remote/buzzer.c:27` |  |
-| [ ] | 32.75 | `BUZZER_RESOLUTION` = `LEDC_TIMER_10_BIT` | `src/remote/buzzer.c:28` |  |
-| [ ] | 32.76 | `BUZZER_MAX_DUTY` = `((1 << 10) - 1)` | `src/remote/buzzer.c:29` |  |
-| [ ] | 32.77 | `melody_duration` = `900` | `src/remote/buzzer.c:42` |  |
-| [ ] | 32.78 | `SEQUENCE_TICK_MS` = `10` | `src/remote/buzzer.c:45` |  |
-| [ ] | 32.79 | `NOTE_GAP_MS` = `18` | `src/remote/buzzer.c:46` |  |
-| [ ] | 32.80 | `CONNECTION_TIMER_DELAY_MS` = `20` | `src/remote/connection.c:25` |  |
-| [ ] | 32.81 | `RECONNECTING_DURATION_MS` = `1000` | `src/remote/connection.c:26` |  |
-| [ ] | 32.82 | `TIMEOUT_DURATION_MS` = `30000` | `src/remote/connection.c:27` |  |
-| [ ] | 32.83 | `largest` = `heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL \| MALLOC_CAP_8BIT)` | `src/remote/console.c:389` |  |
-| [ ] | 32.84 | `I2C_MASTER_NUM` = `I2C_NUM_0` | `src/remote/i2c.c:12` |  |
-| [ ] | 32.85 | `DEBUG_IMU` = `0` | `src/remote/imu.c:23` |  |
-| [ ] | 32.86 | `MAX_IMU_CALLBACKS` = `4` | `src/remote/imu.c:27` |  |
-| [ ] | 32.87 | `STICK_ENGAGE` = `0.45f` | `src/remote/input_router.c:7` |  |
-| [ ] | 32.88 | `STICK_RELEASE` = `0.2f` | `src/remote/input_router.c:8` |  |
-| [ ] | 32.89 | `INPUT_ONCE` = `input_repeat(0, 0)` | `src/remote/input_router.h:40` |  |
-| [ ] | 32.90 | `LEDC_CHANNEL` = `LEDC_CHANNEL_2` | `src/remote/led.c:30` |  |
-| [ ] | 32.91 | `LEDC_TIMER` = `LEDC_TIMER_2` | `src/remote/led.c:31` |  |
-| [ ] | 32.92 | `LED_STRIP_RMT_RES_HZ` = `(10 * 1000 * 1000)` | `src/remote/led.c:32` |  |
-| [ ] | 32.93 | `ANIMATION_DELAY_MS` = `10` | `src/remote/led.c:40` |  |
-| [ ] | 32.94 | `BRIGHTNESS_STEP` = `5` | `src/remote/led.c:41` |  |
-| [ ] | 32.95 | `TRANSITION_DURATION_US` = `200000` | `src/remote/led.c:42` |  |
-| [ ] | 32.96 | `ORCHESTRATOR_PERIOD_MS` = `250` | `src/remote/orchestrator.c:9` |  |
-| [ ] | 32.97 | `MEM_REPORT_EVERY` = `8` | `src/remote/orchestrator.c:10` |  |
-| [ ] | 32.98 | `INT_SETTLE_TIME_MS` = `200` | `src/remote/powermanagement.c:40` |  |
-| [ ] | 32.99 | `ERROR_NOTE_DURATION` = `500` | `src/remote/powermanagement.c:41` |  |
-| [ ] | 32.100 | `PMU_INT_NOTE_DURATION` = `100` | `src/remote/powermanagement.c:44` |  |
-| [ ] | 32.101 | `SHIPPING_ERROR_MARKER` = `0x53484950` | `src/remote/powermanagement.c:65` |  |
-| [ ] | 32.102 | `btn_pin` = `(gpio_num_t)pins.btn1_gpio` | `src/remote/powermanagement.c:134` |  |
-| [ ] | 32.103 | `POWER_LEDC_CHANNEL` = `LEDC_CHANNEL_3` | `src/remote/powermanagement.c:242` |  |
-| [ ] | 32.104 | `POWER_LEDC_TIMER` = `LEDC_TIMER_3` | `src/remote/powermanagement.c:243` |  |
-| [ ] | 32.105 | `POWER_TIMER` = `LEDC_TIMER_3` | `src/remote/powermanagement.c:244` |  |
-| [ ] | 32.106 | `POWER_RESOLUTION` = `LEDC_TIMER_8_BIT` | `src/remote/powermanagement.c:245` |  |
-| [ ] | 32.107 | `POWER_MAX_DUTY` = `(1 << 8)` | `src/remote/powermanagement.c:247` |  |
-| [ ] | 32.108 | `wake_pins` = `esp_sleep_get_ext1_wakeup_status()` | `src/remote/powermanagement.c:398` |  |
-| [ ] | 32.109 | `ext1` = `(causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0` | `src/remote/powermanagement.c:399` |  |
-| [ ] | 32.110 | `button_wake` = `ext1 && input_pins_button_enabled() && (wake_pins & BIT64(pins.btn1_gpio))` | `src/remote/powermanagement.c:400` |  |
-| [ ] | 32.111 | `POWER_MANAGEMENT_MAX_DELAY` = `1000 * 1000` | `src/remote/powermanagement.c:495` |  |
-| [ ] | 32.112 | `FORCE_SLEEP_HOLD_US` = `(10 * 1000 * 1000)` | `src/remote/powermanagement.c:498` |  |
-| [ ] | 32.113 | `ext1_wake` = `(wakeup_causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0` | `src/remote/powermanagement.c:629` |  |
-| [ ] | 32.114 | `RX_QUEUE_SIZE` = `10` | `src/remote/receiver.c:28` |  |
-| [ ] | 32.115 | `CHANNEL_HOP_INTERVAL_MS` = `200` | `src/remote/receiver.c:185` |  |
-| [ ] | 32.116 | `RECEIVER_TASK_DELAY_MS` = `5` | `src/remote/receiver.c:186` |  |
-| [ ] | 32.117 | `RECONNECT_HOP_GRACE_MS` = `3000` | `src/remote/receiver.c:190` |  |
-| [ ] | 32.118 | `NUM_AVAIL_WIFI_CHANNELS` = `14` | `src/remote/receiver.c:191` |  |
-| [ ] | 32.119 | `RSSI_NONE` = `-100` | `src/remote/receiver.h:13` |  |
-| [ ] | 32.120 | `RSSI_POOR` = `-95` | `src/remote/receiver.h:14` |  |
-| [ ] | 32.121 | `RSSI_FAIR` = `-85` | `src/remote/receiver.h:15` |  |
-| [ ] | 32.122 | `RSSI_GOOD` = `-75` | `src/remote/receiver.h:16` |  |
-| [ ] | 32.123 | `DOUBLE_HOLD_MS` = `400` | `src/remote/remoteinputs.c:307` |  |
-| [ ] | 32.124 | `btn_pin` = `(gpio_num_t)btn1_gpio_cfg.gpio_num` | `src/remote/remoteinputs.c:430` |  |
-| [ ] | 32.125 | `BL_LEVEL_DEFAULT` = `200` | `src/remote/settings.c:36` |  |
-| [ ] | 32.126 | `DEFAULT_AUTO_OFF_TIME` = `AUTO_OFF_5_MINUTES` | `src/remote/settings.c:40` |  |
-| [ ] | 32.127 | `COMMAND_TIMEOUT` = `1000` | `src/remote/transmitter.c:26` |  |
-| [ ] | 32.128 | `BLE_MIN_SEND_INTERVAL_MS` = `20` | `src/remote/transmitter.c:31` |  |
-| [ ] | 32.129 | `BLE_POKE_INTERVAL_MS` = `100` | `src/remote/transmitter.c:32` |  |
-| [ ] | 32.130 | `BLE_BACKOFF_MS` = `100` | `src/remote/transmitter.c:33` |  |
-| [ ] | 32.131 | `TX_ERROR_LOG_INTERVAL_MS` = `1000` | `src/remote/transmitter.c:35` |  |
-| [ ] | 32.132 | `MAX_UPDATE_DELAY_MS` = `500` | `src/remote/transmitter.c:60` |  |
-| [ ] | 32.133 | `FIRMWARE_ID` = `"PUBREMOTE-0_0_1"` | `src/remote/transmitter.h:12` |  |
-| [ ] | 32.134 | `VEHICLE_STATE_LOOP_TIME_MS` = `100` | `src/remote/vehicle_state.c:12` |  |
-| [ ] | 32.135 | `VEHICLE_STATE_DEBUG` = `0` | `src/remote/vehicle_state.c:13` |  |
-| [ ] | 32.136 | `SAMPLE_PERIOD_US` = `10000` | `src/remote/wake_button_sampler.c:24` |  |
-| [ ] | 32.137 | `SAMPLE_COUNT` = `(POWER_ON_HOLD_MS / 10)` | `src/remote/wake_button_sampler.c:25` |  |
-| [ ] | 32.138 | `SAMPLE_RESULT_WORD` = `126` | `src/remote/wake_button_sampler.c:26` |  |
-| [ ] | 32.139 | `SAMPLE_COUNT_WORD` = `127` | `src/remote/wake_button_sampler.c:27` |  |
-| [ ] | 32.140 | `SAMPLER_MAGIC` = `0x57414b45U` | `src/remote/wake_button_sampler.c:28` |  |
-| [ ] | 32.141 | `SAMPLER_MEM` = `((volatile uint32_t *)RTC_SLOW_MEM)` | `src/remote/wake_button_sampler.c:29` |  |
-| [ ] | 32.142 | `ESP_MAXIMUM_RETRY` = `5` | `src/remote/wifi.c:7` |  |
-| [ ] | 32.143 | `RECONNECT_DELAY_MS` = `5000` | `src/remote/wifi.c:8` |  |
-| [ ] | 32.144 | `WIFI_SCAN_MAX_RECORDS` = `40` | `src/remote/wifi.c:9` |  |
-| [ ] | 32.145 | `check_interval_ms` = `200` | `src/remote/wifi.c:485` |  |
-| [ ] | 32.146 | `max_wait_ms` = `30000` | `src/remote/wifi.c:486` |  |
-| [ ] | 32.147 | `WIFI_CONNECTED_BIT` = `BIT0` | `src/remote/wifi.h:22` |  |
-| [ ] | 32.148 | `WIFI_FAIL_BIT` = `BIT1` | `src/remote/wifi.h:23` |  |
-| [ ] | 32.149 | `input` = `status.registers[0x00]` | `src/screens/about_screen.cpp:53` |  |
-| [ ] | 32.150 | `config` = `status.registers[0x03]` | `src/screens/about_screen.cpp:54` |  |
-| [ ] | 32.151 | `power` = `status.registers[0x0B]` | `src/screens/about_screen.cpp:55` |  |
-| [ ] | 32.152 | `limits` = `status.registers[0x13]` | `src/screens/about_screen.cpp:56` |  |
-| [ ] | 32.153 | `charger_start` = `memory_start + 5` | `src/screens/about_screen.cpp:188` |  |
-| [ ] | 32.154 | `minutes` = `((seconds + 299) / 300) * 5` | `src/screens/charge_screen.cpp:146` |  |
-| [ ] | 32.155 | `LUA_BUDGET` = `256 * 1024` | `src/screens/game_screen.cpp:32` |  |
-| [ ] | 32.156 | `MAX_COMMANDS` = `512` | `src/screens/game_screen.cpp:33` |  |
-| [ ] | 32.157 | `CALIBRATION_STEP_START` = `0` | `src/screens/input_calibration_screen.cpp:21` |  |
-| [ ] | 32.158 | `CALIBRATION_STEP_CENTER` = `1` | `src/screens/input_calibration_screen.cpp:22` |  |
-| [ ] | 32.159 | `CALIBRATION_STEP_MINMAX` = `2` | `src/screens/input_calibration_screen.cpp:23` |  |
-| [ ] | 32.160 | `CALIBRATION_STEP_DEADBAND` = `3` | `src/screens/input_calibration_screen.cpp:24` |  |
-| [ ] | 32.161 | `CALIBRATION_STEP_EXPO` = `4` | `src/screens/input_calibration_screen.cpp:25` |  |
-| [ ] | 32.162 | `CALIBRATION_STEP_STICK_FLAGS` = `5` | `src/screens/input_calibration_screen.cpp:26` |  |
-| [ ] | 32.163 | `CALIBRATION_STEP_DONE` = `6` | `src/screens/input_calibration_screen.cpp:27` |  |
-| [ ] | 32.164 | `ARC_QUANT_STEPS` = `256.0f` | `src/screens/stats_screen.cpp:46` |  |
-| [ ] | 32.165 | `current` = `display_get_hbm() ? 256 : display_get_bl_level()` | `src/screens/stats_screen.cpp:302` |  |
-| [ ] | 32.166 | `requested` = `hbm ? 256 : level` | `src/screens/stats_screen.cpp:303` |  |
-| [ ] | 32.167 | `FORCE_UPDATE` = `0` | `src/screens/update_screen.cpp:27` |  |
-| [ ] | 32.168 | `UPDATE_TASK_STACK_BYTES` = `8192` | `src/screens/update_screen.cpp:29` |  |
-| [ ] | 32.169 | `minimum` = `std::chrono::milliseconds(500)` | `src/utilities/ui_operation.cpp:91` |  |
-| [ ] | 32.170 | `CHARGE_ESTIMATOR_VOLTAGE_BINS` = `26` | `modules/charge_estimator/include/charge/charge_estimator.h:10` |  |
-| [ ] | 32.171 | `CHARGE_ESTIMATOR_CURRENT_BINS` = `10` | `modules/charge_estimator/include/charge/charge_estimator.h:11` |  |
-| [ ] | 32.172 | `CHARGE_ESTIMATOR_VERSION` = `0x43455431u` | `modules/charge_estimator/include/charge/charge_estimator.h:13` |  |
-| [ ] | 32.173 | `MAX_SESSION_SECONDS` = `(12 * 60 * 60)` | `modules/charge_estimator/src/charge_estimator.c:4` |  |
-| [ ] | 32.174 | `MAX_SAMPLE_GAP_MS` = `10000` | `modules/charge_estimator/src/charge_estimator.c:5` |  |
-| [ ] | 32.175 | `SETTLE_MS` = `15000` | `modules/charge_estimator/src/charge_estimator.c:6` |  |
-| [ ] | 32.176 | `HISTORY_SESSIONS` = `4` | `modules/charge_estimator/src/charge_estimator.c:7` |  |
-| [ ] | 32.177 | `MAX_HISTORY_AGE` = `8` | `modules/charge_estimator/src/charge_estimator.c:8` |  |
-| [ ] | 32.178 | `weight` = `relevant(model, cell) ? cell->sessions : 0` | `modules/charge_estimator/src/charge_estimator.c:75` |  |
-| [ ] | 32.179 | `valid_voltage` = `voltage_mv >= 3000 && voltage_mv <= 4350` | `modules/charge_estimator/src/charge_estimator.c:87` |  |
-| [ ] | 32.180 | `duration` = `session->active ? (now_ms - session->started_ms) / 1000 : 0` | `modules/charge_estimator/src/charge_estimator.c:93` |  |
-| [ ] | 32.181 | `voltage_alpha` = `(float)dt / (5000.0f + dt)` | `modules/charge_estimator/src/charge_estimator.c:118` |  |
-| [ ] | 32.182 | `current_alpha` = `(float)dt / (10000.0f + dt)` | `modules/charge_estimator/src/charge_estimator.c:119` |  |
-| [ ] | 32.183 | `COLOR_BACKGROUND` = `0x000000` | `modules/config/include/colors.h:4` |  |
-| [ ] | 32.184 | `COLOR_PRIMARY` = `0x2095F6` | `modules/config/include/colors.h:5` |  |
-| [ ] | 32.185 | `COLOR_PRIMARY_TEXT` = `0xFFFFFF` | `modules/config/include/colors.h:6` |  |
-| [ ] | 32.186 | `COLOR_STRUCTURE` = `0x414141` | `modules/config/include/colors.h:7` |  |
-| [ ] | 32.187 | `RSSI_BAR_ON` = `0xFFFFFF` | `modules/config/include/colors.h:9` |  |
-| [ ] | 32.188 | `RSSI_BAR_OFF` = `0x717171` | `modules/config/include/colors.h:10` |  |
-| [ ] | 32.189 | `COLOR_CAUTION` = `0xFFC145` | `modules/config/include/colors.h:13` |  |
-| [ ] | 32.190 | `COLOR_WARNING` = `0xFF8B3E` | `modules/config/include/colors.h:14` |  |
-| [ ] | 32.191 | `COLOR_CRITICAL` = `0xFF6369` | `modules/config/include/colors.h:15` |  |
-| [ ] | 32.192 | `COLOR_ACTIVE` = `0x676767` | `modules/config/include/colors.h:16` |  |
-| [ ] | 32.193 | `LED_COLOR_CAUTION` = `0xFFD000` | `modules/config/include/colors.h:22` |  |
-| [ ] | 32.194 | `LED_COLOR_WARNING` = `0xFF5000` | `modules/config/include/colors.h:23` |  |
-| [ ] | 32.195 | `LED_COLOR_CRITICAL` = `0xFF0000` | `modules/config/include/colors.h:24` |  |
-| [ ] | 32.196 | `COLOR_SUCCESS` = `0x0EAD69` | `modules/config/include/colors.h:25` |  |
-| [ ] | 32.197 | `TEST_MODE` = `0` | `modules/config/include/config.h:10` |  |
-| [ ] | 32.198 | `DEBUG_MEMORY` = `0` | `modules/config/include/config.h:13` |  |
-| [ ] | 32.199 | `POWER_ON_HOLD_MS` = `500` | `modules/config/include/config.h:16` |  |
-| [ ] | 32.200 | `MIN_RCV_API_VERSION` = `2` | `modules/config/include/config.h:23` |  |
-| [ ] | 32.201 | `TARGET_FPS` = `60` | `modules/config/include/config.h:26` |  |
-| [ ] | 32.202 | `MIN_BATTERY_VOLTAGE` = `3000` | `modules/config/include/config.h:29` |  |
-| [ ] | 32.203 | `MAX_BATTERY_VOLTAGE` = `4200` | `modules/config/include/config.h:30` |  |
-| [ ] | 32.204 | `ACC1_POWER_ON_LEVEL` = `1` | `modules/config/include/config.h:33` |  |
-| [ ] | 32.205 | `ACC2_POWER_ON_LEVEL` = `1` | `modules/config/include/config.h:37` |  |
-| [ ] | 32.206 | `ACC2_POWER_DEFAULT_LEVEL` = `20` | `modules/config/include/config.h:41` |  |
-| [ ] | 32.207 | `I2C_SCL_FREQ_HZ` = `100000` | `modules/config/include/config.h:49` |  |
-| [ ] | 32.208 | `JOYSTICK_BUTTON_ENABLED` = `1` | `modules/config/include/config.h:53` |  |
-| [ ] | 32.209 | `JOYSTICK_BUTTON_ENABLED` = `0` | `modules/config/include/config.h:55` |  |
-| [ ] | 32.210 | `JOYSTICK_X_ENABLED` = `1` | `modules/config/include/config.h:59` |  |
-| [ ] | 32.211 | `JOYSTICK_X_ENABLED` = `0` | `modules/config/include/config.h:61` |  |
-| [ ] | 32.212 | `JOYSTICK_Y_ENABLED` = `1` | `modules/config/include/config.h:65` |  |
-| [ ] | 32.213 | `JOYSTICK_Y_ENABLED` = `0` | `modules/config/include/config.h:67` |  |
-| [ ] | 32.214 | `JOYSTICK_BUTTON_LEVEL` = `0` | `modules/config/include/config.h:73` |  |
-| [ ] | 32.215 | `TOUCH_ENABLED` = `1` | `modules/config/include/config.h:78` |  |
-| [ ] | 32.216 | `TOUCH_ENABLED` = `0` | `modules/config/include/config.h:80` |  |
-| [ ] | 32.217 | `TP_RST` = `-1` | `modules/config/include/config.h:84` |  |
-| [ ] | 32.218 | `UI_SHAPE` = `(HOR_RES == VER_RES ? 0 : 1)` | `modules/config/include/config.h:89` |  |
-| [ ] | 32.219 | `LED_ENABLED` = `1` | `modules/config/include/config.h:94` |  |
-| [ ] | 32.220 | `LED_ENABLED` = `0` | `modules/config/include/config.h:96` |  |
-| [ ] | 32.221 | `LED_COUNT` = `1` | `modules/config/include/config.h:100` |  |
-| [ ] | 32.222 | `BUZZER_ENABLED` = `1` | `modules/config/include/config.h:105` |  |
-| [ ] | 32.223 | `BUZZER_ENABLED` = `0` | `modules/config/include/config.h:107` |  |
-| [ ] | 32.224 | `BUZZER_LEVEL` = `1` | `modules/config/include/config.h:111` |  |
-| [ ] | 32.225 | `HAPTIC_ENABLED` = `1` | `modules/config/include/config.h:116` |  |
-| [ ] | 32.226 | `HAPTIC_ENABLED` = `0` | `modules/config/include/config.h:118` |  |
-| [ ] | 32.227 | `IMU_ENABLED` = `1` | `modules/config/include/config.h:123` |  |
-| [ ] | 32.228 | `IMU_ENABLED` = `0` | `modules/config/include/config.h:125` |  |
-| [ ] | 32.229 | `QMI8658_ADDR` = `0x6A` | `modules/config/include/config.h:130` |  |
-| [ ] | 32.230 | `IMU_INVERT_X` = `0` | `modules/config/include/config.h:134` |  |
-| [ ] | 32.231 | `IMU_INVERT_Y` = `0` | `modules/config/include/config.h:138` |  |
-| [ ] | 32.232 | `IMU_INVERT_Z` = `0` | `modules/config/include/config.h:142` |  |
-| [ ] | 32.233 | `IMU_SWAP_XY` = `0` | `modules/config/include/config.h:146` |  |
-| [ ] | 32.234 | `SETTINGS_VERSION` = `1` | `modules/config/include/remote/settings_types.h:5` |  |
-| [ ] | 32.235 | `WIFI_SSID_MAX_BYTES` = `32` | `modules/config/include/remote/settings_types.h:7` |  |
-| [ ] | 32.236 | `WIFI_PASSWORD_MAX_BYTES` = `64` | `modules/config/include/remote/settings_types.h:8` |  |
-| [ ] | 32.237 | `INPUT_PIN_DISABLED` = `(-1)` | `modules/config/include/remote/settings_types.h:10` |  |
-| [ ] | 32.238 | `MAX_PAIRED_DEVICES` = `5` | `modules/config/include/remote/settings_types.h:138` |  |
-| [ ] | 32.239 | `PAIRED_MAC_BYTES` = `6` | `modules/config/include/remote/settings_types.h:139` |  |
-| [ ] | 32.240 | `DEFAULT_PAIRING_SECRET_CODE` = `UINT32_MAX` | `modules/config/include/remote/settings_types.h:169` |  |
-| [ ] | 32.241 | `GAME_MAX_BYTES` = `131072` | `modules/game_store/include/games/game_store.h:8` |  |
-| [ ] | 32.242 | `GAME_MAX_INSTALLED` = `12` | `modules/game_store/include/games/game_store.h:9` |  |
-| [ ] | 32.243 | `MANIFEST_CAPACITY` = `2048` | `modules/ota/src/update_client.c:17` |  |
-| [ ] | 32.244 | `PROTOCOL_BOARD_DATA_BYTES` = `33` | `modules/protocol/include/remote/protocol.h:20` |  |
-| [ ] | 32.245 | `PROTOCOL_INPUT_PACKET_BYTES` = `17` | `modules/protocol/include/remote/protocol.h:21` |  |
-| [ ] | 32.246 | `PROTOCOL_VERSION_PACKET_BYTES` = `8` | `modules/protocol/include/remote/protocol.h:22` |  |
-| [ ] | 32.247 | `PROTOCOL_VERSION_REQUEST_BYTES` = `5` | `modules/protocol/include/remote/protocol.h:23` |  |
-| [ ] | 32.248 | `PROTOCOL_PAIR_RESPONSE_BYTES` = `2` | `modules/protocol/include/remote/protocol.h:24` |  |
-| [ ] | 32.249 | `DIAGNOSTIC_LOG_CAPACITY` = `(16 * 1024)` | `modules/support/include/utilities/diagnostic_log.h:10` |  |
-| [ ] | 32.250 | `RECORD_CAPACITY` = `384` | `modules/support/src/diagnostic_log.c:13` |  |
-| [ ] | 32.251 | `MAX_STATS_CALLBACKS` = `16` | `modules/telemetry/src/stats.c:7` |  |
-| [ ] | 32.252 | `COMMS_MAC_LEN` = `6` | `modules/transport/include/remote/comms.h:13` |  |
-| [ ] | 32.253 | `VESC_COMM_CUSTOM_APP_DATA` = `36` | `modules/transport/include/remote/comms.h:72` |  |
-| [ ] | 32.254 | `PUBMOTE_MAGIC` = `169` | `modules/transport/include/remote/comms.h:73` |  |
-| [ ] | 32.255 | `BLE_RECONNECT_FAST_DELAY_US` = `500000` | `modules/transport/src/comms_ble.c:44` |  |
-| [ ] | 32.256 | `BLE_RECONNECT_SLOW_DELAY_US` = `2000000` | `modules/transport/src/comms_ble.c:45` |  |
-| [ ] | 32.257 | `BLE_RSSI_POLL_INTERVAL_MS` = `1000` | `modules/transport/src/comms_ble.c:48` |  |
+| [ ] | 32.7 | `PMU_INIT_ATTEMPTS` = `3` | `src/charge/charge_driver.c:21` |  |
+| [ ] | 32.8 | `PMU_INIT_RETRY_DELAY_MS` = `10` | `src/charge/charge_driver.c:22` |  |
+| [ ] | 32.9 | `SY6970_ADDR` = `0x6A` | `src/charge/sy6970/charge_driver_sy6970.cpp:21` |  |
+| [ ] | 32.10 | `SY6970_DEBUG` = `0` | `src/charge/sy6970/charge_driver_sy6970.cpp:22` |  |
+| [ ] | 32.11 | `SY6970_DPDM_DETECT` = `1` | `src/charge/sy6970/charge_driver_sy6970.cpp:27` |  |
+| [ ] | 32.12 | `SY6970_IR_COMP_MOHM` = `80` | `src/charge/sy6970/charge_driver_sy6970.cpp:33` |  |
+| [ ] | 32.13 | `SY6970_IR_COMP_CLAMP_MV` = `128` | `src/charge/sy6970/charge_driver_sy6970.cpp:36` |  |
+| [ ] | 32.14 | `power` = `PPM.readRegister(0x0B)` | `src/charge/sy6970/charge_driver_sy6970.cpp:109` |  |
+| [ ] | 32.15 | `config` = `PPM.readRegister(0x09)` | `src/charge/sy6970/charge_driver_sy6970.cpp:110` |  |
+| [ ] | 32.16 | `charge_current` = `status == PowersSY6970::CHARGE_STATE_NO_CHARGE ? 0 : PPM.readRegister(0x12)` | `src/charge/sy6970/charge_driver_sy6970.cpp:258` |  |
+| [ ] | 32.17 | `power_status` = `PPM.readRegister(0x0B)` | `src/charge/sy6970/charge_driver_sy6970.cpp:281` |  |
+| [ ] | 32.18 | `reg00` = `i2c_read(SY6970_ADDR, 0x00, &input, 1, 100) == ESP_OK ? input : -1` | `src/charge/sy6970/charge_driver_sy6970.cpp:289` |  |
+| [ ] | 32.19 | `reg03` = `i2c_read(SY6970_ADDR, 0x03, &config, 1, 100) == ESP_OK ? config : -1` | `src/charge/sy6970/charge_driver_sy6970.cpp:290` |  |
+| [ ] | 32.20 | `reg13` = `i2c_read(SY6970_ADDR, 0x13, &limits, 1, 100) == ESP_OK ? limits : -1` | `src/charge/sy6970/charge_driver_sy6970.cpp:291` |  |
+| [ ] | 32.21 | `fault_latched` = `PPM.readRegister(0x0C)` | `src/charge/sy6970/charge_driver_sy6970.cpp:298` |  |
+| [ ] | 32.22 | `fault_current` = `PPM.readRegister(0x0C)` | `src/charge/sy6970/charge_driver_sy6970.cpp:299` |  |
+| [ ] | 32.23 | `sampled_at` = `(uint32_t)(esp_timer_get_time() / 1000)` | `src/charge/sy6970/charge_driver_sy6970.cpp:300` |  |
+| [ ] | 32.24 | `LCD_PIXEL_CLOCK_HZ` = `(20 * 1000 * 1000)` | `src/display/gc9a01/display_driver_gc9a01.h:10` |  |
+| [ ] | 32.25 | `SW_ROTATE` = `1` | `src/display/panel.cpp:25` |  |
+| [ ] | 32.26 | `LCD_HOST` = `SPI2_HOST` | `src/display/panel.cpp:34` |  |
+| [ ] | 32.27 | `LCD_CMD_BITS` = `8` | `src/display/panel.cpp:35` |  |
+| [ ] | 32.28 | `LCD_PARAM_BITS` = `8` | `src/display/panel.cpp:36` |  |
+| [ ] | 32.29 | `LCD_OPCODE_WRITE_CMD` = `(0x02ULL)` | `src/display/sh8601/display_driver_sh8601.c:15` |  |
+| [ ] | 32.30 | `LCD_OPCODE_READ_CMD` = `(0x03ULL)` | `src/display/sh8601/display_driver_sh8601.c:16` |  |
+| [ ] | 32.31 | `LCD_OPCODE_WRITE_COLOR` = `(0x32ULL)` | `src/display/sh8601/display_driver_sh8601.c:17` |  |
+| [ ] | 32.32 | `USE_QSPI_INTERFACE` = `1` | `src/display/sh8601/display_driver_sh8601.c:18` |  |
+| [ ] | 32.33 | `LCD_PIXEL_CLOCK_HZ` = `(80 * 1000 * 1000)` | `src/display/sh8601/display_driver_sh8601.h:12` |  |
+| [ ] | 32.34 | `SH8601_MAXWIDTH` = `480` | `src/display/sh8601/display_driver_sh8601.h:14` |  |
+| [ ] | 32.35 | `SH8601_MAXHEIGHT` = `480` | `src/display/sh8601/display_driver_sh8601.h:15` |  |
+| [ ] | 32.36 | `SH8601_SLPIN_DELAY` = `120` | `src/display/sh8601/display_driver_sh8601.h:18` |  |
+| [ ] | 32.37 | `SH8601_SLPOUT_DELAY` = `120` | `src/display/sh8601/display_driver_sh8601.h:19` |  |
+| [ ] | 32.38 | `SH8601_HBMCTL_OFF` = `0x10` | `src/display/sh8601/display_driver_sh8601.h:81` |  |
+| [ ] | 32.39 | `SH8601_HBMCTL_ON` = `0x12` | `src/display/sh8601/display_driver_sh8601.h:82` |  |
+| [ ] | 32.40 | `SH8601_MADCTL_X_AXIS_FLIP` = `0x02` | `src/display/sh8601/display_driver_sh8601.h:115` |  |
+| [ ] | 32.41 | `SH8601_MADCTL_Y_AXIS_FLIP` = `0x05` | `src/display/sh8601/display_driver_sh8601.h:116` |  |
+| [ ] | 32.42 | `SH8601_MADCTL_RGB` = `0x00` | `src/display/sh8601/display_driver_sh8601.h:119` |  |
+| [ ] | 32.43 | `SH8601_MADCTL_BGR` = `0x08` | `src/display/sh8601/display_driver_sh8601.h:120` |  |
+| [ ] | 32.44 | `SH8601_MADCTL_COLOR_ORDER` = `SH8601_MADCTL_RGB` | `src/display/sh8601/display_driver_sh8601.h:121` |  |
+| [ ] | 32.45 | `DRV2605_ADDR` = `0x5A` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:12` |  |
+| [ ] | 32.46 | `LRA_RATED_VOLTAGE` = `1.2f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:15` |  |
+| [ ] | 32.47 | `LRA_OVERDRIVE_VOLTAGE` = `2.4f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:16` |  |
+| [ ] | 32.48 | `LRA_FREQUENCY` = `170.0f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:17` |  |
+| [ ] | 32.49 | `LRA_IMPEDANCE` = `9.0f` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:18` |  |
+| [ ] | 32.50 | `DRV2605_BEGIN_ATTEMPTS` = `3` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:23` |  |
+| [ ] | 32.51 | `DRV2606_MAX_INIT_WAIT_MS` = `300` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:197` |  |
+| [ ] | 32.52 | `DRV2605_INIT_POLL_INTERVAL_MS` = `20` | `src/haptic/drv2605/haptic_driver_drv2605.cpp:198` |  |
+| [ ] | 32.53 | `BRIGHTNESS_SWITCH_DEBOUNCE_MS` = `500` | `src/imu/brightness_switch.c:3` |  |
+| [ ] | 32.54 | `alpha` = `dt / (300.0f + dt)` | `src/imu/movement_detector.c:27` |  |
+| [ ] | 32.55 | `FILTER_MS` = `150.0f` | `src/imu/raise_detector.c:6` |  |
+| [ ] | 32.56 | `ENTER_Z` = `0.75f` | `src/imu/raise_detector.c:7` |  |
+| [ ] | 32.57 | `EXIT_Z` = `0.55f` | `src/imu/raise_detector.c:8` |  |
+| [ ] | 32.58 | `PICKUP_RESIDUAL_G` = `0.12f` | `src/imu/raise_detector.c:9` |  |
+| [ ] | 32.59 | `MIN_ACCEL_G` = `0.8f` | `src/imu/raise_detector.c:10` |  |
+| [ ] | 32.60 | `MAX_ACCEL_G` = `1.2f` | `src/imu/raise_detector.c:11` |  |
+| [ ] | 32.61 | `MAX_RAISED_MS` = `15000` | `src/imu/raise_detector.c:12` |  |
+| [ ] | 32.62 | `ARM_MS` = `2500` | `src/imu/raise_detector.c:13` |  |
+| [ ] | 32.63 | `SAMPLE_GAP_MS` = `250` | `src/imu/raise_detector.c:14` |  |
+| [ ] | 32.64 | `INVALID_MS` = `500` | `src/imu/raise_detector.c:15` |  |
+| [ ] | 32.65 | `STICK_ADC_BITWIDTH` = `ADC_BITWIDTH_12` | `src/remote/adc.h:11` |  |
+| [ ] | 32.66 | `STICK_MAX_VAL` = `((1 << STICK_ADC_BITWIDTH) - 1)` | `src/remote/adc.h:12` |  |
+| [ ] | 32.67 | `STICK_MID_VAL` = `((STICK_MAX_VAL / 2) - 1)` | `src/remote/adc.h:13` |  |
+| [ ] | 32.68 | `STICK_MIN_VAL` = `0` | `src/remote/adc.h:14` |  |
+| [ ] | 32.69 | `STICK_DEADBAND` = `10` | `src/remote/adc.h:15` |  |
+| [ ] | 32.70 | `STICK_DEADBAND_MAX` = `(STICK_MAX_VAL / 8)` | `src/remote/adc.h:16` |  |
+| [ ] | 32.71 | `STICK_EXPO` = `1` | `src/remote/adc.h:17` |  |
+| [ ] | 32.72 | `INVERT_Y_AXIS` = `0` | `src/remote/adc.h:21` |  |
+| [ ] | 32.73 | `INVERT_X_AXIS` = `0` | `src/remote/adc.h:24` |  |
+| [ ] | 32.74 | `BUZZER_DELAY_MS` = `50` | `src/remote/buzzer.c:25` |  |
+| [ ] | 32.75 | `BUZZER_CHANNEL` = `LEDC_CHANNEL_1` | `src/remote/buzzer.c:26` |  |
+| [ ] | 32.76 | `BUZZER_TIMER` = `LEDC_TIMER_1` | `src/remote/buzzer.c:27` |  |
+| [ ] | 32.77 | `BUZZER_RESOLUTION` = `LEDC_TIMER_10_BIT` | `src/remote/buzzer.c:28` |  |
+| [ ] | 32.78 | `BUZZER_MAX_DUTY` = `((1 << 10) - 1)` | `src/remote/buzzer.c:29` |  |
+| [ ] | 32.79 | `melody_duration` = `900` | `src/remote/buzzer.c:42` |  |
+| [ ] | 32.80 | `SEQUENCE_TICK_MS` = `10` | `src/remote/buzzer.c:45` |  |
+| [ ] | 32.81 | `NOTE_GAP_MS` = `18` | `src/remote/buzzer.c:46` |  |
+| [ ] | 32.82 | `CONNECTION_TIMER_DELAY_MS` = `20` | `src/remote/connection.c:25` |  |
+| [ ] | 32.83 | `RECONNECTING_DURATION_MS` = `1000` | `src/remote/connection.c:26` |  |
+| [ ] | 32.84 | `TIMEOUT_DURATION_MS` = `30000` | `src/remote/connection.c:27` |  |
+| [ ] | 32.85 | `largest` = `heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL \| MALLOC_CAP_8BIT)` | `src/remote/console.c:389` |  |
+| [ ] | 32.86 | `I2C_MASTER_NUM` = `I2C_NUM_0` | `src/remote/i2c.c:12` |  |
+| [ ] | 32.87 | `DEBUG_IMU` = `0` | `src/remote/imu.c:23` |  |
+| [ ] | 32.88 | `MAX_IMU_CALLBACKS` = `4` | `src/remote/imu.c:27` |  |
+| [ ] | 32.89 | `STICK_ENGAGE` = `0.45f` | `src/remote/input_router.c:7` |  |
+| [ ] | 32.90 | `STICK_RELEASE` = `0.2f` | `src/remote/input_router.c:8` |  |
+| [ ] | 32.91 | `INPUT_ONCE` = `input_repeat(0, 0)` | `src/remote/input_router.h:40` |  |
+| [ ] | 32.92 | `LEDC_CHANNEL` = `LEDC_CHANNEL_2` | `src/remote/led.c:30` |  |
+| [ ] | 32.93 | `LEDC_TIMER` = `LEDC_TIMER_2` | `src/remote/led.c:31` |  |
+| [ ] | 32.94 | `LED_STRIP_RMT_RES_HZ` = `(10 * 1000 * 1000)` | `src/remote/led.c:32` |  |
+| [ ] | 32.95 | `ANIMATION_DELAY_MS` = `10` | `src/remote/led.c:40` |  |
+| [ ] | 32.96 | `BRIGHTNESS_STEP` = `5` | `src/remote/led.c:41` |  |
+| [ ] | 32.97 | `TRANSITION_DURATION_US` = `200000` | `src/remote/led.c:42` |  |
+| [ ] | 32.98 | `ORCHESTRATOR_PERIOD_MS` = `250` | `src/remote/orchestrator.c:9` |  |
+| [ ] | 32.99 | `MEM_REPORT_EVERY` = `8` | `src/remote/orchestrator.c:10` |  |
+| [ ] | 32.100 | `INT_SETTLE_TIME_MS` = `200` | `src/remote/powermanagement.c:40` |  |
+| [ ] | 32.101 | `ERROR_NOTE_DURATION` = `500` | `src/remote/powermanagement.c:41` |  |
+| [ ] | 32.102 | `PMU_INT_NOTE_DURATION` = `100` | `src/remote/powermanagement.c:44` |  |
+| [ ] | 32.103 | `SHIPPING_ERROR_MARKER` = `0x53484950` | `src/remote/powermanagement.c:65` |  |
+| [ ] | 32.104 | `btn_pin` = `(gpio_num_t)pins.btn1_gpio` | `src/remote/powermanagement.c:134` |  |
+| [ ] | 32.105 | `POWER_LEDC_CHANNEL` = `LEDC_CHANNEL_3` | `src/remote/powermanagement.c:242` |  |
+| [ ] | 32.106 | `POWER_LEDC_TIMER` = `LEDC_TIMER_3` | `src/remote/powermanagement.c:243` |  |
+| [ ] | 32.107 | `POWER_TIMER` = `LEDC_TIMER_3` | `src/remote/powermanagement.c:244` |  |
+| [ ] | 32.108 | `POWER_RESOLUTION` = `LEDC_TIMER_8_BIT` | `src/remote/powermanagement.c:245` |  |
+| [ ] | 32.109 | `POWER_MAX_DUTY` = `(1 << 8)` | `src/remote/powermanagement.c:247` |  |
+| [ ] | 32.110 | `wake_pins` = `esp_sleep_get_ext1_wakeup_status()` | `src/remote/powermanagement.c:398` |  |
+| [ ] | 32.111 | `ext1` = `(causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0` | `src/remote/powermanagement.c:399` |  |
+| [ ] | 32.112 | `button_wake` = `ext1 && input_pins_button_enabled() && (wake_pins & BIT64(pins.btn1_gpio))` | `src/remote/powermanagement.c:400` |  |
+| [ ] | 32.113 | `POWER_MANAGEMENT_MAX_DELAY` = `1000 * 1000` | `src/remote/powermanagement.c:495` |  |
+| [ ] | 32.114 | `FORCE_SLEEP_HOLD_US` = `(10 * 1000 * 1000)` | `src/remote/powermanagement.c:498` |  |
+| [ ] | 32.115 | `ext1_wake` = `(wakeup_causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) != 0` | `src/remote/powermanagement.c:629` |  |
+| [ ] | 32.116 | `RX_QUEUE_SIZE` = `10` | `src/remote/receiver.c:28` |  |
+| [ ] | 32.117 | `CHANNEL_HOP_INTERVAL_MS` = `200` | `src/remote/receiver.c:185` |  |
+| [ ] | 32.118 | `RECEIVER_TASK_DELAY_MS` = `5` | `src/remote/receiver.c:186` |  |
+| [ ] | 32.119 | `RECONNECT_HOP_GRACE_MS` = `3000` | `src/remote/receiver.c:190` |  |
+| [ ] | 32.120 | `NUM_AVAIL_WIFI_CHANNELS` = `14` | `src/remote/receiver.c:191` |  |
+| [ ] | 32.121 | `RSSI_NONE` = `-100` | `src/remote/receiver.h:13` |  |
+| [ ] | 32.122 | `RSSI_POOR` = `-95` | `src/remote/receiver.h:14` |  |
+| [ ] | 32.123 | `RSSI_FAIR` = `-85` | `src/remote/receiver.h:15` |  |
+| [ ] | 32.124 | `RSSI_GOOD` = `-75` | `src/remote/receiver.h:16` |  |
+| [ ] | 32.125 | `DOUBLE_HOLD_MS` = `400` | `src/remote/remoteinputs.c:307` |  |
+| [ ] | 32.126 | `btn_pin` = `(gpio_num_t)btn1_gpio_cfg.gpio_num` | `src/remote/remoteinputs.c:430` |  |
+| [ ] | 32.127 | `BL_LEVEL_DEFAULT` = `200` | `src/remote/settings.c:38` |  |
+| [ ] | 32.128 | `DEFAULT_AUTO_OFF_TIME` = `AUTO_OFF_5_MINUTES` | `src/remote/settings.c:42` |  |
+| [ ] | 32.129 | `COMMAND_TIMEOUT` = `1000` | `src/remote/transmitter.c:26` |  |
+| [ ] | 32.130 | `BLE_MIN_SEND_INTERVAL_MS` = `20` | `src/remote/transmitter.c:31` |  |
+| [ ] | 32.131 | `BLE_POKE_INTERVAL_MS` = `100` | `src/remote/transmitter.c:32` |  |
+| [ ] | 32.132 | `BLE_BACKOFF_MS` = `100` | `src/remote/transmitter.c:33` |  |
+| [ ] | 32.133 | `TX_ERROR_LOG_INTERVAL_MS` = `1000` | `src/remote/transmitter.c:35` |  |
+| [ ] | 32.134 | `MAX_UPDATE_DELAY_MS` = `500` | `src/remote/transmitter.c:60` |  |
+| [ ] | 32.135 | `FIRMWARE_ID` = `"PUBREMOTE-0_0_1"` | `src/remote/transmitter.h:12` |  |
+| [ ] | 32.136 | `VEHICLE_STATE_LOOP_TIME_MS` = `100` | `src/remote/vehicle_state.c:12` |  |
+| [ ] | 32.137 | `VEHICLE_STATE_DEBUG` = `0` | `src/remote/vehicle_state.c:13` |  |
+| [ ] | 32.138 | `SAMPLE_PERIOD_US` = `10000` | `src/remote/wake_button_sampler.c:24` |  |
+| [ ] | 32.139 | `SAMPLE_COUNT` = `(POWER_ON_HOLD_MS / 10)` | `src/remote/wake_button_sampler.c:25` |  |
+| [ ] | 32.140 | `SAMPLE_RESULT_WORD` = `126` | `src/remote/wake_button_sampler.c:26` |  |
+| [ ] | 32.141 | `SAMPLE_COUNT_WORD` = `127` | `src/remote/wake_button_sampler.c:27` |  |
+| [ ] | 32.142 | `SAMPLER_MAGIC` = `0x57414b45U` | `src/remote/wake_button_sampler.c:28` |  |
+| [ ] | 32.143 | `SAMPLER_MEM` = `((volatile uint32_t *)RTC_SLOW_MEM)` | `src/remote/wake_button_sampler.c:29` |  |
+| [ ] | 32.144 | `ESP_MAXIMUM_RETRY` = `5` | `src/remote/wifi.c:7` |  |
+| [ ] | 32.145 | `RECONNECT_DELAY_MS` = `5000` | `src/remote/wifi.c:8` |  |
+| [ ] | 32.146 | `WIFI_SCAN_MAX_RECORDS` = `40` | `src/remote/wifi.c:9` |  |
+| [ ] | 32.147 | `check_interval_ms` = `200` | `src/remote/wifi.c:485` |  |
+| [ ] | 32.148 | `max_wait_ms` = `30000` | `src/remote/wifi.c:486` |  |
+| [ ] | 32.149 | `WIFI_CONNECTED_BIT` = `BIT0` | `src/remote/wifi.h:22` |  |
+| [ ] | 32.150 | `WIFI_FAIL_BIT` = `BIT1` | `src/remote/wifi.h:23` |  |
+| [ ] | 32.151 | `input` = `status.registers[0x00]` | `src/screens/about_screen.cpp:53` |  |
+| [ ] | 32.152 | `config` = `status.registers[0x03]` | `src/screens/about_screen.cpp:54` |  |
+| [ ] | 32.153 | `power` = `status.registers[0x0B]` | `src/screens/about_screen.cpp:55` |  |
+| [ ] | 32.154 | `limits` = `status.registers[0x13]` | `src/screens/about_screen.cpp:56` |  |
+| [ ] | 32.155 | `charger_start` = `memory_start + 5` | `src/screens/about_screen.cpp:188` |  |
+| [ ] | 32.156 | `minutes` = `((seconds + 299) / 300) * 5` | `src/screens/charge_screen.cpp:146` |  |
+| [ ] | 32.157 | `LUA_BUDGET` = `256 * 1024` | `src/screens/game_screen.cpp:32` |  |
+| [ ] | 32.158 | `MAX_COMMANDS` = `512` | `src/screens/game_screen.cpp:33` |  |
+| [ ] | 32.159 | `CALIBRATION_STEP_START` = `0` | `src/screens/input_calibration_screen.cpp:21` |  |
+| [ ] | 32.160 | `CALIBRATION_STEP_CENTER` = `1` | `src/screens/input_calibration_screen.cpp:22` |  |
+| [ ] | 32.161 | `CALIBRATION_STEP_MINMAX` = `2` | `src/screens/input_calibration_screen.cpp:23` |  |
+| [ ] | 32.162 | `CALIBRATION_STEP_DEADBAND` = `3` | `src/screens/input_calibration_screen.cpp:24` |  |
+| [ ] | 32.163 | `CALIBRATION_STEP_EXPO` = `4` | `src/screens/input_calibration_screen.cpp:25` |  |
+| [ ] | 32.164 | `CALIBRATION_STEP_STICK_FLAGS` = `5` | `src/screens/input_calibration_screen.cpp:26` |  |
+| [ ] | 32.165 | `CALIBRATION_STEP_DONE` = `6` | `src/screens/input_calibration_screen.cpp:27` |  |
+| [ ] | 32.166 | `ARC_QUANT_STEPS` = `256.0f` | `src/screens/stats_screen.cpp:46` |  |
+| [ ] | 32.167 | `current` = `display_get_hbm() ? 256 : display_get_bl_level()` | `src/screens/stats_screen.cpp:302` |  |
+| [ ] | 32.168 | `requested` = `hbm ? 256 : level` | `src/screens/stats_screen.cpp:303` |  |
+| [ ] | 32.169 | `FORCE_UPDATE` = `0` | `src/screens/update_screen.cpp:27` |  |
+| [ ] | 32.170 | `UPDATE_TASK_STACK_BYTES` = `8192` | `src/screens/update_screen.cpp:29` |  |
+| [ ] | 32.171 | `minimum` = `std::chrono::milliseconds(500)` | `src/utilities/ui_operation.cpp:91` |  |
+| [ ] | 32.172 | `CHARGE_ESTIMATOR_VOLTAGE_BINS` = `26` | `modules/charge_estimator/include/charge/charge_estimator.h:10` |  |
+| [ ] | 32.173 | `CHARGE_ESTIMATOR_CURRENT_BINS` = `10` | `modules/charge_estimator/include/charge/charge_estimator.h:11` |  |
+| [ ] | 32.174 | `CHARGE_ESTIMATOR_VERSION` = `0x43455431u` | `modules/charge_estimator/include/charge/charge_estimator.h:13` |  |
+| [ ] | 32.175 | `MAX_SESSION_SECONDS` = `(12 * 60 * 60)` | `modules/charge_estimator/src/charge_estimator.c:4` |  |
+| [ ] | 32.176 | `MAX_SAMPLE_GAP_MS` = `10000` | `modules/charge_estimator/src/charge_estimator.c:5` |  |
+| [ ] | 32.177 | `SETTLE_MS` = `15000` | `modules/charge_estimator/src/charge_estimator.c:6` |  |
+| [ ] | 32.178 | `HISTORY_SESSIONS` = `4` | `modules/charge_estimator/src/charge_estimator.c:7` |  |
+| [ ] | 32.179 | `MAX_HISTORY_AGE` = `8` | `modules/charge_estimator/src/charge_estimator.c:8` |  |
+| [ ] | 32.180 | `weight` = `relevant(model, cell) ? cell->sessions : 0` | `modules/charge_estimator/src/charge_estimator.c:75` |  |
+| [ ] | 32.181 | `valid_voltage` = `voltage_mv >= 3000 && voltage_mv <= 4350` | `modules/charge_estimator/src/charge_estimator.c:87` |  |
+| [ ] | 32.182 | `duration` = `session->active ? (now_ms - session->started_ms) / 1000 : 0` | `modules/charge_estimator/src/charge_estimator.c:93` |  |
+| [ ] | 32.183 | `voltage_alpha` = `(float)dt / (5000.0f + dt)` | `modules/charge_estimator/src/charge_estimator.c:118` |  |
+| [ ] | 32.184 | `current_alpha` = `(float)dt / (10000.0f + dt)` | `modules/charge_estimator/src/charge_estimator.c:119` |  |
+| [ ] | 32.185 | `COLOR_BACKGROUND` = `0x000000` | `modules/config/include/colors.h:4` |  |
+| [ ] | 32.186 | `COLOR_PRIMARY` = `0x2095F6` | `modules/config/include/colors.h:5` |  |
+| [ ] | 32.187 | `COLOR_PRIMARY_TEXT` = `0xFFFFFF` | `modules/config/include/colors.h:6` |  |
+| [ ] | 32.188 | `COLOR_STRUCTURE` = `0x414141` | `modules/config/include/colors.h:7` |  |
+| [ ] | 32.189 | `RSSI_BAR_ON` = `0xFFFFFF` | `modules/config/include/colors.h:9` |  |
+| [ ] | 32.190 | `RSSI_BAR_OFF` = `0x717171` | `modules/config/include/colors.h:10` |  |
+| [ ] | 32.191 | `COLOR_CAUTION` = `0xFFC145` | `modules/config/include/colors.h:13` |  |
+| [ ] | 32.192 | `COLOR_WARNING` = `0xFF8B3E` | `modules/config/include/colors.h:14` |  |
+| [ ] | 32.193 | `COLOR_CRITICAL` = `0xFF6369` | `modules/config/include/colors.h:15` |  |
+| [ ] | 32.194 | `COLOR_ACTIVE` = `0x676767` | `modules/config/include/colors.h:16` |  |
+| [ ] | 32.195 | `LED_COLOR_CAUTION` = `0xFFD000` | `modules/config/include/colors.h:22` |  |
+| [ ] | 32.196 | `LED_COLOR_WARNING` = `0xFF5000` | `modules/config/include/colors.h:23` |  |
+| [ ] | 32.197 | `LED_COLOR_CRITICAL` = `0xFF0000` | `modules/config/include/colors.h:24` |  |
+| [ ] | 32.198 | `COLOR_SUCCESS` = `0x0EAD69` | `modules/config/include/colors.h:25` |  |
+| [ ] | 32.199 | `TEST_MODE` = `0` | `modules/config/include/config.h:10` |  |
+| [ ] | 32.200 | `DEBUG_MEMORY` = `0` | `modules/config/include/config.h:13` |  |
+| [ ] | 32.201 | `POWER_ON_HOLD_MS` = `500` | `modules/config/include/config.h:16` |  |
+| [ ] | 32.202 | `MIN_RCV_API_VERSION` = `2` | `modules/config/include/config.h:23` |  |
+| [ ] | 32.203 | `TARGET_FPS` = `60` | `modules/config/include/config.h:26` |  |
+| [ ] | 32.204 | `MIN_BATTERY_VOLTAGE` = `3000` | `modules/config/include/config.h:29` |  |
+| [ ] | 32.205 | `MAX_BATTERY_VOLTAGE` = `4200` | `modules/config/include/config.h:30` |  |
+| [ ] | 32.206 | `ACC1_POWER_ON_LEVEL` = `1` | `modules/config/include/config.h:33` |  |
+| [ ] | 32.207 | `ACC2_POWER_ON_LEVEL` = `1` | `modules/config/include/config.h:37` |  |
+| [ ] | 32.208 | `ACC2_POWER_DEFAULT_LEVEL` = `20` | `modules/config/include/config.h:41` |  |
+| [ ] | 32.209 | `I2C_SCL_FREQ_HZ` = `100000` | `modules/config/include/config.h:49` |  |
+| [ ] | 32.210 | `JOYSTICK_BUTTON_ENABLED` = `1` | `modules/config/include/config.h:53` |  |
+| [ ] | 32.211 | `JOYSTICK_BUTTON_ENABLED` = `0` | `modules/config/include/config.h:55` |  |
+| [ ] | 32.212 | `JOYSTICK_X_ENABLED` = `1` | `modules/config/include/config.h:59` |  |
+| [ ] | 32.213 | `JOYSTICK_X_ENABLED` = `0` | `modules/config/include/config.h:61` |  |
+| [ ] | 32.214 | `JOYSTICK_Y_ENABLED` = `1` | `modules/config/include/config.h:65` |  |
+| [ ] | 32.215 | `JOYSTICK_Y_ENABLED` = `0` | `modules/config/include/config.h:67` |  |
+| [ ] | 32.216 | `JOYSTICK_BUTTON_LEVEL` = `0` | `modules/config/include/config.h:73` |  |
+| [ ] | 32.217 | `TOUCH_ENABLED` = `1` | `modules/config/include/config.h:78` |  |
+| [ ] | 32.218 | `TOUCH_ENABLED` = `0` | `modules/config/include/config.h:80` |  |
+| [ ] | 32.219 | `TP_RST` = `-1` | `modules/config/include/config.h:84` |  |
+| [ ] | 32.220 | `UI_SHAPE` = `(HOR_RES == VER_RES ? 0 : 1)` | `modules/config/include/config.h:89` |  |
+| [ ] | 32.221 | `LED_ENABLED` = `1` | `modules/config/include/config.h:94` |  |
+| [ ] | 32.222 | `LED_ENABLED` = `0` | `modules/config/include/config.h:96` |  |
+| [ ] | 32.223 | `LED_COUNT` = `1` | `modules/config/include/config.h:100` |  |
+| [ ] | 32.224 | `BUZZER_ENABLED` = `1` | `modules/config/include/config.h:105` |  |
+| [ ] | 32.225 | `BUZZER_ENABLED` = `0` | `modules/config/include/config.h:107` |  |
+| [ ] | 32.226 | `BUZZER_LEVEL` = `1` | `modules/config/include/config.h:111` |  |
+| [ ] | 32.227 | `HAPTIC_ENABLED` = `1` | `modules/config/include/config.h:116` |  |
+| [ ] | 32.228 | `HAPTIC_ENABLED` = `0` | `modules/config/include/config.h:118` |  |
+| [ ] | 32.229 | `IMU_ENABLED` = `1` | `modules/config/include/config.h:123` |  |
+| [ ] | 32.230 | `IMU_ENABLED` = `0` | `modules/config/include/config.h:125` |  |
+| [ ] | 32.231 | `QMI8658_ADDR` = `0x6A` | `modules/config/include/config.h:130` |  |
+| [ ] | 32.232 | `IMU_INVERT_X` = `0` | `modules/config/include/config.h:134` |  |
+| [ ] | 32.233 | `IMU_INVERT_Y` = `0` | `modules/config/include/config.h:138` |  |
+| [ ] | 32.234 | `IMU_INVERT_Z` = `0` | `modules/config/include/config.h:142` |  |
+| [ ] | 32.235 | `IMU_SWAP_XY` = `0` | `modules/config/include/config.h:146` |  |
+| [ ] | 32.236 | `SETTINGS_VERSION` = `1` | `modules/config/include/remote/settings_types.h:5` |  |
+| [ ] | 32.237 | `WIFI_SSID_MAX_BYTES` = `32` | `modules/config/include/remote/settings_types.h:7` |  |
+| [ ] | 32.238 | `WIFI_PASSWORD_MAX_BYTES` = `64` | `modules/config/include/remote/settings_types.h:8` |  |
+| [ ] | 32.239 | `INPUT_PIN_DISABLED` = `(-1)` | `modules/config/include/remote/settings_types.h:10` |  |
+| [ ] | 32.240 | `MAX_PAIRED_DEVICES` = `5` | `modules/config/include/remote/settings_types.h:138` |  |
+| [ ] | 32.241 | `PAIRED_MAC_BYTES` = `6` | `modules/config/include/remote/settings_types.h:139` |  |
+| [ ] | 32.242 | `DEFAULT_PAIRING_SECRET_CODE` = `UINT32_MAX` | `modules/config/include/remote/settings_types.h:169` |  |
+| [ ] | 32.243 | `GAME_MAX_BYTES` = `131072` | `modules/game_store/include/games/game_store.h:8` |  |
+| [ ] | 32.244 | `GAME_MAX_INSTALLED` = `12` | `modules/game_store/include/games/game_store.h:9` |  |
+| [ ] | 32.245 | `MANIFEST_CAPACITY` = `2048` | `modules/ota/src/update_client.c:17` |  |
+| [ ] | 32.246 | `PROTOCOL_BOARD_DATA_BYTES` = `33` | `modules/protocol/include/remote/protocol.h:20` |  |
+| [ ] | 32.247 | `PROTOCOL_INPUT_PACKET_BYTES` = `17` | `modules/protocol/include/remote/protocol.h:21` |  |
+| [ ] | 32.248 | `PROTOCOL_VERSION_PACKET_BYTES` = `8` | `modules/protocol/include/remote/protocol.h:22` |  |
+| [ ] | 32.249 | `PROTOCOL_VERSION_REQUEST_BYTES` = `5` | `modules/protocol/include/remote/protocol.h:23` |  |
+| [ ] | 32.250 | `PROTOCOL_PAIR_RESPONSE_BYTES` = `2` | `modules/protocol/include/remote/protocol.h:24` |  |
+| [ ] | 32.251 | `DIAGNOSTIC_LOG_CAPACITY` = `(16 * 1024)` | `modules/support/include/utilities/diagnostic_log.h:10` |  |
+| [ ] | 32.252 | `RECORD_CAPACITY` = `384` | `modules/support/src/diagnostic_log.c:13` |  |
+| [ ] | 32.253 | `MAX_STATS_CALLBACKS` = `16` | `modules/telemetry/src/stats.c:7` |  |
+| [ ] | 32.254 | `COMMS_MAC_LEN` = `6` | `modules/transport/include/remote/comms.h:13` |  |
+| [ ] | 32.255 | `VESC_COMM_CUSTOM_APP_DATA` = `36` | `modules/transport/include/remote/comms.h:72` |  |
+| [ ] | 32.256 | `PUBMOTE_MAGIC` = `169` | `modules/transport/include/remote/comms.h:73` |  |
+| [ ] | 32.257 | `BLE_RECONNECT_FAST_DELAY_US` = `500000` | `modules/transport/src/comms_ble.c:44` |  |
+| [ ] | 32.258 | `BLE_RECONNECT_SLOW_DELAY_US` = `2000000` | `modules/transport/src/comms_ble.c:45` |  |
+| [ ] | 32.259 | `BLE_RSSI_POLL_INTERVAL_MS` = `1000` | `modules/transport/src/comms_ble.c:48` |  |
 
 ## 33. Every wait and timer with a number
 
@@ -1031,7 +1034,7 @@ Tags must stay the same, also on the console.
 | --- | --- | --- | --- | --- |
 | [ ] | 35.1 | `PUBREMOTE-CHARGE_DRIVER_ADC` | `src/charge/adc/charge_driver_adc.c:9` |  |
 | [ ] | 35.2 | `PUBREMOTE-CHARGE_DRIVER_AXP2101` | `src/charge/axp2101/charge_driver_axp2101.cpp:15` |  |
-| [ ] | 35.3 | `PUBREMOTE-CHARGE-DRIVER` | `src/charge/charge_driver.c:8` |  |
+| [ ] | 35.3 | `PUBREMOTE-CHARGE-DRIVER` | `src/charge/charge_driver.c:10` |  |
 | [ ] | 35.4 | `PUBREMOTE-CHARGE_TIME` | `src/charge/charge_time.c:11` |  |
 | [ ] | 35.5 | `PUBREMOTE-CHARGE_DRIVER_SY6970` | `src/charge/sy6970/charge_driver_sy6970.cpp:18` |  |
 | [ ] | 35.6 | `PUBREMOTE-DISPLAY-DRIVER` | `src/display/display_driver.c:3` |  |
