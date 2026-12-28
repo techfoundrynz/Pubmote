@@ -1,10 +1,14 @@
 //! The console port: USB Serial/JTAG, or UART0 on the board without native USB.
 //!
-//! Tasks use the async functions; the drivers of `esp-hal` start on their first
-//! use, on the core of the `System` executor. [`write_polling`] works at any time.
+//! Tasks on core 0 use the async functions; the drivers of `esp-hal` start on their
+//! first use. [`write_polling`] works at any time.
 use super::time;
 use crate::ConsolePort;
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use core::{
+    pin::Pin,
+    sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
+    task::{Context, Poll},
+};
 use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
     mutex::{Mutex, MutexGuard},
@@ -38,11 +42,21 @@ enum Rx {
     Usb(UsbSerialJtagRx<'static, Async>),
     Uart(UartRx<'static, Async>),
 }
-// SAFETY: `esp-hal` keeps these on one core because it binds their interrupt to
-// the core that made them. The state shared with the handler is only registers
-// and atomic wakers, so a task on the other core may use them too.
+// SAFETY: `esp-hal` binds the interrupt to the core that made these, so they must
+// stay on it. All executors that use the console run on core 0.
 unsafe impl Send for Tx {}
 unsafe impl Send for Rx {}
+/// A future of the drivers above, for tasks that can be spawned from outside.
+struct OnCore0<F>(F);
+// SAFETY: as above.
+unsafe impl<F> Send for OnCore0<F> {}
+impl<F: Future> Future for OnCore0<F> {
+    type Output = F::Output;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context) -> Poll<F::Output> {
+        // SAFETY: the field is pinned with the struct and never moved out.
+        unsafe { self.map_unchecked_mut(|this| &mut this.0) }.poll(cx)
+    }
+}
 struct Writer {
     tx: Option<Tx>,
     /// The host does not read.
@@ -124,26 +138,23 @@ pub async fn read() -> u8 {
         start(&mut WRITER.lock().await.tx).await;
         let mut reader = READER.lock().await;
         if let Some(Rx::Usb(rx)) = reader.as_mut() {
-            let _ = rx.read_async(&mut byte).await;
+            let _ = OnCore0(rx.read_async(&mut byte)).await;
         }
     }
     if byte[0] == b'\r' { b'\n' } else { byte[0] }
 }
 /// Run this beside the reader. Moves UART input to a buffer, so that none is lost
-/// while a command runs. Does nothing on USB. Never returns.
+/// while a command runs. Does nothing on USB. Never ends.
 pub async fn receive() {
     if !IS_UART.load(Relaxed) {
         return core::future::pending().await;
     }
     start(&mut WRITER.lock().await.tx).await;
     let mut reader = READER.lock().await;
-    let Some(Rx::Uart(rx)) = reader.as_mut() else {
-        return core::future::pending().await;
-    };
     let mut bytes = [0; 64];
-    loop {
+    while let Some(Rx::Uart(rx)) = reader.as_mut() {
         // An error is a lost or damaged byte. The next ones are fine.
-        if let Ok(count) = rx.read_async(&mut bytes).await {
+        if let Ok(count) = OnCore0(rx.read_async(&mut bytes)).await {
             UART_INPUT.write_all(&bytes[..count]).await;
         }
     }
@@ -183,9 +194,9 @@ impl Out {
     async fn raw(&mut self, mut bytes: &[u8]) {
         while !bytes.is_empty() && !self.dropped() {
             let sent = match start(&mut self.0.tx).await {
-                Tx::Uart(tx) => tx.write_async(bytes).await.unwrap_or(bytes.len()),
+                Tx::Uart(tx) => OnCore0(tx.write_async(bytes)).await.unwrap_or(bytes.len()),
                 Tx::Usb(tx) => {
-                    let write = tx.write_async(bytes);
+                    let write = OnCore0(tx.write_async(bytes));
                     match with_timeout(Duration::from_millis(TX_TIMEOUT_MS as u64), write).await {
                         Ok(sent) => sent.unwrap_or(bytes.len()),
                         Err(_) => {
@@ -203,7 +214,7 @@ impl Out {
             return;
         }
         if let Tx::Usb(tx) = start(&mut self.0.tx).await {
-            let flush = tx.flush_async();
+            let flush = OnCore0(tx.flush_async());
             self.0.stalled = with_timeout(Duration::from_millis(TX_TIMEOUT_MS as u64), flush).await.is_err();
         }
     }

@@ -9,27 +9,28 @@ use crate::{
         adc::init_adcs,
         buzzer::buzzer_init,
         connection::connection_init,
-        display::{display_init, display_prepare},
+        console::{ConsoleHooks, console_task},
+        display::{display_get_frame_count, display_init, display_prepare},
         haptic::haptic_init,
         i2c::init_i2c,
         imu::imu_init,
         led::led_init,
-        orchestrator::orchestrator_init,
         powermanagement::*,
         radio_session::radio_session_init,
         receiver::receiver_init,
         remoteinputs::{buttons_init, thumbstick_init},
         settings::{settings_get_active_comms_mode, settings_init},
         startup::startup_cb,
+        test_mode::test_mode_task,
         transmitter::transmitter_init,
         vehicle_state::vehicle_monitor_init,
         wake_button_sampler::wake_button_sampler_finish,
     },
-    ui::navigation::ui_navigation_finish_boot,
+    ui::{navigation::ui_navigation_finish_boot, screen_status::is_splash_screen_active},
 };
 use pm_board as board;
 use pm_hal::{
-    EspErr, EspResult,
+    EspErr, EspResult, Exec, exec,
     log::{Level, set_level},
     logi, logw,
     sync::Semaphore,
@@ -144,7 +145,17 @@ pub fn app_main() {
     receiver_init();
     transmitter_init();
 
-    orchestrator_init();
+    if board::TEST_MODE {
+        let _ = exec::spawn(Exec::System, test_mode_task());
+    }
+
+    let hooks = ConsoleHooks {
+        splash_visible: is_splash_screen_active,
+        frame_count: display_get_frame_count,
+        commands: alloc::vec![],
+    };
+    // The remote works without a console.
+    let _ = exec::spawn(Exec::System, console_task(hooks));
 
     // The runtime tasks take over the watchdog.
     task::wdt_delete();

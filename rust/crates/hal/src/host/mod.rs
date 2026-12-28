@@ -3,6 +3,7 @@ pub mod adc;
 pub mod console;
 pub mod coredump;
 pub mod fake;
+pub mod exec;
 pub mod gpio;
 pub mod heap;
 pub mod i2c;

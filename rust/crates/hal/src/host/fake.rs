@@ -16,7 +16,8 @@ pub fn start() -> MutexGuard<'static, ()> {
 }
 
 pub fn reset() {
-    super::time::fake::use_manual_clock();
+    super::time::fake::reset();
+    super::exec::fake::reset();
     super::timer::fake::reset();
     super::gpio::fake::reset();
     super::nvs::fake::reset();
@@ -34,6 +35,7 @@ pub fn reset() {
 pub use super::adc::fake as adc;
 pub use super::console::fake as console;
 pub use super::coredump::fake as coredump;
+pub use super::exec::fake as exec;
 pub use super::gpio::fake as gpio;
 pub use super::heap::fake as heap;
 pub use super::i2c::fake as i2c;

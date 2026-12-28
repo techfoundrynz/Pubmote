@@ -12,7 +12,6 @@ pub mod imu;
 pub mod input_router;
 pub mod input_settings;
 pub mod led;
-pub mod orchestrator;
 pub mod pairing;
 pub mod powermanagement;
 pub mod radio_session;
