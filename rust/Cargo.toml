@@ -8,6 +8,10 @@ version = "0.0.0" # The firmware version comes from platformio.ini.
 edition = "2024"
 publish = false
 
+[workspace.lints.rust]
+# An async function called without `.await` does nothing. That must not compile.
+unused_must_use = "deny"
+
 [workspace.dependencies]
 pm-board = { path = "crates/board" }
 pm-hal = { path = "crates/hal" }
