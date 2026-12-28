@@ -133,6 +133,32 @@ else()
 endif()
 add_test(NAME early_wake COMMAND early_wake_test)
 
+# Charger start-up through the real dispatcher, chip drivers and I2C handle cache.
+set(FIRMWARE_CHARGE "${CMAKE_SOURCE_DIR}/../firmware/src/charge")
+stage_production_fragment("${FIRMWARE_REMOTE}/i2c.c"
+  "// Device handle cache" "i2c_master_bus_handle_t i2c_get_bus_handle()" "i2c_handles.inc")
+stage_production_fragment("${FIRMWARE_REMOTE}/i2c.c"
+  "esp_err_t i2c_read(" "void init_i2c()" "i2c_read.inc")
+stage_production_fragment("${FIRMWARE_CHARGE}/sy6970/charge_driver_sy6970.cpp"
+  "static int sy6970_read_reg(" "#if SY6970_DEBUG\nstatic char" "sy6970_init.inc")
+stage_production_fragment("${FIRMWARE_CHARGE}/axp2101/charge_driver_axp2101.cpp"
+  "static int axp2101_read_reg(" "#if AXP2101_DEBUG\n" "axp2101_init.inc")
+stage_production_fragment("${FIRMWARE_CHARGE}/charge_driver.c"
+  "#if PMU_SY6970 || PMU_AXP2101" "bool charge_driver_probe_wake_power(" "charge_driver_init.inc")
+foreach(charger SY6970 AXP2101 ADC)
+  string(TOLOWER "charger_init_${charger}" name)
+  add_executable(${name}_test charger_init_test.cpp)
+  target_include_directories(${name}_test PRIVATE "${STAGED}")
+  target_compile_features(${name}_test PRIVATE cxx_std_20)
+  target_compile_definitions(${name}_test PRIVATE PMU_${charger}=1)
+  if(MSVC)
+    target_compile_options(${name}_test PRIVATE /UNDEBUG)
+  else()
+    target_compile_options(${name}_test PRIVATE -UNDEBUG)
+  endif()
+  add_test(NAME ${name} COMMAND ${name}_test)
+endforeach()
+
 file(READ "${FIRMWARE_REMOTE}/haptic.c" haptic_source)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FIRMWARE_REMOTE}/haptic.c")
 string(REGEX REPLACE "#include[^\n]*\n" "" haptic_source "${haptic_source}")
