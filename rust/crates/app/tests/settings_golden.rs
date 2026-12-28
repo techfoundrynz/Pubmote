@@ -3,7 +3,7 @@
 //! contain values of other firmware versions, full partitions and power losses.
 use pm_app::{
     modules::{settings_state::*, settings_store::nvs_write_blob, settings_types::*},
-    remote::{input_settings::*, settings::*},
+    remote::{boards::*, input_settings::*, settings::*},
 };
 use pm_hal::{EspErr, EspResult, NvsValue, fake, nvs};
 use std::sync::LazyLock;
@@ -97,7 +97,7 @@ fn device(i: u32) -> PairedDevice {
     }
 }
 fn init() -> EspResult {
-    settings_init_with(&SettingsChecks {
+    settings_init(&SettingsChecks {
         dimming_mode_supported: |mode| mode as i32 <= DimmingMode::ScreenOff as i32,
         validate_pins: |pins| {
             let twice = pins.js_x_gpio >= 0 && pins.js_x_gpio == pins.js_y_gpio;
