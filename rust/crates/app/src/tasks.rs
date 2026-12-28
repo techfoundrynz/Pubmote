@@ -11,12 +11,13 @@ use crate::{
         powermanagement::power_management_task,
         radio_session::radio_session_task,
         receiver::receiver_task,
+        settings_api::settings_device_changed,
         sleep_timer::sleep_timer_task,
         test_mode::test_mode_task,
         transmitter::transmitter_task,
         vehicle_state::vehicle_monitor_task,
     },
-    ui::screen_status::is_splash_screen_active,
+    ui::{device_preferences::ui_refresh_device_settings, screen_status::is_splash_screen_active},
 };
 use alloc::vec::Vec;
 use pm_hal::{Exec, exec, log};
@@ -52,7 +53,7 @@ pub fn start_radio() {
 pub fn start_test_mode() {
     spawn(Exec::System, test_mode_task);
 }
-/// `orchestrator_init`
+/// `orchestrator_init`, and the task that shows settings changed over the console on the open page.
 pub fn start_console() {
     spawn(Exec::System, || {
         console_task(ConsoleHooks {
@@ -60,5 +61,11 @@ pub fn start_console() {
             frame_count: display_get_frame_count,
             commands: Vec::new(),
         })
+    });
+    spawn(Exec::Ui, || async {
+        loop {
+            let previous = settings_device_changed().await;
+            ui_refresh_device_settings(&previous);
+        }
     });
 }
