@@ -1,4 +1,4 @@
-use crate::ResetReason;
+use crate::{ChipVersion, ResetReason};
 use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
 use std::sync::Mutex;
 
@@ -20,6 +20,10 @@ pub fn reset_reason() -> ResetReason {
 pub fn random() -> u32 {
     static STATE: AtomicU32 = AtomicU32::new(0x9E37_79B9);
     STATE.fetch_update(SeqCst, SeqCst, |s| Some(s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223))).unwrap()
+}
+/// A chip like the one on the boards.
+pub fn chip_version() -> ChipVersion {
+    ChipVersion { revision: 2, block_revision: 103, ignore_max_revision: false, ignore_max_block_revision: false }
 }
 pub mod fake {
     use super::*;

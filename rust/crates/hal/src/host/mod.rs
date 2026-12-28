@@ -2,6 +2,8 @@
 pub mod adc;
 pub mod ble;
 pub mod ble_port;
+pub mod console;
+pub mod coredump;
 pub mod espnow;
 pub mod exec;
 pub mod fake;
