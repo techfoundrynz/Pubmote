@@ -6,10 +6,13 @@ What the Rust firmware is compared with. Board: `pingumote_esp32s3_touch_amoled_
 
 - An existing build of commit `82ecb0bf` (0.11.6) with ESP-IDF 6.1.0 and `TEST_MODE=0`. It was only
   copied from another working tree, not made for the port. The tree had no local edits.
-- The port follows master `330bb41e` (0.11.7). The build lacks its two small source changes: the
-  charger start-up retry in `charge_driver.c` and the `settings_ver` key in `settings.c`. All other
-  files in `firmware/` and all `sdkconfig` files are the same.
-- An update of the C++ firmware to ESP-IDF 6.1.1 exists on a separate branch. The port does not follow it.
+- The port follows master `67948085` (0.11.7) with ESP-IDF 6.1.1. The build lacks two small source changes:
+  the charger start-up retry in `charge_driver.c` and the `settings_ver` key in `settings.c`. All other
+  files in `firmware/` are the same.
+- `docs/render-performance.md` compares both ESP-IDF versions with the same source. Version 6.1.1 adds 22,976
+  bytes to the application image, 1,384 bytes of IRAM code and 296 bytes of `.data` and `.bss`, and the heap starts 1,568 bytes
+  later. Add this to the numbers below to compare with today's firmware. No clean build of `67948085` was
+  at hand: the only one found has a temporary benchmark in it.
 
 Repeat the report with `python rust/tools/size_report.py firmware.elf --map PubRemote.map`. For the Rust
 firmware: `python rust/tools/size_report.py pubmote --compare firmware.elf`.
@@ -102,6 +105,9 @@ builds. The numbers are from different versions, so compare them with care.
 | Animated test scene, code in flash | 34.4 and 36.3 FPS |
 | Animated test scene, code in PSRAM | 54.6 and 57.3 FPS |
 | Menu scrolling | 48.3 FPS |
+| Slide from Menu to Settings and back, page cache on, ESP-IDF 6.1.1 | 51.5 and 48.2 FPS |
+| The same, page cache off | 22.2 and 21.5 FPS |
+| Lowest free internal heap during these slides | 9.7 KB, largest block 8.7 KB |
 | UI stack, highest use | 34,988 bytes with Slint fork 1.19.4, 16,844 bytes with 1.19.6 |
 
 The Slint page cache needs 868,624 bytes of PSRAM at 466x466 and 230,400 bytes at 240x240
@@ -110,7 +116,7 @@ The Slint page cache needs 868,624 bytes of PSRAM at 466x466 and 230,400 bytes a
 ## Existing tests
 
 Run on an exported copy, so nothing in the repository changed. Windows: MSVC 19.38 and Python. Linux:
-Ubuntu 24.04 in WSL, gcc 13.3 and Python 3.12. The code is master `330bb41e`, except where a row says so.
+Ubuntu 24.04 in WSL, gcc 13.3 and Python 3.12. The code is `330bb41e`, whose sources and tests equal those of `67948085`, except where a row says so.
 
 | Test | Where | Result |
 | --- | --- | --- |
