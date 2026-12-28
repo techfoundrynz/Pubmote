@@ -1,1 +1,24 @@
-//! Note frequencies in Hz, from `tones.h`.
+//! Note frequencies in Hz.
+pub const NOTE_REST: u16 = 0;
+pub const NOTE_A3: u16 = 220;
+pub const NOTE_B3: u16 = 247;
+pub const NOTE_C4: u16 = 261;
+pub const NOTE_D4: u16 = 294;
+pub const NOTE_E4: u16 = 329;
+pub const NOTE_F4: u16 = 349;
+pub const NOTE_G4: u16 = 392;
+pub const NOTE_GS4: u16 = 415;
+pub const NOTE_A4: u16 = 440;
+pub const NOTE_B4: u16 = 493;
+pub const NOTE_C5: u16 = 523;
+pub const NOTE_D5: u16 = 587;
+pub const NOTE_E5: u16 = 659;
+pub const NOTE_F5: u16 = 698;
+pub const NOTE_G5: u16 = 784;
+pub const NOTE_GS5: u16 = 831;
+pub const NOTE_A5: u16 = 880;
+pub const NOTE_SUCCESS: u16 = 532;
+pub const NOTE_ERROR: u16 = 187;
+pub const NOTE_CAUTION: u16 = 349;
+pub const NOTE_WARNING: u16 = 440;
+pub const NOTE_CRITICAL: u16 = 523;

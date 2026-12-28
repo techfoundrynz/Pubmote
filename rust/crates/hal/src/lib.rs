@@ -4,18 +4,30 @@
 //! used by the tests and the simulator. Everything above this crate is safe Rust
 //! and compiles for both. Tests drive the fakes through [`fake`].
 #![no_std]
+#![cfg_attr(target_os = "none", feature(asm_experimental_arch))]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
-mod err;
 pub use err::{Code, EspErr, EspResult};
 
-mod jobs;
-mod ticks;
 #[macro_use]
 mod log_macros;
+pub mod adc_curve;
+pub mod ble_host;
+pub mod coredump_format;
+mod err;
+pub mod flash;
+mod jobs;
+pub mod lcd_types;
+mod ledc_clock;
+pub mod line_ring;
+pub mod nvs_flash;
+mod ticks;
+pub mod ulp_fsm;
+pub mod wake_sampler;
+pub mod watchdog_table;
 
 #[cfg(target_os = "none")]
 mod esp;
@@ -32,13 +44,31 @@ pub use host::fake;
 #[cfg(not(target_os = "none"))]
 pub use host::ram_flash::RamFlash;
 
-pub use backend::{adc, exec, gpio, heap, i2c, log, nvs, rng, sync, system, task, time, timer, wifi_core};
 /// Starts the chip and the scheduler. Only on the device.
 #[cfg(target_os = "none")]
 pub use esp::boot;
 
-pub mod flash;
-pub mod nvs_flash;
+pub use backend::adc;
+pub use backend::ble;
+pub use backend::espnow;
+pub use backend::exec;
+pub use backend::gpio;
+pub use backend::heap;
+pub use backend::i2c;
+pub use backend::idle;
+pub use backend::lcd;
+pub use backend::log;
+pub use backend::nvs;
+pub use backend::pwm;
+pub use backend::rng;
+pub use backend::sleep;
+pub use backend::sync;
+pub use backend::system;
+pub use backend::task;
+pub use backend::time;
+pub use backend::timer;
+pub use backend::ulp;
+pub use backend::wifi_core;
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
@@ -87,6 +117,22 @@ impl Exec {
 
 pub mod types {
     //! Types shared by both backends.
+    /// Why the chip woke, as bits of `1 << ESP_SLEEP_WAKEUP_*`.
+    pub mod wakeup {
+        /// Not a wake from deep sleep.
+        pub const UNDEFINED: u32 = 1 << 0;
+        pub const EXT0: u32 = 1 << 2;
+        pub const EXT1: u32 = 1 << 3;
+    }
+    /// Words in RTC memory that survive deep sleep.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Retained {
+        /// Any other reset clears it (`RTC_DATA_ATTR`).
+        PowerConnected,
+        /// Also survives a restart by software (`RTC_NOINIT_ATTR`). Anything
+        /// after power-on.
+        ShippingError,
+    }
     #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
     pub enum Pull {
         #[default]
@@ -108,6 +154,20 @@ pub mod types {
         Rising,
         Falling,
         Any,
+    }
+    /// Where the console and the log go. Fixed per board.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub enum ConsolePort {
+        #[default]
+        UsbSerialJtag,
+        /// 115200 baud on the default pins.
+        Uart0,
+    }
+    /// Which task crashed and where, from the core dump partition.
+    #[derive(Clone, PartialEq, Eq, Debug, Default)]
+    pub struct CoredumpSummary {
+        pub exc_task: alloc::string::String,
+        pub backtrace: alloc::vec::Vec<u32>,
     }
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum AdcUnit {

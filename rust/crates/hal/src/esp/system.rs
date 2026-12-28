@@ -9,9 +9,28 @@ use esp_hal::{
 
 static REASON: AtomicU32 = AtomicU32::new(ResetReason::Unknown as u32);
 
-/// `esp_restart`.
+/// `esp_restart`. The last log lines go out first.
 pub fn restart() -> ! {
+    super::log::flush();
     software_reset()
+}
+/// For the panic handler: resets without anything else.
+#[esp_hal::ram]
+pub(super) fn reset() -> ! {
+    software_reset()
+}
+/// The first 9 hex digits of the hash of the ELF file, as ESP-IDF shows it. The image tool puts the hash
+/// into the app descriptor, which is at the start of the read-only data.
+pub(super) fn elf_sha256() -> [u8; 9] {
+    const DESCRIPTOR: usize = 0x3C00_0020;
+    const SHA256: usize = 144;
+    let mut text = [0; 9];
+    for (n, digit) in text.iter_mut().enumerate() {
+        // SAFETY: mapped flash. Volatile, because the compiler only knows the zeros of the source.
+        let byte = unsafe { ((DESCRIPTOR + SHA256 + n / 2) as *const u8).read_volatile() };
+        *digit = b"0123456789abcdef"[(if n % 2 == 0 { byte >> 4 } else { byte & 15 }) as usize];
+    }
+    text
 }
 pub fn reset_reason() -> ResetReason {
     from_number(REASON.load(Relaxed))
@@ -65,6 +84,9 @@ pub(super) fn set_reset_hint(reason: ResetReason) {
     let n = reason as u32;
     // SAFETY: STORE6 is free for this use, as in ESP-IDF.
     LPWR::regs().store6().write(|w| unsafe { w.bits(n | n << 16 | HINT_VALID) });
+}
+pub(super) fn has_reset_hint() -> bool {
+    LPWR::regs().store6().read().bits() & HINT_VALID != 0
 }
 /// Reads the reset reason and clears the hint. Call it once, early.
 pub(super) fn init_reset_reason() {

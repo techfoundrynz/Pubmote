@@ -1,5 +1,6 @@
-use crate::{Edge, EspResult, Mode, Pull};
+use crate::{Edge, EspErr, EspResult, Mode, Pull};
 use alloc::{collections::BTreeMap, sync::Arc, vec::Vec};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use std::sync::Mutex;
 
 /// What the fake remembers about one pin.
@@ -63,7 +64,11 @@ pub fn hold(pin: i32, on: bool) {
     change(pin, Op::Hold(on), |p| p.held = on);
 }
 /// Hold for the digital pads during deep sleep.
-pub fn deep_sleep_hold(_on: bool) {}
+pub fn deep_sleep_hold(on: bool) {
+    OPS.lock().unwrap().push((ALL_PADS, Op::Hold(on)));
+}
+/// The pin number of `deep_sleep_hold` in the recorded calls.
+pub const ALL_PADS: i32 = -1;
 /// Installs the shared per-pin interrupt service.
 pub fn install_isr_service() -> EspResult {
     Ok(())
@@ -90,9 +95,27 @@ pub fn is_valid(pin: i32) -> bool {
 pub fn is_rtc(pin: i32) -> bool {
     (0..=21).contains(&pin)
 }
+
+static EDGES: [Signal<CriticalSectionRawMutex, ()>; 49] = [const { Signal::new() }; 49];
+/// Waits for an edge on an input pin. From the first call on, an edge between two calls is remembered, so
+/// the next call returns at once. [`isr_remove`] ends that and forgets the edge. Only one task can wait
+/// for a pin.
+pub async fn wait_for_edge(pin: i32, edge: Edge) -> EspResult {
+    if !is_valid(pin) {
+        return Err(EspErr::INVALID_ARG);
+    }
+    let n = pin as usize;
+    if !HANDLERS.lock().unwrap().contains_key(&pin) {
+        EDGES[n].reset();
+        PINS.lock().unwrap().entry(pin).or_default().edge = edge;
+        isr_add(pin, move || EDGES[n].signal(()))?;
+    }
+    EDGES[n].wait().await;
+    Ok(())
+}
 pub mod fake {
     use super::*;
-    pub use super::{Op, Pin};
+    pub use super::{ALL_PADS, Op, Pin};
     pub fn reset() {
         PINS.lock().unwrap().clear();
         HANDLERS.lock().unwrap().clear();
