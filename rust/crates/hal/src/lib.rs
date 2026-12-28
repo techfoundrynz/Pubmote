@@ -9,6 +9,7 @@ extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
+pub mod ble_host;
 mod err;
 pub use err::{Code, EspErr, EspResult};
 
@@ -28,7 +29,7 @@ use host as backend;
 #[cfg(not(target_os = "none"))]
 pub use host::fake;
 
-pub use backend::{adc, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
+pub use backend::{adc, ble, espnow, gpio, heap, i2c, log, nvs, sync, system, task, time, timer, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
