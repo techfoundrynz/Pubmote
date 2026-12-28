@@ -39,7 +39,11 @@ pub fn attach(world: &SharedWorld) {
         i2c::attach(address, Box::new(transfer));
     }
     lcd::record(false);
-    lcd::attach_panel(board::HOR_RES as usize, board::VER_RES as usize, (board::PANEL_X_GAP as usize, board::PANEL_Y_GAP as usize));
+    lcd::attach_panel(
+        board::HOR_RES as usize,
+        board::VER_RES as usize,
+        (board::PANEL_X_GAP as usize, board::PANEL_Y_GAP as usize),
+    );
     lcd::set_completion(lcd::Completion::Immediate);
 }
 /// The start is a wake from deep sleep, by the "button" or the "charger".

@@ -54,7 +54,8 @@ def main():
     if not board:
         sizes = ", ".join(f"{w}x{h}" for w, h in BOARDS)
         parser.error(f"no board has a panel of {args.width}x{args.height}. Known: {sizes}")
-    environ = {**os.environ, "PUBMOTE_BOARD": board}
+    # The version that the crates need, see rust/README.md. The default of the computer may be older.
+    environ = {"RUSTUP_TOOLCHAIN": "1.98.1", **os.environ, "PUBMOTE_BOARD": board}
     cargo = shlex.split(args.cargo)
     if not shutil.which(cargo[0]):
         parser.error("Install Rust (rustup) and restart your terminal so cargo is on PATH.")

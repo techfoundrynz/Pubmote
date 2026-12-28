@@ -9,14 +9,10 @@
 //!
 //! The first start is that of a calibrated remote that is paired with the simulated board, or with `--new` that
 //! of a remote from the factory. `--state` keeps the settings and the pairing for the next start.
-use pm_hal::{
-    fake,
-    sleep::DeepSleep,
-    system::Restarted,
-    time::now_ms,
-};
+use pm_hal::{fake, sleep::DeepSleep, system::Restarted, time::now_ms};
 use pm_simulator::{
-    commands::Command, firmware, hardware,
+    commands::Command,
+    firmware, hardware,
     receiver::{Pairing, Receiver},
     simulation::Simulation,
 };
@@ -26,7 +22,11 @@ use std::{
     net::TcpStream,
     path::PathBuf,
     process::exit,
-    sync::{Mutex, atomic::{AtomicI32, Ordering::SeqCst}, mpsc},
+    sync::{
+        Mutex,
+        atomic::{AtomicI32, Ordering::SeqCst},
+        mpsc,
+    },
     time::{Duration, Instant},
 };
 
@@ -68,7 +68,8 @@ fn load_state(new: bool, receiver: &mut Receiver) {
         }
     } else if !new {
         receiver.secret = FIRST_CODE;
-        firmware::prepare(receiver.mac, receiver.channel, FIRST_CODE as u32, receiver.vehicle).expect("cannot save settings");
+        firmware::prepare(receiver.mac, receiver.channel, FIRST_CODE as u32, receiver.vehicle)
+            .expect("cannot save settings");
         firmware::install_games().expect("cannot install the games");
     }
     receiver.remote = (receiver.secret >= 0).then_some(hardware::REMOTE_MAC);
@@ -214,7 +215,12 @@ fn run(command: &Command, simulation: &mut Simulation, now: i64, wait_until: &mu
             let vibrations = simulation.world.lock().unwrap().vibrations;
             println!(
                 "status: paired {} connected {} packets {} x {:.2} y {:.2} button {} vibrations {vibrations}",
-                board.remote.is_some(), board.connected(now), board.inputs, input.x, input.y, input.c
+                board.remote.is_some(),
+                board.connected(now),
+                board.inputs,
+                input.x,
+                input.y,
+                input.c
             );
         }
         Command::Screenshot(path) => save_picture(path),

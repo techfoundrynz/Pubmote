@@ -32,7 +32,8 @@ fn send(remote: &SharedRemote, line: &str) {
         Some(stream) => drop(writeln!(stream, "{line}")),
         None => {
             let charger = (line == "charging on").then_some("charger");
-            state.wake = line.contains("click").then_some("button").or(charger).or(state.wake);
+            let button = line.contains("click") || line == "button down";
+            state.wake = button.then_some("button").or(charger).or(state.wake);
             remote.1.notify_all();
         }
     }
@@ -103,7 +104,7 @@ fn run(mut program: Vec<String>, remote: SharedRemote, window: Weak<RemoteWindow
         match child.wait().ok().and_then(|status| status.code()) {
             Some(RESTART) => woken = None,
             Some(ASLEEP) => {
-                status("Asleep. Click to wake.");
+                status("Asleep. Press Enter to wake it.");
                 let mut state = remote.0.lock().unwrap();
                 state.wake = None;
                 woken = remote.1.wait_while(state, |s| s.wake.is_none()).unwrap().wake;
@@ -146,8 +147,10 @@ fn send_changes(controls: &SimulatorControls, remote: &SharedRemote) {
 }
 fn main() -> ExitCode {
     let mut program: Vec<String> = std::env::args().skip(1).collect();
-    let mut option = |name: &str| program.iter().position(|a| a == name).map(|at| program.drain(at..at + 2).nth(1).unwrap());
-    let size = option("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))));
+    let mut option =
+        |name: &str| program.iter().position(|a| a == name).map(|at| program.drain(at..at + 2).nth(1).unwrap());
+    let size =
+        option("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))));
     let Some((width, height)): Option<(f32, f32)> = size.filter(|_| !program.is_empty()) else {
         eprintln!("usage: pm-simulator-window --size <width>x<height> <remote program> [arguments]");
         return ExitCode::FAILURE;
@@ -172,10 +175,13 @@ fn main() -> ExitCode {
         tell(match key {
             0 => "stick 0 1",
             1 => "stick 0 -1",
-            2 => "click",
+            2 => "button down", // Held as long as the key: a long press switches the remote off.
             3 => "double-click",
             4 => "stick -1 0",
             5 => "stick 1 0",
+            7 => "button up",
+            8 => "flick 0 -1",
+            9 => "flick 0 1",
             _ => "stick 0 0",
         })
     });
@@ -201,6 +207,13 @@ fn main() -> ExitCode {
     });
     let weak = window.as_weak();
     std::thread::spawn(move || run(program, remote, weak, width == height));
+    // Closing one window closes both.
+    let quit = || {
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    };
+    controls.window().on_close_requested(quit);
+    window.window().on_close_requested(quit);
     controls.show().unwrap();
     window.run().unwrap();
     // Ends the remote too: its connection closes.

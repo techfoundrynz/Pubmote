@@ -28,11 +28,26 @@ pub fn start() {
 /// Saves the settings of a remote that is calibrated and paired with this board. Call it before [`start`].
 pub fn prepare(mac: Mac, channel: u8, secret: u32, vehicle: u8) -> EspResult {
     settings_init()?;
-    let full = CalibrationSettings { x_min: 1, x_max: 4095, x_center: 2048, y_min: 1, y_max: 4095, y_center: 2048, ..settings_get_calibration() };
+    let full = CalibrationSettings {
+        x_min: 1,
+        x_max: 4095,
+        x_center: 2048,
+        y_min: 1,
+        y_max: 4095,
+        y_center: 2048,
+        ..settings_get_calibration()
+    };
     settings_store_input_state(&settings_get_pins(), &full)?;
     let mut devices = settings_get_pairing().devices;
     devices[0] = PairedDevice { mac, channel, secret_code: secret, vehicle_type: vehicle };
-    settings_publish_pairing(&PairingSettings { secret_code: secret, remote_addr: mac, channel, devices, device_count: 1, default_index: 0 });
+    settings_publish_pairing(&PairingSettings {
+        secret_code: secret,
+        remote_addr: mac,
+        channel,
+        devices,
+        device_count: 1,
+        default_index: 0,
+    });
     save_pairing_data();
     pm_hal::exec::block_on(settings_flush());
     Ok(())

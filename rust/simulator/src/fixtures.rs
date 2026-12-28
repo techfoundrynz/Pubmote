@@ -91,14 +91,10 @@ fn hsv(h: f64, s: f64, v: f64) -> Color {
 }
 fn apply_settings(ui: &Ui) {
     let (state, theme) = (ui.state(), ui.window().global::<Theme>());
-    let color = hsv(
-        state.get_theme_h().into(),
-        f64::from(state.get_theme_s()) / 100.0,
-        f64::from(state.get_theme_l()) / 100.0,
-    );
+    let color =
+        hsv(state.get_theme_h().into(), f64::from(state.get_theme_s()) / 100.0, f64::from(state.get_theme_l()) / 100.0);
     theme.set_accent(color);
-    let luminance =
-        0.299 * f64::from(color.red()) + 0.587 * f64::from(color.green()) + 0.114 * f64::from(color.blue());
+    let luminance = 0.299 * f64::from(color.red()) + 0.587 * f64::from(color.green()) + 0.114 * f64::from(color.blue());
     let text = if luminance > 140.0 { 0 } else { 255 };
     theme.set_primary_button_text(Color::from_rgb_u8(text, text, text));
 }
@@ -156,8 +152,7 @@ fn initialize(ui: &Ui, controls: Controls) {
     let backend = StatEntry { label: "Backend".into(), value: "Desktop simulator".into(), is_header: false };
     state.set_about_stats(model(vec![backend]));
     boards(ui, true);
-    let network =
-        |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Simulated • secured • -45 dBm".into() };
+    let network = |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Simulated • secured • -45 dBm".into() };
     state.set_wifi_networks(model(vec![network("Simulator Wi-Fi"), network("Workshop")]));
     state.set_wifi_status("Two simulated networks found".into());
     apply_settings(ui);

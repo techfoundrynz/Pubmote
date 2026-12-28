@@ -70,7 +70,10 @@ fn stick_and_button_reach_the_board_until_the_link_breaks() {
 fn a_new_remote_pairs_and_remembers_the_board() {
     let remote = Remote::new("pairing");
     // The welcome dialog covers the pages, but the pairing goes on below it.
-    let run = remote.run(&["--new"], "wait 1500\nstatus\nscreen pairing\nwait 500\npair 4711\nwait 1000\naccept\nwait 2500\nstatus");
+    let run = remote.run(
+        &["--new"],
+        "wait 1500\nstatus\nscreen pairing\nwait 500\npair 4711\nwait 1000\naccept\nwait 2500\nstatus",
+    );
     assert_eq!(run.status(0)("paired"), "false");
     assert_eq!(run.status(1)("paired"), "true");
     run.logged("Pairing data saved successfully.");
@@ -81,7 +84,8 @@ fn a_new_remote_pairs_and_remembers_the_board() {
 #[test]
 fn a_rejected_remote_stays_unpaired() {
     let remote = Remote::new("rejected");
-    let run = remote.run(&["--new"], "wait 1500\nscreen pairing\nwait 500\npair 4711\nwait 1000\nreject\nwait 1500\nstatus");
+    let run =
+        remote.run(&["--new"], "wait 1500\nscreen pairing\nwait 500\npair 4711\nwait 1000\nreject\nwait 1500\nstatus");
     assert_eq!(run.status(0)("paired"), "false");
 }
 

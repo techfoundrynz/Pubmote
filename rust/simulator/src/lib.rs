@@ -12,7 +12,7 @@ use pm_simulator_link::Picture;
 
 /// Writes what the panel shows as a PNG file.
 pub fn write_png(path: &std::path::Path, picture: &Picture) -> std::io::Result<()> {
-    let pixels = picture.rgb().chunks_exact(3).map(|p| pm_ui::slint::Rgb8Pixel::new(p[0], p[1], p[2])).collect();
+    let pixels = picture.rgb().as_chunks().0.iter().map(|[r, g, b]| pm_ui::slint::Rgb8Pixel::new(*r, *g, *b)).collect();
     let frame = Frame { width: picture.width as usize, height: picture.height as usize, pixels };
     std::fs::write(path, frame.png())
 }

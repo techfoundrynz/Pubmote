@@ -64,7 +64,10 @@ impl Command {
         }
         let (name, rest) = line.split_once(char::is_whitespace).map_or((line, ""), |(n, r)| (n, r.trim()));
         let wrong = || format!("cannot understand \"{line}\"");
-        let numbers = rest.split_whitespace().map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite())).collect::<Option<Vec<_>>>();
+        let numbers = rest
+            .split_whitespace()
+            .map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite()))
+            .collect::<Option<Vec<_>>>();
         let number = || match numbers.as_deref() {
             Some(&[n]) => Ok(n),
             _ => Err(wrong()),
@@ -147,7 +150,9 @@ mod tests {
     }
     #[test]
     fn wrong_commands_are_rejected() {
-        for line in ["speed", "speed fast", "speed 1 2", "speed NaN", "stick 1", "button", "charging", "fly", "screenshot"] {
+        for line in
+            ["speed", "speed fast", "speed 1 2", "speed NaN", "stick 1", "button", "charging", "fly", "screenshot"]
+        {
             assert!(Command::parse(line).is_err(), "{line}");
         }
     }
