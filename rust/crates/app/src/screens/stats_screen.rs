@@ -24,14 +24,13 @@ use crate::{
     ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window},
     utilities::ui_operation::*,
 };
-use alloc::string::String;
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
 };
 use pm_board::IMU_ENABLED;
+use pm_core::cformat::{Text, Value, printf};
 use pm_hal::{sync::Critical, time};
-use pm_lua::cformat::{Value, printf};
 use pm_ui::{
     Screen, UiState,
     slint::{ComponentHandle, SharedString, platform::Key, platform::WindowEvent},
@@ -95,8 +94,9 @@ fn snap_zero(value: f32, threshold: f32) -> f32 {
     if libm::fabsf(value) < threshold { 0.0 } else { value }
 }
 
-fn get_connection_state_label() -> &'static str {
-    match connection_get_state() {
+/// `get_connection_state_label`
+fn connection_state_label(state: ConnectionState) -> &'static str {
+    match state {
         ConnectionState::Connected => "Connected",
         ConnectionState::Connecting => "Connecting",
         ConnectionState::Reconnecting => "Reconnecting",
@@ -105,48 +105,46 @@ fn get_connection_state_label() -> &'static str {
 }
 
 /// What the Stats screen shows for one reading.
-#[derive(Clone, PartialEq, Debug)]
 pub struct StatsText {
-    pub speed: String,
+    pub speed: Text<16>,
     pub speed_unit: &'static str,
-    pub board_battery: String,
-    pub secondary_value: String,
+    pub board_battery: Text<32>,
+    pub secondary_value: Text<32>,
     pub secondary_label: &'static str,
 }
 /// The number formats of `stats_update_screen_display`.
 pub fn stats_format(telemetry: &RemoteStats, preferences: &DeviceSettings) -> StatsText {
     let imperial = preferences.distance_units == DistanceUnits::Imperial;
-    let float = |format, value: f32| printf(format, Value::Float(value.into()), 32);
+    let float = |value: f32| Value::Float(value.into());
 
     let speed = if imperial { convert_kph_to_mph(telemetry.speed) } else { telemetry.speed };
     let speed = snap_zero(speed, 0.05);
     let speed_format = if libm::roundf(speed * 10.0) / 10.0 >= 10.0 { "%.0f" } else { "%.1f" };
 
     let board_battery = match preferences.battery_display {
-        BatteryDisplay::Voltage => float("%.1fV", telemetry.battery_voltage),
-        BatteryDisplay::Percent => alloc::format!("{}%", telemetry.battery_percentage),
+        BatteryDisplay::Voltage => printf("%.1fV", float(telemetry.battery_voltage)),
+        BatteryDisplay::Percent => Text::new(format_args!("{}%", telemetry.battery_percentage)),
     };
 
     let (secondary_value, secondary_label) = match preferences.secondary_stat_display {
-        SecondaryStat::Duty => (alloc::format!("{}%", telemetry.duty_cycle), "DUTY"),
+        SecondaryStat::Duty => (Text::new(format_args!("{}%", telemetry.duty_cycle)), "DUTY"),
         SecondaryStat::Temps => {
             let fahrenheit = preferences.temp_units == TempUnits::Fahrenheit;
-            let convert = |celsius| snap_zero(if fahrenheit { convert_c_to_f(celsius) } else { celsius }, 0.5);
-            let format = if fahrenheit { "%.0fF" } else { "%.0fC" };
-            let motor = float(format, convert(telemetry.motor_temp));
-            let controller = float(format, convert(telemetry.controller_temp));
-            let mut both = alloc::format!("{motor}|{controller}");
-            both.truncate(31);
-            (both, "TEMP")
+            let show = |celsius| -> Text<32> {
+                let value = snap_zero(if fahrenheit { convert_c_to_f(celsius) } else { celsius }, 0.5);
+                printf(if fahrenheit { "%.0fF" } else { "%.0fC" }, float(value))
+            };
+            let (motor, controller) = (show(telemetry.motor_temp), show(telemetry.controller_temp));
+            (Text::new(format_args!("{motor}|{controller}")), "TEMP")
         }
         SecondaryStat::Distance => {
             let km = telemetry.trip_distance / 1000.0;
             let distance = snap_zero(if imperial { convert_km_to_mi(km) } else { km }, 0.05);
-            (float(if imperial { "%.1fmi" } else { "%.1fkm" }, distance), "TRIP")
+            (printf(if imperial { "%.1fmi" } else { "%.1fkm" }, float(distance)), "TRIP")
         }
     };
     StatsText {
-        speed: printf(speed_format, Value::Float(speed.into()), 16),
+        speed: printf(speed_format, float(speed)),
         speed_unit: if imperial { "MPH" } else { "KPH" },
         board_battery,
         secondary_value,
@@ -156,8 +154,18 @@ pub fn stats_format(telemetry: &RemoteStats, preferences: &DeviceSettings) -> St
 
 /// Adaptive frame dropper: prevents event queue saturation.
 static UI_UPDATE_PENDING: AtomicBool = AtomicBool::new(false);
+/// The reading that the pending update shows. Kept here so that the event has no data and posting it needs no
+/// allocation.
+static NEXT_UPDATE: Critical<Option<StatsUpdate>> = Critical::new(None);
+#[derive(Clone, Copy)]
+struct StatsUpdate {
+    telemetry: RemoteStats,
+    preferences: DeviceSettings,
+    connection: ConnectionState,
+    pocket_mode: bool,
+}
 
-/// Stats update callback.
+/// Stats update callback. Runs on the task that received the data, so it only takes a snapshot.
 pub fn stats_update_screen_display() {
     if !crate::ui::slint_window::ui_display_ready() {
         return;
@@ -174,25 +182,44 @@ pub fn stats_update_screen_display() {
     }
     DROPPED_UPDATES.store(0, SeqCst);
 
-    let telemetry = stats_snapshot();
-    let preferences = settings_get_device();
+    NEXT_UPDATE.set(Some(StatsUpdate {
+        telemetry: stats_snapshot(),
+        preferences: settings_get_device(),
+        connection: connection_get_state(),
+        pocket_mode: is_pocket_mode_enabled(),
+    }));
+    on_ui(|ui| {
+        UI_UPDATE_PENDING.store(false, SeqCst);
+        if let Some(update) = NEXT_UPDATE.with(Option::take) {
+            show_stats(&ui.global(), &update);
+        }
+    });
+}
+
+/// Sets a text property. An equal text is not copied again.
+macro_rules! set_text {
+    ($state:ident, $get:ident, $set:ident, $text:expr) => {
+        let text: &str = $text;
+        if $state.$get() != text {
+            $state.$set(text.into());
+        }
+    };
+}
+fn show_stats(state: &UiState, update: &StatsUpdate) {
+    let StatsUpdate { telemetry, preferences, .. } = update;
+    update_stats_brightness(false);
 
     if telemetry.speed > MAX_SPEED.get() {
         MAX_SPEED.set(telemetry.speed);
     }
     let speed_fraction = telemetry.speed / MAX_SPEED.get();
-    let utilization_fraction = f32::from(stats_utilization(&telemetry)) / 100.0;
-    let text = stats_format(&telemetry, &preferences);
+    let utilization_fraction = f32::from(stats_utilization(telemetry)) / 100.0;
+    let text = stats_format(telemetry, preferences);
 
     let switch = SwitchState::from_raw(telemetry.switch_state);
-    let left_pad = matches!(switch, Some(SwitchState::Left | SwitchState::Both));
-    let right_pad = matches!(switch, Some(SwitchState::Right | SwitchState::Both));
-
-    let connected = connection_get_state() == ConnectionState::Connected;
-    let state_label = get_connection_state_label();
-    let pocket_mode_active = is_pocket_mode_enabled();
+    let connected = update.connection == ConnectionState::Connected;
     let board_state_message = match BoardState::from_raw(telemetry.state) {
-        _ if connection_get_state() != ConnectionState::Connected => "",
+        _ if !connected => "",
         Some(BoardState::RunningFlywheel) => "FLYWHEEL",
         Some(BoardState::RunningTiltback) => "TILTBACK",
         Some(BoardState::RunningWheelslip) => "WHEELSLIP",
@@ -200,38 +227,29 @@ pub fn stats_update_screen_display() {
         _ => "",
     };
 
-    on_ui(move |ui| {
-        UI_UPDATE_PENDING.store(false, SeqCst);
-        let state = ui.global::<UiState>();
-        update_stats_brightness(false);
-
-        state.set_speed(text.speed.as_str().into());
-        state.set_speed_unit(text.speed_unit.into());
-        if let Some(fraction) = arc_fraction_moved(speed_fraction, &LAST_SPEED_FRACTION) {
-            state.set_speed_fraction(fraction);
-        }
-        if let Some(fraction) = arc_fraction_moved(utilization_fraction, &LAST_UTILIZATION_FRACTION) {
-            state.set_utilization_fraction(fraction);
-        }
-        state.set_left_pad(left_pad);
-        state.set_right_pad(right_pad);
-        state.set_remote_battery(telemetry.remote_battery_percentage.into());
-        state.set_remote_charging(matches!(
-            telemetry.charge_state,
-            RemoteChargeState::Charging | RemoteChargeState::Done
-        ));
-        state.set_is_connected(connected);
-        state.set_connection_state(connection_get_state() as i32);
-        state.set_connection_state_label(state_label.into());
-        state.set_secondary_stat_left_value(text.secondary_value.as_str().into());
-        state.set_secondary_stat_left_label(text.secondary_label.into());
-        state.set_board_battery(text.board_battery.as_str().into());
-        state.set_rssi(telemetry.signal_strength);
-        state.set_pocket_mode_active(pocket_mode_active);
-        state.set_lights_on(false);
-        state.set_board_state_message(board_state_message.into());
-        state.set_vehicle_type(telemetry.vehicle_type.into());
-    });
+    set_text!(state, get_speed, set_speed, &text.speed);
+    set_text!(state, get_speed_unit, set_speed_unit, text.speed_unit);
+    if let Some(fraction) = arc_fraction_moved(speed_fraction, &LAST_SPEED_FRACTION) {
+        state.set_speed_fraction(fraction);
+    }
+    if let Some(fraction) = arc_fraction_moved(utilization_fraction, &LAST_UTILIZATION_FRACTION) {
+        state.set_utilization_fraction(fraction);
+    }
+    state.set_left_pad(matches!(switch, Some(SwitchState::Left | SwitchState::Both)));
+    state.set_right_pad(matches!(switch, Some(SwitchState::Right | SwitchState::Both)));
+    state.set_remote_battery(telemetry.remote_battery_percentage.into());
+    state.set_remote_charging(matches!(telemetry.charge_state, RemoteChargeState::Charging | RemoteChargeState::Done));
+    state.set_is_connected(connected);
+    state.set_connection_state(connection_get_state() as i32);
+    set_text!(state, get_connection_state_label, set_connection_state_label, connection_state_label(update.connection));
+    set_text!(state, get_secondary_stat_left_value, set_secondary_stat_left_value, &text.secondary_value);
+    set_text!(state, get_secondary_stat_left_label, set_secondary_stat_left_label, text.secondary_label);
+    set_text!(state, get_board_battery, set_board_battery, &text.board_battery);
+    state.set_rssi(telemetry.signal_strength);
+    state.set_pocket_mode_active(update.pocket_mode);
+    state.set_lights_on(false);
+    set_text!(state, get_board_state_message, set_board_state_message, board_state_message);
+    state.set_vehicle_type(telemetry.vehicle_type.into());
 }
 
 /// Double press follows the saved action; overlays still receive Escape/back.
@@ -268,8 +286,7 @@ fn update_stats_brightness(immediate: bool) {
     let mode = preferences.dimming_mode;
     let level =
         pose_brightness_level(mode, preferences.bl_level, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED);
-    let hbm =
-        pose_brightness_hbm(mode, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED, display_supports_hbm());
+    let hbm = pose_brightness_hbm(mode, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED, display_supports_hbm());
     // Dialogs, explicit setting changes and disabling dimming must restore normal
     // brightness immediately rather than waiting out the pose bounce guard.
     if immediate || dialog || is_pocket_mode_enabled() || mode == DimmingMode::Off {

@@ -35,8 +35,24 @@ fn numbers_are_32_bit_and_print_like_the_cpp_firmware() {
 fn only_the_safe_libraries_exist() {
     let _g = pm_hal::fake::start();
     for name in [
-        "dofile", "loadfile", "load", "collectgarbage", "pcall", "xpcall", "print", "warn", "setmetatable",
-        "getmetatable", "io", "os", "debug", "package", "require", "coroutine", "utf8", "string.dump",
+        "dofile",
+        "loadfile",
+        "load",
+        "collectgarbage",
+        "pcall",
+        "xpcall",
+        "print",
+        "warn",
+        "setmetatable",
+        "getmetatable",
+        "io",
+        "os",
+        "debug",
+        "package",
+        "require",
+        "coroutine",
+        "utf8",
+        "string.dump",
     ] {
         holds(&format!("{name} == nil"));
     }
@@ -139,14 +155,23 @@ fn host_function_errors_have_the_usual_texts() {
         vm.load(source.as_bytes(), c"g").unwrap();
         vm.run(SECOND).err().map(|e| String::from_utf8(e).unwrap()).unwrap_or_default()
     };
-    assert_eq!(error("game.integer()"), "[string \"g\"]:1: bad argument #1 to 'integer' (number expected, got no value)");
+    assert_eq!(
+        error("game.integer()"),
+        "[string \"g\"]:1: bad argument #1 to 'integer' (number expected, got no value)"
+    );
     assert_eq!(
         error("game.integer(1.5)"),
         "[string \"g\"]:1: bad argument #1 to 'integer' (number has no integer representation)"
     );
     assert_eq!(error("game.integer('7') game.integer(2.0)"), "");
-    assert_eq!(error("game.number(1, {})"), "[string \"g\"]:1: bad argument #2 to 'number' (number expected, got table)");
-    assert_eq!(error("game.table({1})"), "[string \"g\"]:1: bad extra argument #-1 to 'table' (table expected, got number)");
+    assert_eq!(
+        error("game.number(1, {})"),
+        "[string \"g\"]:1: bad argument #2 to 'number' (number expected, got table)"
+    );
+    assert_eq!(
+        error("game.table({1})"),
+        "[string \"g\"]:1: bad extra argument #-1 to 'table' (table expected, got number)"
+    );
     assert_eq!(error("\ngame.message()"), "[string \"g\"]:2: Drawing budget exceeded");
     assert_eq!(error("game.range()"), "[string \"g\"]:1: bad argument #5 to 'range' (out of range)");
     assert_eq!(error("assert(game.text('a\\0b') == 3 and game.text(12) == 2 and game.text(1.5) == 3)"), "");
