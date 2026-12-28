@@ -120,6 +120,14 @@ pub async fn thumbstick_task(activity: fn()) {
         STICK_STOPPED.signal(());
     }
 }
+/// Keeps the old value when both compare equal, as in C: the remote then sends the same sign for a zero.
+fn store_if_changed(stored: &mut f32, axis: f32) -> bool {
+    let changed = axis != *stored;
+    if changed {
+        *stored = axis;
+    }
+    changed
+}
 async fn sample_stick(activity: fn()) {
     // Read once: input_pins_apply() starts this again to change the assignment
     let pins = settings_get_pins();
@@ -147,7 +155,7 @@ async fn sample_stick(activity: fn()) {
                 invert: c.invert_x,
             };
             let axis = convert_adc_to_axis(value, &calibration);
-            changed |= REMOTE_DATA.with(|r| core::mem::replace(&mut r.js_x, axis)) != axis;
+            changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_x, axis));
         }
         if let Some(value) = read_axis(y_input, "Y") {
             JOYSTICK_DATA.with(|j| j.y = value as u16);
@@ -160,7 +168,7 @@ async fn sample_stick(activity: fn()) {
                 invert: c.invert_y,
             };
             let axis = convert_adc_to_axis(value, &calibration);
-            changed |= REMOTE_DATA.with(|r| core::mem::replace(&mut r.js_y, axis)) != axis;
+            changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_y, axis));
         }
         if changed {
             activity();
