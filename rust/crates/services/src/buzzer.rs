@@ -105,3 +105,12 @@ pub async fn buzzer_deinit() {
     with_buzzer(|b| b.stop());
     STATE.lock().running = false;
 }
+#[cfg(not(target_os = "none"))]
+pub mod fake {
+    use super::*;
+    /// The state after a start of the remote. The last frequency would otherwise stay from another test.
+    pub fn reset() {
+        *STATE.lock() = State { buzzer: Buzzer::new(Pwm, BUZZER_LEVEL != 0), running: false };
+        START.reset();
+    }
+}

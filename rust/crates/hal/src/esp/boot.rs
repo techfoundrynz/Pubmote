@@ -65,7 +65,14 @@ pub fn start(config: Config, main: fn()) -> ! {
     // SAFETY: nothing else uses this memory, and this function runs once.
     unsafe { heap::add_region((&raw mut HEAP_CACHE).cast(), CACHE_FREE, Pool::Internal) };
     let (start, mut size) = psram::start(p.PSRAM, config.octal_psram);
-    if config.code_in_psram && size > 0 {
+    if size == 0 {
+        // Internal RAM alone is too small, and the firmware would stop at a random later time. As ESP-IDF, but not as
+        // a panic, which would write a core dump at every round.
+        loge!(TAG, "No working PSRAM, restarting");
+        esp_hal::delay::Delay::new().delay_millis(1000);
+        system::restart();
+    }
+    if config.code_in_psram {
         // SAFETY: this is the whole PSRAM. Nothing uses it yet, and core 1 does not run yet.
         match unsafe { code_ram::move_to_psram(start, size) } {
             Ok(code) => {
@@ -75,10 +82,8 @@ pub fn start(config: Config, main: fn()) -> ! {
             Err(error) => loge!(TAG, "The code stays in flash: {error:?}"),
         }
     }
-    if size > 0 {
-        // SAFETY: the rest of PSRAM belongs to the heap.
-        unsafe { heap::add_region(start, size, Pool::Psram) };
-    }
+    // SAFETY: the rest of PSRAM belongs to the heap.
+    unsafe { heap::add_region(start, size, Pool::Psram) };
 
     esp_rtos::start_with_idle_hook(TimerGroup::new(p.TIMG0).timer0, idle_hook);
     task::set_running();

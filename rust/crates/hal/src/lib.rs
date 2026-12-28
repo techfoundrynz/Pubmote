@@ -35,6 +35,7 @@ mod led_pulses;
 mod ledc_clock;
 pub mod line_ring;
 pub mod nvs_flash;
+pub mod poll_time;
 pub mod psram_timing;
 mod ticks;
 pub mod ulp_fsm;
@@ -85,9 +86,11 @@ pub use backend::wifi_sta;
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
 
-/// The four executors. Which work belongs where: see `docs/ARCHITECTURE.md`.
+/// The executors. Which work belongs where: see `docs/ARCHITECTURE.md`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Exec {
+    /// The Bluetooth host, above the control path as in the C++ firmware. Only starts when Bluetooth is first used.
+    Bluetooth,
     /// The vehicle control path. No poll may take longer than 500 us.
     Control,
     /// Services and drivers. No poll may take longer than 5 ms.
@@ -101,9 +104,11 @@ pub enum Exec {
 /// whether an executor gets to run while others spawn.
 pub const MAX_STARTING: usize = 32;
 impl Exec {
-    pub const COUNT: usize = 4;
+    pub const COUNT: usize = 5;
+    pub const ALL: [Exec; Exec::COUNT] = [Exec::Bluetooth, Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
     pub const fn name(self) -> &'static core::ffi::CStr {
         match self {
+            Exec::Bluetooth => c"bluetooth",
             Exec::Control => c"control",
             Exec::System => c"system",
             Exec::Worker => c"worker",
@@ -112,6 +117,7 @@ impl Exec {
     }
     pub const fn stack(self) -> u32 {
         match self {
+            Exec::Bluetooth => 8 * 1024,
             Exec::Control => 6 * 1024,
             Exec::System => 8 * 1024,
             Exec::Worker => 8 * 1024,
@@ -120,6 +126,7 @@ impl Exec {
     }
     pub const fn priority(self) -> u32 {
         match self {
+            Exec::Bluetooth => 21,
             Exec::Control | Exec::Ui => 20,
             Exec::System => 5,
             Exec::Worker => 2,

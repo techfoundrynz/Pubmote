@@ -1,6 +1,10 @@
 //! Tasks on the `esp-rtos` scheduler, with the parts of FreeRTOS that the firmware uses:
 //! notifications, stack high-water marks and priority inheritance.
-use super::{heap, sync::{Critical, IPC, Waiters, block_on}, time};
+use super::{
+    heap,
+    sync::{Critical, IPC, Waiters, block_on},
+    time,
+};
 use crate::{EspErr, EspResult, Pool};
 use alloc::boxed::Box;
 use core::{

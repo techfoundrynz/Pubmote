@@ -13,13 +13,14 @@ task costs a few hundred bytes and not several kilobytes. The compiler turns it 
 *executor* runs many of them on one thread, one after the other. The port uses [Embassy](https://embassy.dev),
 the usual async framework for Rust on microcontrollers.
 
-There are four executors. Each is one thread of `esp-rtos`, the small scheduler that Espressif's radio
+There are five executors. Each is one thread of `esp-rtos`, the small scheduler that Espressif's radio
 libraries need in any case.
 
 | Executor | Core, priority | What runs there | C++ tasks |
 | --- | --- | --- | --- |
+| `Bluetooth` | 0, 21 | the Bluetooth host and its writes. Starts when Bluetooth is first used | `nimble_host`, `ble_rssi_poll` |
 | `Control` | 0, 20 | stick, transmitter, receiver, connection, ESP-NOW | the tasks with priority 20 on core 0 |
-| `System` | 0, 5 | touch, button, IMU, haptic, LED, buzzer, power, charger, auto-off, console, Bluetooth host, Wi-Fi and IP | all other small tasks, the button timer, the timer callbacks |
+| `System` | 0, 5 | touch, button, IMU, haptic, LED, buzzer, power, charger, auto-off, console, Wi-Fi and IP | all other small tasks, the button timer, the timer callbacks |
 | `Worker` | 0, 2 | work that blocks: saves to flash, switching the radio, core dump commands | `radio-session` |
 | `Ui` | 1, 20 | Slint, all screens, the Lua games | `slint_event_loop` |
 

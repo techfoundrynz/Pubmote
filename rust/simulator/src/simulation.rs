@@ -1,10 +1,6 @@
 //! The remote's surroundings: the rider's hands, the battery and the board on the other side of the radio.
 //! Pure state on a clock that the caller gives, so that it can be tested without the firmware.
-use crate::{
-    commands::Command,
-    devices::{SharedWorld, World},
-    receiver::{Mac, Receiver},
-};
+use crate::{commands::Command, devices::{SharedWorld, World}, receiver::{Mac, Receiver}};
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex},

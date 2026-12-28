@@ -1,11 +1,6 @@
 //! Connects the surroundings ([`Simulation`]) to the firmware's hardware layer: chips to the I2C bus,
 //! levels to pins, packets to the radio.
-use crate::{
-    commands::Command,
-    devices::{self, Charge, Chip, SharedWorld},
-    receiver::{BLE, Mac},
-    simulation::Simulation,
-};
+use crate::{commands::Command, devices::{self, Charge, Chip, SharedWorld}, receiver::{BLE, Mac}, simulation::Simulation};
 use pm_board as board;
 use pm_hal::fake::{adc, espnow, gpio, i2c, lcd, sleep, ulp};
 use pm_services::charge::charge_driver::battery_mv_to_percent;

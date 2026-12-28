@@ -14,14 +14,13 @@ use pm_net::update::*;
 use pm_net::wifi::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::MutexGuard;
 
 const HOST: &str = router::HOSTS[0];
 
 struct Test {
     stack: Stack<'static>,
     seen: Rc<RefCell<router::Seen>>,
-    _guard: MutexGuard<'static, ()>,
+    _guard: pm_hal::fake::Guard,
 }
 /// Connected to the test network.
 fn connected() -> Test {

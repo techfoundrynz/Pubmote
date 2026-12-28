@@ -11,7 +11,7 @@ use pm_control::{
     stats,
     transmitter::{self, *},
 };
-use pm_core::{input_types::RemoteData, vesc_utils::vesc_wrap_packet};
+use pm_core::vesc_utils::vesc_wrap_packet;
 use pm_hal::fake::{self, ble_port, exec::run_for_ms};
 use pm_settings::state::*;
 use std::time::{Duration, Instant};
@@ -38,7 +38,6 @@ fn start_control() {
     settings_state_init(&settings);
     settings_remember_active_peer();
     pairing_set_screen_open(false);
-    transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
     fake::exec::spawn(receiver_task());
     fake::exec::spawn(transmitter_task());
     fake::exec::spawn(connection_task());

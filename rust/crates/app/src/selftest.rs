@@ -21,7 +21,7 @@ use pm_control::{
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{
     ConsolePort, EspErr, EspResult, Exec, NvsValue, Pool, ResetReason, adc, console, coredump, exec::on_worker, flash,
-    gpio, heap, nvs, sleep, sync::Mutex, system, task, time, time::delay_ticks, ulp, wakeup,
+    gpio, heap, nvs, poll_time, sleep, sync::Mutex, system, task, time, time::delay_ticks, ulp, wakeup,
 };
 use pm_net::wifi::{wifi_init, wifi_scan_networks, wifi_uninit};
 use pm_screens::{
@@ -332,8 +332,6 @@ fn try_memory(pool: Pool, bytes: usize) -> Result<i64, &'static str> {
     }
     Ok(time::now_us() - start)
 }
-/// Everything runs on these.
-const EXECUTORS: [Exec; Exec::COUNT] = [Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
 async fn memory() -> Verdict {
     for (name, pool) in [("internal", Pool::Internal), ("PSRAM", Pool::Psram)] {
         let (free, largest, minimum) = (heap::free_size(pool), heap::largest_block(pool), heap::minimum_free(pool));
@@ -348,7 +346,7 @@ async fn memory() -> Verdict {
     info!("atomics in PSRAM work: {:?}, small blocks of core 0 in PSRAM: {small}", heap::psram_atomics_work());
     must(small == 0, || format!("{small} small blocks are in PSRAM, where locks do not work"))?;
     let mut full = String::new();
-    for name in EXECUTORS.map(Exec::name).into_iter().chain([c"esp_timer"]) {
+    for name in Exec::ALL.map(Exec::name).into_iter().chain([c"esp_timer"]) {
         // Counts the bytes that the thread has never touched.
         let unused = on_worker(move || task::find(name).map(|task| task.stack_high_water())).await;
         let name = name.to_str().unwrap_or("");
@@ -466,6 +464,9 @@ async fn clock() -> Verdict {
     on_worker(|| ()).await;
     let job = time::now_us() - start;
     info!("a pause of 200 ms took {pause} us, a job on Worker {job} us");
+    for (task, us) in poll_time::longest() {
+        info!("longest poll of {task}: {us} us");
+    }
     must((199_000..230_000).contains(&pause), || format!("a pause of 200 ms took {pause} us"))?;
     Ok(format!("pause {pause} us, job {job} us"))
 }
