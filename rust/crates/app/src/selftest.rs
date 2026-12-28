@@ -11,7 +11,6 @@ use core::{
     pin::Pin,
     sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
 };
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_board as board;
 use pm_control::{
@@ -21,17 +20,14 @@ use pm_control::{
 };
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{
-    ConsolePort, EspErr, EspResult, NvsValue, Pool, ResetReason, adc, console, coredump,
-    exec::on_worker,
-    flash, gpio, heap, nvs, sleep,
-    sync::{Critical, Mutex},
-    system, task, time,
-    time::delay_ticks,
-    ulp, wakeup,
+    ConsolePort, EspErr, EspResult, Exec, NvsValue, Pool, ResetReason, adc, console, coredump, exec::on_worker, flash,
+    gpio, heap, nvs, sleep, sync::Mutex, system, task, time, time::delay_ticks, ulp, wakeup,
 };
+use pm_net::wifi::{wifi_init, wifi_scan_networks, wifi_uninit};
 use pm_screens::{
-    display::{event_loop::invoke_from_event_loop, perf::measure_full_frame, slint_display::display_get_frame_count},
-    ui::{screen_status::is_splash_screen_active, slint_window::get_slint_window},
+    display::{display_get_frame_count, perf::measure_full_frame},
+    screens::display_test::{display_test_close, display_test_open, display_test_touches},
+    ui::screen_status::is_splash_screen_active,
 };
 use pm_services::{
     buzzer::buzzer_set_tone,
@@ -52,7 +48,6 @@ use pm_settings::{
     types::{INPUT_PIN_DISABLED, LedMode},
 };
 use pm_storage::fs;
-use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
 /// Why a check did not pass.
 pub enum Stop {
@@ -95,6 +90,7 @@ macro_rules! checks {
 checks! {
     boot, 5, false, "why it started, the version, and the result of a restart that a check asked for";
     memory, 10, false, "free memory, a pattern in PSRAM and DMA memory, unused stack of each thread";
+    psram, 60, false, "how octal PSRAM reads its data, a pattern in most of it, and the code there compared with the flash";
     clock, 5, false, "length of a pause, and the time to run a job on Worker";
     partitions, 5, false, "flash size, partition table, and which app runs and starts next";
     storage, 10, false, "settings storage: writes, reads back and removes values in its own namespace";
@@ -111,6 +107,7 @@ checks! {
     sampler, 5, false, "program of the wake button sampler in RTC memory";
     espnow, 30, false, "starts ESP-NOW and listens on every channel. Sends nothing";
     ble, 30, false, "starts Bluetooth and looks for boards";
+    wifi, 30, false, "starts the Wi-Fi station and looks for networks. Joins none";
     sleep, 30, true, "deep sleep; wake it with the button, then the next start reports the result";
     watchdog, 30, true, "stops feeding the task watchdog, then the next start reports the result";
     crash, 10, true, "crashes, then the next start checks the reason and the core dump";
@@ -314,20 +311,29 @@ async fn crash() -> Verdict {
 
 // ─── Chip ────────────────────────────────────────────────────────────────────
 
-/// Fills a block with a pattern and reads it back.
+/// The upper address bits count too, so that a mirrored block does not pass.
+fn pattern(at: usize, seed: u8) -> u8 {
+    (at ^ at >> 8 ^ at >> 16) as u8 ^ seed
+}
+fn fill(block: &mut [u8], seed: u8) {
+    block.iter_mut().enumerate().for_each(|(at, byte)| *byte = pattern(at, seed));
+}
+fn is_filled(block: &[u8], seed: u8) -> bool {
+    block.iter().enumerate().all(|(at, byte)| *byte == pattern(at, seed))
+}
 fn try_memory(pool: Pool, bytes: usize) -> Result<i64, &'static str> {
     let mut block = heap::Buffer::new(bytes, pool).ok_or("not enough memory")?;
     let start = time::now_us();
-    for seed in [0u8, 0x5A] {
-        // The upper address bits count too, so that a mirrored block does not pass.
-        let value = |at: usize| (at ^ at >> 8 ^ at >> 16) as u8 ^ seed;
-        block.iter_mut().enumerate().for_each(|(at, byte)| *byte = value(at));
-        if block.iter().enumerate().any(|(at, byte)| *byte != value(at)) {
+    for seed in [0, 0x5A] {
+        fill(&mut block, seed);
+        if !is_filled(&block, seed) {
             return Err("read back other bytes than written");
         }
     }
     Ok(time::now_us() - start)
 }
+/// Everything runs on these.
+const EXECUTORS: [Exec; Exec::COUNT] = [Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
 async fn memory() -> Verdict {
     for (name, pool) in [("internal", Pool::Internal), ("PSRAM", Pool::Psram)] {
         let (free, largest, minimum) = (heap::free_size(pool), heap::largest_block(pool), heap::minimum_free(pool));
@@ -338,8 +344,11 @@ async fn memory() -> Verdict {
         let us = on_worker(move || try_memory(pool, bytes)).await.map_err(|e| format!("{name}: {e}"))?;
         info!("{name}: {bytes} bytes written and read twice in {us} us");
     }
+    let small = heap::small_blocks_in_psram();
+    info!("atomics in PSRAM work: {:?}, small blocks of core 0 in PSRAM: {small}", heap::psram_atomics_work());
+    must(small == 0, || format!("{small} small blocks are in PSRAM, where locks do not work"))?;
     let mut full = String::new();
-    for name in [c"control", c"system", c"worker", c"ui"] {
+    for name in EXECUTORS.map(Exec::name).into_iter().chain([c"esp_timer"]) {
         // Counts the bytes that the thread has never touched.
         let unused = on_worker(move || task::find(name).map(|task| task.stack_high_water())).await;
         let name = name.to_str().unwrap_or("");
@@ -355,6 +364,99 @@ async fn memory() -> Verdict {
     }
     must(full.is_empty(), || full)?;
     Ok("memory works".into())
+}
+/// The code segment of the running app: its address, and its place in the partition.
+struct CodeSegment {
+    address: u32,
+    at: u32,
+    len: u32,
+}
+fn code_segment(app: &flash::Partition) -> EspResult<Option<CodeSegment>> {
+    /// The part of the address space where code from flash appears.
+    const CODE: core::ops::Range<u32> = 0x4200_0000..0x4400_0000;
+    let mut header = [0; 24];
+    app.read(0, &mut header)?;
+    let mut at = header.len() as u32;
+    for _ in 0..header[1] {
+        let mut segment = [0; 8];
+        app.read(at, &mut segment)?;
+        at += segment.len() as u32;
+        let [address, len] = [0, 4].map(|n| u32::from_le_bytes([0, 1, 2, 3].map(|i| segment[n + i])));
+        if CODE.contains(&address) {
+            return Ok(Some(CodeSegment { address, at, len }));
+        }
+        at = at.saturating_add(len);
+    }
+    Ok(None)
+}
+/// Compares the code that the processor sees with the image in flash. Returns the number of bytes.
+async fn compare_code() -> Result<usize, Stop> {
+    const PAGE: usize = 0x1_0000;
+    const PART: usize = 16 * 1024;
+    let app = on_worker(flash::running_partition).await.ok_or("no partition contains the running app")?;
+    let segment = on_worker(move || code_segment(&app)).await.map_err(failed("cannot read the running app"))?;
+    let segment = segment.ok_or("the running app has no code segment")?;
+    // The first page starts with the header of the segment, which is not code.
+    let code = system::program_code();
+    let skip = (segment.address as usize).wrapping_sub(code.as_ptr() as usize) % PAGE;
+    let code = code.get(skip..).unwrap_or_default();
+    let code = &code[..code.len().min(segment.len as usize)];
+    must(!code.is_empty() && code.len() + 16 > segment.len as usize, || {
+        format!("{} bytes of code in memory, {} in flash", code.len(), segment.len)
+    })?;
+    for (n, part) in code.chunks(PART).enumerate() {
+        let at = n * PART;
+        let wrong = on_worker(move || {
+            let mut stored = vec![0; part.len()];
+            app.read(segment.at + at as u32, &mut stored)?;
+            Ok::<_, EspErr>(part.iter().zip(&stored).position(|(now, stored)| now != stored))
+        });
+        if let Some(wrong) = wrong.await.map_err(failed("cannot read the running app"))? {
+            return Err(
+                format!("the code at {:#x} differs from the flash", segment.address as usize + at + wrong).into()
+            );
+        }
+    }
+    Ok(code.len())
+}
+async fn psram() -> Verdict {
+    match heap::psram_tuning() {
+        Some(tuning) => info!("octal, {tuning}"),
+        None => info!("quad, needs no tuning"),
+    }
+    // All are filled before the first is read, so each is another part of PSRAM. The rest stays free for the
+    // running firmware, which uses PSRAM at the same time.
+    const BLOCK: usize = 256 * 1024;
+    const LEAVE: usize = 1024 * 1024;
+    let (mut blocks, start) = (Vec::new(), time::now_ms());
+    while blocks.len() < 32
+        && heap::largest_block(Pool::Psram) >= BLOCK
+        && heap::free_size(Pool::Psram) >= BLOCK + LEAVE
+    {
+        let seed = blocks.len() as u8;
+        let block = on_worker(move || {
+            let mut block = heap::Buffer::new(BLOCK, Pool::Psram)?;
+            fill(&mut block, seed);
+            Some(block)
+        });
+        blocks.push(block.await.ok_or("not enough memory")?);
+    }
+    let kilobytes = blocks.len() * BLOCK / 1024;
+    for (seed, block) in blocks.into_iter().enumerate() {
+        let good = on_worker(move || is_filled(&block, seed as u8)).await;
+        must(good, || format!("block {seed} reads back other bytes than written"))?;
+    }
+    info!("{kilobytes} KB written and read in {} ms", time::now_ms() - start);
+    must(kilobytes > 0, || "no free block of 256 KB".into())?;
+    let start = time::now_ms();
+    let code = compare_code().await?;
+    let place = if system::code_in_psram() { "PSRAM" } else { "flash" };
+    let expected = board::CODE_IN_PSRAM == system::code_in_psram();
+    must(expected, || format!("the code runs from {place}, see the log of the start"))?;
+    if let Some(tuning) = heap::psram_tuning() {
+        must(tuning.tuned && tuning.setting.is_some(), || format!("works only with a fallback: {tuning}"))?;
+    }
+    Ok(format!("{} KB of code in {place} are right, checked in {} ms", code / 1024, time::now_ms() - start))
 }
 async fn clock() -> Verdict {
     let start = time::now_us();
@@ -488,38 +590,18 @@ async fn display() -> Verdict {
     info!("{} x {} pixels, {} frames since the start", board::HOR_RES, board::VER_RES, display_get_frame_count());
     Ok(format!("full frame {total} us: scene {prepare}, draw {render}, wait for the panel {wait}"))
 }
-fn on_ui(f: impl FnOnce(UiState) + Send + 'static) {
-    invoke_from_event_loop(move || {
-        if let Some(window) = get_slint_window() {
-            f(window.global());
-        }
-    });
-}
-/// Asks the UI task for the text of the display test screen, which shows the last touch.
-async fn touched() -> Option<String> {
-    static ANSWER: Signal<CriticalSectionRawMutex, Option<String>> = Signal::new();
-    ANSWER.reset();
-    on_ui(|state| {
-        ANSWER.signal(state.get_display_test_hardware_input().then(|| state.get_display_test_coordinates().into()));
-    });
-    with_timeout(Duration::from_secs(1), ANSWER.wait()).await.ok().flatten()
-}
 async fn touch() -> Verdict {
     if !board::TOUCH_ENABLED {
         return Err(Stop::Skip("no touch controller"));
     }
-    static BEFORE: Critical<Screen> = Critical::new(Screen::Menu);
-    on_ui(|state| {
-        BEFORE.set(state.get_screen());
-        state.set_screen(Screen::DisplayTest);
-    });
+    display_test_open();
     info!("the screen changes its colour every 5 s. Touch it within 15 s, with several fingers if you like");
     let mut last = None;
     let end = time::now_ms() + 15_000;
     let mut leave = end;
     while time::now_ms() < leave {
         delay_ticks(100).await;
-        let text = touched().await;
+        let text = display_test_touches().await;
         if text.is_some() && text != last {
             if last.is_none() {
                 leave = end.min(time::now_ms() + 5000); // A moment to try more.
@@ -528,7 +610,7 @@ async fn touch() -> Verdict {
             last = text;
         }
     }
-    on_ui(|state| state.set_screen(BEFORE.get()));
+    display_test_close();
     last.map(|_| "the controller reports touches".into())
         .ok_or("nobody touched the screen, or it does not react".into())
 }
@@ -697,12 +779,17 @@ fn heard_text() -> String {
         count => format!("{count} heard, strongest {} dBm", BEST_RSSI.load(SeqCst)),
     }
 }
+/// A check that ran out of time leaves the radio on.
+async fn release_radio() -> Result<(), Stop> {
+    let failed = || failed("cannot stop the radio of an earlier check");
+    wifi_uninit().await.map_err(failed())?;
+    Ok(comms::comms_deinit().await.map_err(failed())?)
+}
 /// Starts a transport, runs `listen` and stops it again, also when `listen` fails.
 async fn with_radio(kind: CommsType, listen: impl Future<Output = Result<(), Stop>>) -> Result<(), Stop> {
     PACKETS.store(0, SeqCst);
     BEST_RSSI.store(i32::MIN, SeqCst);
-    // A check that ran out of time leaves its transport on.
-    comms::comms_deinit().await.map_err(failed("cannot stop the radio of an earlier check"))?;
+    release_radio().await?;
     let before = comms::comms_get_active_type();
     comms::comms_select_driver(kind).await.map_err(failed("cannot select"))?;
     let (free, start) = (heap::free_size(Pool::Internal), time::now_ms());
@@ -746,4 +833,20 @@ async fn ble() -> Verdict {
     let _ = comms::comms_register_discovery_cb(None);
     result?;
     Ok(format!("boards: {}", heard_text()))
+}
+async fn wifi() -> Verdict {
+    release_radio().await?;
+    let (free, start) = (heap::free_size(Pool::Internal), time::now_ms());
+    wifi_init().await.map_err(failed("cannot start"))?;
+    let used = free.saturating_sub(heap::free_size(Pool::Internal));
+    info!("started in {} ms, takes {used} bytes of internal memory", time::now_ms() - start);
+    let start = time::now_ms();
+    let networks = wifi_scan_networks().await;
+    let ms = time::now_ms() - start;
+    let stopped = wifi_uninit().await;
+    let networks = networks.map_err(failed("the scan failed"))?;
+    stopped.map_err(failed("cannot stop"))?;
+    // The names are not shown: they belong to other people too.
+    let strongest = networks.iter().map(|network| network.rssi).max().ok_or("no network found")?;
+    Ok(format!("{} networks in {ms} ms, strongest {strongest} dBm", networks.len()))
 }

@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 use std::sync::Mutex;
 
 /// `esp_wifi_init`. Also starts the station mode, as `esp-radio` does. Fine to
-/// call while the driver is up.
+/// call while the driver is up. An error leaves nothing behind.
 pub fn init() -> EspResult {
     fake::call(fake::Call::Init)?;
     fake::with(|s| (s.init, s.started) = (true, true));
@@ -25,17 +25,21 @@ pub fn start() -> EspResult {
     fake::with(|s| s.started = true);
     Ok(())
 }
-/// Stops the radio but keeps the driver and its buffers.
+/// Stops the radio but keeps the driver and its buffers. Can block for 5 s.
 pub fn stop() -> EspResult {
     fake::call(fake::Call::Stop)?;
     fake::with(|s| s.started = false);
     Ok(())
 }
-/// Frees the driver and its memory. `WIFI_NOT_INIT` if it is not up.
+/// Frees the driver and its memory. `WIFI_NOT_INIT` if it is not up, `WIFI_NOT_STOPPED` before [`stop`]. After an
+/// error the driver is still up, so the next call tries again.
 pub fn deinit() -> EspResult {
     fake::call(fake::Call::Deinit)?;
     if !is_init() {
         return Err(EspErr::WIFI_NOT_INIT);
+    }
+    if fake::with(|s| s.started) {
+        return Err(EspErr::WIFI_NOT_STOPPED);
     }
     fake::with(|s| (s.init, s.started) = (false, false));
     Ok(())

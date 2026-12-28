@@ -100,7 +100,7 @@ fn accepts_good_signatures_of_all_sizes_and_hashes() {
         check!(Sha512);
         let signature = key.sign_pkcs1(MESSAGE);
         assert_eq!(both!(&key.der, MESSAGE, &signature, Sha384), (false, false), "the wrong hash");
-        assert_eq!(both!(&Key::new(2048 + bits % 2).der, MESSAGE, &signature, Sha256).1, false);
+        assert!(!both!(&Key::new(2048 + bits % 2).der, MESSAGE, &signature, Sha256).1);
     }
 }
 

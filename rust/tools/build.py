@@ -4,14 +4,12 @@
     python rust/tools/build.py                                      every release board
     python rust/tools/build.py pingumote_esp32s3_touch_amoled_132   one board
     python rust/tools/build.py --all --variant release --out dist
+    python rust/tools/build.py --selftest pingumote_esp32s3_touch_amoled_132
 
 Writes for each board the same files as `pio run -t package`: `<board>-v<version>.<variant>.zip` with
 bootloader.bin, partitions.bin, firmware.bin, firmware.elf and littlefs.bin, and next to it the `.bin` for an
 update over the air and the `.elf` for core dumps. `<board>-v<version>.<variant>.merged.bin` is new: one file
 for address 0, which also clears the settings, the update state and the core dump.
-
-With --selftest the files are called `<board>-v<version>.<variant>.selftest...`. This image checks the hardware
-and never controls a vehicle.
 
 `rust/README.md` lists the tools that must be installed. Environment:
     PUBMOTE_CARGO      cargo command for the Xtensa toolchain (default `cargo +esp`)
@@ -92,7 +90,7 @@ def git_version():
     return done.stdout.strip() or "1"
 
 
-def compile_elf(board, version, variant, jobs, selftest):
+def compile_elf(board, version, variant, jobs, selftest=False):
     build_id = hashlib.md5(f"{board}_{version}_{datetime.now():%Y%m%d}".encode()).hexdigest()[:8]
     env = {**os.environ, "PUBMOTE_BOARD": board, "RELEASE_VARIANT": variant, "BUILD_ID": build_id,
            "PUBMOTE_GIT_VERSION": git_version()}
@@ -137,7 +135,7 @@ def package(board, version, variant, out, jobs, selftest=False):
     make_filesystem(filesystem)
 
     out.mkdir(parents=True, exist_ok=True)
-    name = f"{board}-v{version}.{variant}" + (".selftest" if selftest else "")
+    name = f"{board}-v{version}.{variant}"
     with zipfile.ZipFile(out / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for part in ("bootloader.bin", "partitions.bin", "firmware.bin", "firmware.elf", "littlefs.bin"):
             archive.write(parts / part, part)
@@ -158,16 +156,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("boards", nargs="*", metavar="board", help=f"one of {', '.join(BOARDS)}")
     parser.add_argument("--all", action="store_true", help="all boards, not only those of a release")
-    parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT", "dev"), help="default: dev")
-    parser.add_argument("--selftest", action="store_true", help="the image that checks the hardware")
+    parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT"), help="default: dev")
+    parser.add_argument("--selftest", action="store_true",
+                        help="the image that checks the hardware (docs/HARDWARE_TESTS.md), as variant `selftest`")
     parser.add_argument("--out", type=Path, default=ROOT / "rust/dist", help="default: rust/dist")
     parser.add_argument("-j", "--jobs", type=int)
     args = parser.parse_args()
     unknown = [board for board in args.boards if board not in BOARDS]
     if unknown:
         parser.error(f"unknown board {unknown[0]}")
+    # Never an image for normal use under the name of one.
+    variant = "selftest" if args.selftest else args.variant or "dev"
     for board in args.boards or (BOARDS if args.all else default):
-        package(board, version, args.variant, args.out.resolve(), args.jobs, args.selftest)
+        package(board, version, variant, args.out.resolve(), args.jobs, args.selftest)
 
 
 if __name__ == "__main__":

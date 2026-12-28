@@ -177,7 +177,7 @@ pub fn deep_sleep() -> ! {
     // `sleep_deep` switches the CPU to the crystal, and that also changes the clock of flash and PSRAM, where the
     // code runs. ESP-IDF stops the other core and slows the memory down first.
     // SAFETY: nothing else uses this driver any more.
-    let mut cores = CpuControl::new(unsafe { CPU_CTRL::steal() });
+    let cores = CpuControl::new(unsafe { CPU_CTRL::steal() });
     // This waits until core 1 holds no lock. The next start releases it.
     cores.park_other_core().keep_parked();
     // SAFETY: interrupts stay off for good, and the other core does not run.
