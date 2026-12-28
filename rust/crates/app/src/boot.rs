@@ -19,14 +19,13 @@ use crate::{
     tasks,
     ui::navigation::ui_navigation_finish_boot,
 };
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
+use embassy_time::{Duration, with_timeout};
 use pm_board as board;
 use pm_hal::{
-    EspErr, EspResult, exec,
+    EspErr, EspResult, Exec, exec,
     log::{Level, set_level},
-    logi, logw,
-    sync::Semaphore,
-    task::{self, TaskConfig},
-    time,
+    logi, logw, task, time,
 };
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-MAIN";
@@ -57,22 +56,15 @@ fn configure_log_levels() {
 }
 
 /// Starts the display and the IMU at the same time.
-fn init_display_and_imu() {
-    static IMU_READY: Semaphore = Semaphore::new();
-    let imu_task = board::IMU_ENABLED && {
-        let config = TaskConfig { name: c"imu_init", stack: 4096, priority: 1, core: None };
-        let body = || {
-            exec::block_on(imu_init());
-            IMU_READY.give();
-        };
-        task::spawn(config, body).is_ok()
+async fn init_display_and_imu() {
+    static IMU_READY: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+    let imu = async {
+        imu_init().await;
+        IMU_READY.signal(());
     };
-    pm_hal::exec::block_on(display_init());
-    if imu_task {
-        check(if IMU_READY.take(5000) { Ok(()) } else { Err(EspErr::TIMEOUT) });
-    } else {
-        exec::block_on(imu_init());
-    }
+    check(exec::spawn(Exec::System, imu));
+    display_init().await;
+    check(with_timeout(Duration::from_secs(5), IMU_READY.wait()).await.map_err(|_| EspErr::TIMEOUT));
 }
 
 /// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
@@ -125,7 +117,7 @@ pub fn app_main() {
 
     thumbstick_init();
     game_store_mount(); // Never formats the file system if mounting fails.
-    init_display_and_imu();
+    exec::block_on(init_display_and_imu());
     tasks::start_vehicle_monitor();
     watchdog.feed();
 
