@@ -125,6 +125,7 @@ impl WindowAdapter for UiWindowAdapter {
 crate::ui::ui_local::ui_local! {
     static ADAPTER: Cell<Option<Rc<UiWindowAdapter>>> = Cell::new(None);
     /// Added to the clock so that it never runs backwards when a test resets it.
+    #[cfg(not(target_os = "none"))]
     static CLOCK: Cell<(u64, u64)> = Cell::new((0, 0));
 }
 struct UiPlatform;
