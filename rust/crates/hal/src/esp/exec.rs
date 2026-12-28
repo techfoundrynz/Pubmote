@@ -1,9 +1,5 @@
 //! The four embassy executors, each on its own `esp-rtos` thread. See `docs/ARCHITECTURE.md`.
-use super::{
-    heap,
-    sync::Critical,
-    task::{self, TaskConfig},
-};
+use super::{heap, sync::Critical, task::{self, TaskConfig}};
 use crate::{EspErr, EspResult, Exec, MAX_STARTING, Pool, jobs};
 use alloc::boxed::Box;
 use core::{
@@ -70,11 +66,18 @@ type Starter = Box<dyn FnOnce(LocalSpawner) + Send>;
 static STARTERS: [Channel<CriticalSectionRawMutex, Starter, MAX_STARTING>; Exec::COUNT] =
     [const { Channel::new() }; Exec::COUNT];
 
+static WATCHDOGS: Critical<[Option<task::Wdt>; Exec::COUNT]> = Critical::new([const { None }; Exec::COUNT]);
+
 /// Runs on each executor. Starts tasks, and restarts the remote if one keeps the executor busy for 5 s.
 async fn attend(exec: Exec, spawner: LocalSpawner) {
     let watchdog = task::Wdt::new(exec.name());
+    WATCHDOGS.with(|all| all[exec as usize] = Some(watchdog));
     loop {
-        watchdog.feed();
+        WATCHDOGS.with(|all| {
+            if let Some(watchdog) = &all[exec as usize] {
+                watchdog.feed();
+            }
+        });
         if let Ok(start) = with_timeout(Duration::from_secs(1), STARTERS[exec as usize].receive()).await {
             start(spawner);
         }
@@ -100,6 +103,19 @@ pub fn spawn(exec: Exec, future: impl Future<Output = ()> + Send + 'static) -> E
 /// Runs `f`, which may block, on `Worker`. Jobs run one after the other. A dropped future does not stop its job.
 pub async fn on_worker<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
     jobs::queue(f).await
+}
+/// For a call on `Worker` that waits for up to 5 s and gives the CPU away meanwhile, such as the stop of the Wi-Fi
+/// driver. The watchdog of the idle context still runs, as in the C++ firmware, which watches no worker.
+pub(super) fn without_watchdog<R>(f: impl FnOnce() -> R) -> R {
+    let watchdog = WATCHDOGS.with(|all| all[Exec::Worker as usize].take());
+    let watched = watchdog.is_some();
+    drop(watchdog);
+    let result = f();
+    if watched {
+        let watchdog = task::Wdt::new(Exec::Worker.name());
+        WATCHDOGS.with(|all| all[Exec::Worker as usize] = Some(watchdog));
+    }
+    result
 }
 /// Runs `f`, which may block, on a thread of its own with `stack` bytes of internal RAM.
 pub async fn run_blocking<R: Send + 'static>(
