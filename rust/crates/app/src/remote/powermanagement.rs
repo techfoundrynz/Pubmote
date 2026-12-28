@@ -5,6 +5,7 @@
 use super::{
     buzzer::buzzer_set_tone,
     connection::{ConnectionState, connection_update_state},
+    display::display_off,
     haptic::haptic_vibrate,
     led::led_set_effect_none,
     remoteinputs::{
@@ -55,9 +56,6 @@ const SHIPPING_ERROR_MARKER: u32 = 0x5348_4950;
 // These become `use` lines when the functions wait without blocking.
 async fn buzzer_deinit() {
     super::buzzer::buzzer_deinit();
-}
-async fn display_off() {
-    super::display::display_off();
 }
 async fn haptic_deinit() {
     super::haptic::haptic_deinit();

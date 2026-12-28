@@ -69,7 +69,7 @@ fn init_display_and_imu() {
         };
         task::spawn(config, body).is_ok()
     };
-    display_init();
+    pm_hal::exec::block_on(display_init());
     if imu_task {
         check(if IMU_READY.take(5000) { Ok(()) } else { Err(EspErr::TIMEOUT) });
     } else {

@@ -42,14 +42,16 @@ CONTROL_FILES = {"remote/connection.rs", "remote/input_router.rs", "remote/pairi
                  "remote/remoteinputs.rs", "remote/transmitter.rs", "modules/comms.rs", "modules/espnow.rs"}
 EMBASSY_TIMER = re.compile(r"^embassy_time::(Timer|Ticker|\*)")
 # Threads are made in one place, and async tasks are started in one place.
-EXEC = re.compile(r"^crates/hal/src/(esp|host)/exec(\.rs|/.*)$")
+# The host clock wakes the tasks from a thread, as the timer interrupt does on the device.
+EXEC = re.compile(r"^crates/hal/src/((esp|host)/exec(\.rs|/.*)|host/time\.rs)$")
 TASKS = "crates/app/src/tasks.rs"
 THREAD = re.compile(r"\bthread::(?:spawn|scope|Builder)\b|\bThreadSpawner\b|\bPsramStack\b|\btask::spawn\b|\bxTaskCreate\w*")
 # Files that were written before the change to async tasks. Remove a line once its file is converted.
 TO_CONVERT = {
-    "crates/app/src/boot.rs", "crates/app/src/display/slint_display.rs", "crates/app/src/remote/orchestrator.rs",
-    "crates/app/src/remote/powermanagement.rs", "crates/hal/src/esp/boot.rs", "crates/hal/src/esp/task.rs",
-    "crates/hal/src/esp/timer.rs", "crates/hal/src/host/task.rs", "crates/hal/src/host/timer.rs",
+    "crates/app/src/boot.rs", "crates/app/src/display/slint_display.rs", "crates/app/src/modules/comms_ble.rs",
+    "crates/app/src/remote/orchestrator.rs", "crates/hal/src/ble_host.rs", "crates/hal/src/esp/boot.rs",
+    "crates/hal/src/esp/task.rs", "crates/hal/src/esp/timer.rs", "crates/hal/src/host/task.rs",
+    "crates/hal/src/host/timer.rs",
 }
 
 # Component of each file in crates/app/src/modules, and what a component may use. This is the
