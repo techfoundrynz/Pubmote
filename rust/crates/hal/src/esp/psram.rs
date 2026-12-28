@@ -1,6 +1,9 @@
 //! Starts PSRAM. `esp-hal` does most of it, but leaves out two steps of ESP-IDF, which decide whether octal PSRAM
 //! works at 80 MHz: it does not look for the right moment to sample the data, and it does not test the memory.
-use super::{cache::{flush, without_caches}, sync::{Critical, IPC}};
+use super::{
+    cache::{flush, without_caches},
+    sync::{Critical, IPC},
+};
 use crate::psram_timing::{PsramTuning, SETTINGS, Setting};
 use core::ptr::{self, null, null_mut};
 use esp_hal::{

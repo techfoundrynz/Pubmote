@@ -1,7 +1,11 @@
 //! Deep sleep and its wake sources. `esp-hal` does the sleep itself; the pads
 //! and wake sources are set here, because it does not let us choose EXT0 or EXT1.
 use super::{gpio, log, system, ulp};
-use crate::{EspErr, EspResult, Pull, ResetReason, Retained, wake_sampler::{Bus, EXT_EVENT0_TRIG, EXT_EVENT1_TRIG, SENS_IOMUX_CLK_EN, SENS_SAR_PERI_CLK_GATE_CONF_REG, pad}, wakeup};
+use crate::{
+    EspErr, EspResult, Pull, ResetReason, Retained,
+    wake_sampler::{Bus, EXT_EVENT0_TRIG, EXT_EVENT1_TRIG, SENS_IOMUX_CLK_EN, SENS_SAR_PERI_CLK_GATE_CONF_REG, pad},
+    wakeup,
+};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use esp_hal::{
     peripherals::{LPWR, RTC_IO, RTC_TIMER},
