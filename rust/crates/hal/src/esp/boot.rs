@@ -1,14 +1,9 @@
 //! Starts the chip: clocks, heap, PSRAM, scheduler on both cores, and then the application task.
 pub use super::panic::panicked;
-use super::{code_ram, console, coredump, heap, idle as idle_count, sleep, system, task, timer, wdt};
+use super::{code_ram, console, coredump, heap, idle as idle_count, psram, sleep, system, task, timer, wdt};
 use crate::{ConsolePort, Pool};
 use core::mem::MaybeUninit;
-use esp_hal::{
-    clock::CpuClock,
-    psram::{Psram, PsramConfig, PsramMode},
-    system::Stack,
-    timer::timg::TimerGroup,
-};
+use esp_hal::{clock::CpuClock, system::Stack, timer::timg::TimerGroup};
 
 /// What differs between boards.
 #[derive(Clone, Copy)]
@@ -38,10 +33,24 @@ static mut HEAP_CACHE: MaybeUninit<[u8; CACHE_FREE]> = MaybeUninit::uninit();
 static mut CORE1_STACK: Stack<4096> = Stack::new();
 
 /// Every interrupt saves the floating point registers, which is an error without this bit. Its value after a reset
-/// is undefined, and `esp-hal` does not set it. Interrupts of QEMU need it.
+/// is undefined, and `esp-hal` does not set it.
+#[inline(always)]
 fn enable_fpu() {
     // SAFETY: changes no register that the compiler knows.
     unsafe { core::arch::asm!("wsr.cpenable {0}", "rsync", in(reg) 1) }
+}
+/// The linker gives this function the calls to `ets_set_appcpu_boot_addr` of the ROM, see `build.rs` of the
+/// firmware. Core 1 makes such a call when it starts, right before `esp-hal` turns on its interrupts. That is the
+/// only place where our code can run in time.
+#[unsafe(no_mangle)]
+#[esp_hal::ram]
+extern "C" fn __wrap_ets_set_appcpu_boot_addr(address: u32) {
+    unsafe extern "C" {
+        fn __real_ets_set_appcpu_boot_addr(address: u32);
+    }
+    enable_fpu();
+    // SAFETY: the caller asked for it.
+    unsafe { __real_ets_set_appcpu_boot_addr(address) }
 }
 
 /// Never returns. `main` runs as FreeRTOS' main task: priority 1, core 0, 8 KB stack.
@@ -51,26 +60,25 @@ pub fn start(config: Config, main: fn()) -> ! {
     system::init_reset_reason();
     sleep::save_ext1_wakeup_status();
     let p = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
+    wdt::guard_boot();
     system::init_brownout();
     // SAFETY: nothing else uses this memory, and this function runs once.
     unsafe { heap::add_region((&raw mut HEAP_CACHE).cast(), CACHE_FREE, Pool::Internal) };
-    let mode = if config.octal_psram { PsramMode::OctalSpi } else { PsramMode::QuadSpi };
-    let psram = Psram::new(p.PSRAM, PsramConfig { mode, ..Default::default() });
-    let (start, mut size) = psram.raw_parts();
-    if config.code_in_psram {
+    let (start, mut size) = psram::start(p.PSRAM, config.octal_psram);
+    if config.code_in_psram && size > 0 {
         // SAFETY: this is the whole PSRAM. Nothing uses it yet, and core 1 does not run yet.
-        let code = unsafe { code_ram::move_to_psram(start, size) };
-        size -= code;
-        match code {
-            0 => logw!(TAG, "PSRAM too small, the code stays in flash"),
-            _ => logi!(TAG, "Instructions copied and mapped to SPIRAM, {} KB", code / 1024),
+        match unsafe { code_ram::move_to_psram(start, size) } {
+            Ok(code) => {
+                size -= code;
+                logi!(TAG, "Instructions copied and mapped to SPIRAM, {} KB", code / 1024);
+            }
+            Err(error) => loge!(TAG, "The code stays in flash: {error:?}"),
         }
     }
     if size > 0 {
-        // SAFETY: the rest of PSRAM belongs to the heap. `psram` is never dropped.
+        // SAFETY: the rest of PSRAM belongs to the heap.
         unsafe { heap::add_region(start, size, Pool::Psram) };
     }
-    core::mem::forget(psram);
 
     esp_rtos::start_with_idle_hook(TimerGroup::new(p.TIMG0).timer0, idle_hook);
     task::set_running();

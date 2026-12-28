@@ -309,6 +309,22 @@ fn the_charger_interrupt_gets_200_ms_to_settle() {
     assert!(fake::log::lines()[0].contains("PMU_INT did not go high within the expected time."));
 }
 
+/// Not in the C tests. C++ also sleeps here, and then only a reset or a power cycle starts the remote.
+#[test]
+fn without_a_wake_source_it_still_sleeps() {
+    let _g = fake::start();
+    for (button, charger_done, can_wake) in
+        [(BUTTON as i8, false, true), (INPUT_PIN_DISABLED, true, true), (INPUT_PIN_DISABLED, false, false)]
+    {
+        boot(Some(PMU));
+        world(|w| w.pins.btn1_gpio = button);
+        fake::gpio::drive(PMU, charger_done);
+        assert_eq!(end_of(steps::enter_sleep_internal(false, &wdt())), End::Slept);
+        assert_eq!(fake::sleep::can_wake(), can_wake);
+        assert_eq!(fake::sleep::ops().last(), Some(&fake::sleep::Op::DeepSleep));
+    }
+}
+
 // ---- wake_sources_test.cpp, built there with and without PMU_INT ----
 
 use fake::sleep::Op;

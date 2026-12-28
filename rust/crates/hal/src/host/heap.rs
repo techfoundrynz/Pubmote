@@ -1,6 +1,8 @@
 use crate::Pool;
 use std::sync::Mutex;
 
+pub use crate::psram_timing::PsramTuning;
+
 #[derive(Clone, Copy)]
 struct State {
     free: usize,
@@ -30,6 +32,10 @@ pub fn small_blocks_in_psram() -> u32 {
 }
 /// Whether compare-and-swap works in PSRAM. The host has none.
 pub fn psram_atomics_work() -> Option<bool> {
+    None
+}
+/// How octal PSRAM reads its data. `None` for quad PSRAM, and on the host.
+pub fn psram_tuning() -> Option<PsramTuning> {
     None
 }
 /// A zeroed buffer in a chosen pool, freed on drop. `None` when out of memory.

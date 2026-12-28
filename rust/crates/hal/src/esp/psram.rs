@@ -1,0 +1,326 @@
+//! Starts PSRAM. `esp-hal` does most of it, but leaves out two steps of ESP-IDF, which decide whether octal PSRAM
+//! works at 80 MHz: it does not look for the right moment to sample the data, and it does not test the memory.
+use super::{
+    cache::{flush, without_caches},
+    sync::{Critical, IPC},
+};
+use crate::psram_timing::{PsramTuning, SETTINGS, Setting};
+use core::ptr::{self, null, null_mut};
+use esp_hal::{
+    peripherals::PSRAM,
+    psram::{Psram, PsramConfig, PsramMode},
+};
+
+const TAG: &core::ffi::CStr = c"esp_psram";
+
+static TUNING: Critical<Option<PsramTuning>> = Critical::new(None);
+/// How octal PSRAM reads its data. `None` for quad PSRAM.
+pub fn psram_tuning() -> Option<PsramTuning> {
+    TUNING.get()
+}
+
+/// Returns the address and the size of PSRAM, or a size of 0 if it does not work. Only while one core runs.
+pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize) {
+    let mode = if octal { PsramMode::OctalSpi } else { PsramMode::QuadSpi };
+    let psram = Psram::new(peripheral, PsramConfig { mode, ..Default::default() });
+    let (start, size) = psram.raw_parts();
+    core::mem::forget(psram);
+    if size == 0 {
+        crate::loge!(TAG, "PSRAM chip not found");
+        return (start, 0);
+    }
+    if octal {
+        // SAFETY: PSRAM works, nothing uses it yet, and `measure` and `apply` are in RAM.
+        let tuning = IPC.lock(|| unsafe {
+            let tuning = PsramTuning::choose(measure());
+            apply(&HIGH_SPEED, ram_setting(tuning.setting));
+            tuning
+        });
+        TUNING.set(Some(tuning));
+        match tuning.tuned {
+            true => crate::logi!(TAG, "PSRAM {tuning}"),
+            false => crate::logw!(TAG, "PSRAM tuning fail: {tuning}"),
+        }
+    }
+    // SAFETY: nothing uses this memory yet.
+    let mut works = unsafe { test(start, size) };
+    if !works && let Some(tuning) = TUNING.get() {
+        crate::loge!(TAG, "PSRAM does not work at 80 MHz, using 40 MHz");
+        // SAFETY: as above.
+        IPC.lock(|| unsafe { apply(&HALF_SPEED, NO_DELAY) });
+        TUNING.set(Some(PsramTuning { setting: None, mhz: 40, ..tuning }));
+        // SAFETY: as above.
+        works = unsafe { test(start, size) };
+    }
+    if !works {
+        crate::loge!(TAG, "External RAM failed memory test!");
+    }
+    (start, if works { size } else { 0 })
+}
+
+/// `s_test_psram`: writes one word in every 32 bytes, then reads them all.
+///
+/// # Safety
+/// The memory must be mapped and unused.
+unsafe fn test(start: *mut u8, size: usize) -> bool {
+    let words = start.cast::<u32>();
+    let samples = || (0..size / 4).step_by(8);
+    let pattern = |n: usize| n as u32 ^ 0xAAAA_AAAA;
+    for n in samples() {
+        // SAFETY: inside the memory.
+        unsafe { words.add(n).write_volatile(pattern(n)) };
+    }
+    // Otherwise the last 32 KB would come from the cache.
+    flush();
+    // SAFETY: as above.
+    let mut wrong = samples().filter(|n| unsafe { words.add(*n).read_volatile() } != pattern(*n));
+    let Some(first) = wrong.next() else {
+        crate::logi!(TAG, "SPI SRAM memory test OK");
+        return true;
+    };
+    let count = 1 + wrong.count();
+    let address = start as usize + first * 4;
+    crate::loge!(TAG, "SPI SRAM memory test fail. {count}/{} writes failed, first @ {address:X}", size / 32);
+    false
+}
+
+/// The same memory controller has two register blocks: number 0 serves the caches, number 1 sends single
+/// commands. Both share the clock and the delays of block 0.
+const SPI0: usize = 0x6000_3000;
+const SPI1: usize = 0x6000_2000;
+const CLOCK: usize = 0x14;
+const CACHE_FCTRL: usize = 0x3C;
+const SRAM_CLK: usize = 0x50;
+const W0: usize = 0x58;
+const SMEM_TIMING_CALI: usize = 0xBC;
+const SMEM_DIN_MODE: usize = 0xC0;
+const SMEM_DIN_NUM: usize = 0xC4;
+const DDR: usize = 0xE0;
+const CORE_CLK_SEL: usize = 0xEC;
+
+const CACHE_USR_CMD_4BYTE: u32 = 1 << 1;
+const FMEM_VAR_DUMMY: u32 = 1 << 1;
+const TIMING_CLK_ENA: u32 = 1 << 0;
+const TIMING_CALI: u32 = 1 << 1;
+const EXTRA_DUMMY_S: u32 = 2;
+
+// The functions below run with the caches off. So they use no library functions and no constants from flash, and
+// `while` instead of iterators, whose functions could end up in flash.
+#[inline(always)]
+unsafe fn read(register: usize) -> u32 {
+    // SAFETY: the caller passes a register of the memory controller.
+    unsafe { ptr::with_exposed_provenance::<u32>(register).read_volatile() }
+}
+#[inline(always)]
+unsafe fn write(register: usize, value: u32) {
+    // SAFETY: as above.
+    unsafe { ptr::with_exposed_provenance_mut::<u32>(register).write_volatile(value) }
+}
+/// Changes the bits of `mask`.
+#[inline(always)]
+unsafe fn change(register: usize, mask: u32, value: u32) {
+    // SAFETY: as above.
+    unsafe { write(register, read(register) & !mask | value) }
+}
+
+/// Register values for a speed of the memory controller.
+struct Speed {
+    core: u32,
+    flash: u32,
+    psram: u32,
+}
+const CORE_80_MHZ: u32 = 0;
+const CORE_160_MHZ: u32 = 2;
+/// The clock registers for a clock of the core divided by `n`, an even number or 1.
+const fn divided_by(n: u32) -> u32 {
+    if n == 1 { 1 << 31 } else { (n - 1) << 16 | (n / 2 - 1) << 8 | (n - 1) }
+}
+/// Flash and PSRAM at 20 MHz, which works without any delay.
+#[esp_hal::ram]
+static LOW_SPEED: Speed = Speed { core: CORE_80_MHZ, flash: divided_by(4), psram: divided_by(4) };
+/// Both at 80 MHz.
+#[esp_hal::ram]
+static HIGH_SPEED: Speed = Speed { core: CORE_160_MHZ, flash: divided_by(2), psram: divided_by(2) };
+/// Flash at 80 MHz and PSRAM at 40 MHz, which needs no tuning in ESP-IDF.
+#[esp_hal::ram]
+static HALF_SPEED: Speed = Speed { core: CORE_80_MHZ, flash: divided_by(1), psram: divided_by(2) };
+#[esp_hal::ram]
+static RAM_SETTINGS: [Setting; SETTINGS.len()] = SETTINGS;
+const NO_DELAY: Setting = Setting { din_mode: 0, din_num: 0, extra_dummy: 0 };
+
+fn ram_setting(number: Option<u8>) -> Setting {
+    number.map_or(NO_DELAY, |n| RAM_SETTINGS[n as usize])
+}
+
+/// `mspi_timing_config_set_flash_clock` and `mspi_timing_config_set_psram_clock`
+#[inline(always)]
+unsafe fn set_speed(speed: &Speed) {
+    // SAFETY: valid registers and values.
+    unsafe {
+        change(SPI0 + CORE_CLK_SEL, 3, speed.core);
+        write(SPI0 + CLOCK, speed.flash);
+        write(SPI1 + CLOCK, speed.flash);
+        write(SPI0 + SRAM_CLK, speed.psram);
+    }
+}
+/// The delay of all 8 data lines and the strobe.
+#[inline(always)]
+unsafe fn set_delay(setting: Setting) {
+    const EACH_3_BITS: u32 = 0o111_111_111;
+    const EACH_2_BITS: u32 = 0x1_5555;
+    // SAFETY: valid registers and values.
+    unsafe {
+        change(SPI0 + SMEM_DIN_MODE, EACH_3_BITS * 7, EACH_3_BITS * setting.din_mode as u32);
+        change(SPI0 + SMEM_DIN_NUM, EACH_2_BITS * 3, EACH_2_BITS * setting.din_num as u32);
+    }
+}
+/// For reads through the cache. Single commands count their dummy cycles themselves.
+#[inline(always)]
+unsafe fn set_extra_dummy(cycles: u8) {
+    let value = if cycles == 0 { 0 } else { TIMING_CALI | (cycles as u32) << EXTRA_DUMMY_S };
+    // SAFETY: as above.
+    unsafe { change(SPI0 + SMEM_TIMING_CALI, TIMING_CALI | 7 << EXTRA_DUMMY_S, value) };
+}
+
+/// `mspi_timing_enter_high_speed_mode`
+///
+/// # Safety
+/// Interrupts must be off, and the other core must not run.
+#[esp_hal::ram]
+unsafe fn apply(speed: &Speed, setting: Setting) {
+    // SAFETY: promised by the caller. `speed` is in RAM.
+    unsafe {
+        without_caches(|| {
+            set_speed(speed);
+            set_delay(setting);
+            set_extra_dummy(setting.extra_dummy);
+        });
+    }
+}
+
+/// `esp_rom_spiflash_legacy_data_t`, up to what is used here.
+#[repr(C)]
+struct RomFlashData {
+    chip: [u32; 6],
+    /// Dummy cycles that the ROM adds to each command, for register block 0 and 1.
+    dummy_len_plus: [u8; 2],
+}
+unsafe extern "C" {
+    static rom_spiflash_legacy_data: *mut RomFlashData;
+    fn esp_rom_opiflash_exec_cmd(
+        block: i32,
+        mode: u32,
+        command: u32,
+        command_bits: i32,
+        address: u32,
+        address_bits: i32,
+        dummy_bits: i32,
+        send: *const u32,
+        send_bits: i32,
+        receive: *mut u32,
+        receive_bits: i32,
+        chip_selects: u32,
+        is_write_erase: bool,
+    );
+}
+/// Words in one command. The controller has a buffer of 64 bytes, and ESP-IDF uses half of it.
+const PART: usize = 8;
+const PARTS: usize = 2;
+const TEST_WORD: u32 = 0xa5ff_005a;
+
+#[inline(always)]
+unsafe fn command(command: u32, part: usize, dummy: i32, send: *const u32, receive: *mut u32) {
+    const OPI_DTR_MODE: u32 = 7;
+    const PSRAM_CHIP: u32 = 1 << 1;
+    const BITS: i32 = PART as i32 * 32;
+    let bits = |data: bool| if data { BITS } else { 0 };
+    // SAFETY: the caller passes pointers to `PART` words, or null.
+    unsafe {
+        esp_rom_opiflash_exec_cmd(
+            1,
+            OPI_DTR_MODE,
+            command,
+            16,
+            (part * PART * 4) as u32,
+            32,
+            dummy,
+            send,
+            bits(!send.is_null()),
+            receive,
+            bits(!receive.is_null()),
+            PSRAM_CHIP,
+            false,
+        );
+    }
+}
+
+/// `mspi_timing_psram_tuning`: writes a pattern at low speed and reads it at high speed with each setting.
+/// Returns the settings that worked, as bits.
+///
+/// # Safety
+/// The first 64 bytes of PSRAM must be unused. Interrupts must be off, and the other core must not run.
+#[esp_hal::ram]
+unsafe fn measure() -> u16 {
+    const SYNC_READ: u32 = 0x0000;
+    const SYNC_WRITE: u32 = 0x8080;
+    const READ_DUMMY: i32 = 2 * (10 - 1);
+    const WRITE_DUMMY: i32 = 2 * (5 - 1);
+    // SAFETY: promised by the caller. The ROM function runs from ROM, and all data is in internal RAM.
+    unsafe {
+        without_caches(|| {
+            set_speed(&LOW_SPEED);
+            set_delay(NO_DELAY);
+            set_extra_dummy(0);
+            let mut words = [TEST_WORD; PART];
+            change(SPI1 + DDR, FMEM_VAR_DUMMY, FMEM_VAR_DUMMY);
+            let mut part = 0;
+            while part < PARTS {
+                command(SYNC_WRITE, part, WRITE_DUMMY, words.as_ptr(), null_mut());
+                part += 1;
+            }
+            change(SPI1 + DDR, FMEM_VAR_DUMMY, 0);
+
+            set_speed(&HIGH_SPEED);
+            change(SPI0 + SMEM_TIMING_CALI, 0, TIMING_CLK_ENA);
+            let rom_dummy = &raw mut (*rom_spiflash_legacy_data).dummy_len_plus[1];
+            let own_dummy = rom_dummy.read_volatile();
+            let mut good = 0;
+            let mut number = 0;
+            while number < SETTINGS.len() {
+                let setting = (&raw const RAM_SETTINGS).cast::<Setting>().add(number).read_volatile();
+                set_delay(setting);
+                rom_dummy.write_volatile(own_dummy + setting.extra_dummy);
+                let mut same = true;
+                part = 0;
+                while part < PARTS {
+                    let mut n = 0;
+                    while n < 16 {
+                        write(SPI1 + W0 + n * 4, 0);
+                        n += 1;
+                    }
+                    command(SYNC_READ, part, READ_DUMMY, null(), words.as_mut_ptr());
+                    n = 0;
+                    while n < PART {
+                        let word = words.as_mut_ptr().add(n);
+                        same &= word.read_volatile() == TEST_WORD;
+                        // Of the pattern, no bit may be left for the next round.
+                        word.write_volatile(0);
+                        n += 1;
+                    }
+                    part += 1;
+                }
+                if same {
+                    good |= 1 << number;
+                }
+                number += 1;
+            }
+            rom_dummy.write_volatile(own_dummy);
+            // The ROM leaves 32-bit addresses on, and the flash has 24 bits.
+            change(SPI1 + CACHE_FCTRL, CACHE_USR_CMD_4BYTE, 0);
+            // Safe values again before the caches come back.
+            set_speed(&LOW_SPEED);
+            set_delay(NO_DELAY);
+            good
+        })
+    }
+}

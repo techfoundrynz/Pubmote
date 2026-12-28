@@ -88,6 +88,10 @@ pub mod fake {
         state.causes = causes;
         state.ext1_pins = ext1_pins;
     }
+    /// Whether the sleep has a wake source. Without one, only a reset ends it.
+    pub fn can_wake() -> bool {
+        STATE.lock().unwrap().ops.iter().any(|op| matches!(op, Op::Ext0(..) | Op::Ext1(..)))
+    }
     pub fn ops() -> Vec<Op> {
         STATE.lock().unwrap().ops.clone()
     }
