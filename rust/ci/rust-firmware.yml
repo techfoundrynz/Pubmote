@@ -9,8 +9,13 @@ on:
       - 'firmware/src/slint/**'
       - 'firmware/assets/**'
       - 'firmware/modules/config/include/config.h'
+      - 'firmware/partitions_16MB.csv'
+      - 'fs/games/**'
+      - 'scripts/install_game.py'
+      - 'scripts/simulator_visuals.py'
       - 'scripts/slint_fonts.py'
       - 'platformio.ini'
+      - 'sdkconfig.*'
       - '.github/workflows/rust-firmware.yml'
   push:
     branches: [master]
@@ -30,6 +35,10 @@ env:
   HOST_RUST: 1.98.1
   ESPUP_VERSION: v0.19.0
   XTENSA_RUST: 1.100.0.0
+  ESPTOOL_VERSION: 5.7.0
+  # The version that PlatformIO installs for the C++ firmware.
+  MKLITTLEFS_URL: https://github.com/earlephilhower/mklittlefs/releases/download/3.2.0/x86_64-linux-gnu-mklittlefs-975bd0f.tar.gz
+  MKLITTLEFS_SHA256: e4a0948bf5c06cb8fdc216bb81ae89e65bd3d49a6007ddcd4fe4b51fe05abb75
 
 jobs:
   host:
@@ -55,6 +64,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust/target
+            rust/simulator/target
           key: rust-host-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
           restore-keys: rust-host-${{ hashFiles('rust/Cargo.lock') }}-
       - name: Format
@@ -62,7 +72,8 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo fmt --manifest-path crates/firmware/Cargo.toml --check
-      - name: Board values, font plan, module boundaries, report scripts
+          cargo fmt --all --manifest-path simulator/Cargo.toml --check
+      - name: Board values, font plan, module boundaries, package and report scripts
         working-directory: rust/tests/tools
         run: |
           python check_boundaries.py
@@ -73,6 +84,16 @@ jobs:
       - name: Tests
         working-directory: rust
         run: cargo test --locked --workspace
+      # The whole firmware with simulated hardware, once for each panel size.
+      - name: Simulator
+        working-directory: rust/simulator
+        run: |
+          for size in "240 240" "466 466" "410 502"; do
+            set -- $size
+            python simulator.py test --width $1 --height $2
+          done
+          python simulator.py build
+          cargo clippy --locked --workspace --all-targets -- -D warnings
 
   firmware:
     name: ${{ matrix.board }}
@@ -93,6 +114,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-tags: true # The image contains the text of `git describe`.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -115,12 +138,17 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: rust-firmware-${{ hashFiles('rust/crates/firmware/Cargo.lock') }}
-      - name: Build
-        # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
-        working-directory: rust/crates/firmware
+      - name: Install the tools that pack the image
+        run: |
+          pip install "esptool==$ESPTOOL_VERSION"
+          curl --fail --location --proto '=https' --output "$RUNNER_TEMP/mklittlefs.tar.gz" "$MKLITTLEFS_URL"
+          echo "$MKLITTLEFS_SHA256  $RUNNER_TEMP/mklittlefs.tar.gz" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/mklittlefs.tar.gz" --directory "$RUNNER_TEMP" --strip-components 1
+      # The same files as the C++ build makes. The script also prints the size.
+      - name: Build and pack
         run: |
           . "$RUNNER_TEMP/export-esp.sh"
-          cargo +esp build --locked --release
+          MKLITTLEFS="$RUNNER_TEMP/mklittlefs" python rust/tools/build.py --variant ci "$PUBMOTE_BOARD"
       - name: Clippy
         if: matrix.board == 'pingumote_esp32s3_touch_amoled_132'
         working-directory: rust/crates/firmware
@@ -135,7 +163,7 @@ jobs:
         with:
           name: rust-firmware-${{ matrix.board }}
           path: |
-            rust/crates/firmware/target/xtensa-esp32s3-none-elf/release/pubmote
+            rust/dist
             size.md
           if-no-files-found: error
           retention-days: 14

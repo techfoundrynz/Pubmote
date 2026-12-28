@@ -1,14 +1,14 @@
 # Tests of the display area
 
-"ui" is `crates/ui/tests/ui_gestures` (`main.rs`, `ui_cache.rs`), "app" is `crates/app/tests`, "drivers" is `crates/drivers/tests`.
+"ui" is `crates/ui/tests/ui_gestures` (`main.rs`, `ui_cache.rs`), "core" is `crates/core/tests`, "screens" is `crates/screens/tests`, "drivers" is `crates/drivers/tests`.
 The names of the Rust UI tests are unchanged, unless the table says otherwise.
 
 | Id | Old test | Rust test | Notes |
 | --- | --- | --- | --- |
-| display.1 | `tests/page_cache_test.cpp` | app `chunks.rs`: `page_rows_match_a_per_pixel_model` | Same model, all four rotations |
-| display.2 | `tests/dma/dma_accumulator_test.cpp` | app `chunks.rs`: `random_scenes_reach_the_panel_exactly_once`, `a_lost_completion_is_dropped_after_250_ms`, `a_failed_transfer_only_loses_its_own_lines` | 4000 scenes, each with early and late completion. The check that nobody writes to a buffer in flight is now the type system: the bus owns the buffer |
+| display.1 | `tests/page_cache_test.cpp` | screens `chunks.rs`: `page_rows_match_a_per_pixel_model` | Same model, all four rotations |
+| display.2 | `tests/dma/dma_accumulator_test.cpp` | screens `chunks.rs`: `random_scenes_reach_the_panel_exactly_once`, `a_lost_completion_is_dropped_after_250_ms`, `a_failed_transfer_only_loses_its_own_lines` | 4000 scenes, each with early and late completion. The check that nobody writes to a buffer in flight is now the type system: the bus owns the buffer |
 | display.3 | ui_cache / stationary_snapshots_match_translated_ui_and_keep_incoming_content_live | ui, same name | |
-| display.4 | ui_cache / rotation_replaces_old_native_pixels_then_resumes_incremental_rendering | ui, same name | Also app `ui_loop.rs`: `a_new_rotation_repaints_the_panel` |
+| display.4 | ui_cache / rotation_replaces_old_native_pixels_then_resumes_incremental_rendering | ui, same name | Also screens `ui_loop.rs`: `a_new_rotation_repaints_the_panel` |
 | display.5 | ui_cache / slide_end_repaints_the_whole_panel_over_the_last_composed_frame | ui, same name | |
 | display.6 | ui_gestures / navigation_focus_waits_for_first_input | ui, same name | |
 | display.7 | ui_gestures / navigation_focus_resets_on_screen_changes_and_returning_to_pages | ui, same name | |
@@ -27,9 +27,9 @@ The names of the Rust UI tests are unchanged, unless the table says otherwise.
 | display.20 | ui_gestures / single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key | ui, same name | |
 | display.21 | ui_gestures / reversing_swipes_cancels_page_and_menu_navigation | ui, same name | |
 | display.22 | ui_gestures / dropdown_drag_does_not_select_and_next_tap_still_works | ui, same name | |
-| screens.1 to .4 | `tests/splash_boot_test.cpp` | app `splash_boot.rs`: `splash_waits_for_the_minimum_time_and_for_boot` | One test, because the charge screen keeps its state for the session |
-| screens.6 | `tests/radio/keypad_test.cpp` | app `keypad.rs`, 3 tests | |
-| screens.7 | `tests/radio/ui_operation_test.cpp` | app `ui_operation.rs`, 6 tests | |
+| screens.1 to .4 | `tests/splash_boot_test.cpp` | screens `splash_boot.rs`: `splash_waits_for_the_minimum_time_and_for_boot` | One test, because the charge screen keeps its state for the session |
+| screens.6 | `tests/radio/keypad_test.cpp` | core `keypad.rs`, 3 tests | |
+| screens.7 | `tests/radio/ui_operation_test.cpp` | screens `ui_operation.rs`, 6 tests | |
 | tools.42 | test_slint_fonts / test_wordmark_has_its_exact_size_and_letters_on_every_panel | `tests/tools/test_fonts.py` | Reads the font plan of `crates/ui/build.rs` |
 | tools.43 | test_slint_fonts / test_compiler_embeds_pixels_for_each_wordmark_letter | `tests/tools/test_fonts.py` | Also `crates/ui/tests/fonts.rs` for the tables that Rust compiles |
 
@@ -40,5 +40,5 @@ The names of the Rust UI tests are unchanged, unless the table says otherwise.
 | drivers `panel.rs`: `drivers_do_the_same_as_the_cpp_firmware_on_every_board` | Every byte on both buses, pin change, delay, PWM call and log line of panel and touch drivers, for six boards. `tests/golden/panel.txt` was recorded from the compiled C++ code with `tests/tools/display/panel_golden.py` |
 | drivers `panel.rs`: `constants_of_this_build_match_its_board` | Pins, clock and gap from the build flags |
 | drivers `panel.rs`: `touch_errors_are_reported` | A controller that does not answer |
-| app `ui_loop.rs` | The real loop with the real UI, the real drivers and a panel in memory: the panel always shows what a full repaint gives, also after page slides; frame pacing; an idle UI sends nothing; brightness and power-off of other tasks between frames; touches; the start with its tasks |
-| app `event_loop.rs` | The event queue and the test helper |
+| screens `ui_loop.rs` | The real loop with the real UI, the real drivers and a panel in memory: the panel always shows what a full repaint gives, also after page slides; frame pacing; an idle UI sends nothing; brightness and power-off of other tasks between frames; touches; the start with its tasks |
+| screens `event_loop.rs` | The event queue and the test helper |

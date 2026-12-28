@@ -47,6 +47,13 @@ def build_flags(ini, section):
     return get(section, "build_flags"), get(section, "custom_firmware_version")
 
 
+# Options of ESP-IDF, which the C++ code does not name.
+SDKCONFIG = {
+    "FLASH_QIO": "CONFIG_ESPTOOLPY_FLASHMODE_QIO", "PSRAM_OCTAL": "CONFIG_SPIRAM_MODE_OCT",
+    "CODE_IN_PSRAM": "CONFIG_SPIRAM_FETCH_INSTRUCTIONS", "CONSOLE_UART": "CONFIG_ESP_CONSOLE_UART_DEFAULT",
+}
+
+
 class BoardTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -106,7 +113,12 @@ class BoardTest(unittest.TestCase):
         for board, constants in self.boards.items():
             flags, _ = build_flags(self.ini, f"env:{board}")
             probe = '#include "config.h"\n' + defaults + "\n"
+            options = (ROOT / f"sdkconfig.{board}").read_text(encoding="utf-8").splitlines()
+            for name, option in SDKCONFIG.items():
+                self.assertEqual(constants[name], "true" if f"{option}=y" in options else "false", (board, name))
             for name, value in constants.items():
+                if name in SDKCONFIG:
+                    continue
                 if value.startswith('"'):
                     probe += f"pm_text_{name} {name}\n" if name in ("RELEASE_VARIANT", "API_BASE_URL") else ""
                 elif name.startswith("VERSION_"):

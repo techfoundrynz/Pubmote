@@ -39,7 +39,9 @@ pub async fn measure_full_frame() -> Option<Frame> {
     MEASURED.reset();
     MEASURE.store(true, SeqCst);
     event_loop::wake();
-    with_timeout(Duration::from_secs(1), MEASURED.wait()).await.ok()
+    let frame = with_timeout(Duration::from_secs(1), MEASURED.wait()).await.ok();
+    MEASURE.store(false, SeqCst);
+    frame
 }
 pub(super) fn measure_wanted() -> bool {
     MEASURE.load(SeqCst)

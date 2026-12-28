@@ -215,9 +215,15 @@ pub async fn receiver_deinit() -> EspResult {
 #[doc(hidden)]
 pub mod fake {
     use super::*;
+    use crate::pairing::pairing_set_screen_open;
     /// The state after a restart.
     pub fn reset() {
         SERVICE.reset();
         close();
+        pairing_set_screen_open(false);
+    }
+    /// Somebody holds the lock of `receiver_lock_channel`.
+    pub fn channel_is_locked() -> bool {
+        CHANNEL_MUTEX.try_lock().is_none()
     }
 }
