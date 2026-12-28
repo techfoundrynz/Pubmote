@@ -29,28 +29,26 @@ use embassy_futures::{poll_once, select::select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_board as board;
-use pm_control::stats::{RemoteStats, stats_publish_power, stats_snapshot, stats_update};
+use pm_control::stats::{stats_publish_power, stats_snapshot, stats_update};
 use pm_control::{
     connection::{ConnectionState, connection_update_state},
-    remoteinputs::{
-        ButtonCallback, ButtonEvent, input_pins_button_enabled, register_primary_button_cb,
-        unregister_primary_button_cb,
-    },
+    remoteinputs::{ButtonEvent, input_pins_button_enabled, register_primary_button_cb, unregister_primary_button_cb},
 };
 use pm_core::tones::{NOTE_ERROR, NOTE_SUCCESS};
-use pm_core::{
-    haptic::HapticFeedbackPattern,
-    telemetry_types::{BoardState, RemoteChargeState},
-};
+use pm_core::wake::{PowerChange, WakeCause, WakeSources, power_change, wake_cause};
+use pm_core::{haptic::HapticFeedbackPattern, telemetry_types::BoardState};
 use pm_hal::{
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, check, exec, gpio, logd, loge, logi, logw, pwm, sleep,
     sync::Critical, system, task::Wdt, time, wakeup,
 };
 use pm_settings::records::settings_flush;
-use pm_settings::{
-    state::settings_get_pins,
-    types::{INPUT_PIN_DISABLED, InputPinSettings},
-};
+use pm_settings::{state::settings_get_pins, types::INPUT_PIN_DISABLED};
+
+use crate::charge::charge_driver::RemotePowerState;
+#[cfg(not(target_os = "none"))] // For the table of the tests.
+use pm_control::{remoteinputs::ButtonCallback, stats::RemoteStats};
+use pm_core::telemetry_types::RemoteChargeState;
+use pm_settings::types::InputPinSettings;
 
 const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";
 
@@ -386,8 +384,15 @@ async fn begin_deep_sleep() -> ! {
     sleep::deep_sleep()
 }
 
-fn has_pin(mask: u64, pin: i32) -> bool {
-    (0..64).contains(&pin) && mask >> pin & 1 != 0
+fn read_wake_cause() -> WakeCause {
+    let causes = sleep::wakeup_causes();
+    let sources = WakeSources {
+        ext0: causes & wakeup::EXT0 != 0,
+        ext1: causes & wakeup::EXT1 != 0,
+        ext1_pins: sleep::ext1_wakeup_status(),
+    };
+    let button = dep::input_pins_button_enabled().then(|| dep::settings_get_pins().btn1_gpio as i32);
+    wake_cause(sources, button, dep::pmu_int())
 }
 /// May go straight back to sleep before the charger or accessories start. For
 /// early boot: it blocks the calling thread.
@@ -395,21 +400,16 @@ pub fn power_management_check_early_wake(wdt: &Wdt) {
     exec::block_on(check_early_wake(wdt));
 }
 async fn check_early_wake(wdt: &Wdt) {
-    let causes = sleep::wakeup_causes();
-    let button = dep::settings_get_pins().btn1_gpio as i32;
-    let wake_pins = sleep::ext1_wakeup_status();
-    let ext1 = causes & wakeup::EXT1 != 0;
-    let button_wake = ext1 && dep::input_pins_button_enabled() && has_pin(wake_pins, button);
-    if button_wake && dep::wake_button_sampler_result() == WakeButtonSample::Confirmed {
-        return;
-    }
-    let pmu_wake = dep::pmu_int().is_some_and(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, pin));
-    if !button_wake && !pmu_wake {
-        return;
+    let cause = read_wake_cause();
+    match cause {
+        WakeCause::Button if dep::wake_button_sampler_result() == WakeButtonSample::Confirmed => return,
+        WakeCause::Button | WakeCause::Charger => {}
+        WakeCause::OtherPad | WakeCause::None => return,
     }
     let Some(connected) = dep::charge_driver_probe_wake_power().await else { return };
-    if !button_wake && connected && !is_power_connected() {
-        return; // A new cable.
+    let change = power_change(is_power_connected(), connected);
+    if cause == WakeCause::Charger && change == PowerChange::Connected {
+        return;
     }
     set_power_connected(connected);
     logi!(TAG, "Rejected wake: returning to sleep without charger initialization");
@@ -584,20 +584,21 @@ pub async fn power_management_task() {
 async fn check_pmu_should_wake(pmu_int: i32, last_powered: bool, wdt: &Wdt) {
     await_pmu_int_reset(pmu_int).await;
     power_state_update().await;
-    let powered = is_power_connected();
-    // Only a new cable wakes the UI; charge-status/fault IRQs must preserve power-off.
-    if powered && !last_powered {
-        WOKE_FOR_CHARGING.store(true, SeqCst);
-        dep::buzzer_set_tone(NOTE_SUCCESS, PMU_INT_NOTE_DURATION as i32);
-        return; // Input power is good - continue to the charge screen.
-    }
-    if powered && last_powered {
-        logi!(TAG, "Ignoring charger interrupt: USB was already connected before sleep");
-        SUPPRESS_SLEEP_FEEDBACK.store(true, SeqCst);
-    }
-    if !powered && last_powered {
-        dep::buzzer_set_tone(NOTE_ERROR, PMU_INT_NOTE_DURATION as i32);
-        time::delay_ticks(PMU_INT_NOTE_DURATION).await; // Allow time for the note to play.
+    match power_change(last_powered, is_power_connected()) {
+        PowerChange::Connected => {
+            WOKE_FOR_CHARGING.store(true, SeqCst);
+            dep::buzzer_set_tone(NOTE_SUCCESS, PMU_INT_NOTE_DURATION as i32);
+            return; // Input power is good - continue to the charge screen.
+        }
+        PowerChange::StillConnected => {
+            logi!(TAG, "Ignoring charger interrupt: USB was already connected before sleep");
+            SUPPRESS_SLEEP_FEEDBACK.store(true, SeqCst);
+        }
+        PowerChange::Disconnected => {
+            dep::buzzer_set_tone(NOTE_ERROR, PMU_INT_NOTE_DURATION as i32);
+            time::delay_ticks(PMU_INT_NOTE_DURATION).await; // Allow time for the note to play.
+        }
+        PowerChange::StillDisconnected => {}
     }
     enter_sleep_internal(false, wdt).await
 }
@@ -610,27 +611,23 @@ pub async fn power_management_init(wdt: &Wdt) {
     dep::charge_time_init();
     sleep_timer_init(enter_sleep);
     time::delay_ticks(50).await; // Allow time for peripherals to initialize.
-    let causes = sleep::wakeup_causes();
-    let wake_pins = sleep::ext1_wakeup_status();
+    let cause = read_wake_cause();
     power_state_update().await;
 
-    logi!(TAG, "Wake-up sources: {causes:#x}");
-    let ext1 = causes & wakeup::EXT1 != 0;
-    let button = dep::settings_get_pins().btn1_gpio as i32;
-    let pmu_wake = dep::pmu_int().filter(|pin| causes & wakeup::EXT0 != 0 || ext1 && has_pin(wake_pins, *pin));
-    // A deliberate button wake takes priority over a simultaneous PMU interrupt.
-    if ext1 && dep::input_pins_button_enabled() && has_pin(wake_pins, button) {
-        logi!(TAG, "Woken up by power button.");
-        if !check_button_press() {
-            enter_sleep_internal(false, wdt).await;
+    logi!(TAG, "Wake-up sources: {:#x}", sleep::wakeup_causes());
+    match (cause, dep::pmu_int()) {
+        (WakeCause::Button, _) => {
+            logi!(TAG, "Woken up by power button.");
+            if !check_button_press() {
+                enter_sleep_internal(false, wdt).await;
+            }
         }
-    } else if let Some(pmu_int) = pmu_wake {
-        logi!(TAG, "Woken up by PMU interrupt.");
-        check_pmu_should_wake(pmu_int, power_was_connected, wdt).await;
-    } else if ext1 {
-        enter_sleep_internal(false, wdt).await;
-    } else {
-        logi!(TAG, "Not a deep sleep wakeup or other wake-up sources.");
+        (WakeCause::Charger, Some(pmu_int)) => {
+            logi!(TAG, "Woken up by PMU interrupt.");
+            check_pmu_should_wake(pmu_int, power_was_connected, wdt).await;
+        }
+        (WakeCause::OtherPad, _) => enter_sleep_internal(false, wdt).await,
+        _ => logi!(TAG, "Not a deep sleep wakeup or other wake-up sources."),
     }
     // Bind empty long press hold so we can mark event as handled.
     unbind_power_button();

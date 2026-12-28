@@ -33,4 +33,5 @@ pub mod tones;
 pub mod transport;
 pub mod update;
 pub mod vesc_utils;
+pub mod wake;
 pub mod wifi;
