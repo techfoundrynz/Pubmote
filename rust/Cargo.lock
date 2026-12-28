@@ -4727,6 +4727,7 @@ version = "0.0.0"
 dependencies = [
  "cc",
  "libm",
+ "pm-core",
  "pm-hal",
 ]
 
@@ -4736,6 +4737,7 @@ version = "0.0.0"
 dependencies = [
  "aes-gcm",
  "chacha20poly1305",
+ "crypto-bigint",
  "embassy-futures",
  "embassy-net",
  "embassy-net-driver",
@@ -4744,6 +4746,7 @@ dependencies = [
  "hmac",
  "p256",
  "p384",
+ "pkcs1",
  "pm-core",
  "pm-hal",
  "pm-storage",

@@ -64,14 +64,18 @@ fn send_input(transmitter: &mut Transmitter, pass: &Pass, peer: &PairingSettings
     }
     result
 }
-/// Neutral while the user controls the menus.
-fn current_input() -> RemoteData {
+/// The stick and the buttons, and whether they are meant for the board.
+fn read_input() -> (RemoteData, bool) {
     #[cfg(not(target_os = "none"))]
     if let Some(input) = fake::INPUT.get() {
         return input;
     }
-    let input = remote_data();
-    if input_router_forwards_to_board() { input } else { RemoteData::default() }
+    (remote_data(), input_router_forwards_to_board())
+}
+/// Neutral while the user controls the menus.
+fn input_for_board() -> RemoteData {
+    let (input, forward) = read_input();
+    if forward { input } else { RemoteData::default() }
 }
 /// One pass of the loop. Returns the ticks to wait before the next one.
 fn pass(transmitter: &mut Transmitter) -> u32 {
@@ -83,7 +87,7 @@ fn pass(transmitter: &mut Transmitter) -> u32 {
         is_ble: comms_get_active_type() == CommsType::Ble,
         last_updated: telemetry.last_updated,
         vehicle_known: telemetry.vehicle_type != VehicleType::Unspecified as u8,
-        input: current_input(),
+        input: input_for_board(),
     };
     let mut failed = false;
     let send = if board::TEST_MODE { Send::Nothing } else { transmitter.next(&pass) };
@@ -148,8 +152,8 @@ pub async fn transmitter_deinit() -> EspResult {
 #[doc(hidden)]
 pub mod fake {
     use super::*;
-    /// Sent instead of the stick and the buttons.
-    pub static INPUT: Critical<Option<RemoteData>> = Critical::new(None);
+    /// Replaces `remote_data` and `input_router_forwards_to_board`.
+    pub static INPUT: Critical<Option<(RemoteData, bool)>> = Critical::new(None);
     /// The state after a restart.
     pub fn reset() {
         SERVICE.reset();

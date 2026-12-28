@@ -6,11 +6,8 @@ use core::{
     alloc::{GlobalAlloc, Layout},
     ffi::{CStr, c_char},
 };
-use pm_lua::{
-    Arg, Args, Config, Failure, Function, Vm,
-    cformat::{Value, snprintf},
-    libc,
-};
+use pm_core::cformat::{Value, snprintf};
+use pm_lua::{Arg, Args, Config, Failure, Function, Vm, libc};
 
 unsafe extern "C" {
     fn malloc(size: usize) -> *mut u8;
