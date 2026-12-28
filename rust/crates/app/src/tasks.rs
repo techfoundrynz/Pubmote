@@ -2,6 +2,7 @@
 //!
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
+use crate::selftest::{selftest_command, selftest_task};
 use alloc::vec;
 use pm_control::{
     comms_ble::ble_task,
@@ -37,6 +38,9 @@ use pm_services::{
     vehicle_state::vehicle_monitor_task,
 };
 use pm_settings::{records::settings_save_task, schema::settings_device_changed};
+
+/// The image that checks the hardware.
+pub const SELFTEST: bool = cfg!(feature = "selftest");
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
@@ -104,9 +108,16 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: vec![game_store_console_command()],
+            commands: if SELFTEST {
+                vec![game_store_console_command(), selftest_command()]
+            } else {
+                vec![game_store_console_command()]
+            },
         })
     });
+    if SELFTEST {
+        spawn(Exec::System, selftest_task);
+    }
     spawn(Exec::Ui, || async {
         loop {
             let previous = settings_device_changed().await;

@@ -6,4 +6,12 @@ extern crate alloc;
 extern crate std;
 
 pub mod boot;
+pub mod charge;
+pub mod display;
+pub mod haptic;
+pub mod imu;
+pub mod modules;
+pub mod remote;
+pub mod screens;
+pub mod selftest;
 pub mod tasks;
