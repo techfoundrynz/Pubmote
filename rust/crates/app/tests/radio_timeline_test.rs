@@ -95,7 +95,7 @@ struct World {
 }
 impl World {
     fn publish_input(&self) {
-        transmitter::fake::INPUT.set(Some(if self.forwards { self.input } else { RemoteData::default() }));
+        transmitter::fake::INPUT.set(Some((self.input, self.forwards)));
     }
     fn apply(&mut self, a: &[&str]) {
         let flag = |i: usize| a[i] == "1";
@@ -276,6 +276,19 @@ fn initial_settings(a: &[&str]) -> PairingSettings {
         default_index: if vehicle >= 0 { 0 } else { -1 },
     }
 }
+/// The board is the paired device. Without one it is the sender of most packets.
+fn board_mac(scenario: &[&str], events: &[&str]) -> Mac {
+    if scenario[8] != "-1" || scenario[5] != "ffffffffffff" {
+        return mac(scenario[5]);
+    }
+    let mut senders = std::collections::BTreeMap::new();
+    for event in events {
+        if let ["e", _, "R", from, ..] = event.split(' ').collect::<Vec<_>>()[..] {
+            *senders.entry(from).or_insert(0) += 1;
+        }
+    }
+    senders.into_iter().max_by_key(|s| s.1).map_or([0xff; 6], |s| mac(s.0))
+}
 /// Plays one scenario and compares it.
 fn play(lines: &[&str]) {
     let a: Vec<&str> = lines[0][2..].split(' ').collect();
@@ -291,7 +304,7 @@ fn play(lines: &[&str]) {
     settings.pairing = initial_settings(&a);
     settings_state_init(&settings);
     receiver::fake::PAIRING_SCREEN.set(Some(false));
-    transmitter::fake::INPUT.set(Some(RemoteData::default()));
+    transmitter::fake::INPUT.set(Some((RemoteData::default(), true)));
     for channel in (0..15).filter(|c| refused >> c & 1 != 0) {
         fake::wifi_core::with(|s| {
             s.fail.push((fake::wifi_core::Call::SetChannel(channel), EspErr::INVALID_ARG));
@@ -321,8 +334,7 @@ fn play(lines: &[&str]) {
     } else {
         connection_init();
     }
-    let mut world =
-        World { ble, input: RemoteData::default(), forwards: true, board: settings_get_pairing().remote_addr };
+    let mut world = World { ble, input: RemoteData::default(), forwards: true, board: board_mac(&a, &of("e ")) };
     for event in of("e ") {
         let a: Vec<&str> = event[2..].split(' ').collect();
         let at: i64 = a[0].parse().unwrap();
@@ -353,7 +365,7 @@ fn play(lines: &[&str]) {
 fn tasks_match_the_c_code() {
     let lines: Vec<&str> = GOLDEN.lines().collect();
     let starts: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].starts_with("S ")).collect();
-    assert_eq!(starts.len(), 24);
+    assert_eq!(starts.len(), 26);
     for (i, start) in starts.iter().enumerate() {
         let _g = fake::start();
         play(&lines[*start..starts.get(i + 1).copied().unwrap_or(lines.len())]);

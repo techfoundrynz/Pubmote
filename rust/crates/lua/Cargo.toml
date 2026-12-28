@@ -8,6 +8,7 @@ build = "build.rs"
 links = "pm_lua"
 
 [dependencies]
+pm-core.workspace = true
 libm.workspace = true
 
 [build-dependencies]
@@ -15,3 +16,6 @@ cc = "1"
 
 [dev-dependencies]
 pm-hal.workspace = true
+
+[lints]
+workspace = true

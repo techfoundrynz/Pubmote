@@ -3,11 +3,12 @@
 //! The order of the steps matters: rails go off last, wake sources are armed
 //! after the charger is quiet, and a rejected wake must not start the charger.
 use super::{
-    buzzer::buzzer_set_tone,
+    buzzer::{buzzer_deinit, buzzer_set_tone},
     connection::{ConnectionState, connection_update_state},
     display::display_off,
-    haptic::haptic_vibrate,
-    led::led_set_effect_none,
+    haptic::{haptic_deinit, haptic_vibrate},
+    imu::imu_deinit,
+    led::{led_deinit, led_set_effect_none},
     remoteinputs::{
         ButtonCallback, ButtonEvent, input_pins_button_enabled, register_primary_button_cb,
         unregister_primary_button_cb,
@@ -52,20 +53,6 @@ const INT_SETTLE_TIME_MS: i32 = 200;
 const ERROR_NOTE_DURATION: u32 = 500;
 const PMU_INT_NOTE_DURATION: u32 = 100;
 const SHIPPING_ERROR_MARKER: u32 = 0x5348_4950;
-
-// These become `use` lines when the functions wait without blocking.
-async fn buzzer_deinit() {
-    super::buzzer::buzzer_deinit();
-}
-async fn haptic_deinit() {
-    super::haptic::haptic_deinit();
-}
-async fn imu_deinit() {
-    super::imu::imu_deinit();
-}
-async fn led_deinit() {
-    super::led::led_deinit();
-}
 
 /// Declares what this file uses from the other modules: functions that return at
 /// once, then functions that wait. On the device each name is a direct call. The
@@ -645,7 +632,7 @@ pub mod fake {
     pub type Wait<T> = Pin<alloc::boxed::Box<dyn Future<Output = T>>>;
     pub(super) static DEPS: pm_hal::sync::Critical<Deps> = pm_hal::sync::Critical::new(REAL);
 
-    /// The functions of the other modules, to replace only some of them.
+    /// The functions that the firmware uses.
     pub fn real_deps() -> Deps {
         REAL
     }

@@ -1,27 +1,32 @@
-use crate::imu::{
-    imu_datatypes::{ImuData, ImuEvent},
-    imu_driver::{imu_driver_deinit, imu_driver_get_data, imu_driver_init},
-    movement_detector::MovementDetector,
-    raise_detector::RaiseDetector,
+use crate::{
+    imu::imu_datatypes::{ImuData, ImuEvent},
+    modules::{settings_state::settings_get_imu, settings_types::ImuCalibrationSettings},
 };
 use core::{
     ffi::CStr,
+    mem::swap,
     ptr::fn_addr_eq,
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
-use pm_board::IMU_ENABLED;
+use embassy_futures::select::{Either3, select3};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex, signal::Signal};
+use pm_board::{IMU_ENABLED, QMI8658_ADDR};
+use pm_core::imu::gestures::Gestures;
+use pm_drivers::qmi8658::Qmi8658;
 use pm_hal::{
-    EspErr, EspResult, loge, logi,
-    sync::{Critical, Mutex},
-    task::{PsramStack, TaskConfig, TaskHandle, delay_ms},
-    time,
+    EspErr, EspResult,
+    bus::I2cBus,
+    loge, logi,
+    sync::Critical,
+    time::{self, delay_ticks},
 };
+
+pub use pm_core::imu::gestures::ImuGesture;
 
 const TAG: &CStr = c"PUBREMOTE-IMU";
 /// Logs every sample as CSV for `raise_trace_replay` (`-D DEBUG_IMU` in C++).
 const DEBUG_IMU: bool = false;
 
-c_enum! { pub enum ImuGesture { Lowered = 0, Raised = 1, DoubleTap = 2, Moved = 3, } }
 pub type ImuGestureCb = fn(ImuGesture);
 
 const MAX_IMU_CALLBACKS: usize = 4;
@@ -61,95 +66,150 @@ fn trigger_gesture_callbacks(gesture: ImuGesture) {
     }
 }
 
-/// The detectors behind the gestures.
-#[derive(Default)]
-pub struct Gestures {
-    raise: RaiseDetector,
-    movement: MovementDetector,
+/// The lock also keeps `imu_deinit` from cutting a transfer in two.
+static SENSOR: Mutex<CriticalSectionRawMutex, Qmi8658<I2cBus>> =
+    Mutex::new(Qmi8658::new(I2cBus { timeout_ms: 500 }, QMI8658_ADDR as u8));
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// The last reading of the task, in the axes of the chip.
+static LATEST: Critical<Option<ImuData>> = Critical::new(None);
+
+async fn imu_driver_init() -> EspResult {
+    if !IMU_ENABLED {
+        return Err(EspErr::NOT_SUPPORTED);
+    }
+    logi!(TAG, "Initializing QMI8658 IMU driver");
+    let result = SENSOR.lock().await.init().await;
+    ACTIVE.store(result.is_ok(), SeqCst);
+    result.map_err(|_| EspErr::FAIL)
 }
-impl Gestures {
-    /// Calls `trigger` for every gesture of one sample: a tap, then a movement, then always the pose.
-    pub fn update(&mut self, data: &ImuData, now_ms: u64, mut trigger: impl FnMut(ImuGesture)) {
-        if data.event == ImuEvent::DoubleTap {
-            logi!(TAG, "Double tap event detected! Triggering callback.");
-            trigger(ImuGesture::DoubleTap);
+/// True while the sensor works.
+pub fn imu_driver_is_initialized() -> bool {
+    ACTIVE.load(SeqCst)
+}
+/// A new reading in the axes of the chip.
+pub async fn imu_driver_get_raw_data() -> ImuData {
+    if IMU_ENABLED { SENSOR.lock().await.get_data().await } else { ImuData::default() }
+}
+/// The last reading of the task, in the axes of the remote and with the calibration of now.
+pub fn imu_latest_data() -> Option<ImuData> {
+    LATEST.get().map(|data| calibrate(data, &settings_get_imu()))
+}
+/// The second half of `imu_driver_get_data`.
+pub fn calibrate(mut data: ImuData, calibration: &ImuCalibrationSettings) -> ImuData {
+    if !data.accel_valid {
+        return data;
+    }
+    data.accel_x -= calibration.accel_x_offset;
+    data.accel_y -= calibration.accel_y_offset;
+    data.accel_z -= calibration.accel_z_offset;
+    if calibration.swap_xy {
+        swap(&mut data.accel_x, &mut data.accel_y);
+        swap(&mut data.gyro_x, &mut data.gyro_y);
+    }
+    if calibration.invert_x {
+        data.accel_x = -data.accel_x;
+        data.gyro_x = -data.gyro_x;
+    }
+    if calibration.invert_y {
+        data.accel_y = -data.accel_y;
+        data.gyro_y = -data.gyro_y;
+    }
+    if calibration.invert_z {
+        data.accel_z = -data.accel_z;
+        data.gyro_z = -data.gyro_z;
+    }
+    data
+}
+
+static START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static STOP: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static RETRY: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static STOPPED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// Permanent, on `System`. Reads the sensor every 50 ms from `imu_init` to `imu_deinit`.
+pub async fn imu_task() {
+    loop {
+        START.wait().await;
+        let mut gestures = Gestures::default();
+        loop {
+            sample(&mut gestures).await;
+            match select3(delay_ticks(50), STOP.wait(), RETRY.wait()).await {
+                Either3::First(()) => {}
+                Either3::Second(()) => break,
+                Either3::Third(()) => retry().await,
+            }
         }
-        let (x, y, z) = (data.accel_x, data.accel_y, data.accel_z);
-        if self.movement.update(now_ms, x, y, z, data.accel_valid) {
-            trigger(ImuGesture::Moved);
+        logi!(TAG, "IMU task ended");
+        STOPPED.signal(());
+    }
+}
+/// `imu_get_data` in C.
+async fn sample(gestures: &mut Gestures) {
+    let raw = imu_driver_get_raw_data().await;
+    LATEST.set(Some(raw));
+    let data = calibrate(raw, &settings_get_imu());
+    if data.event == ImuEvent::DoubleTap {
+        logi!(TAG, "Double tap event detected! Triggering callback.");
+    }
+    let now_ms = time::now_ms() as u64;
+    for gesture in gestures.update(&data, now_ms) {
+        if DEBUG_IMU && matches!(gesture, ImuGesture::Raised | ImuGesture::Lowered) {
+            log_trace(now_ms, &data, gesture == ImuGesture::Raised);
         }
-        let raised = self.raise.update(now_ms, x, y, z, data.accel_valid);
-        if DEBUG_IMU {
-            // CSV at the detector's sample rate for replay; gyro is diagnostic only.
-            logi!(
-                TAG,
-                "raise_trace,{},{:.4},{:.4},{:.4},{:.3},{:.3},{:.3},{},{},{}",
-                now_ms,
-                x,
-                y,
-                z,
-                data.gyro_x,
-                data.gyro_y,
-                data.gyro_z,
-                data.accel_valid as i32,
-                data.gyro_valid as i32,
-                raised as i32
-            );
-        }
-        trigger(if raised { ImuGesture::Raised } else { ImuGesture::Lowered });
+        trigger_gesture_callbacks(gesture);
+    }
+}
+/// CSV at the detector's sample rate for replay; gyro is diagnostic only.
+fn log_trace(now_ms: u64, data: &ImuData, raised: bool) {
+    let ImuData { accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z, .. } = data;
+    logi!(
+        TAG,
+        "raise_trace,{now_ms},{accel_x:.4},{accel_y:.4},{accel_z:.4},{gyro_x:.3},{gyro_y:.3},{gyro_z:.3},{},{},{}",
+        data.accel_valid as i32,
+        data.gyro_valid as i32,
+        raised as i32
+    );
+}
+async fn retry() {
+    const TAG: &CStr = c"PUBREMOTE-IMU_CALIBRATION_SCREEN";
+    if imu_driver_is_initialized() {
+        return;
+    }
+    logi!(TAG, "IMU not initialized. Attempting re-initialization...");
+    match imu_driver_init().await {
+        Ok(()) => logi!(TAG, "Re-initialization succeeded"),
+        Err(e) => loge!(TAG, "Re-initialization failed: {}", e.0),
+    }
+}
+/// Lets the task start the sensor again if that failed before.
+pub fn imu_retry_init() {
+    if RUNNING.load(SeqCst) && !imu_driver_is_initialized() {
+        RETRY.signal(());
     }
 }
 
-static IMU_TASK: Mutex<Option<TaskHandle>> = Mutex::new(None);
-static IMU_SHOULD_RUN: AtomicBool = AtomicBool::new(false);
-static IMU_RUNNING: AtomicBool = AtomicBool::new(false);
-static IMU_TASK_STACK: PsramStack = PsramStack::new();
-
-fn imu_task() {
-    IMU_RUNNING.store(true, SeqCst);
-    let mut gestures = Gestures::default();
-    while IMU_SHOULD_RUN.load(SeqCst) {
-        let data = imu_driver_get_data();
-        gestures.update(&data, time::now_ms() as u64, trigger_gesture_callbacks);
-        delay_ms(50);
-    }
-    logi!(TAG, "IMU task ended");
-    IMU_RUNNING.store(false, SeqCst);
-}
-
-pub fn imu_init() {
+/// The task also runs without a working sensor, as in C.
+pub async fn imu_init() {
     logi!(TAG, "imu_init called. IMU_ENABLED = {}", IMU_ENABLED as i32);
     if !IMU_ENABLED {
         return;
     }
-    match imu_driver_init() {
+    match imu_driver_init().await {
         Ok(()) => logi!(TAG, "imu_driver_init succeeded"),
-        Err(err) => loge!(TAG, "imu_driver_init failed with error: {}", err.0),
+        Err(e) => loge!(TAG, "imu_driver_init failed with error: {}", e.0),
     }
-    IMU_SHOULD_RUN.store(true, SeqCst);
-    let config = TaskConfig { name: c"imu_task", stack: 4096, priority: 2, core: None };
-    *IMU_TASK.lock() = IMU_TASK_STACK.spawn(config, imu_task).ok();
+    RUNNING.store(true, SeqCst);
+    START.signal(());
 }
-
-pub fn imu_deinit() {
+pub async fn imu_deinit() {
     if !IMU_ENABLED {
         return;
     }
-    let mut task = IMU_TASK.lock();
-    if task.is_some() {
-        // Ask it to exit and wait. The task spends its life in I2C transfers, so it must never be
-        // stopped in the middle of one: the bus lock would stay taken for good.
-        IMU_SHOULD_RUN.store(false, SeqCst);
-        for _ in 0..100 {
-            if !IMU_RUNNING.load(SeqCst) {
-                break;
-            }
-            delay_ms(10);
-        }
-        if IMU_RUNNING.load(SeqCst) {
-            loge!(TAG, "IMU task did not exit - leaving it");
-        }
-        *task = None;
+    if RUNNING.swap(false, SeqCst) {
+        STOP.signal(());
+        STOPPED.wait().await;
     }
-    let _ = imu_driver_deinit();
+    ACTIVE.store(false, SeqCst);
+    SENSOR.lock().await.deinit().await;
 }

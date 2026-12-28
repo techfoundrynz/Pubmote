@@ -20,17 +20,17 @@ pub mod bus;
 pub mod coredump_format;
 mod err;
 pub mod flash;
-pub mod fs;
 mod jobs;
 pub mod lcd_types;
+mod led_pulses;
 mod ledc_clock;
 pub mod line_ring;
-pub mod littlefs;
 pub mod nvs_flash;
 mod ticks;
 pub mod ulp_fsm;
 pub mod wake_sampler;
 pub mod watchdog_table;
+#[cfg_attr(not(target_os = "none"), allow(dead_code))]
 
 #[cfg(target_os = "none")]
 mod esp;
@@ -62,6 +62,7 @@ pub use backend::heap;
 pub use backend::i2c;
 pub use backend::idle;
 pub use backend::lcd;
+pub use backend::led_strip;
 pub use backend::log;
 pub use backend::nvs;
 pub use backend::pwm;

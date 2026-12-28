@@ -5,7 +5,7 @@ use crate::{
     haptic::haptic_patterns::HapticFeedbackPattern,
     modules::{settings_state::settings_get_device, settings_types::StartupSound},
     remote::{
-        buzzer::{BuzzerNote, buzzer_play_sequence, buzzer_set_tone, buzzer_stop},
+        buzzer::{BuzzerNote, MAX_NOTES, buzzer_play_sequence, buzzer_set_tone, buzzer_stop},
         haptic::haptic_vibrate,
         input_router::{INPUT_ONCE, InputRepeat},
     },
@@ -13,7 +13,7 @@ use crate::{
 };
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::{
-    cell::{RefCell, UnsafeCell},
+    cell::RefCell,
     ffi::CStr,
     ops::Range,
 };
@@ -25,7 +25,6 @@ use pm_ui::{
 };
 
 const MAX_COMMANDS: usize = 512;
-const MAX_NOTES: usize = 128;
 const MAX_TEXTURES: usize = 16;
 const TEXTURE_BUDGET: usize = 256 * 1024;
 const MAX_LABELS: usize = 16;
@@ -191,17 +190,10 @@ fn random_below(args: &mut Args) -> Result<usize, Failure> {
     Ok(1)
 }
 
-/// Persistent storage for the buzzer, which plays the notes after `sequence` returns.
-struct Notes(UnsafeCell<[BuzzerNote; MAX_NOTES]>);
-// SAFETY: see `sequence`, the only user.
-unsafe impl Sync for Notes {}
-static NOTES: Notes = Notes(UnsafeCell::new([BuzzerNote { frequency: 0, duration_ms: 0 }; MAX_NOTES]));
-
 fn sequence(args: &mut Args) -> Result<usize, Failure> {
     args.check_table(1)?;
     let count = args.raw_len(1) as usize;
     check((1..=MAX_NOTES).contains(&count), 1, c"invalid sequence length")?;
-    // Stop playback before replacing its persistent backing storage.
     buzzer_stop();
     let mut notes = [BuzzerNote { frequency: 0, duration_ms: 0 }; MAX_NOTES];
     for (i, note) in notes[..count].iter_mut().enumerate() {
@@ -216,14 +208,7 @@ fn sequence(args: &mut Args) -> Result<usize, Failure> {
     }
     if sound_enabled() {
         let repeat = args.boolean(2);
-        // SAFETY: games run on the UI task only, and `buzzer_stop` has ended the
-        // buzzer's use of an earlier sequence, so nothing else reads or writes the
-        // storage now.
-        let notes = unsafe {
-            NOTES.0.get().write(notes);
-            core::slice::from_raw_parts(NOTES.0.get().cast(), count)
-        };
-        buzzer_play_sequence(notes, repeat);
+        buzzer_play_sequence(&notes[..count], repeat);
     }
     Ok(0)
 }
@@ -426,11 +411,7 @@ impl LabelData {
             color: rgb(self.color),
             cell: self.cell,
             wrap: self.wrap,
-            cells: if self.cell > 0.0 {
-                self.cells.map(cell_color).as_slice().into()
-            } else {
-                Default::default()
-            },
+            cells: if self.cell > 0.0 { self.cells.map(cell_color).as_slice().into() } else { Default::default() },
         }
     }
 }
