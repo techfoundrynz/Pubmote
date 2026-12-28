@@ -153,6 +153,27 @@ fn accepts_and_rejects() {
     // A missing value (NULL in C) cannot be written in Rust.
 }
 
+#[test]
+fn calibration_needed() {
+    let pins = InputPinSettings { js_x_gpio: 1, js_y_gpio: 2, btn1_gpio: 3, btn1_active_level: 0 };
+    let mut calibration = CalibrationSettings {
+        x_min: 10,
+        x_max: 4000,
+        x_center: 2000,
+        y_min: 20,
+        y_max: 3900,
+        y_center: 2100,
+        ..SettingsSnapshot::ZERO.calibration
+    };
+    assert!(!settings_calibration_needed(&pins, &calibration));
+    settings_reset_calibration(&mut calibration, false, true);
+    assert!(settings_calibration_needed(&pins, &calibration));
+    let no_y = InputPinSettings { js_y_gpio: INPUT_PIN_DISABLED, ..pins };
+    assert!(!settings_calibration_needed(&no_y, &calibration));
+    settings_reset_calibration(&mut calibration, true, false);
+    assert!(settings_calibration_needed(&no_y, &calibration));
+}
+
 /// `settings_save_input_pins` and `test_input_record`.
 #[test]
 fn pins_and_calibration_are_one_record() {
@@ -183,6 +204,18 @@ fn pins_and_calibration_are_one_record() {
     let (loaded, stored) = settings_load_input_state().unwrap();
     assert_eq!((loaded.js_x_gpio, stored.x_center), (-1, STICK_MID_VAL as u16));
     assert_eq!((stored.y_center, stored.deadband), (2200, STICK_DEADBAND as u16));
+    // Truncated or future records are errors, so the caller keeps its defaults.
+    let blob = |blob: &[u8]| pm_app::modules::settings_store::nvs_write_blob("input_state", blob).unwrap();
+    blob(&[1, 0, 0, 0]);
+    assert!(settings_load_input_state().is_err());
+    settings_store_input_state(&pins, &calibration).unwrap();
+    let Some((_, NvsValue::Blob(mut record))) = nvs::dump().into_iter().find(|((_, key), _)| key == "input_state")
+    else {
+        panic!("no record");
+    };
+    record[0] = 99;
+    blob(&record);
+    assert!(settings_load_input_state().is_err());
 }
 
 #[test]
@@ -201,7 +234,8 @@ fn records_and_pairing() {
     assert_eq!(boards.get("maxItems").unwrap().as_number(), Some(MAX_PAIRED_DEVICES as f64));
     assert_eq!(boards.get("items").unwrap().as_array().unwrap().len(), 5);
     assert_eq!((value("imu_offset_x"), value("imu_invert_z")), (Some(250.0), Some(1.0)));
-    let paired = |metadata: &Json| metadata.get("values").unwrap().get("paired_boards").unwrap().as_array().unwrap().to_vec();
+    let paired =
+        |metadata: &Json| metadata.get("values").unwrap().get("paired_boards").unwrap().as_array().unwrap().to_vec();
     assert!(paired(&metadata).is_empty());
     assert_eq!(value("default_board"), Some(-1.0));
 
@@ -254,7 +288,8 @@ fn records_and_pairing() {
     }
     assert_eq!((settings_get_pairing().device_count, replacements()), (2, 1));
     // A shorter list without a default keeps the index valid.
-    let one = r#"{"paired_boards":[{"mac":"AA:BB:CC:DD:EE:01","transport":0,"channel":6,"secret":4294967295,"vehicle":1}]}"#;
+    let one =
+        r#"{"paired_boards":[{"mac":"AA:BB:CC:DD:EE:01","transport":0,"channel":6,"secret":4294967295,"vehicle":1}]}"#;
     assert_eq!(save(one), 0);
     let pairing = settings_get_pairing();
     assert_eq!((pairing.device_count, pairing.default_index, replacements()), (1, 0, 2));

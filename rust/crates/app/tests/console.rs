@@ -182,10 +182,7 @@ fn a_running_command_ends_before_the_console_stops() {
     assert!(logged().is_empty());
     output();
     exec::run_for_ms(100);
-    assert_eq!(
-        output(),
-        "slow [\"slow\", \"a b\"]\nCommand returned non-zero error code: 0x1 (ERROR)\npubconsole> "
-    );
+    assert_eq!(output(), "slow [\"slow\", \"a b\"]\nCommand returned non-zero error code: 0x1 (ERROR)\npubconsole> ");
     assert_eq!(logged(), ["Console stopped (err: ESP_OK)"]);
     exec::run_for_ms(10_000);
     assert!(logged().is_empty());
@@ -206,7 +203,8 @@ fn plain_commands() {
     assert_eq!(command("complete co"), "coredump_info\ncoredump_print\ncoredump_erase\ncomplete\n");
     assert_eq!(command("complete"), "Command returned non-zero error code: 0xffffffff (ESP_FAIL)\n");
     assert_eq!(logged(), ["Usage: complete <prefix>"]);
-    let names: String = command("help -v 0").lines().filter(|l| !l.is_empty()).map(|l| format!("{} ", l.trim())).collect();
+    let names: String =
+        command("help -v 0").lines().filter(|l| !l.is_empty()).map(|l| format!("{} ", l.trim())).collect();
     assert_eq!(
         names,
         "version diagnostics reboot shutdown erase settings save_settings crash coredump_info coredump_print \
@@ -226,10 +224,7 @@ fn core_dump_commands() {
     let summary = CoredumpSummary { exc_task: "ui".into(), backtrace: vec![0x4037_1234, 0x4200_0001] };
     fake::coredump::set_image(Ok(summary));
     assert_eq!(command("coredump_info"), "coredump: found\n");
-    assert_eq!(
-        command("coredump_print"),
-        "coredump_task: ui\ncoredump_backtrace:\nBacktrace: 0x40371234 0x42000001\n"
-    );
+    assert_eq!(command("coredump_print"), "coredump_task: ui\ncoredump_backtrace:\nBacktrace: 0x40371234 0x42000001\n");
     assert_eq!(command("coredump_erase"), "Core dump erased successfully\n");
     assert_eq!(command("coredump_info"), "coredump: none\n");
     assert_eq!(command("coredump_print"), "coredump: none\n");

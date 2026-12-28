@@ -92,12 +92,29 @@ enum Choice {
 }
 use Choice::*;
 enum Kind {
-    Text { max_bytes: usize, secret: bool, read: fn() -> String, length_key: &'static str },
-    Preference { choice: Choice, read: fn(&DeviceSettings) -> u32, apply: fn(u32) },
+    Text {
+        max_bytes: usize,
+        secret: bool,
+        read: fn() -> String,
+        length_key: &'static str,
+    },
+    Preference {
+        choice: Choice,
+        read: fn(&DeviceSettings) -> u32,
+        apply: fn(u32),
+    },
     /// Part of a calibration. A user does not edit these one by one.
-    Record { choice: Choice, imu: bool, read: fn(&Records) -> i64, write: fn(&mut Records, i64) },
+    Record {
+        choice: Choice,
+        imu: bool,
+        read: fn(&Records) -> i64,
+        write: fn(&mut Records, i64),
+    },
     /// `choices`: the usable GPIOs. The active level has none.
-    Pin { choices: Option<fn(&SettingsPlatform) -> u64>, pin: fn(&mut InputPinSettings) -> PinValue<'_> },
+    Pin {
+        choices: Option<fn(&SettingsPlatform) -> u64>,
+        pin: fn(&mut InputPinSettings) -> PinValue<'_>,
+    },
     PairedBoards,
     DefaultBoard,
 }
@@ -191,7 +208,6 @@ fn dimming_supported(value: i32, platform: &SettingsPlatform) -> bool {
         .is_some_and(|mode| pose_brightness_mode_supported(mode, pm_board::IMU_ENABLED, (platform.supports_hbm)()))
 }
 
-
 const DISPLAY: &str = "Display";
 const POWER: &str = "Power";
 const UNITS: &str = "Units";
@@ -237,38 +253,26 @@ macro_rules! record {
 /// A stick value of 16 bits.
 macro_rules! stick {
     ($key:literal, $label:literal, $member:ident) => {
-        record!(
-            stick,
-            $key,
-            $label,
-            Range(0, u16::MAX as i64),
-            |r| r.calibration.$member as i64,
-            |r, value| r.calibration.$member = value as u16
-        )
+        record!(stick, $key, $label, Range(0, u16::MAX as i64), |r| r.calibration.$member as i64, |r, value| r
+            .calibration
+            .$member =
+            value as u16)
     };
 }
 macro_rules! imu_offset {
     ($key:literal, $label:literal, $member:ident) => {
-        record!(
-            imu,
-            $key,
-            $label,
-            Range(-1_000_000, 1_000_000),
-            |r| scaled(r.imu.$member, 1000.0),
-            |r, value| r.imu.$member = value as f32 / 1000.0
-        )
+        record!(imu, $key, $label, Range(-1_000_000, 1_000_000), |r| scaled(r.imu.$member, 1000.0), |r, value| r
+            .imu
+            .$member =
+            value as f32 / 1000.0)
     };
 }
 macro_rules! switch {
     ($part:ident, $key:literal, $label:literal, $record:ident.$member:ident) => {
-        record!(
-            $part,
-            $key,
-            $label,
-            Options(off_on_options),
-            |r| r.$record.$member as i64,
-            |r, value| r.$record.$member = value != 0
-        )
+        record!($part, $key, $label, Options(off_on_options), |r| r.$record.$member as i64, |r, value| r
+            .$record
+            .$member =
+            value != 0)
     };
 }
 /// Fractions travel as integers in units of 1/scale.
@@ -661,7 +665,8 @@ fn describe_field(json: &mut JsonWriter, field: &Field, platform: &SettingsPlatf
         }
         Kind::Pin { choices: Some(choices), .. } => {
             let mask = choices(platform);
-            let pins: Vec<_> = (0..64).filter(|pin| mask >> pin & 1 != 0).map(|pin| (pin, format!("GPIO {pin}"))).collect();
+            let pins: Vec<_> =
+                (0..64).filter(|pin| mask >> pin & 1 != 0).map(|pin| (pin, format!("GPIO {pin}"))).collect();
             let none = (INPUT_PIN_DISABLED as i32, "Not used");
             write_options(json, [none].into_iter().chain(pins.iter().map(|(pin, label)| (*pin, label.as_str()))))?;
         }
@@ -825,13 +830,8 @@ fn check_patch(json: &str, platform: &SettingsPlatform, snapshot: &SettingsSnaps
     let Some(Json::Object(members)) = Json::parse(json) else {
         return Err("Expected a JSON object");
     };
-    let mut patch = Patch {
-        pins: snapshot.pins,
-        pins_changed: false,
-        records: Vec::new(),
-        boards: None,
-        others: Vec::new(),
-    };
+    let mut patch =
+        Patch { pins: snapshot.pins, pins_changed: false, records: Vec::new(), boards: None, others: Vec::new() };
     let mut fields: Vec<_> = fields().into_iter().map(|field| (field, None)).collect();
     let (boards, mut default_board) = current_boards(&snapshot.pairing);
     let mut boards = boards.to_vec();
@@ -906,9 +906,9 @@ pub fn settings_apply_json(json: &str, platform: &SettingsPlatform) -> Result<()
     let pin_error = |(_, text): (EspErr, String)| cut(text);
     if patch.pins_changed {
         (platform.validate_pins)(&patch.pins).map_err(pin_error)?;
-        (platform.apply_pins)(&patch.pins).map_err(pin_error).map_err(|text| {
-            if text.is_empty() { "Failed to apply input pins".to_string() } else { text }
-        })?;
+        (platform.apply_pins)(&patch.pins)
+            .map_err(pin_error)
+            .map_err(|text| if text.is_empty() { "Failed to apply input pins".to_string() } else { text })?;
     }
     apply_records(&patch.records, platform)?;
     if let Some((boards, default_board)) = &patch.boards
