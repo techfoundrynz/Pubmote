@@ -31,13 +31,19 @@ pub fn wakeup_causes() -> u32 {
     }
     causes
 }
+static EXT1_STATUS: AtomicU32 = AtomicU32::new(0);
+/// Must run before `esp_hal::init`. That releases the pads while EXT1 still watches them, and a pad without its
+/// input reads low. The status then shows a button press that never happened, for example when a charger woke the
+/// chip.
+pub fn save_ext1_wakeup_status() {
+    if wakeup_causes() & wakeup::EXT1 != 0 {
+        EXT1_STATUS.store(LPWR::regs().ext_wakeup1_status().read().ext_wakeup1_status().bits(), Relaxed);
+    }
+}
 /// The GPIOs that woke the chip by EXT1, 0 for another cause.
 pub fn ext1_wakeup_status() -> u64 {
-    if wakeup_causes() & wakeup::EXT1 == 0 {
-        return 0;
-    }
     // Pad numbers and GPIO numbers are the same on this chip.
-    LPWR::regs().ext_wakeup1_status().read().ext_wakeup1_status().bits() as u64
+    EXT1_STATUS.load(Relaxed) as u64
 }
 
 fn change_pad(pin: i32, clear: u32, set: u32) {

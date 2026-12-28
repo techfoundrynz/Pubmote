@@ -17,7 +17,7 @@ use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
-pub use pm_core::update::{Asset, AssetUrls, FirmwareVersion};
+pub use pm_core::update::{Asset, AssetUrls, FirmwareVersion, Offer, OtaGate, newer_releases};
 use pm_core::update::{MANIFEST_CAPACITY, ManifestError, Progress, manifest_url, parse_manifest, valid_asset_url};
 use pm_hal::{EspErr, EspResult, exec, flash, loge, logi, task};
 use pm_storage::ota::OtaWriter;
@@ -56,6 +56,7 @@ async fn on_tls_thread<R: Send + 'static>(job: impl FnOnce() -> EspResult<R> + S
     }
     let job = move || {
         let result = job();
+        logi!(TAG, "Updater stack minimum free: {} bytes", task::current().stack_high_water());
         BUSY.store(false, SeqCst);
         result
     };

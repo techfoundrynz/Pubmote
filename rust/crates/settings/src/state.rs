@@ -167,22 +167,6 @@ pub fn settings_publish_pairing(pairing: &PairingSettings) -> bool {
     valid
 }
 
-impl PairingSettings {
-    fn find_peer(&self, mac: &Mac) -> Option<usize> {
-        self.devices[..self.device_count as usize].iter().position(|d| d.mac == *mac)
-    }
-    fn select_peer(&mut self, index: usize) {
-        let peer = &self.devices[index];
-        self.default_index = index as i8;
-        self.remote_addr = peer.mac;
-        self.channel = peer.channel;
-        self.secret_code = peer.secret_code;
-    }
-    /// The selected device, if there is a valid one.
-    fn selected(&self) -> Option<usize> {
-        usize::try_from(self.default_index).ok().filter(|i| *i < self.device_count as usize)
-    }
-}
 pub fn settings_select_device(index: i8) -> bool {
     STATE.with(|s| {
         let valid = index >= 0 && index < s.pairing.device_count as i8;

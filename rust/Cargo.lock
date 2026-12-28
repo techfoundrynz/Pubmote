@@ -4672,15 +4672,22 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
+ "embassy-net",
  "embassy-sync 0.9.0",
  "embassy-time",
+ "libm",
  "pm-board",
  "pm-control",
+ "pm-core",
  "pm-hal",
  "pm-net",
  "pm-screens",
  "pm-services",
  "pm-settings",
+ "pm-storage",
+ "pm-ui",
+ "rcgen",
+ "rustls",
 ]
 
 [[package]]
@@ -4801,6 +4808,8 @@ version = "0.0.0"
 dependencies = [
  "bytemuck",
  "embassy-futures",
+ "embassy-net",
+ "embassy-net-driver",
  "embassy-sync 0.9.0",
  "embassy-time",
  "libm",
@@ -4811,9 +4820,12 @@ dependencies = [
  "pm-drivers",
  "pm-hal",
  "pm-lua",
+ "pm-net",
  "pm-services",
  "pm-settings",
  "pm-ui",
+ "rcgen",
+ "rustls",
  "sha2",
 ]
 

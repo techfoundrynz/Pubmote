@@ -6,4 +6,5 @@ extern crate alloc;
 extern crate std;
 
 pub mod boot;
+pub mod selftest;
 pub mod tasks;

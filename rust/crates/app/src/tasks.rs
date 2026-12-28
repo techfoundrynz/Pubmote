@@ -2,6 +2,7 @@
 //!
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
+use crate::selftest::{selftest_command, selftest_task};
 use alloc::vec;
 use pm_control::{
     comms_ble::ble_task,
@@ -17,6 +18,7 @@ use pm_screens::{
         display_get_frame_count,
         slint_display::{panel_task, stick_navigation_task, ui_task},
     },
+    screens::{update_screen::update_screen_task, wifi_screen::wifi_screen_task},
     ui::{
         device_preferences::ui_refresh_device_settings,
         navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
@@ -32,10 +34,14 @@ use pm_services::{
     led::led_task,
     powermanagement::power_management_task,
     radio_session::radio_session_task,
+    restart::restart_task,
     sleep_timer::{reset_sleep_timer, sleep_timer_task},
     vehicle_state::vehicle_monitor_task,
 };
 use pm_settings::{records::settings_save_task, schema::settings_device_changed};
+
+/// The image that checks the hardware.
+pub const SELFTEST: bool = cfg!(feature = "selftest");
 
 fn spawn<F: Future<Output = ()> + 'static>(exec: Exec, task: fn() -> F) {
     check(exec::spawn_local(exec, task));
@@ -49,6 +55,7 @@ pub fn start_executors() {
     }
     spawn(Exec::System, || async { log::writer().await });
     spawn(Exec::System, sleep_timer_task);
+    spawn(Exec::System, restart_task);
     spawn(Exec::System, || {
         buttons_task(ButtonHooks {
             activity: reset_sleep_timer,
@@ -85,7 +92,11 @@ pub fn start_vehicle_monitor() {
 pub fn start_radio() {
     // Both wait until the Wi-Fi station starts.
     spawn(Exec::System, pm_net::wifi::wifi_task);
+    // Apart from `net_task`: each access to a socket wakes this one.
+    spawn(Exec::System, pm_net::wifi::net_driver_task);
     spawn(Exec::System, pm_net::wifi::net_task);
+    spawn(Exec::System, update_screen_task);
+    spawn(Exec::System, wifi_screen_task);
     spawn(Exec::System, radio_session_task);
     spawn(Exec::System, ble_task);
     spawn(Exec::Control, connection_task);
@@ -102,9 +113,16 @@ pub fn start_console() {
         console_task(ConsoleHooks {
             splash_visible: is_splash_screen_active,
             frame_count: display_get_frame_count,
-            commands: vec![game_store_console_command()],
+            commands: if SELFTEST {
+                vec![game_store_console_command(), selftest_command()]
+            } else {
+                vec![game_store_console_command()]
+            },
         })
     });
+    if SELFTEST {
+        spawn(Exec::System, selftest_task);
+    }
     spawn(Exec::Ui, || async {
         loop {
             let previous = settings_device_changed().await;

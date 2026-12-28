@@ -1,6 +1,6 @@
 //! The IP stack: DHCP, DNS and TCP with `embassy-net`, for any network driver.
 //!
-//! embassy-net must stay on one executor, and it is on `System`: [`run`]. The
+//! embassy-net must stay on one executor, and it is on `System`: [`drive`] and [`serve`]. The
 //! download runs on a thread of its own, because TLS needs the CPU for too long.
 //! So [`TcpStream`] sends each operation to the `System` task and awaits the
 //! answer. Only one connection exists at a time; the updater, the only user, needs
@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 use core::ffi::CStr;
 use core::net::Ipv4Addr;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use embassy_futures::join::join3;
+use embassy_futures::join::join;
 use embassy_futures::select::{Either, select};
 use embassy_net::dns::DnsQueryType;
 use embassy_net::driver::Driver;
@@ -25,6 +25,7 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_sync::signal::Signal;
 use embassy_time::{Duration, with_timeout};
+use pm_hal::task::{self, TaskHandle};
 
 const TAG: &CStr = c"esp-tls";
 /// `CONFIG_LWIP_TCP_WND_DEFAULT` and `CONFIG_LWIP_TCP_SND_BUF_DEFAULT`.
@@ -75,18 +76,50 @@ pub fn new_link() {
     NEW_LINK.signal(());
 }
 
-/// The task of the executor thread. Never returns.
+/// Hands the stack from one task to the other. It is not thread safe, so both must be on one executor.
+struct OnThread {
+    stack: Stack<'static>,
+    thread: TaskHandle,
+}
+// SAFETY: `get` gives the stack only to the thread that it came from.
+unsafe impl Send for OnThread {}
+impl OnThread {
+    fn new(stack: Stack<'static>) -> Self {
+        OnThread { stack, thread: task::current() }
+    }
+    fn get(self) -> Stack<'static> {
+        assert!(self.thread == task::current(), "both network tasks must run on one executor");
+        self.stack
+    }
+}
+static STACK: Signal<CriticalSectionRawMutex, OnThread> = Signal::new();
+
+/// Moves the packets. Never returns.
 ///
-/// `got_ip` runs each time DHCP has delivered an address.
-pub async fn run<D: Driver>(driver: D, got_ip: fn(Ipv4Addr)) {
+/// This must be a task of its own, apart from [`serve`]: each use of a socket wakes the
+/// task that moves the packets. In one task a waiting read would wake itself for ever,
+/// and the threads of a lower priority, such as the flash writer, would never run.
+pub async fn drive<D: Driver + 'static>(driver: D) {
     let mut seed = [0; 8];
     pm_hal::rng::fill(&mut seed);
+    // Above 512 bytes, so this goes to PSRAM. It lives as long as the task: for ever.
+    let resources = Box::leak(Box::new(StackResources::<SOCKETS>::new()));
+    let (stack, mut runner) =
+        embassy_net::new(driver, Config::dhcpv4(dhcp_config()), resources, u64::from_le_bytes(seed));
+    STACK.signal(OnThread::new(stack));
+    runner.run().await;
+}
+fn dhcp_config() -> DhcpConfig {
     let mut dhcp = DhcpConfig::default();
     dhcp.hostname = HOSTNAME.try_into().ok();
-    let config = Config::dhcpv4(dhcp.clone());
-    // Above 512 bytes, so this goes to PSRAM.
-    let mut resources = Box::new(StackResources::<SOCKETS>::new());
-    let (stack, mut runner) = embassy_net::new(driver, config, &mut *resources, u64::from_le_bytes(seed));
+    dhcp
+}
+
+/// Serves the [`TcpStream`]s and watches the address. Never returns.
+///
+/// `got_ip` runs each time DHCP has delivered an address.
+pub async fn serve(got_ip: fn(Ipv4Addr)) {
+    let stack = STACK.wait().await.get();
     RUNNING.store(true, Ordering::Release);
     let addresses = async {
         let mut has_address = false;
@@ -96,7 +129,7 @@ pub async fn run<D: Driver>(driver: D, got_ip: fn(Ipv4Addr)) {
             match select(NEW_LINK.wait(), changed).await {
                 // The stack may miss a link that is down for a moment only, so the station tells us too.
                 Either::First(()) => {
-                    stack.set_config_v4(ConfigV4::Dhcp(dhcp.clone()));
+                    stack.set_config_v4(ConfigV4::Dhcp(dhcp_config()));
                     has_address = false;
                 }
                 Either::Second(()) => {
@@ -108,10 +141,10 @@ pub async fn run<D: Driver>(driver: D, got_ip: fn(Ipv4Addr)) {
             }
         }
     };
-    join3(runner.run(), serve(stack), addresses).await;
+    join(serve_streams(stack), addresses).await;
 }
 
-async fn serve(stack: Stack<'_>) {
+async fn serve_streams(stack: Stack<'_>) {
     loop {
         // A leftover close of a failed connect is not an error.
         let (number, Work::Connect { host, port, timeout_ms }) = REQUESTS.receive().await else { continue };
@@ -127,11 +160,11 @@ async fn serve(stack: Stack<'_>) {
             let (number, work) = REQUESTS.receive().await;
             match work {
                 Work::Read { mut buffer, timeout_ms } => {
-                    let result = limit(timeout_ms, socket.read(&mut buffer)).await;
+                    let result = limit(stack, timeout_ms, socket.read(&mut buffer)).await;
                     REPLY.signal((number, result.map(|count| (buffer, count))));
                 }
                 Work::Write { data, timeout_ms } => {
-                    let result = limit(timeout_ms, socket.write(&data)).await;
+                    let result = limit(stack, timeout_ms, socket.write(&data)).await;
                     REPLY.signal((number, result.map(|count| (data, count))));
                 }
                 Work::Close | Work::Connect { .. } => break,
@@ -160,13 +193,20 @@ async fn connect(
             return Err(StreamErr::Failed);
         }
     };
-    limit(timeout_ms, socket.connect((address, port))).await
+    limit(stack, timeout_ms, socket.connect((address, port))).await
 }
 
-async fn limit<T, E>(timeout_ms: u32, work: impl Future<Output = Result<T, E>>) -> Result<T, StreamErr> {
+/// Loss of the address ends the connection at once, as in lwIP. smoltcp would only notice
+/// with the next packet that it can send.
+async fn limit<T, E>(
+    stack: Stack<'_>,
+    timeout_ms: u32,
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<T, StreamErr> {
+    let work = select(work, stack.wait_config_down());
     match with_timeout(Duration::from_millis(timeout_ms.into()), work).await {
-        Ok(Ok(value)) => Ok(value),
-        Ok(Err(_)) => Err(StreamErr::Failed),
+        Ok(Either::First(Ok(value))) => Ok(value),
+        Ok(_) => Err(StreamErr::Failed),
         Err(_) => Err(StreamErr::Timeout),
     }
 }
@@ -235,6 +275,7 @@ pub fn reset() {
     REQUESTS.clear();
     REPLY.reset();
     NEW_LINK.reset();
+    STACK.reset();
     IN_USE.store(false, Ordering::Release);
     RUNNING.store(false, Ordering::Release);
 }

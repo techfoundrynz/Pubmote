@@ -29,6 +29,13 @@ a game can call), `ui_access.rs` (short forms), and the crate `lua`.
 - `math.random` starts from the hardware random number, not from the time and an address. Both are different at each start.
 - Texts with invalid UTF-8 show replacement characters. C++ passed them to Slint unchecked.
 - The texture decoder keeps its 11 KB of state on the heap, not on the stack.
+- Radio and flash work of a screen is an async block. It runs on the `System` executor, flash work on `Worker`. The order of the
+  steps is the one of the C++ code.
+- Pairing data is written in the background, so deleting or choosing a board no longer waits for the flash.
+- Stats: the receiver only stores the values and posts an event. The texts are made on the `Ui` executor, and a text that did not
+  change is not set again. An update that arrives while one waits is dropped, as before. No update allocates an event.
+- Number formats (`cformat.rs`) are in `core`, because Lua and the screens both need them.
+- Notes of a melody are copied by the buzzer. A game no longer has to keep them alive.
 - The score is passed to the exit work by value, and a script that fails its check is freed at once.
 
 ## Bugs in the C++ firmware
@@ -44,5 +51,6 @@ a game can call), `ui_access.rs` (short forms), and the crate `lua`.
 - Nothing of this has run on a remote. The Lua crate runs on an emulated ESP32-S3 (`rust/tests/tools/lua_xtensa`), but with one task and no
   interrupts, so `longjmp` together with task switches needs a device.
 - Frame rate of the games, sound, haptics and touch.
-- esp-alloc uses a first-fit list by default (`heap_algorithm: LLFF`). Lua makes many small blocks, and ESP-IDF's heap (TLSF) finds one in
-  constant time. `ESP_ALLOC_CONFIG_HEAP_ALGORITHM="TLSF"` is the closer match; games may stutter without it.
+- The heap of the firmware is now TLSF, as in ESP-IDF. Lua makes many small blocks, so this matters for the frame rate of games.
+- About 200 nested calls through C functions (`string.gsub` with a callback that calls it again) come close to the end of the 32 KB stack of the
+  UI. Same as in C++.

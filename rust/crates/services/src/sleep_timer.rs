@@ -41,11 +41,12 @@ fn expire() {
     let now = time::now_us();
     // The timer may have been cancelled or rearmed since the task went to sleep.
     let expired = DEADLINE_US.with(|deadline| {
-        let expired = enabled && *deadline != 0 && now >= *deadline;
+        let expired = *deadline != 0 && now >= *deadline;
+        // Also with auto-off switched off meanwhile. The task would find the old deadline again and never wait.
         if expired {
             *deadline = 0;
         }
-        expired
+        expired && enabled
     });
     if let (true, Some(on_expire)) = (expired, ON_EXPIRE.get()) {
         on_expire();

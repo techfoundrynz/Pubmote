@@ -31,6 +31,8 @@ pub struct Sim {
     pub commands: Vec<(u16, Vec<u8>)>,
     /// ATT packets from the remote.
     pub att: Vec<Vec<u8>>,
+    /// L2CAP signalling packets from the remote.
+    pub signals: Vec<Vec<u8>>,
     /// Contents of the writes without response.
     pub writes: Vec<Vec<u8>>,
     pub connected: bool,
@@ -68,6 +70,7 @@ impl Sim {
         Sim {
             commands: Vec::new(),
             att: Vec::new(),
+            signals: Vec::new(),
             writes: Vec::new(),
             connected: false,
             ended_at: 0,
@@ -209,7 +212,10 @@ impl Sim {
         }
         let answers = self.on_air();
         if !is_att {
-            return; // an answer about connection parameters
+            // NimBLE answers there as well: connection parameters and unknown requests.
+            assert_eq!(packet[6..8], [5, 0], "only ATT and signalling");
+            self.signals.push(att);
+            return;
         }
         if att[0] == 0x52 {
             assert_eq!(att[1..3], WRITE.to_le_bytes());

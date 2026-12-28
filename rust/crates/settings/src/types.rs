@@ -94,6 +94,24 @@ pub struct PairingSettings {
     /// -1 if none is selected.
     pub default_index: i8,
 }
+impl PairingSettings {
+    /// Index in the list.
+    pub fn find_peer(&self, mac: &Mac) -> Option<usize> {
+        self.devices[..self.device_count as usize].iter().position(|d| d.mac == *mac)
+    }
+    /// Makes a listed device the active one.
+    pub fn select_peer(&mut self, index: usize) {
+        let peer = &self.devices[index];
+        self.default_index = index as i8;
+        self.remote_addr = peer.mac;
+        self.channel = peer.channel;
+        self.secret_code = peer.secret_code;
+    }
+    /// The selected device, if there is a valid one.
+    pub fn selected(&self) -> Option<usize> {
+        usize::try_from(self.default_index).ok().filter(|i| *i < self.device_count as usize)
+    }
+}
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct ImuCalibrationSettings {
     pub accel_x_offset: f32,

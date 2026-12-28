@@ -2,10 +2,15 @@
 use super::support::*;
 use pm_control::stats::stats_publish_power;
 use pm_core::telemetry_types::RemoteChargeState;
-use pm_hal::fake;
+use pm_hal::{EspErr, exec::block_on, fake};
+use pm_services::{charge::charge_driver::get_power_state, i2c::init_i2c};
 use pm_ui::{
     Screen,
     slint::{Model, ModelRc},
+};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicUsize, Ordering::SeqCst},
 };
 
 fn shown(app: &App) -> Vec<(String, String, bool)> {
@@ -34,6 +39,7 @@ fn rows_change_in_place_and_the_current_comes_and_goes() {
     assert_eq!(first[4], ("MEMORY".into(), "".into(), true));
     let labels: Vec<_> = first[5..9].iter().map(|r| r.0.as_str()).collect();
     assert_eq!(labels, ["Internal free", "Min ever", "Largest block", "PSRAM free"]);
+    assert_eq!(first.len(), if pm_board::PMU_SY6970 { 19 } else { 9 }); // Charger rows only with this chip.
 
     let model = app.state().get_about_stats();
     stats_publish_power(4100, 90, RemoteChargeState::Charging, 512);
@@ -65,4 +71,56 @@ fn the_old_list_stays_through_the_exit_animation() {
     assert_ne!(shown(&app)[1], row("Voltage", "4.10 V"));
     app.open(Screen::About);
     assert!(app.state().get_about_stats() != old);
+}
+
+/// Port of `test_about_rows_survive_current_visibility_changes` of tests/test_charge_diagnostics.py,
+/// with the real driver on a fake SY6970.
+#[test]
+fn charger_rows_survive_a_change_of_the_current_row() {
+    if !pm_board::PMU_SY6970 {
+        return;
+    }
+    static REGISTERS: Mutex<[Option<u8>; 0x15]> = Mutex::new([Some(0); 0x15]);
+    static FAULT_READS: AtomicUsize = AtomicUsize::new(0);
+    let _g = fake::start();
+    let app = App::new();
+    init_i2c();
+    let set = |changes: &[(usize, Option<u8>)]| {
+        for (register, value) in changes {
+            REGISTERS.lock().unwrap()[*register] = *value;
+        }
+        block_on(get_power_state());
+        app.state().invoke_about_refresh();
+    };
+    let answer = |write: &[u8], read: &mut [u8]| {
+        if let [value] = read {
+            // The fault register gives the latched faults first, and then those of now.
+            let current = write[0] == 0x0C && FAULT_READS.fetch_add(1, SeqCst) % 2 == 1;
+            let stored = REGISTERS.lock().unwrap()[usize::from(write[0])];
+            *value = if current { 0 } else { stored.ok_or(EspErr::INVALID_RESPONSE)? };
+        }
+        Ok(())
+    };
+    fake::i2c::attach(0x6A, Box::new(answer));
+
+    stats_publish_power(3800, 55, RemoteChargeState::NotCharging, 0);
+    app.open(Screen::About);
+    let model = app.state().get_about_stats();
+    assert_eq!(model.row_count(), 19);
+    assert_eq!(shown(&app)[9], ("SY6970".into(), "".into(), true));
+    assert_eq!(shown(&app)[10].1, "Reading...");
+    fake::time::advance_ms(1000);
+    stats_publish_power(3800, 55, RemoteChargeState::Charging, 250);
+    set(&[(0x0B, Some(0x64)), (0x03, Some(0x10)), (0x00, Some(18)), (0x0C, Some(16))]);
+    assert!(model == app.state().get_about_stats());
+    let rows = shown(&app);
+    assert_eq!(rows.len(), 20);
+    assert_eq!((rows[4].0.as_str(), rows[10].0.as_str()), ("Current", "SY6970"));
+    let values = [11, 12, 15, 18].map(|i| rows[i].1.as_str());
+    assert_eq!(values, ["Good", "USB DCP", "1000 mA", "Input (0x10)"]);
+    stats_publish_power(3800, 55, RemoteChargeState::NotCharging, 0);
+    set(&[(0x03, None)]);
+    assert!(model == app.state().get_about_stats());
+    let rows = shown(&app);
+    assert_eq!((rows.len(), rows[9].0.as_str(), rows[12].1.as_str()), (19, "SY6970", "Read error"));
 }

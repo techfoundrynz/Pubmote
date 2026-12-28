@@ -2,7 +2,7 @@
 //! So both firmwares read and write the same file system.
 //!
 //! This is a port of the original C code without `unsafe`. It gives the same bytes in flash and the same errors
-//! for the same calls: see `tests/fs.rs`. The port leaves out what the remote does not use: seek, truncate,
+//! for the same calls: see `tests/fs.rs`. `LICENSE.md` is the licence of the original. The port leaves out what the remote does not use: seek, truncate,
 //! read and write in one handle, and the grow, shrink and migrate functions.
 //!
 //! Where the original stops the firmware with a failed assertion, which only a damaged file system can cause,
