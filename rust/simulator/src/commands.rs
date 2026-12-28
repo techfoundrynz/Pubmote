@@ -1,0 +1,151 @@
+//! What the controls window, a script or a test can do to the simulated remote, one command in a line of text.
+//!
+//! ```text
+//! speed 28            board telemetry: speed (km/h), battery (%), duty (0-100), vehicle (0-4)
+//! remote-battery 40   battery of the remote (%), charge-current (mA), charging on|off, full, fault
+//! rssi -70            signal strength (dBm), connected on|off, animate on|off, left-pad, right-pad on|off
+//! stick 0.5 -1        x and y from -1 to 1; joystick-x and joystick-y set one axis
+//! flick 0 1           moves the stick for a moment, as for one step in a menu
+//! screen menu         goes to a screen, by its name in the controls window
+//! touch 120 80        finger down or moved, release
+//! button down|up      click, double-click, long-press
+//! tap 2               taps on the case; accel and gyro take three numbers
+//! pair 1234           the board starts pairing with this code; accept, reject
+//! screenshot a.png    writes what the panel shows
+//! status              prints what the board knows of the remote
+//! wait 500            only in scripts: milliseconds until the next command
+//! quit
+//! ```
+use crate::devices::Charge;
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum Command {
+    Speed(f32),
+    Battery(f32),
+    Duty(f32),
+    Vehicle(u8),
+    RemoteBattery(f32),
+    ChargeCurrent(f32),
+    Charge(Charge),
+    Rssi(i32),
+    Connected(bool),
+    Animate(bool),
+    LeftPad(bool),
+    RightPad(bool),
+    StickX(f32),
+    StickY(f32),
+    Stick(f32, f32),
+    Flick(f32, f32),
+    Screen(String),
+    Touch(u16, u16),
+    Release,
+    Button(bool),
+    /// Presses of the button, one after the other.
+    Clicks(u8),
+    LongPress,
+    Tap(u8),
+    Accel([f32; 3]),
+    Gyro([f32; 3]),
+    Pair(i32),
+    FinishPairing(bool),
+    Screenshot(String),
+    Status,
+    Wait(u32),
+    Quit,
+}
+impl Command {
+    /// An empty line and one that starts with `#` give `None`.
+    pub fn parse(line: &str) -> Result<Option<Command>, String> {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            return Ok(None);
+        }
+        let (name, rest) = line.split_once(char::is_whitespace).map_or((line, ""), |(n, r)| (n, r.trim()));
+        let wrong = || format!("cannot understand \"{line}\"");
+        let numbers = rest.split_whitespace().map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite())).collect::<Option<Vec<_>>>();
+        let number = || match numbers.as_deref() {
+            Some(&[n]) => Ok(n),
+            _ => Err(wrong()),
+        };
+        let three = || match numbers.as_deref() {
+            Some(&[x, y, z]) => Ok([x, y, z]),
+            _ => Err(wrong()),
+        };
+        let on = || match rest {
+            "on" | "true" => Ok(true),
+            "off" | "false" => Ok(false),
+            _ => Err(wrong()),
+        };
+        Ok(Some(match name {
+            "speed" => Command::Speed(number()?),
+            "battery" => Command::Battery(number()?),
+            "duty" => Command::Duty(number()?),
+            "vehicle" => Command::Vehicle(number()? as u8),
+            "remote-battery" => Command::RemoteBattery(number()?),
+            "charge-current" => Command::ChargeCurrent(number()?),
+            "charging" => Command::Charge(if on()? { Charge::Charging } else { Charge::Unplugged }),
+            "full" => Command::Charge(Charge::Full),
+            "fault" => Command::Charge(Charge::Fault),
+            "rssi" => Command::Rssi(number()? as i32),
+            "connected" => Command::Connected(on()?),
+            "animate" => Command::Animate(on()?),
+            "left-pad" => Command::LeftPad(on()?),
+            "right-pad" => Command::RightPad(on()?),
+            "joystick-x" => Command::StickX(number()?),
+            "joystick-y" => Command::StickY(number()?),
+            "stick" | "flick" | "touch" => match numbers.as_deref() {
+                Some(&[x, y]) if name == "stick" => Command::Stick(x, y),
+                Some(&[x, y]) if name == "flick" => Command::Flick(x, y),
+                Some(&[x, y]) => Command::Touch(x.max(0.0) as u16, y.max(0.0) as u16),
+                _ => return Err(wrong()),
+            },
+            "release" => Command::Release,
+            "button" => match rest {
+                "down" => Command::Button(true),
+                "up" => Command::Button(false),
+                _ => return Err(wrong()),
+            },
+            "click" => Command::Clicks(1),
+            "double-click" => Command::Clicks(2),
+            "long-press" => Command::LongPress,
+            "tap" => Command::Tap(number()? as u8),
+            "accel" => Command::Accel(three()?),
+            "gyro" => Command::Gyro(three()?),
+            // Not a float, which would lose digits of a long code.
+            "pair" => Command::Pair(rest.parse().map_err(|_| wrong())?),
+            "accept" => Command::FinishPairing(true),
+            "reject" => Command::FinishPairing(false),
+            "screen" if !rest.is_empty() => Command::Screen(rest.into()),
+            "screenshot" if !rest.is_empty() => Command::Screenshot(rest.into()),
+            "status" => Command::Status,
+            "wait" => Command::Wait(number()? as u32),
+            "quit" => Command::Quit,
+            _ => return Err(wrong()),
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commands_are_parsed() {
+        let parse = |line| Command::parse(line).unwrap();
+        assert_eq!(parse(" speed 28.5 "), Some(Command::Speed(28.5)));
+        assert_eq!(parse("stick -1 0.5"), Some(Command::Stick(-1.0, 0.5)));
+        assert_eq!(parse("touch 465 -3"), Some(Command::Touch(465, 0)));
+        assert_eq!(parse("charging on"), Some(Command::Charge(Charge::Charging)));
+        assert_eq!(parse("pair 2147483647"), Some(Command::Pair(i32::MAX)));
+        assert_eq!(parse("screenshot C:/a b/c.png"), Some(Command::Screenshot("C:/a b/c.png".into())));
+        assert_eq!(parse("accel 0 0 1"), Some(Command::Accel([0.0, 0.0, 1.0])));
+        assert_eq!(parse("# comment"), None);
+        assert_eq!(parse(""), None);
+    }
+    #[test]
+    fn wrong_commands_are_rejected() {
+        for line in ["speed", "speed fast", "speed 1 2", "speed NaN", "stick 1", "button", "charging", "fly", "screenshot"] {
+            assert!(Command::parse(line).is_err(), "{line}");
+        }
+    }
+}

@@ -1,0 +1,371 @@
+//! The board side of the radio link: a model of `vesc_express/pubmote.lisp`. It only turns received packets
+//! and the time into packets to send, so it runs the same on a test clock.
+pub type Mac = [u8; 6];
+/// Where packets for every remote go.
+pub const BROADCAST: Mac = [0xFF; 6];
+/// Stands for the BLE link, as in the Lisp code, where BLE remotes have no address.
+pub const BLE: Mac = [0; 6];
+
+const MAGIC: u8 = 169;
+const API_VERSION: u16 = 2;
+const COMMAND_VERSION: u8 = 0;
+const COMMAND_RECEIVER_VERSION: u8 = 5;
+const COMMAND_PAIR_INIT: u8 = 10;
+const COMMAND_PAIR_BOND: u8 = 11;
+const COMMAND_PAIR_COMPLETE: u8 = 12;
+const COMMAND_CORE_DATA: u8 = 100;
+const COMMAND_INPUT: u8 = 150;
+const PAIRING_TIMEOUT_MS: i64 = 60_000;
+/// Telemetry stops when the remote has been quiet for this long.
+const ACTIVITY_MS: i64 = 1000;
+
+#[derive(Clone, Debug)]
+pub struct Telemetry {
+    pub fault: u8,
+    pub pitch: f32,
+    pub roll: f32,
+    pub state: u8,
+    pub switch_state: u8,
+    pub voltage: f32,
+    pub rpm: i16,
+    /// Metres per second.
+    pub speed: f32,
+    pub current: f32,
+    /// 0 to 1.
+    pub duty: f32,
+    /// -1 to 1. Negative while braking.
+    pub phase_utilization: f32,
+    pub battery_utilization: f32,
+    /// Metres.
+    pub distance: f32,
+    pub controller_temperature: f32,
+    pub motor_temperature: f32,
+    pub odometer: u32,
+    /// 0 to 1.
+    pub battery: f32,
+}
+impl Default for Telemetry {
+    fn default() -> Self {
+        Telemetry {
+            fault: 0,
+            pitch: 0.0,
+            roll: 0.0,
+            state: 1, // running
+            switch_state: 2,
+            voltage: 75.0,
+            rpm: 0,
+            speed: 0.0,
+            current: 0.0,
+            duty: 0.0,
+            phase_utilization: 0.0,
+            battery_utilization: 0.0,
+            distance: 0.0,
+            controller_temperature: 35.0,
+            motor_temperature: 40.0,
+            odometer: 0,
+            battery: 0.82,
+        }
+    }
+}
+/// The last stick packet.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Input {
+    pub y: f32,
+    pub x: f32,
+    pub c: bool,
+    pub z: bool,
+    pub reversed: bool,
+}
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Packet {
+    pub to: Mac,
+    pub data: Vec<u8>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pairing {
+    Idle,
+    /// Broadcasts until a remote answers.
+    Initiated,
+    /// The code is on both screens, and the rider has to accept.
+    Bonding,
+}
+pub struct Receiver {
+    pub mac: Mac,
+    pub channel: u8,
+    pub secret: i32,
+    pub vehicle: u8,
+    pub telemetry: Telemetry,
+    /// Packets per second, `pubmote-loop-delay` in the Lisp code.
+    pub rate: u32,
+    /// False: the board is off or out of range.
+    pub on: bool,
+    /// The paired remote.
+    pub remote: Option<Mac>,
+    pub pairing: Pairing,
+    pub input: Option<Input>,
+    pub inputs: u64,
+    last_activity: Option<i64>,
+    next_run: i64,
+    last_broadcast: i64,
+    pairing_started: i64,
+    completions: u8,
+    accepted: bool,
+}
+impl Receiver {
+    pub fn new(mac: Mac, channel: u8) -> Self {
+        Receiver {
+            mac,
+            channel,
+            secret: -1,
+            vehicle: 1,
+            telemetry: Telemetry::default(),
+            rate: 30,
+            on: true,
+            remote: None,
+            pairing: Pairing::Idle,
+            input: None,
+            inputs: 0,
+            last_activity: None,
+            next_run: 0,
+            last_broadcast: i64::MIN / 2,
+            pairing_started: 0,
+            completions: 0,
+            accepted: false,
+        }
+    }
+    /// `(pubmote-pair code)`: starts to look for a remote.
+    pub fn pair(&mut self, secret: i32, now: i64) {
+        (self.secret, self.pairing, self.pairing_started) = (secret, Pairing::Initiated, now);
+    }
+    /// `(pubmote-pair -1)` and `(pubmote-pair -2)`.
+    pub fn finish_pairing(&mut self, accept: bool) {
+        (self.pairing, self.accepted, self.completions) = (Pairing::Idle, accept, 3);
+    }
+    /// `pubmote-connected`
+    pub fn connected(&self, now: i64) -> bool {
+        self.last_activity.is_some_and(|at| now - at < ACTIVITY_MS)
+    }
+    fn packet(to: Mac, payload: &[u8]) -> Packet {
+        Packet { to, data: [&[MAGIC], payload].concat() }
+    }
+    fn bond(&self, to: Mac) -> Packet {
+        let mut payload = vec![COMMAND_PAIR_BOND];
+        payload.extend(self.secret.to_be_bytes());
+        Self::packet(to, &payload)
+    }
+    /// `pubmote-rx` and `pubmote-ble-rx`. Time is in milliseconds.
+    pub fn receive(&mut self, from: Mac, data: &[u8], now: i64) -> Option<Packet> {
+        let [MAGIC, payload @ ..] = data else { return None };
+        let command = *payload.first()?;
+        if !self.on {
+            return None;
+        }
+        let ours = self.pairing == Pairing::Idle
+            && self.remote == Some(from)
+            && payload.get(1..5).is_some_and(|secret| secret == self.secret.to_le_bytes());
+        if !ours {
+            let again = self.pairing == Pairing::Bonding && self.remote == Some(from);
+            if command != COMMAND_PAIR_BOND || !(self.pairing == Pairing::Initiated || again) {
+                return None;
+            }
+            (self.remote, self.pairing) = (Some(from), Pairing::Bonding);
+            return Some(self.bond(from));
+        }
+        match command {
+            COMMAND_VERSION if payload.len() == 8 => self.last_activity = Some(now),
+            COMMAND_RECEIVER_VERSION => {
+                self.last_activity = Some(now);
+                let mut reply = vec![COMMAND_RECEIVER_VERSION];
+                reply.extend(self.secret.to_be_bytes());
+                reply.extend(API_VERSION.to_le_bytes());
+                reply.push(self.vehicle);
+                return Some(Self::packet(from, &reply));
+            }
+            COMMAND_INPUT if payload.len() == 17 => {
+                self.last_activity = Some(now);
+                let axis = |at: usize| f32::from_le_bytes(payload[at..at + 4].try_into().unwrap());
+                self.input = Some(Input {
+                    y: axis(5),
+                    x: axis(9),
+                    c: payload[13] != 0,
+                    z: payload[14] != 0,
+                    reversed: payload[15] != 0,
+                });
+                self.inputs += 1;
+            }
+            _ => {}
+        }
+        None
+    }
+    /// `pubmote-loop`: call it every few milliseconds.
+    pub fn run(&mut self, now: i64) -> Vec<Packet> {
+        let mut out = Vec::new();
+        if !self.on || now < self.next_run {
+            return out;
+        }
+        // Like the Lisp loop, a late round does not cause two quick ones.
+        let period = 1000 / self.rate.max(1) as i64;
+        self.next_run = if now - self.next_run > period { now } else { self.next_run } + period;
+        if self.completions > 0 {
+            self.completions -= 1;
+            if let Some(remote) = self.remote {
+                out.push(Self::packet(remote, &[COMMAND_PAIR_COMPLETE, self.accepted as u8]));
+            }
+            if self.completions == 0 && !self.accepted && self.pairing == Pairing::Idle {
+                self.remote = None;
+            }
+        }
+        if self.pairing != Pairing::Idle && now - self.pairing_started > PAIRING_TIMEOUT_MS {
+            self.finish_pairing(false);
+        }
+        match self.pairing {
+            Pairing::Initiated => {
+                self.last_activity = Some(now);
+                if now - self.last_broadcast > 50 {
+                    self.last_broadcast = now;
+                    let payload = [&[COMMAND_PAIR_INIT], &self.mac[..], &[self.channel]].concat();
+                    out.push(Self::packet(BROADCAST, &payload));
+                }
+            }
+            Pairing::Bonding => self.last_activity = Some(now),
+            Pairing::Idle => {
+                if let Some(remote) = self.remote.filter(|_| self.connected(now)) {
+                    out.push(Self::packet(remote, &self.core_data()));
+                }
+            }
+        }
+        out
+    }
+    /// `pubmote-serialize-telemetry`
+    fn core_data(&self) -> [u8; 34] {
+        let t = &self.telemetry;
+        let tenths = |value: f32| ((value * 10.0).floor() as i16).to_be_bytes();
+        let percent = |value: f32| (value.clamp(-1.0, 1.0) * 100.0) as i8 as u8;
+        let mut data = [0; 34];
+        data[0] = COMMAND_CORE_DATA;
+        data[1..5].copy_from_slice(&self.secret.to_be_bytes());
+        data[5] = t.fault;
+        data[6..8].copy_from_slice(&tenths(t.pitch));
+        data[8..10].copy_from_slice(&tenths(t.roll));
+        data[10] = t.state;
+        data[11] = t.switch_state;
+        data[12..14].copy_from_slice(&tenths(t.voltage));
+        data[14..16].copy_from_slice(&t.rpm.to_be_bytes());
+        data[16..18].copy_from_slice(&tenths(t.speed));
+        data[18..20].copy_from_slice(&tenths(t.current));
+        data[20] = ((t.duty.abs() + 0.5) * 100.0) as u8;
+        data[21] = percent(t.phase_utilization);
+        data[22] = percent(t.battery_utilization);
+        data[23..27].copy_from_slice(&t.distance.to_le_bytes());
+        data[27] = (t.controller_temperature * 2.0) as u8;
+        data[28] = (t.motor_temperature * 2.0) as u8;
+        data[29..33].copy_from_slice(&t.odometer.to_be_bytes());
+        data[33] = (t.battery * 200.0) as u8;
+        data
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const REMOTE: Mac = [2, 0, 0, 0, 0, 1];
+    const BOARD: Mac = [2, 0, 0, 0, 0, 2];
+
+    fn input(secret: i32) -> Vec<u8> {
+        let mut data = vec![MAGIC, COMMAND_INPUT];
+        data.extend(secret.to_le_bytes());
+        data.extend(0.5f32.to_le_bytes());
+        data.extend((-1.0f32).to_le_bytes());
+        data.extend([1, 0, 1, 0]);
+        data
+    }
+    fn paired() -> Receiver {
+        let mut receiver = Receiver::new(BOARD, 6);
+        (receiver.remote, receiver.secret) = (Some(REMOTE), 1234);
+        receiver
+    }
+
+    #[test]
+    fn pairing_goes_from_broadcast_to_complete() {
+        let mut receiver = Receiver::new(BOARD, 6);
+        assert_eq!(receiver.receive(REMOTE, &[MAGIC, COMMAND_PAIR_BOND], 0), None);
+        receiver.pair(0x0102_0304, 0);
+        let init = Packet { to: BROADCAST, data: vec![MAGIC, 10, 2, 0, 0, 0, 0, 2, 6] };
+        assert_eq!(receiver.run(0), [init]);
+        assert_eq!(receiver.run(33), []); // at most one in 50 ms
+        assert_eq!(receiver.run(66).len(), 1);
+        let bond = Packet { to: REMOTE, data: vec![MAGIC, 11, 1, 2, 3, 4] };
+        assert_eq!(receiver.receive(REMOTE, &[MAGIC, COMMAND_PAIR_BOND], 70), Some(bond.clone()));
+        // The remote may ask again, but another remote gets no answer now.
+        assert_eq!(receiver.receive(REMOTE, &[MAGIC, COMMAND_PAIR_BOND], 80), Some(bond));
+        assert_eq!(receiver.receive([9; 6], &[MAGIC, COMMAND_PAIR_BOND], 80), None);
+        receiver.finish_pairing(true);
+        let complete = Packet { to: REMOTE, data: vec![MAGIC, 12, 1] };
+        for now in [100, 133, 166] {
+            assert_eq!(receiver.run(now)[0], complete);
+        }
+        assert!(receiver.run(200).iter().all(|p| p.data[1] == COMMAND_CORE_DATA));
+        assert_eq!(receiver.remote, Some(REMOTE));
+    }
+    #[test]
+    fn pairing_is_given_up_after_a_minute() {
+        let mut receiver = Receiver::new(BOARD, 6);
+        receiver.pair(1, 0);
+        receiver.receive(REMOTE, &[MAGIC, COMMAND_PAIR_BOND], 10);
+        receiver.run(60_001);
+        for now in [60_040, 60_080, 60_120] {
+            assert_eq!(receiver.run(now), [Packet { to: REMOTE, data: vec![MAGIC, 12, 0] }]);
+        }
+        assert_eq!((receiver.pairing, receiver.remote), (Pairing::Idle, None));
+    }
+    #[test]
+    fn telemetry_follows_the_input() {
+        let mut receiver = paired();
+        assert_eq!(receiver.run(0), []);
+        assert_eq!(receiver.receive(REMOTE, &input(4321), 10), None);
+        assert_eq!((receiver.input, receiver.connected(10)), (None, false));
+        receiver.receive(REMOTE, &input(1234), 10);
+        assert_eq!(receiver.input, Some(Input { y: 0.5, x: -1.0, c: true, z: false, reversed: true }));
+        let sent = (0..100).filter(|i| !receiver.run(20 + i * 10).is_empty()).count();
+        assert_eq!(sent, 30); // 30 a second, until a second has passed
+        assert_eq!(receiver.run(1100), []);
+        receiver.on = false;
+        receiver.receive(REMOTE, &input(1234), 1200);
+        assert!(!receiver.connected(1200));
+    }
+    #[test]
+    fn telemetry_has_the_layout_of_the_lisp_code() {
+        let mut receiver = paired();
+        receiver.telemetry = Telemetry {
+            fault: 3,
+            pitch: -1.5,
+            roll: 2.0,
+            voltage: 75.5,
+            rpm: -300,
+            speed: 8.0,
+            current: -4.0,
+            duty: -0.25,
+            phase_utilization: -0.5,
+            battery_utilization: 2.0,
+            distance: 1.0,
+            controller_temperature: 35.5,
+            motor_temperature: 41.0,
+            odometer: 0x0102_0304,
+            battery: 0.5,
+            ..Telemetry::default()
+        };
+        receiver.receive(REMOTE, &input(1234), 0);
+        let expected = [
+            169, 100, 0, 0, 0x04, 0xD2, 3, 0xFF, 0xF1, 0, 20, 1, 2, 0x02, 0xF3, 0xFE, 0xD4, 0, 80, 0xFF, 0xD8, 75,
+            0xCE, 100, 0, 0, 0x80, 0x3F, 71, 82, 1, 2, 3, 4, 100,
+        ];
+        assert_eq!(receiver.run(0)[0].data, expected);
+    }
+    #[test]
+    fn version_request_is_answered() {
+        let request = [&[MAGIC, COMMAND_RECEIVER_VERSION], &1234i32.to_le_bytes()[..]].concat();
+        let reply = Packet { to: REMOTE, data: vec![169, 5, 0, 0, 0x04, 0xD2, 2, 0, 1] };
+        assert_eq!(paired().receive(REMOTE, &request, 0), Some(reply));
+        assert_eq!(paired().receive([9; 6], &request, 0), None);
+    }
+}
