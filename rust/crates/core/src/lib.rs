@@ -24,5 +24,6 @@ pub mod stick;
 pub mod telemetry_types;
 pub mod tones;
 pub mod transport;
+pub mod update;
 pub mod vesc_utils;
 pub mod wifi;

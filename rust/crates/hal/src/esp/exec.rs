@@ -78,7 +78,10 @@ async fn attend(exec: Exec, spawner: LocalSpawner) {
     }
 }
 /// Spawns a permanent task whose future is not `Send`. `make` runs on the executor soon.
-pub fn spawn_local<F: Future<Output = ()> + 'static>(exec: Exec, make: impl FnOnce() -> F + Send + 'static) -> EspResult {
+pub fn spawn_local<F: Future<Output = ()> + 'static>(
+    exec: Exec,
+    make: impl FnOnce() -> F + Send + 'static,
+) -> EspResult {
     SPAWNERS.get()[exec as usize].ok_or(EspErr::INVALID_STATE)?;
     let start = Box::new(move |spawner: LocalSpawner| spawner.spawn(make()).expect("no memory for a task"));
     STARTERS[exec as usize].try_send(start).map_err(|_| EspErr::NO_MEM)
@@ -102,6 +105,17 @@ pub async fn run_blocking<R: Send + 'static>(
 ) -> EspResult<R> {
     let (job, result) = jobs::pack(f);
     task::spawn(TaskConfig { name, stack, priority: 3, core: Some(0) }, job)?;
+    Ok(result.await)
+}
+/// [`run_blocking`] with a stack in PSRAM, for jobs that never touch the flash.
+pub async fn run_blocking_on<R: Send + 'static>(
+    stack: &'static task::PsramStack,
+    name: &'static core::ffi::CStr,
+    bytes: u32,
+    f: impl FnOnce() -> R + Send + 'static,
+) -> EspResult<R> {
+    let (job, result) = jobs::pack(f);
+    stack.spawn(TaskConfig { name, stack: bytes, priority: 3, core: Some(0) }, job)?;
     Ok(result.await)
 }
 
