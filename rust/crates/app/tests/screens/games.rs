@@ -82,6 +82,21 @@ fn stored(key: &str) -> Option<NvsValue> {
 }
 
 #[test]
+fn shipping_packages_have_valid_metadata_and_size() {
+    let _g = fake::start();
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fs/games");
+    let files = std::fs::read_dir(folder).unwrap().map(|file| file.unwrap().path());
+    let games: Vec<_> = files.filter(|path| path.extension().is_some_and(|e| e == "lua")).collect();
+    assert!((3..=GAME_MAX_INSTALLED).contains(&games.len()));
+    for path in games {
+        let source = std::fs::read(&path).unwrap();
+        assert!(source.len() <= GAME_MAX_BYTES);
+        let info = game_store_metadata(&source).unwrap_or_else(|| panic!("{path:?}"));
+        assert_eq!(info.id, path.file_stem().unwrap().to_str().unwrap());
+    }
+}
+
+#[test]
 fn the_catalog_is_sorted_by_title() {
     let _g = fake::start();
     let app = games(&[
