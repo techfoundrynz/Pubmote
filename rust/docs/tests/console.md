@@ -22,7 +22,7 @@
 | services `console_real_clock.rs`: `pins_change_through_the_console` | A patch with every kind of value, on real executor threads. A command that waits for `Worker` while it blocks `Worker` hangs here |
 | services `restart.rs`, 2 tests, and `console.rs`: `a_restart_waits_for_the_paired_boards` | No restart loses a pairing that was just saved, and a write that hangs delays it by 2 s at most |
 | services `console.rs`, 8 other tests | Banner, terminal probe, UART and USB start and stop (#421, #422), all commands |
-| app `selftest.rs`, 9 tests | Every check of the self-test ends in time and leaves the user's settings alone. Nothing is sent: no ESP-NOW packet, and no command to connect in the packets that reach the Bluetooth controller. A board that advertises is in range |
+| app `selftest.rs`, 10 tests | Every check of the self-test ends in time and leaves the user's settings alone. Nothing is sent: no ESP-NOW packet, and no command to connect in the packets that reach the Bluetooth controller. A board that advertises is in range |
 | services `diagnostic_log.rs`: `ring_drops_whole_lines` | The ring on its own |
 | core `json.rs` | Parser and writer against cJSON 1.7.19 (`tests/tools/gen_json_golden.c`) |
 | core `console_sessions.rs` | Line editor, history, completion, argument splitting and `help` against the console component of ESP-IDF 6.1 (`tests/tools/gen_console_golden.sh`) |

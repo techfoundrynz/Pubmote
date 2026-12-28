@@ -85,25 +85,27 @@ The riskiest moment: PSRAM, the second core and code in PSRAM have never run on 
 | Look for | If not |
 | --- | --- |
 | `rst:0x...` and lines of the bootloader | Not flashed right. Write `bootloader.bin` from the `.zip` to address 0 and try again |
+| `PSRAM 80 MHz, tuned setting .., .. to .. work` and `SPI SRAM memory test OK` | `PSRAM tuning fail`, `using 40 MHz` or `failed memory test`: the remote may run, but slowly or not for long. Stop here and send the log |
 | `Instructions copied and mapped to SPIRAM, ... KB`. Note the time in front | Nothing after the bootloader: clocks, PSRAM or the code copy. Go back to C++ and send the log |
 | No `Guru Meditation`, `panicked at`, `task_wdt` or repeated `rst:` | Copy everything from the panic line to `Rebooting...`. `coredump_info` after the next start tells if a dump was saved |
 | Splash screen with correct colours, then the menu | Log says "Boot complete" but the screen is dark: panel driver. Go on with the console |
 | `Boot complete` | The last line before shows the step that hangs. After 5 s the watchdog restarts the remote |
 
 Repeat ten times: unplug, power off with the button, power on. PSRAM timing depends on the temperature, so also try once with a cool and once with
-a warm remote.
+a warm remote, and run `selftest psram` each time.
 
 ### 1.2 Automatic checks
 
 They start by themselves 5 s after the splash screen, when the computer is connected. Stand ready: two of them ask for a touch and a button press. To
 run them again, type `selftest`. `selftest imu` runs one, `selftest results` shows the last results, `selftest list` shows all.
 
-Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> ms <text>`. The last line must be `selftest DONE 19 checks, 0 failed`.
+Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> ms <text>`. The last line must be `selftest DONE 20 checks, 0 failed`.
 
 | Check | What you do | Good result on Pingumote |
 | --- | --- | --- |
 | `boot` | | `reset PowerOn` or the reason of the last start, right version and board |
 | `memory` | | `small blocks of core 0 in PSRAM: 0`, no stack with less than 512 bytes. Note all numbers. Also note "atomics in PSRAM work": either answer is fine, the firmware does not rely on it |
+| `psram` | | `octal, 80 MHz, tuned setting ..`, several MB written and read, and `.. KB of code in PSRAM are right`. **Write down the setting and the row of settings that work.** It takes some seconds |
 | `clock` | | A pause of 200 ms takes 200,000 to 205,000 us |
 | `partitions` | | 16384 KB, six partitions, `runs app0, next start app0, next update into app1` |
 | `storage` | | PASS. It uses its own namespace and removes its values |

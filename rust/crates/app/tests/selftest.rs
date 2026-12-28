@@ -8,6 +8,7 @@ use pm_app::selftest::selftest_command;
 use pm_hal::{
     ApRecord, CoredumpSummary, EspErr, ResetReason, StationEvent,
     fake::{self, console, espnow, exec, gpio, nvs, sleep, system, wifi_core, wifi_sta},
+    flash,
     time::{delay_ticks, now_ms},
     wakeup,
 };
@@ -23,9 +24,10 @@ use std::{
     sync::MutexGuard,
 };
 
-const AUTOMATIC: [&str; 19] = [
+const AUTOMATIC: [&str; 20] = [
     "boot",
     "memory",
+    "psram",
     "clock",
     "partitions",
     "storage",
@@ -178,6 +180,51 @@ fn storage_reports_a_failed_write() {
     let (code, output) = selftest(&["storage"]);
     assert_eq!((code, result(&output, "storage")), (1, ("FAIL", "cannot write blob: ESP_FAIL")));
     assert_eq!(nvs::dump(), before);
+}
+
+/// The heap of the host never shrinks, so the check ends at its own limit of 32 blocks.
+#[test]
+fn psram_compares_the_code_with_the_flash() {
+    /// Code at the start of a page. It stays for good, as on the device.
+    fn code(broken_at: Option<usize>) -> &'static mut [u8] {
+        let room = vec![0; 100_000 + 0x1_0000].leak();
+        let start = room.as_ptr().align_offset(0x1_0000);
+        let code = &mut room[start..][..100_000];
+        code.iter_mut().enumerate().for_each(|(at, byte)| *byte = (at * 7 + at / 256) as u8);
+        if let Some(at) = broken_at {
+            code[at] ^= 1;
+        }
+        code
+    }
+    let _g = start();
+    // An image with a data segment of 40 bytes and one with code.
+    let good: &[u8] = code(None);
+    let app = flash::running_partition().unwrap();
+    let mut image = vec![0xE9, 2];
+    image.resize(24, 0);
+    let mut segment = |address: u32, data: &[u8]| {
+        image.extend([address, data.len() as u32].iter().flat_map(|word| word.to_le_bytes()));
+        image.extend(data);
+    };
+    segment(0x3C00_0020, &[1; 40]);
+    segment(0x420F_0020, &good[0x20..]);
+    fake::flash::load(app.address, &image);
+
+    // Nothing is known about the code.
+    assert_eq!(result(&selftest(&["psram"]).1, "psram").0, "FAIL");
+    system::set_program_code(good, pm_board::CODE_IN_PSRAM);
+    let (_, output) = selftest(&["psram"]);
+    assert_eq!(result(&output, "psram").0, "PASS", "{output}");
+    assert!(output.contains("  8192 KB written and read") && output.contains(" 97 KB of code in "), "{output}");
+
+    system::set_program_code(code(Some(70_000)), pm_board::CODE_IN_PSRAM);
+    let expected = format!("the code at {:#x} differs from the flash", 0x420F_0000 + 70_000);
+    assert_eq!(result(&selftest(&["psram"]).1, "psram"), ("FAIL", expected.as_str()));
+
+    system::set_program_code(good, !pm_board::CODE_IN_PSRAM);
+    let (_, output) = selftest(&["psram"]);
+    let (word, text) = result(&output, "psram");
+    assert!(word == "FAIL" && text.starts_with("the code runs from"), "{output}");
 }
 
 #[test]

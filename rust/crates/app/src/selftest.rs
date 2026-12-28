@@ -90,6 +90,7 @@ macro_rules! checks {
 checks! {
     boot, 5, false, "why it started, the version, and the result of a restart that a check asked for";
     memory, 10, false, "free memory, a pattern in PSRAM and DMA memory, unused stack of each thread";
+    psram, 60, false, "how octal PSRAM reads its data, a pattern in most of it, and the code there compared with the flash";
     clock, 5, false, "length of a pause, and the time to run a job on Worker";
     partitions, 5, false, "flash size, partition table, and which app runs and starts next";
     storage, 10, false, "settings storage: writes, reads back and removes values in its own namespace";
@@ -310,15 +311,22 @@ async fn crash() -> Verdict {
 
 // ─── Chip ────────────────────────────────────────────────────────────────────
 
-/// Fills a block with a pattern and reads it back.
+/// The upper address bits count too, so that a mirrored block does not pass.
+fn pattern(at: usize, seed: u8) -> u8 {
+    (at ^ at >> 8 ^ at >> 16) as u8 ^ seed
+}
+fn fill(block: &mut [u8], seed: u8) {
+    block.iter_mut().enumerate().for_each(|(at, byte)| *byte = pattern(at, seed));
+}
+fn is_filled(block: &[u8], seed: u8) -> bool {
+    block.iter().enumerate().all(|(at, byte)| *byte == pattern(at, seed))
+}
 fn try_memory(pool: Pool, bytes: usize) -> Result<i64, &'static str> {
     let mut block = heap::Buffer::new(bytes, pool).ok_or("not enough memory")?;
     let start = time::now_us();
-    for seed in [0u8, 0x5A] {
-        // The upper address bits count too, so that a mirrored block does not pass.
-        let value = |at: usize| (at ^ at >> 8 ^ at >> 16) as u8 ^ seed;
-        block.iter_mut().enumerate().for_each(|(at, byte)| *byte = value(at));
-        if block.iter().enumerate().any(|(at, byte)| *byte != value(at)) {
+    for seed in [0, 0x5A] {
+        fill(&mut block, seed);
+        if !is_filled(&block, seed) {
             return Err("read back other bytes than written");
         }
     }
@@ -356,6 +364,99 @@ async fn memory() -> Verdict {
     }
     must(full.is_empty(), || full)?;
     Ok("memory works".into())
+}
+/// The code segment of the running app: its address, and its place in the partition.
+struct CodeSegment {
+    address: u32,
+    at: u32,
+    len: u32,
+}
+fn code_segment(app: &flash::Partition) -> EspResult<Option<CodeSegment>> {
+    /// The part of the address space where code from flash appears.
+    const CODE: core::ops::Range<u32> = 0x4200_0000..0x4400_0000;
+    let mut header = [0; 24];
+    app.read(0, &mut header)?;
+    let mut at = header.len() as u32;
+    for _ in 0..header[1] {
+        let mut segment = [0; 8];
+        app.read(at, &mut segment)?;
+        at += segment.len() as u32;
+        let [address, len] = [0, 4].map(|n| u32::from_le_bytes([0, 1, 2, 3].map(|i| segment[n + i])));
+        if CODE.contains(&address) {
+            return Ok(Some(CodeSegment { address, at, len }));
+        }
+        at = at.saturating_add(len);
+    }
+    Ok(None)
+}
+/// Compares the code that the processor sees with the image in flash. Returns the number of bytes.
+async fn compare_code() -> Result<usize, Stop> {
+    const PAGE: usize = 0x1_0000;
+    const PART: usize = 16 * 1024;
+    let app = on_worker(flash::running_partition).await.ok_or("no partition contains the running app")?;
+    let segment = on_worker(move || code_segment(&app)).await.map_err(failed("cannot read the running app"))?;
+    let segment = segment.ok_or("the running app has no code segment")?;
+    // The first page starts with the header of the segment, which is not code.
+    let code = system::program_code();
+    let skip = (segment.address as usize).wrapping_sub(code.as_ptr() as usize) % PAGE;
+    let code = code.get(skip..).unwrap_or_default();
+    let code = &code[..code.len().min(segment.len as usize)];
+    must(!code.is_empty() && code.len() + 16 > segment.len as usize, || {
+        format!("{} bytes of code in memory, {} in flash", code.len(), segment.len)
+    })?;
+    for (n, part) in code.chunks(PART).enumerate() {
+        let at = n * PART;
+        let wrong = on_worker(move || {
+            let mut stored = vec![0; part.len()];
+            app.read(segment.at + at as u32, &mut stored)?;
+            Ok::<_, EspErr>(part.iter().zip(&stored).position(|(now, stored)| now != stored))
+        });
+        if let Some(wrong) = wrong.await.map_err(failed("cannot read the running app"))? {
+            return Err(
+                format!("the code at {:#x} differs from the flash", segment.address as usize + at + wrong).into()
+            );
+        }
+    }
+    Ok(code.len())
+}
+async fn psram() -> Verdict {
+    match heap::psram_tuning() {
+        Some(tuning) => info!("octal, {tuning}"),
+        None => info!("quad, needs no tuning"),
+    }
+    // All are filled before the first is read, so each is another part of PSRAM. The rest stays free for the
+    // running firmware, which uses PSRAM at the same time.
+    const BLOCK: usize = 256 * 1024;
+    const LEAVE: usize = 1024 * 1024;
+    let (mut blocks, start) = (Vec::new(), time::now_ms());
+    while blocks.len() < 32
+        && heap::largest_block(Pool::Psram) >= BLOCK
+        && heap::free_size(Pool::Psram) >= BLOCK + LEAVE
+    {
+        let seed = blocks.len() as u8;
+        let block = on_worker(move || {
+            let mut block = heap::Buffer::new(BLOCK, Pool::Psram)?;
+            fill(&mut block, seed);
+            Some(block)
+        });
+        blocks.push(block.await.ok_or("not enough memory")?);
+    }
+    let kilobytes = blocks.len() * BLOCK / 1024;
+    for (seed, block) in blocks.into_iter().enumerate() {
+        let good = on_worker(move || is_filled(&block, seed as u8)).await;
+        must(good, || format!("block {seed} reads back other bytes than written"))?;
+    }
+    info!("{kilobytes} KB written and read in {} ms", time::now_ms() - start);
+    must(kilobytes > 0, || "no free block of 256 KB".into())?;
+    let start = time::now_ms();
+    let code = compare_code().await?;
+    let place = if system::code_in_psram() { "PSRAM" } else { "flash" };
+    let expected = board::CODE_IN_PSRAM == system::code_in_psram();
+    must(expected, || format!("the code runs from {place}, see the log of the start"))?;
+    if let Some(tuning) = heap::psram_tuning() {
+        must(tuning.tuned && tuning.setting.is_some(), || format!("works only with a fallback: {tuning}"))?;
+    }
+    Ok(format!("{} KB of code in {place} are right, checked in {} ms", code / 1024, time::now_ms() - start))
 }
 async fn clock() -> Verdict {
     let start = time::now_us();

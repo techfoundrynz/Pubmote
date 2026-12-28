@@ -62,6 +62,8 @@ Every check ends with a line `selftest <number> <name> PASS|FAIL|SKIP <ms> ms <t
 
 - Vibration, sound and light: PASS only means that the commands went out. A person has to feel, hear and see them.
 - The touch check shows the display test page, so its colours can be judged at the same time.
+- The PSRAM check fills most of the free PSRAM and leaves 1 MB. It also compares the code that the processor sees with the image in flash. It fails
+  if the tuning of octal PSRAM fell back to a default, or if the code does not run from PSRAM on a board that needs it.
 - The storage check writes in the NVS namespace `selftest` and removes its values. The empty namespace itself stays.
 - The drivers of the radio run, so the checks can start them. ESP-NOW only listens, Bluetooth and Wi-Fi only scan. A scan sends requests for names, as
   every phone does.
@@ -69,7 +71,6 @@ Every check ends with a line `selftest <number> <name> PASS|FAIL|SKIP <ms> ms <t
 
 ## Gaps
 
-- The self-test does not yet compare the code in PSRAM with the flash, and does not show the timing of octal PSRAM.
 - Colour bars are full-screen colours, one after the other.
 
 ## Checked on a PC only. A remote has to show

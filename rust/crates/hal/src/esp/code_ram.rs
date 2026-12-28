@@ -5,7 +5,10 @@
 //! The bootloader maps the code from flash. This copies the code to the end of PSRAM and points the same
 //! virtual addresses to the copy, so the image does not change. Read-only data stays in flash, as in the
 //! C++ firmware.
-use super::{cache::{flush, flush_and}, sync::IPC};
+use super::{
+    cache::{flush, flush_and},
+    sync::IPC,
+};
 use core::{
     slice,
     sync::atomic::{AtomicBool, Ordering::Relaxed},
