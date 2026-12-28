@@ -13,6 +13,7 @@ crate-type = ["staticlib"]
 test = false
 
 [dependencies]
+pm-core = { path = "../../../crates/core" }
 pm-lua = { path = "../../../crates/lua" }
 
 # As the firmware.

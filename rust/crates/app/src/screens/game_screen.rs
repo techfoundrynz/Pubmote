@@ -16,8 +16,7 @@ use crate::{
 };
 use alloc::{boxed::Box, ffi::CString, format, string::String, vec::Vec};
 use core::{cell::RefCell, ffi::CStr, fmt::Write};
-use pm_hal::{
-    exec,EspErr, Pool, heap, sync::Mutex, system, time};
+use pm_hal::{EspErr, Pool, exec, heap, sync::Mutex, system, time};
 use pm_lua::{Arg, Config, Vm};
 use pm_ui::{
     Screen,

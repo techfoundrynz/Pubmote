@@ -1,7 +1,7 @@
 //! The C library functions Lua needs, under `pm_` names (see `c/pm_libc.h`).
 //! Only the "C" locale exists.
-use crate::cformat::{Value, snprintf};
 use core::ffi::{CStr, c_char, c_int, c_void};
+use pm_core::cformat::{Value, snprintf};
 
 /// Only for code that is never called (file loading).
 #[unsafe(no_mangle)]
@@ -33,7 +33,10 @@ unsafe extern "C" fn pm_format_float(out: *mut c_char, size: usize, format: *con
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pm_format_text(
-    out: *mut c_char, size: usize, format: *const c_char, value: *const c_char,
+    out: *mut c_char,
+    size: usize,
+    format: *const c_char,
+    value: *const c_char,
 ) -> c_int {
     // SAFETY: the arguments of `snprintf`.
     unsafe { print(out, size, format, Value::Text(bytes(value))) }
@@ -41,7 +44,10 @@ unsafe extern "C" fn pm_format_text(
 /// `%p`, or `%s` with "(null)" from `string.format`.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pm_format_pointer(
-    out: *mut c_char, size: usize, format: *const c_char, value: *const c_void,
+    out: *mut c_char,
+    size: usize,
+    format: *const c_char,
+    value: *const c_void,
 ) -> c_int {
     // SAFETY: the arguments of `snprintf`. Lua passes a string for `%s`.
     unsafe {

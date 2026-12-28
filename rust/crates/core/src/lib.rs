@@ -6,6 +6,7 @@ extern crate alloc;
 #[macro_use]
 mod c_enum;
 
+pub mod cformat;
 pub mod control;
 pub mod input_types;
 pub mod protocol;

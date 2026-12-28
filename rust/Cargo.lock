@@ -4721,6 +4721,7 @@ version = "0.0.0"
 dependencies = [
  "cc",
  "libm",
+ "pm-core",
  "pm-hal",
 ]
 

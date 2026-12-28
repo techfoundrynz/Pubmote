@@ -17,8 +17,13 @@ unsafe extern "C" {
     fn lua_getallocf(l: *mut State, ud: *mut *mut c_void) -> *const c_void;
     fn lua_sethook(l: *mut State, hook: Hook, mask: c_int, count: c_int);
     fn lua_pcallk(l: *mut State, args: c_int, results: c_int, handler: c_int, ctx: isize, k: *const c_void) -> c_int;
-    fn luaL_loadbufferx(l: *mut State, text: *const c_char, size: usize, name: *const c_char, mode: *const c_char)
-    -> c_int;
+    fn luaL_loadbufferx(
+        l: *mut State,
+        text: *const c_char,
+        size: usize,
+        name: *const c_char,
+        mode: *const c_char,
+    ) -> c_int;
     fn lua_gc(l: *mut State, what: c_int, ...) -> c_int;
     fn lua_gettop(l: *mut State) -> c_int;
     fn lua_settop(l: *mut State, index: c_int);

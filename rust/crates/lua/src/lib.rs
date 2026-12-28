@@ -8,7 +8,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;
 
-pub mod cformat;
 #[cfg(target_arch = "xtensa")]
 mod jump;
 pub mod libc;
