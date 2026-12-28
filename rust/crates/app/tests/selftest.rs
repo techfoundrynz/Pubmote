@@ -1,13 +1,18 @@
 //! The self-test of the hardware, here on the fakes: what it reports, that it always ends, and that it never sends
 //! a packet or touches the user's settings.
+#[path = "../../control/tests/ble_sim/mod.rs"]
+mod ble_sim;
+
+use ble_sim::sim;
 use pm_app::selftest::selftest_command;
 use pm_hal::{
-    CoredumpSummary, ResetReason,
-    fake::{self, ble, console, espnow, exec, gpio, nvs, sleep, system},
+    ApRecord, CoredumpSummary, EspErr, ResetReason, StationEvent,
+    fake::{self, console, espnow, exec, gpio, nvs, sleep, system, wifi_core, wifi_sta},
     time::{delay_ticks, now_ms},
     wakeup,
 };
 use pm_screens::display::event_loop::fake::Ui;
+use pm_services::settings_console::CHECKS;
 use pm_settings::{
     records::settings_init,
     state::{settings_get_pins, settings_snapshot, settings_state_init},
@@ -18,7 +23,7 @@ use std::{
     sync::MutexGuard,
 };
 
-const AUTOMATIC: [&str; 18] = [
+const AUTOMATIC: [&str; 19] = [
     "boot",
     "memory",
     "clock",
@@ -37,12 +42,56 @@ const AUTOMATIC: [&str; 18] = [
     "sampler",
     "espnow",
     "ble",
+    "wifi",
 ];
+/// The board in range.
+const BOARD: [u8; 6] = ble_sim::BOARD;
 
-fn start() -> MutexGuard<'static, ()> {
-    let guard = fake::start();
-    settings_init().unwrap();
-    guard
+struct Test {
+    _bluetooth: MutexGuard<'static, ()>,
+    _guard: MutexGuard<'static, ()>,
+}
+/// The remote after its start: a board in range, and the drivers of the radio wait.
+fn start() -> Test {
+    let _guard = fake::start();
+    let _bluetooth = ble_sim::setup();
+    settings_init(&CHECKS);
+    pm_net::wifi::reset();
+    exec::spawn(pm_net::wifi::wifi_task());
+    exec::spawn(pm_net::wifi::net_driver_task());
+    exec::spawn(pm_net::wifi::net_task());
+    Test { _bluetooth, _guard }
+}
+/// Access points for the Wi-Fi scan, which takes 2 s.
+fn networks(found: &'static [(&str, i8)]) {
+    let record = |&(name, rssi): &(&str, i8)| {
+        let mut ssid = [0; 33];
+        ssid[..name.len()].copy_from_slice(name.as_bytes());
+        ApRecord { ssid, rssi, open: false }
+    };
+    wifi_sta::with(|s| s.records = found.iter().map(record).collect());
+    exec::spawn(async {
+        loop {
+            delay_ticks(10).await;
+            if wifi_sta::with(|s| s.calls.last() == Some(&wifi_sta::Call::ScanStart)) {
+                delay_ticks(2000).await;
+                wifi_sta::emit(StationEvent::ScanDone);
+                delay_ticks(100).await;
+            }
+        }
+    });
+}
+/// The board sends its name again and again.
+fn advertise() {
+    exec::spawn(async {
+        loop {
+            delay_ticks(100).await;
+            if sim().count(ble_sim::SCAN_ENABLE) > 0 {
+                let name = b"\x0c\x09VESC Expres";
+                ble_sim::advertise(&BOARD, 0, 0, -50, name);
+            }
+        }
+    });
 }
 /// Runs `selftest <names>` and returns its exit code and output.
 fn selftest(names: &[&str]) -> (i32, String) {
@@ -68,10 +117,20 @@ fn restart(name: &str) {
     console::take_output();
 }
 
+/// Neither a connection nor a write, seen from the Bluetooth controller.
+fn no_board_was_contacted() {
+    /// LE Create Connection, and its extended form.
+    const CONNECT: [u16; 2] = [ble_sim::CONNECT, 0x2043];
+    let sim = sim();
+    assert!(CONNECT.iter().all(|command| sim.count(*command) == 0) && sim.att.is_empty() && sim.writes.is_empty());
+}
+
 /// Most of the hardware is missing here. Every check must still end in time and leave the rest alone.
 #[test]
 fn every_check_ends_and_nothing_is_sent() {
     let _g = start();
+    networks(&[("home", -50)]);
+    advertise();
     let before = (nvs::dump(), settings_snapshot().pins);
     let (code, output) = selftest(&[]);
     assert_eq!(code, 1);
@@ -83,14 +142,17 @@ fn every_check_ends_and_nothing_is_sent() {
         assert!(!output.contains(&format!(" {name} START")), "{name} restarts the remote");
     }
     assert!(output.lines().last().unwrap().starts_with(&format!("selftest DONE {} checks, ", AUTOMATIC.len())));
-    for name in ["boot", "memory", "clock", "storage", "sampler", "espnow", "ble"] {
+    for name in ["boot", "memory", "clock", "storage", "sampler", "espnow", "ble", "wifi"] {
         assert_eq!(result(&output, name).0, "PASS", "{output}");
     }
     assert_eq!(result(&output, "display"), ("FAIL", "the screen did not repaint within 1 s"));
     assert!(now_ms() < 120_000);
 
     assert!(espnow::with(|s| s.sent.is_empty() && s.peers.is_empty() && !s.ready));
-    assert!(ble::with(|s| s.calls.iter().all(|call| !format!("{call:?}").contains("Connect"))));
+    no_board_was_contacted();
+    assert!(sim().count(ble_sim::SCAN_ENABLE) > 0);
+    let joined = |call: &wifi_sta::Call| matches!(call, wifi_sta::Call::SetConfig(..) | wifi_sta::Call::Connect);
+    assert!(wifi_sta::with(|s| !s.calls.iter().any(joined)) && !wifi_core::with(|s| s.init));
     assert_eq!((nvs::dump(), settings_snapshot().pins), before);
     assert!(sleep::ops().is_empty() && system::restarts() == 0);
 
@@ -181,6 +243,39 @@ fn touch_uses_the_display_test_and_returns() {
     assert_eq!(ui.state().get_screen(), Screen::Menu);
     let output = String::from_utf8(console::take_output()).unwrap();
     assert!(output.contains("  touched at X 10 Y 20, X 30 Y 40\n") && result(&output, "touch").0 == "PASS", "{output}");
+}
+
+#[test]
+fn bluetooth_finds_boards_and_connects_to_none() {
+    let _g = start();
+    advertise();
+    let (code, output) = selftest(&["ble"]);
+    let (word, text) = result(&output, "ble");
+    assert!(
+        code == 0 && word == "PASS" && text.ends_with("strongest -50 dBm") && !text.contains("nothing"),
+        "{output}"
+    );
+    no_board_was_contacted();
+}
+
+#[test]
+fn wifi_counts_networks_and_frees_the_radio() {
+    let _g = start();
+    // Nobody answers, as when the driver hangs.
+    let (_, output) = selftest(&["wifi"]);
+    assert_eq!(result(&output, "wifi").0, "FAIL", "{output}");
+
+    networks(&[("home", -70), ("home", -61), ("neighbour", -80)]);
+    let (code, output) = selftest(&["wifi"]);
+    let (word, text) = result(&output, "wifi");
+    assert!(code == 0 && word == "PASS" && text.starts_with("2 networks in 20"), "{output}");
+    assert!(text.ends_with("ms, strongest -61 dBm") && !output.contains("home"), "{output}");
+    assert!(!wifi_core::with(|s| s.init));
+
+    // The transports of the board can start again.
+    assert_eq!(selftest(&["espnow", "ble"]).0, 0);
+    wifi_core::with(|s| s.fail.push((wifi_core::Call::Init, EspErr::NO_MEM)));
+    assert_eq!(result(&selftest(&["wifi"]).1, "wifi"), ("FAIL", "cannot start: ESP_ERR_NO_MEM"));
 }
 
 /// The next start reports whether the remote came back for the right reason.

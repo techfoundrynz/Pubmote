@@ -11,7 +11,6 @@ use core::{
     pin::Pin,
     sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
 };
-use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
 use pm_board as board;
 use pm_control::{
@@ -21,17 +20,14 @@ use pm_control::{
 };
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{
-    ConsolePort, EspErr, EspResult, NvsValue, Pool, ResetReason, adc, console, coredump,
-    exec::on_worker,
-    flash, gpio, heap, nvs, sleep,
-    sync::{Critical, Mutex},
-    system, task, time,
-    time::delay_ticks,
-    ulp, wakeup,
+    ConsolePort, EspErr, EspResult, Exec, NvsValue, Pool, ResetReason, adc, console, coredump, exec::on_worker, flash,
+    gpio, heap, nvs, sleep, sync::Mutex, system, task, time, time::delay_ticks, ulp, wakeup,
 };
+use pm_net::wifi::{wifi_init, wifi_scan_networks, wifi_uninit};
 use pm_screens::{
-    display::{event_loop::invoke_from_event_loop, perf::measure_full_frame, slint_display::display_get_frame_count},
-    ui::{screen_status::is_splash_screen_active, slint_window::get_slint_window},
+    display::{display_get_frame_count, perf::measure_full_frame},
+    screens::display_test::{display_test_close, display_test_open, display_test_touches},
+    ui::screen_status::is_splash_screen_active,
 };
 use pm_services::{
     buzzer::buzzer_set_tone,
@@ -52,7 +48,6 @@ use pm_settings::{
     types::{INPUT_PIN_DISABLED, LedMode},
 };
 use pm_storage::fs;
-use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
 /// Why a check did not pass.
 pub enum Stop {
@@ -111,6 +106,7 @@ checks! {
     sampler, 5, false, "program of the wake button sampler in RTC memory";
     espnow, 30, false, "starts ESP-NOW and listens on every channel. Sends nothing";
     ble, 30, false, "starts Bluetooth and looks for boards";
+    wifi, 30, false, "starts the Wi-Fi station and looks for networks. Joins none";
     sleep, 30, true, "deep sleep; wake it with the button, then the next start reports the result";
     watchdog, 30, true, "stops feeding the task watchdog, then the next start reports the result";
     crash, 10, true, "crashes, then the next start checks the reason and the core dump";
@@ -328,6 +324,8 @@ fn try_memory(pool: Pool, bytes: usize) -> Result<i64, &'static str> {
     }
     Ok(time::now_us() - start)
 }
+/// Everything runs on these.
+const EXECUTORS: [Exec; Exec::COUNT] = [Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
 async fn memory() -> Verdict {
     for (name, pool) in [("internal", Pool::Internal), ("PSRAM", Pool::Psram)] {
         let (free, largest, minimum) = (heap::free_size(pool), heap::largest_block(pool), heap::minimum_free(pool));
@@ -338,8 +336,11 @@ async fn memory() -> Verdict {
         let us = on_worker(move || try_memory(pool, bytes)).await.map_err(|e| format!("{name}: {e}"))?;
         info!("{name}: {bytes} bytes written and read twice in {us} us");
     }
+    let small = heap::small_blocks_in_psram();
+    info!("atomics in PSRAM work: {:?}, small blocks of core 0 in PSRAM: {small}", heap::psram_atomics_work());
+    must(small == 0, || format!("{small} small blocks are in PSRAM, where locks do not work"))?;
     let mut full = String::new();
-    for name in [c"control", c"system", c"worker", c"ui"] {
+    for name in EXECUTORS.map(Exec::name).into_iter().chain([c"esp_timer"]) {
         // Counts the bytes that the thread has never touched.
         let unused = on_worker(move || task::find(name).map(|task| task.stack_high_water())).await;
         let name = name.to_str().unwrap_or("");
@@ -488,38 +489,18 @@ async fn display() -> Verdict {
     info!("{} x {} pixels, {} frames since the start", board::HOR_RES, board::VER_RES, display_get_frame_count());
     Ok(format!("full frame {total} us: scene {prepare}, draw {render}, wait for the panel {wait}"))
 }
-fn on_ui(f: impl FnOnce(UiState) + Send + 'static) {
-    invoke_from_event_loop(move || {
-        if let Some(window) = get_slint_window() {
-            f(window.global());
-        }
-    });
-}
-/// Asks the UI task for the text of the display test screen, which shows the last touch.
-async fn touched() -> Option<String> {
-    static ANSWER: Signal<CriticalSectionRawMutex, Option<String>> = Signal::new();
-    ANSWER.reset();
-    on_ui(|state| {
-        ANSWER.signal(state.get_display_test_hardware_input().then(|| state.get_display_test_coordinates().into()));
-    });
-    with_timeout(Duration::from_secs(1), ANSWER.wait()).await.ok().flatten()
-}
 async fn touch() -> Verdict {
     if !board::TOUCH_ENABLED {
         return Err(Stop::Skip("no touch controller"));
     }
-    static BEFORE: Critical<Screen> = Critical::new(Screen::Menu);
-    on_ui(|state| {
-        BEFORE.set(state.get_screen());
-        state.set_screen(Screen::DisplayTest);
-    });
+    display_test_open();
     info!("the screen changes its colour every 5 s. Touch it within 15 s, with several fingers if you like");
     let mut last = None;
     let end = time::now_ms() + 15_000;
     let mut leave = end;
     while time::now_ms() < leave {
         delay_ticks(100).await;
-        let text = touched().await;
+        let text = display_test_touches().await;
         if text.is_some() && text != last {
             if last.is_none() {
                 leave = end.min(time::now_ms() + 5000); // A moment to try more.
@@ -528,7 +509,7 @@ async fn touch() -> Verdict {
             last = text;
         }
     }
-    on_ui(|state| state.set_screen(BEFORE.get()));
+    display_test_close();
     last.map(|_| "the controller reports touches".into())
         .ok_or("nobody touched the screen, or it does not react".into())
 }
@@ -697,12 +678,17 @@ fn heard_text() -> String {
         count => format!("{count} heard, strongest {} dBm", BEST_RSSI.load(SeqCst)),
     }
 }
+/// A check that ran out of time leaves the radio on.
+async fn release_radio() -> Result<(), Stop> {
+    let failed = || failed("cannot stop the radio of an earlier check");
+    wifi_uninit().await.map_err(failed())?;
+    Ok(comms::comms_deinit().await.map_err(failed())?)
+}
 /// Starts a transport, runs `listen` and stops it again, also when `listen` fails.
 async fn with_radio(kind: CommsType, listen: impl Future<Output = Result<(), Stop>>) -> Result<(), Stop> {
     PACKETS.store(0, SeqCst);
     BEST_RSSI.store(i32::MIN, SeqCst);
-    // A check that ran out of time leaves its transport on.
-    comms::comms_deinit().await.map_err(failed("cannot stop the radio of an earlier check"))?;
+    release_radio().await?;
     let before = comms::comms_get_active_type();
     comms::comms_select_driver(kind).await.map_err(failed("cannot select"))?;
     let (free, start) = (heap::free_size(Pool::Internal), time::now_ms());
@@ -746,4 +732,20 @@ async fn ble() -> Verdict {
     let _ = comms::comms_register_discovery_cb(None);
     result?;
     Ok(format!("boards: {}", heard_text()))
+}
+async fn wifi() -> Verdict {
+    release_radio().await?;
+    let (free, start) = (heap::free_size(Pool::Internal), time::now_ms());
+    wifi_init().await.map_err(failed("cannot start"))?;
+    let used = free.saturating_sub(heap::free_size(Pool::Internal));
+    info!("started in {} ms, takes {used} bytes of internal memory", time::now_ms() - start);
+    let start = time::now_ms();
+    let networks = wifi_scan_networks().await;
+    let ms = time::now_ms() - start;
+    let stopped = wifi_uninit().await;
+    let networks = networks.map_err(failed("the scan failed"))?;
+    stopped.map_err(failed("cannot stop"))?;
+    // The names are not shown: they belong to other people too.
+    let strongest = networks.iter().map(|network| network.rssi).max().ok_or("no network found")?;
+    Ok(format!("{} networks in {ms} ms, strongest {strongest} dBm", networks.len()))
 }

@@ -1,28 +1,15 @@
 //! Memory report for `pm_board::DEBUG_MEMORY` builds.
 use core::ffi::CStr;
 use pm_hal::{
-    Pool,
+    Exec, Pool,
     heap::{free_size, largest_block, minimum_free, psram_atomics_work, small_blocks_in_psram},
     logi, logw, task,
 };
 
 const TAG: &CStr = c"PUBREMOTE-MEM";
 
-const WATCHED_TASKS: [&CStr; 13] = [
-    c"slint_event_loop",
-    c"slint_input_task",
-    c"imu_task",
-    c"monitor_task",
-    c"receiver_task",
-    c"transmitter_task",
-    c"connection_task",
-    c"power_management_task",
-    c"led_task",
-    c"buzzer_task",
-    c"ble_rssi_poll",
-    c"thumbstick_task",
-    c"orchestrator",
-];
+/// The threads of this firmware. In C every task had its own.
+const WATCHED_TASKS: [Exec; Exec::COUNT] = [Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
 
 /// Internal RAM is the scarce pool: the largest free block is what Bluetooth and
 /// the panel buffers actually run out of.
@@ -53,7 +40,7 @@ pub fn mem_debug_report() {
     );
     // Not in the C++ firmware.
     logi!(TAG, "small blocks in PSRAM={} PSRAM atomics={:?}", small_blocks_in_psram(), psram_atomics_work());
-    for name in WATCHED_TASKS {
+    for name in WATCHED_TASKS.map(Exec::name) {
         if let Some(handle) = task::find(name) {
             // The names are cut to 15 characters, as FreeRTOS does.
             let name = name.to_str().unwrap_or("");
