@@ -88,6 +88,9 @@ pub(super) fn next_due(end: i64) -> Option<(i64, Box<dyn FnOnce()>)> {
     let callback = entry.callback.clone();
     Some((at, Box::new(move || callback())))
 }
+pub(super) fn next_due_at() -> Option<i64> {
+    ENTRIES.lock().unwrap().1.iter().filter_map(|e| e.due).min()
+}
 pub mod fake {
     pub fn reset() {
         super::ENTRIES.lock().unwrap().1.clear();

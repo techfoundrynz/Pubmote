@@ -3,7 +3,11 @@ pub mod adc;
 pub use crate::ble_host as ble;
 pub mod ble_port;
 pub mod boot;
+<<<<<<< HEAD
 pub mod espnow;
+=======
+pub mod exec;
+>>>>>>> feat/rust-port
 pub mod gpio;
 pub mod heap;
 pub mod i2c;
