@@ -4183,14 +4183,17 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pm-app"
 version = "0.0.0"
 dependencies = [
- "bytemuck",
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
  "libm",
- "miniz_oxide 0.9.1",
  "pm-board",
+ "pm-core",
+ "pm-drivers",
  "pm-hal",
- "pm-lua",
+ "pm-net",
+ "pm-storage",
  "pm-ui",
- "sha2",
 ]
 
 [[package]]
@@ -4198,9 +4201,31 @@ name = "pm-board"
 version = "0.0.0"
 
 [[package]]
+name = "pm-core"
+version = "0.0.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "pm-drivers"
+version = "0.0.0"
+dependencies = [
+ "embassy-time",
+ "embedded-hal-async",
+ "pm-core",
+]
+
+[[package]]
 name = "pm-hal"
 version = "0.0.0"
 dependencies = [
+ "critical-section",
+ "embassy-executor",
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "embassy-time-driver",
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
@@ -4213,11 +4238,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-lua"
+name = "pm-net"
 version = "0.0.0"
 dependencies = [
- "cc",
- "libm",
+ "embassy-futures",
+ "embassy-sync 0.9.0",
+ "embassy-time",
+ "pm-core",
+ "pm-hal",
+ "pm-storage",
+]
+
+[[package]]
+name = "pm-storage"
+version = "0.0.0"
+dependencies = [
+ "pm-core",
  "pm-hal",
 ]
 
