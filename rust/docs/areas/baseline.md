@@ -51,8 +51,8 @@ The largest single users of internal RAM: `libfreertos` 22,808, `libbtdm_app` 21
 `libesp_hw_support` 21,059, `libpp` 19,294, `libspi_flash` 13,772, `libnet80211` 12,787,
 `libesp_driver_rmt` 9,311, `libphy` 8,470, `libheap` 6,708, `charge_time.c` 5,245.
 
-The first row includes 3,035 bytes of padding. The linker merges equal strings and counts them for the first file that has them, so the flash number of a single
-file can be far too high. The sums are right.
+The first row includes 3,035 bytes of padding. The linker merges equal strings and counts them for the
+first file that has them, so the flash number of a single file can be far too high. The sums are right.
 
 ## Task stacks
 
