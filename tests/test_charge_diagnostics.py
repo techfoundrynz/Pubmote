@@ -254,6 +254,20 @@ int main() {
         self.compile_and_run(stubs + api + mock + without_includes(ROOT / "firmware/src/screens/about_screen.cpp")
                              + scenarios)
 
+    def test_charge_current_ignores_failed_reads(self):
+        charging = STUBS.replace("return PowersSY6970::CHARGE_STATE_NO_CHARGE;",
+                                 "return PowersSY6970::CHARGE_STATE_FAST_CHARGE;")
+        self.compile_and_run(charging + without_includes(ROOT / "firmware/src/charge/charge_driver.h")
+                             + "\n" + without_includes(ROOT / "firmware/src/charge/sy6970/charge_driver_sy6970.cpp")
+                             + r'''
+int main() {
+  regs[18] = 0x80 | 20; // Bit 7 is not part of the reading
+  assert(sy6970_get_power_state().current == 1000);
+  regs[18] = -1;
+  assert(sy6970_get_power_state().current == 0);
+}
+''')
+
 
 if __name__ == "__main__":
     unittest.main()
