@@ -28,3 +28,4 @@ pub mod telemetry_types;
 pub mod tones;
 pub mod transport;
 pub mod vesc_utils;
+pub mod wake;
