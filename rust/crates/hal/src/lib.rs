@@ -43,15 +43,11 @@ pub use host::ram_flash::RamFlash;
 #[cfg(target_os = "none")]
 pub use esp::boot;
 pub mod lcd_types;
-pub use backend::{adc, ble, espnow, exec, gpio, heap, i2c, idle, lcd, log, nvs, pwm, sleep, sync, system, task, time, timer, ulp, wifi_core};
-
 pub mod flash;
 pub mod nvs_flash;
-
 pub mod ulp_fsm;
 pub mod wake_sampler;
-pub use backend::{adc, gpio, heap, i2c, log, nvs, pwm, sync, system, task, time, timer, wifi_core};
-pub use backend::{adc, exec, gpio, heap, i2c, log, nvs, rng, sync, system, task, time, timer, wifi_core};
+pub use backend::{adc, ble, console, coredump, espnow, exec, gpio, heap, i2c, idle, lcd, log, nvs, pwm, rng, sleep, sync, system, task, time, timer, ulp, wifi_core};
 
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;

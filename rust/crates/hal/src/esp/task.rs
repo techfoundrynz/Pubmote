@@ -409,6 +409,13 @@ pub fn current() -> TaskHandle {
         TaskHandle { slot: index as u8, generation: slots[index].generation }
     })
 }
+/// A running task by its name (`xTaskGetHandle`).
+pub fn find(name: &CStr) -> Option<TaskHandle> {
+    with(|slots| {
+        let index = slots.iter().position(|s| s.used && !s.ended && s.name == name)?;
+        Some(TaskHandle { slot: index as u8, generation: slots[index].generation })
+    })
+}
 /// `ulTaskNotifyTake(pdTRUE, ..)`: waits for a notification of this task, clears
 /// the count and returns it (0 on timeout).
 pub fn notify_take(timeout_ms: u32) -> u32 {

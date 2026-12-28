@@ -14,7 +14,7 @@ macro_rules! errors {
                 match self.0 {
                     0 => "ESP_OK",
                     $($value => $text,)*
-                    _ => "UNKNOWN ERROR",
+                    _ => "ERROR",
                 }
             }
         }

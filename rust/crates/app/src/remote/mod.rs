@@ -24,6 +24,7 @@ pub mod settings_console;
 pub mod sleep_timer;
 pub mod startup;
 pub mod stats;
+pub mod test_mode;
 pub mod time;
 pub mod tones;
 pub mod transmitter;

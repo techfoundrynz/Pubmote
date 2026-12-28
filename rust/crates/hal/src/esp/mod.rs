@@ -2,6 +2,7 @@
 pub mod adc;
 pub mod boot;
 mod code_ram;
+pub mod console;
 pub mod coredump;
 pub mod exec;
 pub mod flash_io;
