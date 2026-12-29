@@ -7,6 +7,12 @@ on:
       - created
       - edited
 
+# Anyone can comment, so the token gets only what the reaction and the reply need
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
 # Concurrency limit: Only one workflow run per user at a time
 concurrency:
   group: pr-build-${{ github.event.comment.user.login }}
@@ -29,10 +35,14 @@ jobs:
       # Step 1: Check if the comment is on a PR, contains "/build", and extract the value after it
       - name: Check comment conditions and extract value
         id: check_comment
+        env:
+          # Text of any user. It must never become part of a script.
+          COMMENT: ${{ github.event.comment.body }}
+          PULL_REQUEST: ${{ github.event.issue.pull_request.url }}
         run: |
-          if [[ "${{ github.event.issue.pull_request }}" && "${{ github.event.comment.body }}" == */build* ]]; then
+          if [[ -n "$PULL_REQUEST" && "$COMMENT" == */build* ]]; then
             # Extract the value after "/build"
-            build_value=$(echo "${{ github.event.comment.body }}" | sed -n 's|.*/build \(.*\)|\1|p')
+            build_value=$(printf '%s\n' "$COMMENT" | sed -n 's|.*/build \([A-Za-z0-9_]*\).*|\1|p' | head -n 1)
             echo "comment_valid=true" >> $GITHUB_OUTPUT
             echo "build_value=$build_value" >> $GITHUB_OUTPUT
           else
@@ -43,10 +53,12 @@ jobs:
       # Step 2: Validate the extracted build_value against the platformio.ini file
       - name: Validate build_value
         id: validate-build-value
+        env:
+          BOARD: ${{ steps.check_comment.outputs.build_value }}
         run: |
           if [[ "${{ steps.check_comment.outputs.comment_valid }}" == "true" ]]; then
             # Check if the build_value exists in platformio.ini
-            if grep -q "\[env:${{ steps.check_comment.outputs.build_value }}\]" platformio.ini; then
+            if [[ -n "$BOARD" ]] && grep -qF "[env:$BOARD]" platformio.ini; then
               echo "Build value is valid."
               echo "comment_valid=true" >> $GITHUB_OUTPUT
             else
