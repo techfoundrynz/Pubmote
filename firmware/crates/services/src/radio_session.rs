@@ -1,5 +1,5 @@
 //! Hands the radio from the board link to Wi-Fi and back, one request at a time.
-use crate::charge::charge_time::charge_time_set_persistence_enabled;
+use crate::{charge::charge_time::charge_time_set_persistence_enabled, restart::pairing_protocol};
 use alloc::boxed::Box;
 use core::{ffi::CStr, pin::Pin};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
@@ -163,9 +163,15 @@ async fn reconnect() -> EspResult {
 /// Starts the board link at boot. The permanent tasks of the link and the `Worker` executor must run.
 pub async fn radio_start() {
     comms_bind_channel_config(Some(|| settings_get_pairing().channel), Some(settings_set_channel));
-    let _ = comms_select_driver(settings_get_active_comms_mode()).await; // comms_init reports it
+    let pairing = pairing_protocol();
+    let _ = comms_select_driver(pairing.unwrap_or_else(settings_get_active_comms_mode)).await; // comms_init reports it
     pm_hal::check(comms_init().await);
-    connection_init();
+    if pairing.is_some() {
+        // The active board may need the other protocol.
+        pm_hal::check(connection_start());
+    } else {
+        connection_init();
+    }
     receiver_init();
     transmitter_init();
 }

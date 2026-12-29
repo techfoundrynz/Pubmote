@@ -1,9 +1,10 @@
 //! The Pairing page: searches a board over ESP-NOW or BLE.
+use crate::screens::boards_screen::{active_board_needs_restart, active_board_protocol};
 use crate::screens::ui_access::{global, on_ui, open_screen, screen_from_raw, set_screen};
 use crate::{
     display::event_loop::invoke_from_event_loop,
     ui::{screen_status::is_pairing_screen_active, ui_local::ui_local},
-    ui_operation::ui_operation_start,
+    ui_operation::{ui_operation_start, ui_restart},
 };
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::{
@@ -11,11 +12,7 @@ use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
-use pm_control::{
-    boards::{get_default_device_index, settings_get_active_comms_mode},
-    comms::*,
-    connection::*,
-};
+use pm_control::{boards::get_default_device_index, comms::*, connection::*};
 use pm_hal::EspErr;
 use pm_services::led::{led_apply_mode, led_set_effect_rainbow};
 use pm_settings::{state::settings_get_pairing, types::Mac};
@@ -164,13 +161,18 @@ pub fn pairing_screen_prepare_exit(destination: i32) -> bool {
     if EXIT_RESTORED.load(SeqCst) {
         return false;
     }
+    if active_board_needs_restart() {
+        let _ = comms_register_discovery_cb(None);
+        ui_restart();
+        return true;
+    }
     ui_operation_start(
         "Restoring board connection...",
         Box::pin(async {
             let _ = comms_register_discovery_cb(None);
             let _ = comms_disconnect_peer(&settings_get_pairing().remote_addr);
             if get_default_device_index() >= 0 {
-                connection_switch_comms_mode(settings_get_active_comms_mode()).await?;
+                connection_switch_comms_mode(active_board_protocol()).await?;
             }
             connection_refresh_pairing_state();
             if connection_get_pairing_state() == PairingState::Paired && connection_get_auto_reconnect() {

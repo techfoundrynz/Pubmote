@@ -1,9 +1,16 @@
 //! How long the splash screen stays, with the real window, charge screen and power state.
+use pm_control::comms::CommsType;
 use pm_core::telemetry_types::RemoteChargeState;
+use pm_hal::{ResetReason, exec::block_on, fake};
 use pm_screens::{
     display::event_loop::fake::Ui, screens::stats_screen::handle_splash_exit, ui::navigation::ui_navigation_finish_boot,
 };
-use pm_services::{charge::charge_driver::RemotePowerState, powermanagement};
+use pm_services::{
+    charge::charge_driver::RemotePowerState,
+    powermanagement,
+    radio_session::radio_start,
+    restart::{pair_after_restart, take_pairing_request},
+};
 use pm_ui::Screen;
 
 fn boot_ends() -> usize {
@@ -52,6 +59,17 @@ fn splash_waits_for_the_minimum_time_and_for_boot() {
     ui_navigation_finish_boot();
     ui.run_pending();
     assert_eq!((ui.state().get_screen(), boot_ends()), (Screen::Menu, 0));
+    drop(ui);
+
+    // A pairing that needed a restart goes on, once.
+    let ui = window(true);
+    fake::system::set_reset_reason(ResetReason::Software);
+    pair_after_restart(CommsType::Espnow);
+    block_on(radio_start());
+    ui_navigation_finish_boot();
+    ui.run_pending();
+    assert_eq!((ui.state().get_screen(), boot_ends()), (Screen::Pairing, 1));
+    assert!(!take_pairing_request());
     drop(ui);
 
     // Finishing boot preserves the charger routing and ignores later exit requests.

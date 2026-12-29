@@ -26,6 +26,7 @@ use pm_hal::{sync::Critical, time};
 use pm_services::{
     imu::{ImuGesture, imu_register_gesture_callback, imu_unregister_gesture_callback},
     preferences::save_device_settings,
+    restart::take_pairing_request,
     sleep_timer::reset_sleep_timer,
 };
 use pm_settings::{
@@ -404,6 +405,9 @@ pub fn handle_splash_exit() {
             return;
         }
         pm_hal::logi!(TAG, "Splash screen finished");
+        if take_pairing_request() {
+            state.set_screen(Screen::Pairing);
+        }
         charge_screen_finish_boot();
         if state.get_screen() == Screen::Splash {
             state.set_screen(Screen::Stats);

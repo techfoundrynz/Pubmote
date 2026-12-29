@@ -1,10 +1,11 @@
 //! The Boards screen: list, selection, removal and the choice of a protocol.
 use super::support::*;
 use pm_control::{
-    comms::{CommsType, comms_get_active_type},
+    boards::{settings_get_active_comms_mode, settings_get_board_comms_mode},
+    comms::{CommsType, comms_get_active_type, comms_select_driver},
     connection::*,
 };
-use pm_hal::{EspErr, NvsValue, exec::block_on, fake};
+use pm_hal::{EspErr, NvsValue, Pool, ResetReason, exec::block_on, fake, system};
 use pm_settings::{records::settings_flush, state::*};
 use pm_ui::Screen;
 
@@ -61,6 +62,96 @@ fn selecting_a_board_switches_the_radio_and_connects() {
     app.assert_screen(Screen::Boards);
     assert_eq!(app.state().get_operation_error(), FAILED);
     assert_eq!(settings_get_pairing().default_index, 1);
+}
+
+/// The dialog that asks for a restart, with this message.
+#[track_caller]
+fn assert_asks_for_restart(app: &App, message: &str) {
+    assert_eq!(app.dialog().as_deref(), Some("Restart Remote"));
+    let state = app.state();
+    assert_eq!(state.get_confirm_dialog_message(), message);
+    assert_eq!(
+        (state.get_confirm_dialog_confirm_text(), state.get_confirm_dialog_cancel_text()),
+        ("Restart".into(), "Cancel".into())
+    );
+}
+/// What the next start finds.
+fn note() -> Option<u32> {
+    fake::system::set_reset_reason(ResetReason::Software);
+    system::take_restart_note()
+}
+
+/// Too little for a second radio: the largest block is too small.
+fn split_the_memory() {
+    fake::heap::set_sizes(Pool::Internal, 80 << 10, 9 << 10);
+}
+
+#[test]
+fn a_board_with_the_other_protocol_needs_a_restart_without_memory() {
+    let _g = fake::start();
+    split_the_memory();
+    for (first, other, message) in [
+        (0, 1, "This board uses Bluetooth. Restart the remote to connect to it?"),
+        (1, 0, "This board uses ESP-NOW. Restart the remote to connect to it?"),
+    ] {
+        let app = App::with(|s| pair(s, &[board(0x11, 6), board(0x22, 0x80)], first));
+        let kind = settings_get_board_comms_mode(first);
+        block_on(comms_select_driver(kind)).unwrap();
+        app.open(Screen::Boards);
+        radio_calls();
+        // "Cancel" changes nothing.
+        app.state().invoke_select_board(other);
+        assert_asks_for_restart(&app, message);
+        app.reject();
+        assert_eq!(app.dialog(), None);
+        app.assert_idle();
+        app.assert_screen(Screen::Boards);
+        assert_eq!(settings_get_pairing().default_index, first);
+
+        app.state().invoke_select_board(other);
+        assert_asks_for_restart(&app, message);
+        app.accept();
+        assert_eq!(app.dialog(), None);
+        app.operate("Restarting...").unwrap();
+        assert_eq!(i32::from(settings_get_pairing().default_index), other);
+        // The next start does the rest.
+        assert_eq!(comms_get_active_type(), kind);
+        assert!(!radio_calls().iter().any(|call| call.starts_with("connect")));
+        assert_eq!(note(), None);
+    }
+}
+
+#[test]
+fn removing_the_active_board_restarts_without_memory_for_the_next_one() {
+    let _g = fake::start();
+    split_the_memory();
+    let app = App::with(|s| pair(s, &[board(0x11, 6), board(0x22, 0x80)], 0));
+    app.open(Screen::Boards);
+    radio_calls();
+    app.state().invoke_delete_board(0);
+    app.ui.run_pending();
+    app.accept();
+    app.operate("Removing board...").unwrap();
+    app.operate("Restarting...").unwrap();
+    assert_eq!(settings_get_pairing().device_count, 1);
+    assert_eq!(settings_get_active_comms_mode(), CommsType::Ble);
+    assert!(!radio_calls().iter().any(|call| call.starts_with("connect")));
+}
+
+#[test]
+fn removing_the_last_bluetooth_board_ends_its_link() {
+    let _g = fake::start();
+    let app = App::with(|s| pair(s, &[board(0x22, 0x80)], 0));
+    block_on(comms_select_driver(CommsType::Ble)).unwrap();
+    app.open(Screen::Boards);
+    radio_calls();
+    app.state().invoke_delete_board(0);
+    app.ui.run_pending();
+    app.accept();
+    app.operate("Removing board...").unwrap();
+    app.assert_idle();
+    assert_eq!(comms_get_active_type(), CommsType::Ble);
+    assert!(radio_calls().contains(&"disconnect a001020bcd22".to_string()));
 }
 
 #[test]
@@ -144,6 +235,42 @@ fn pairing_starts_with_the_chosen_protocol() {
         app.operate("Restoring board connection...").unwrap();
         app.assert_screen(Screen::Boards);
         assert_eq!(comms_get_active_type(), CommsType::Espnow); // Of the selected board.
+    }
+}
+
+#[test]
+fn pairing_with_the_other_protocol_goes_on_after_a_restart_without_memory() {
+    let _g = fake::start();
+    split_the_memory();
+    for (running, message, kind) in [
+        (CommsType::Espnow, "Pairing over Bluetooth needs a restart. Restart now?", CommsType::Ble),
+        (CommsType::Ble, "Pairing over ESP-NOW needs a restart. Restart now?", CommsType::Espnow),
+    ] {
+        // Also on a remote without boards.
+        let app = App::new();
+        block_on(comms_select_driver(running)).unwrap();
+        app.open(Screen::Boards);
+        for restart in [false, true] {
+            app.state().invoke_boards_pair_new();
+            assert_eq!(app.dialog().as_deref(), Some("Pair New Board"));
+            if kind == CommsType::Ble {
+                app.reject()
+            } else {
+                app.accept()
+            }
+            assert_asks_for_restart(&app, message);
+            if !restart {
+                app.reject();
+                assert_eq!(app.dialog(), None);
+                app.assert_idle();
+                assert_eq!(note(), None);
+                continue;
+            }
+            app.accept();
+            app.operate("Restarting...").unwrap();
+            assert_eq!(note(), Some(if kind == CommsType::Ble { 0x5041_4901 } else { 0x5041_4900 }));
+            assert_eq!(comms_get_active_type(), running);
+        }
     }
 }
 

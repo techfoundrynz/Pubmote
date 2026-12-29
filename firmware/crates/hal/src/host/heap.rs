@@ -30,6 +30,11 @@ pub fn minimum_free(pool: Pool) -> usize {
 pub fn small_blocks_in_psram() -> u32 {
     0
 }
+/// Whether this radio could start now in place of the one that runs.
+pub fn radio_fits(_radio: crate::Radio, stack: usize) -> bool {
+    let internal = state(Pool::Internal);
+    internal.largest >= stack.max(10 * 1024) && internal.free >= 48 * 1024
+}
 /// Whether compare-and-swap works in PSRAM. The host has none.
 pub fn psram_atomics_work() -> Option<bool> {
     None

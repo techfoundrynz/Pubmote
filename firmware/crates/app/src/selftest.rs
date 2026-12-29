@@ -907,6 +907,38 @@ async fn release_radio() -> Result<(), Stop> {
     wifi_uninit().await.map_err(failed())?;
     Ok(comms::comms_deinit().await.map_err(failed())?)
 }
+/// Cuts the free internal memory into pieces of at most 8 KB, as pages and changes of the radio do with time. It
+/// stays so until the blocks are dropped. About four fifths of the memory stay free.
+fn split_memory() -> Vec<heap::Buffer> {
+    const PIECE: usize = 1536;
+    const LARGEST: usize = 8 * 1024;
+    /// More than the internal memory holds. On the host the free size never changes, so only this ends the loops.
+    const MOST: usize = 64;
+    let block = |bytes| heap::Buffer::new(bytes, Pool::Internal);
+    let mut blocks = Vec::new();
+    for _ in 0..MOST {
+        // Other tasks need some memory meanwhile.
+        if heap::free_size(Pool::Internal) <= LARGEST {
+            break;
+        }
+        blocks.extend(block(PIECE));
+    }
+    // Every fifth block stays as a wall between the others.
+    blocks.sort_unstable_by_key(|block| block.as_ptr());
+    let mut n = 0;
+    blocks.retain(|_| {
+        n += 1;
+        n % 5 == 0
+    });
+    for _ in 0..MOST {
+        let largest = heap::largest_block(Pool::Internal);
+        if largest <= LARGEST {
+            break;
+        }
+        blocks.extend(block(largest - LARGEST));
+    }
+    blocks
+}
 /// Starts a transport, runs `listen` and stops it again, also when `listen` fails.
 async fn with_radio(kind: CommsType, listen: impl Future<Output = Result<(), Stop>>) -> Result<(), Stop> {
     PACKETS.store(0, SeqCst);
@@ -914,7 +946,12 @@ async fn with_radio(kind: CommsType, listen: impl Future<Output = Result<(), Sto
     release_radio().await?;
     let before = comms::comms_get_active_type();
     comms::comms_select_driver(kind).await.map_err(failed("cannot select"))?;
+    // As at boot, with memory in one piece. Then again as after Wi-Fi was used.
+    comms::comms_init().await.map_err(failed("cannot start the first time"))?;
+    comms::comms_deinit().await.map_err(failed("cannot stop the first time"))?;
+    let _blocks = split_memory();
     let (free, start) = (heap::free_size(Pool::Internal), time::now_ms());
+    info!("{free} bytes of internal memory are free, largest block {}", heap::largest_block(Pool::Internal));
     comms::comms_init().await.map_err(failed("cannot start"))?;
     info!("started in {} ms, takes {} bytes of internal memory", time::now_ms() - start, {
         free.saturating_sub(heap::free_size(Pool::Internal))

@@ -1,19 +1,63 @@
 //! The Boards page: the paired boards, the choice of the active one, and the start of a pairing.
 use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
-use crate::ui_operation::ui_operation_start;
+use crate::ui_operation::{ui_operation_start, ui_restart};
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::ffi::CStr;
-use pm_control::{boards::*, comms::CommsType, connection::*};
+use pm_control::{
+    boards::*,
+    comms::{CommsType, comms_disconnect_peer, comms_get_active_type, comms_has_memory_for},
+    connection::*,
+};
 use pm_hal::{EspErr, EspResult};
+use pm_services::restart::pair_after_restart;
 use pm_ui::{PairedBoard, Screen, UiState, slint::ComponentHandle};
 
 const TAG: &CStr = c"PUBREMOTE-BOARDS_SCREEN";
 
-/// Moves the radio to the active board's protocol and connects.
+/// The protocol of the active board. Without one, the radio stays as it is.
+pub(super) fn active_board_protocol() -> CommsType {
+    if get_default_device_index() >= 0 { settings_get_active_comms_mode() } else { comms_get_active_type() }
+}
+/// Whether the radio can only change to the protocol of the active board with a restart.
+pub(super) fn active_board_needs_restart() -> bool {
+    !comms_has_memory_for(active_board_protocol())
+}
 async fn connect_active_board() -> EspResult {
-    connection_switch_comms_mode(settings_get_active_comms_mode()).await?;
+    if active_board_needs_restart() {
+        return Ok(()); // The next start connects.
+    }
+    connection_switch_comms_mode(active_board_protocol()).await?;
     connection_connect_to_default_peer();
     Ok(())
+}
+fn protocol_name(kind: CommsType) -> &'static str {
+    match kind {
+        CommsType::Espnow => "ESP-NOW",
+        CommsType::Ble => "Bluetooth",
+    }
+}
+fn close_dialog() {
+    on_ui(|ui| ui.global::<UiState>().set_show_confirm_dialog(false));
+}
+/// `prepare` runs before the restart. False: it failed, and nothing restarts.
+fn ask_for_restart(message: String, prepare: impl Fn() -> bool + Send + 'static) {
+    on_ui(move |ui| {
+        let state = ui.global::<UiState>();
+        state.on_confirm_dialog_accepted(move || {
+            close_dialog();
+            if prepare() {
+                ui_restart();
+            }
+        });
+        state.on_confirm_dialog_rejected(close_dialog);
+        state.set_confirm_dialog_title("Restart Remote".into());
+        state.set_confirm_dialog_message(message.into());
+        state.set_confirm_dialog_confirm_text("Restart".into());
+        state.set_confirm_dialog_cancel_text("Cancel".into());
+        state.set_confirm_dialog_cancel_variant("secondary".into());
+        state.set_confirm_dialog_variant("standard".into());
+        state.set_show_confirm_dialog(true);
+    });
 }
 
 pub fn setup_boards_properties() {
@@ -41,6 +85,11 @@ pub fn setup_boards_properties() {
 
 pub fn handle_select_board(index: i32) {
     pm_hal::logi!(TAG, "Selected board at index {}", index);
+    let kind = settings_get_board_comms_mode(index as i8);
+    if get_paired_device(index as u8).is_some() && !comms_has_memory_for(kind) {
+        let message = alloc::format!("This board uses {}. Restart the remote to connect to it?", protocol_name(kind));
+        return ask_for_restart(message, move || set_active_paired_device(index as u8));
+    }
     ui_operation_start(
         "Connecting to board...",
         Box::pin(async move {
@@ -59,12 +108,21 @@ fn delete_board(index: i32) {
         ui_operation_start(
             "Removing board...",
             Box::pin(async move {
+                let linked = get_paired_device(index as u8).filter(|_| index == i32::from(get_default_device_index()));
                 if !delete_paired_device_index(index as u8) {
                     return Err(EspErr::INVALID_ARG);
                 }
+                if let Some(board) = linked {
+                    let _ = comms_disconnect_peer(&board.mac); // Fails if there is no link.
+                }
                 connect_active_board().await
             }),
-            Some(Box::new(setup_boards_properties)),
+            Some(Box::new(|| {
+                setup_boards_properties();
+                if active_board_needs_restart() {
+                    ui_restart();
+                }
+            })),
         );
     });
 }
@@ -99,8 +157,15 @@ pub fn handle_boards_back() {
     open_screen(Screen::Menu);
 }
 
-/// Closes the dialog and moves the radio to the chosen protocol.
+/// Closes the dialog, moves the radio to the chosen protocol and opens the Pairing page.
 fn pair_with(kind: CommsType) {
+    if !comms_has_memory_for(kind) {
+        let message = alloc::format!("Pairing over {} needs a restart. Restart now?", protocol_name(kind));
+        return ask_for_restart(message, move || {
+            pair_after_restart(kind);
+            true
+        });
+    }
     let (log, message) = match kind {
         CommsType::Espnow => ("User selected ESP-NOW pairing", "Starting ESP-NOW..."),
         CommsType::Ble => ("User selected BLE pairing", "Starting Bluetooth..."),

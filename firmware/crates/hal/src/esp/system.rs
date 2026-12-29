@@ -14,6 +14,25 @@ pub fn restart() -> ! {
     super::log::flush_polling();
     software_reset()
 }
+/// The note, and its complement as a check, because the memory holds random values after a power-on.
+#[esp_hal::ram(unstable(rtc_slow, persistent))]
+static mut RESTART_NOTE: [u32; 2] = [0; 2];
+/// Leaves a note for the start after the next [`restart`].
+pub fn set_restart_note(note: u32) {
+    // SAFETY: aligned words in RTC memory. No reference to them exists.
+    unsafe { (&raw mut RESTART_NOTE).write_volatile([note, !note]) };
+}
+/// The note, if this start follows a [`restart`]. The next call gives nothing, also after a crash.
+pub fn take_restart_note() -> Option<u32> {
+    // SAFETY: as above.
+    let [note, check] = unsafe {
+        let words = &raw mut RESTART_NOTE;
+        let found = words.read_volatile();
+        words.write_volatile([0; 2]);
+        found
+    };
+    (check == !note && reset_reason() == ResetReason::Software).then_some(note)
+}
 /// Resets the chip together with the registers of the RTC domain, which every other reset by software leaves alone.
 /// What stays are RTC memory, the analog blocks of the chip, and chips with their own supply. For tests.
 pub fn reset_rtc_domain() -> ! {

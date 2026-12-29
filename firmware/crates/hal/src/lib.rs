@@ -246,6 +246,12 @@ pub mod types {
         InternalDma,
         Psram,
     }
+    /// The radio drivers. Only one runs at a time. ESP-NOW is part of Wi-Fi.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Radio {
+        Wifi,
+        Bluetooth,
+    }
     /// What a firmware image is checked against. Revisions are major * 100 + minor.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub struct ChipVersion {

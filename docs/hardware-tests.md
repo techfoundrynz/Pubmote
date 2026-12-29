@@ -42,7 +42,7 @@ right. Numbers to compare with:
 | Part | Result on that Pingumote |
 | --- | --- |
 | Start | `Boot complete` after 1.50 s, ten restarts in a row. PSRAM at 80 MHz, setting 4, 2 to 6 work, the same each time |
-| Memory | 88 KB of internal RAM free at least on the menu. ESP-NOW takes 21 KB, Bluetooth 36 KB, Wi-Fi 20 KB, one at a time |
+| Memory | 119 KB of internal RAM free before the radio starts. ESP-NOW and Wi-Fi take 36 KB, Bluetooth 48 KB, with their threads |
 | Code in PSRAM | 3,006 KB equal to the flash |
 | Display | 33.4 ms for a full frame: scene 3.5, drawing 28.1, waiting for the panel 0.5 |
 | Charger | Registers as in 1.4: `5c`, `1a`, `10`, `10`, `62`. No fault, 4,224 mV |

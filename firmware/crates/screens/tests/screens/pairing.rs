@@ -4,7 +4,7 @@ use pm_control::{
     comms::{CommsType, comms_get_active_type, comms_select_driver},
     connection::*,
 };
-use pm_hal::{EspErr, exec::block_on, fake};
+use pm_hal::{EspErr, Pool, exec::block_on, fake};
 use pm_ui::Screen;
 
 fn found(app: &App) -> Vec<(String, i32)> {
@@ -108,4 +108,20 @@ fn ble_search_lists_each_board_once_and_connects_to_the_chosen_one() {
     app.ui.run_pending();
     assert_eq!(found(&app).len(), 2);
     assert_eq!(comms_get_active_type(), CommsType::Ble); // No board to go back to.
+}
+
+/// After a restart for a pairing, the radio may not fit to the active board.
+#[test]
+fn leaving_restarts_without_memory_for_the_radio_of_the_active_board() {
+    let _g = fake::start();
+    fake::heap::set_sizes(Pool::Internal, 47 << 10, 40 << 10);
+    let app = App::with(|s| pair(s, &[board(0x11, 6)], 0));
+    block_on(comms_select_driver(CommsType::Ble)).unwrap();
+    app.open(Screen::Pairing);
+    app.operate("Starting Bluetooth scan...").unwrap();
+    radio_calls();
+    app.state().invoke_pairing_action();
+    app.operate("Restarting...").unwrap();
+    assert_eq!(radio_calls(), ["stop scan"]);
+    assert_eq!(comms_get_active_type(), CommsType::Ble);
 }

@@ -84,6 +84,15 @@ the stick to the board.
   `Arc` is forbidden in our code, and small blocks that core 0 asks for may use the reserve, because the radio
   driver and Embassy put locks there. `heap::small_blocks_in_psram()` counts blocks that had to go to PSRAM after
   all. It must be 0, and the radio refuses to start if it is not.
+- **The large blocks of a radio are kept when it stops** (`RADIO_BLOCKS` in `hal/src/esp/heap.rs`). Bluetooth needs
+  blocks of 9.4 and 8.6 KB, Wi-Fi and ESP-NOW 7 and 4.6 KB. With time the free memory is in smaller pieces, and
+  `esp-radio` stops the firmware if it does not get a block. That happened after two changes between Bluetooth and
+  ESP-NOW, with 84 KB free. So a radio gets its large blocks before its driver starts, and without them the start
+  fails with an error. The next start of any radio uses the same blocks. Nothing is reserved for a radio that was
+  never used. For this, `esp-rtos` has the feature `alloc` in place of `esp-alloc`: its stacks would not come from
+  our heap otherwise. The self-test starts each radio while the memory is split into pieces of 8 KB.
+- **A second radio starts without a restart if it fits** (`comms_has_memory_for`). If not, the Boards page asks for a
+  restart, and a pairing goes on after it.
 - **TLSF as heap algorithm.** The default of `esp-alloc` walks a list of the free blocks with interrupts off. Slint
   and Lua keep thousands of small blocks.
 - **Large async state on the heap.** An `async fn` holds everything it waits for, and polling copies it. The I2C
@@ -113,8 +122,8 @@ Stacks, with the deepest calls from the build and the rest measured by the self-
 
 The self-test connects to nothing. The deepest calls of `system` need a Wi-Fi connection, those of `worker` a new game.
 
-On the menu at least 88 KB of internal RAM are free. ESP-NOW takes 21 KB, Bluetooth 36 KB, Wi-Fi 20 KB, one at a
-time. The image has 4.56 MB and leaves 37 % of its slot free.
+Before the radio starts, 119 KB of internal RAM are free. ESP-NOW and Wi-Fi take 36 KB, Bluetooth 48 KB, with their
+threads. The image has 4.56 MB and leaves 37 % of its slot free.
 
 ## Start and PSRAM
 
@@ -310,7 +319,7 @@ mean something else. A translation of 20,000 lines of C would be `unsafe` all ov
 | No time stamp for each line | 0.8 ms less per frame | 0.9.2 |
 | I2C future on the heap | 7 KB less stack at the start | 0.13.0 |
 | Font tables as constants in flash | 48 KB of internal RAM | 0.10.1 |
-| Async tasks in place of threads | 88 KB of internal RAM free on the menu, before 25 to 33 KB | 0.13.0 |
+| Async tasks in place of threads | 88 KB of internal RAM free on the menu (without two threads of the radio, 16 KB), before 25 to 33 KB | 0.13.0 |
 | List of games reads 256 bytes of each | not measured | |
 | A colour of the colour slider is computed once per column | not measured | |
 

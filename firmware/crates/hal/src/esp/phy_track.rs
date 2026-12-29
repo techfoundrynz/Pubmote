@@ -2,15 +2,10 @@
 //! corrects the frequency and the power of the sender. `esp-radio` never does this. Without it, the radio
 //! keeps the values from the temperature at which it was turned on.
 use super::{sync::Mutex, timer::Timer};
-use crate::EspResult;
+use crate::{EspResult, Radio};
 
 const PERIOD_US: u64 = 1_000_000;
 
-#[derive(Clone, Copy)]
-pub(super) enum Radio {
-    Wifi,
-    Bluetooth,
-}
 struct State {
     /// By [`Radio`].
     on: [bool; 2],

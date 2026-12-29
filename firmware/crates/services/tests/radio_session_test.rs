@@ -10,12 +10,16 @@ use pm_control::{
     transmitter::{self, *},
 };
 use pm_hal::{
-    EspErr, EspResult,
+    EspErr, EspResult, ResetReason,
     fake::{self, ble_port, espnow, exec, wifi_core},
     time::now_ms,
 };
 use pm_net::wifi::{self, *};
-use pm_services::{radio_session::*, settings_console::CHECKS};
+use pm_services::{
+    radio_session::*,
+    restart::{pair_after_restart, take_pairing_request},
+    settings_console::CHECKS,
+};
 use pm_settings::{
     records::settings_init,
     state::{settings_get_pairing, settings_publish_pairing},
@@ -26,8 +30,8 @@ use wifi_core::Call;
 
 const TYPES: [CommsType; 2] = [CommsType::Espnow, CommsType::Ble];
 
-/// The remote with a paired board and a running link. `late` is the task that hangs until [`wake`].
-fn start(kind: CommsType, connected: bool, intent: bool, late: &str) -> pm_hal::fake::Guard {
+/// The remote with a paired board, just before the radio starts. `late` is the task that hangs until [`wake`].
+fn before_radio_start(kind: CommsType, late: &str) -> pm_hal::fake::Guard {
     let guard = fake::start();
     connection::fake::reset();
     receiver::fake::reset();
@@ -49,6 +53,11 @@ fn start(kind: CommsType, connected: bool, intent: bool, late: &str) -> pm_hal::
     }
     exec::spawn(wifi_task());
     exec::spawn(radio_session_task());
+    guard
+}
+/// The same with a running link.
+fn start(kind: CommsType, connected: bool, intent: bool, late: &str) -> pm_hal::fake::Guard {
+    let guard = before_radio_start(kind, late);
     exec::block_on(radio_start());
     connection_set_auto_reconnect(intent);
     connection_update_state(if connected { ConnectionState::Connected } else { ConnectionState::Disconnected });
@@ -247,4 +256,23 @@ fn requests_run_in_order_and_a_full_queue_refuses() {
     assert_eq!(refused, Err(EspErr::TIMEOUT));
     exec::run_for_ms(1);
     assert_eq!(*order.lock().unwrap(), [(0, Ok(())), (1, Err(EspErr::FAIL)), (2, Ok(())), (3, Ok(()))]);
+}
+
+/// The user chose a pairing that needs the other protocol. The start after the restart uses that one, and does not
+/// look for the active board.
+#[test]
+fn a_pairing_goes_on_after_the_restart() {
+    for (kind, other) in [(CommsType::Espnow, CommsType::Ble), (CommsType::Ble, CommsType::Espnow)] {
+        for (reason, goes_on) in [(ResetReason::Software, true), (ResetReason::PowerOn, false)] {
+            let _g = before_radio_start(kind, "");
+            pair_after_restart(other);
+            fake::system::set_reset_reason(reason);
+            exec::block_on(radio_start());
+            assert_eq!(comms_get_active_type(), if goes_on { other } else { kind });
+            assert!(comms_is_initialized());
+            assert_eq!(connection_get_state() == ConnectionState::Disconnected, goes_on);
+            assert_eq!(take_pairing_request(), goes_on);
+            assert!(!take_pairing_request());
+        }
+    }
 }

@@ -4,7 +4,7 @@ use crate::{
 };
 use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 pub use pm_core::transport::*;
-use pm_hal::{EspResult, exec, sync::Critical};
+use pm_hal::{EspResult, Radio, exec, heap, sync::Critical};
 use pm_settings::types::Mac;
 
 /// Longest packet that the receiver looks at. The board sends at most 36 bytes. A
@@ -182,6 +182,15 @@ pub async fn comms_select_driver(kind: CommsType) -> EspResult {
     }
     BLE_ACTIVE.store(kind == CommsType::Ble, SeqCst);
     if was_init { comms_init().await } else { Ok(()) }
+}
+/// Whether [`comms_select_driver`] can change to `kind` now. The first use of a radio needs large blocks, and with time
+/// the free memory can be in smaller pieces. After a restart it always fits.
+pub fn comms_has_memory_for(kind: CommsType) -> bool {
+    kind == comms_get_active_type()
+        || match kind {
+            CommsType::Espnow => heap::radio_fits(Radio::Wifi, 0),
+            CommsType::Ble => heap::radio_fits(Radio::Bluetooth, comms_ble::missing_stack()),
+        }
 }
 pub fn comms_get_active_type() -> CommsType {
     if BLE_ACTIVE.load(SeqCst) { CommsType::Ble } else { CommsType::Espnow }

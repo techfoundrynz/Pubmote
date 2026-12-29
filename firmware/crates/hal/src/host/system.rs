@@ -5,6 +5,7 @@ use std::sync::Mutex;
 static RESET: Mutex<ResetReason> = Mutex::new(ResetReason::PowerOn);
 static RESTARTS: AtomicU32 = AtomicU32::new(0);
 static RTC_FRESH: AtomicBool = AtomicBool::new(true);
+static NOTE: Mutex<Option<u32>> = Mutex::new(None);
 static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 
 /// The host fake ends the calling thread with a panic whose
@@ -12,6 +13,14 @@ static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 pub fn restart() -> ! {
     RESTARTS.fetch_add(1, SeqCst);
     std::panic::panic_any(Restarted)
+}
+/// Leaves a note for the start after the next [`restart`].
+pub fn set_restart_note(note: u32) {
+    *NOTE.lock().unwrap() = Some(note);
+}
+/// The note, if this start follows a [`restart`]. The next call gives nothing, also after a crash.
+pub fn take_restart_note() -> Option<u32> {
+    NOTE.lock().unwrap().take().filter(|_| reset_reason() == ResetReason::Software)
 }
 /// As [`restart`]. The next start then finds the reset reason of the watchdog.
 pub fn reset_rtc_domain() -> ! {
@@ -52,6 +61,7 @@ pub mod fake {
         set_reset_reason(ResetReason::PowerOn);
         set_rtc_domain_is_fresh(true);
         RESTARTS.store(0, SeqCst);
+        *NOTE.lock().unwrap() = None;
         set_program_code(&[], false);
     }
     pub fn set_reset_reason(reason: ResetReason) {

@@ -561,6 +561,10 @@ fn start_executor() -> EspResult {
     exec::start(Exec::Bluetooth, |spawner| pm_hal::check(spawner.spawn(poll_time::measured("ble_task", ble_task()))))
         .inspect_err(|_| EXECUTOR_STARTED.store(false, SeqCst))
 }
+/// What the first start of BLE needs for the thread, in one piece. 0 when it runs already.
+pub(crate) fn missing_stack() -> usize {
+    if EXECUTOR_STARTED.load(SeqCst) { 0 } else { Exec::Bluetooth.stack() as usize + 2048 }
+}
 /// Runs the stack from each start of BLE to its shutdown. Does nothing while BLE is off.
 async fn ble_task() {
     loop {

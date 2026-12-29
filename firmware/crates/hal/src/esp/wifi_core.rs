@@ -9,12 +9,8 @@
 //! driver after a stop that fails. ESP-IDF does better, and so does this module,
 //! without changes to `esp-radio`: the linker sends its calls of the driver through
 //! the functions in [`between`].
-use super::{
-    exec, heap, phy_cal,
-    phy_track::{self, Radio},
-    wifi_sta,
-};
-use crate::{EspErr, EspResult, sync::Mutex, types::WifiCountry};
+use super::{exec, heap, phy_cal, phy_track, wifi_sta};
+use crate::{EspErr, EspResult, Radio, sync::Mutex, types::WifiCountry};
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use esp_hal::peripherals::WIFI;
 use esp_radio::wifi::{ControllerConfig, WifiController, WifiError};
@@ -61,7 +57,7 @@ pub fn init() -> EspResult {
     // one controller made from it.
     let wifi = unsafe { WIFI::steal() };
     PHASE.store(STARTING, SeqCst);
-    let started = heap::start_driver(|| WifiController::new(wifi, config).map_err(wifi_error));
+    let started = heap::start_driver(Radio::Wifi, || WifiController::new(wifi, config).map_err(wifi_error));
     PHASE.store(NORMAL, SeqCst);
     *controller = Some(started?);
     drop(controller);

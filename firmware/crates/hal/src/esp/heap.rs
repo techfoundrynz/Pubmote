@@ -1,16 +1,17 @@
 //! The heap: internal RAM and PSRAM. Which one an allocation gets follows ESP-IDF, except that small blocks of
 //! core 0 always get internal RAM.
-use crate::{EspErr, EspResult, Pool};
+use crate::{EspErr, EspResult, Pool, Radio};
 use core::{
     alloc::{GlobalAlloc, Layout},
     ptr::null_mut,
     sync::atomic::{
-        AtomicU32, AtomicUsize,
+        AtomicBool, AtomicPtr, AtomicU32, AtomicUsize,
         Ordering::{Relaxed, SeqCst},
     },
 };
 use esp_alloc::{HEAP, HeapRegion, MemoryCapability};
 use esp_hal::system::Cpu;
+use esp_radio_rtos_driver::timer::TimerHandle;
 
 pub use super::psram::psram_tuning;
 pub use crate::psram_timing::PsramTuning;
@@ -55,16 +56,134 @@ static SMALL_IN_PSRAM: AtomicU32 = AtomicU32::new(0);
 pub fn small_blocks_in_psram() -> u32 {
     SMALL_IN_PSRAM.load(Relaxed)
 }
+/// The large blocks of the radio drivers. A driver stops the firmware when it does not get one of them, and with time
+/// the free memory is split into smaller pieces. So a driver gets them before its start, and they are kept when it
+/// stops, for the next start of any driver. Nothing is kept for a radio that was never used.
+struct RadioBlock {
+    block: AtomicPtr<u8>,
+    size: AtomicUsize,
+    lent: AtomicBool,
+}
+static RADIO_BLOCKS: [RadioBlock; 4] = [const {
+    RadioBlock { block: AtomicPtr::new(null_mut()), size: AtomicUsize::new(0), lent: AtomicBool::new(false) }
+}; 4];
+/// Only a driver that starts may take them.
+static RADIO_STARTS: AtomicBool = AtomicBool::new(false);
+/// The thread for the timers of the Wi-Fi driver runs. It never ends.
+static RADIO_TIMERS: AtomicBool = AtomicBool::new(false);
+/// The smallest block that is kept. The other blocks of the drivers have up to 2.5 KB.
+const RADIO_LEAST: usize = 4096;
+/// With the header of the C allocator, and a little more.
+const TIMER_STACK: usize = 8704;
+
+impl Radio {
+    /// Measured: 9364 bytes for the controller and 8600 for its thread, or 7064 for the thread of Wi-Fi and 4636 for
+    /// its buffers. The largest one first.
+    const fn blocks(self) -> [usize; 2] {
+        match self {
+            Radio::Bluetooth => [9472, 8704],
+            Radio::Wifi => [7168, 4736],
+        }
+    }
+    /// The blocks that no kept one can replace. All of them are looked up before the first one is added.
+    fn missing(self) -> impl Iterator<Item = usize> {
+        let mut used = [false; RADIO_BLOCKS.len()];
+        let missing = self.blocks().map(|size| match smallest(size, |n| !used[n]) {
+            Some(n) => {
+                used[n] = true;
+                0
+            }
+            None => size,
+        });
+        missing.into_iter().filter(|size| *size > 0)
+    }
+}
+/// The smallest kept block for this size.
+fn smallest(size: usize, usable: impl Fn(usize) -> bool) -> Option<usize> {
+    let sizes = RADIO_BLOCKS.iter().map(|kept| kept.size.load(SeqCst)).enumerate();
+    sizes.filter(|&(n, kept)| kept >= size && usable(n)).min_by_key(|&(_, kept)| kept).map(|(n, _)| n)
+}
+fn take_radio_block(layout: Layout) -> Option<*mut u8> {
+    // The driver starts on core 0. The user interface on core 1 must not get a block.
+    if !RADIO_STARTS.load(SeqCst) || layout.size() < RADIO_LEAST || layout.align() > 16 || Cpu::current() != Cpu::ProCpu
+    {
+        return None;
+    }
+    let kept = &RADIO_BLOCKS[smallest(layout.size(), |n| !RADIO_BLOCKS[n].lent.load(SeqCst))?];
+    (!kept.lent.swap(true, SeqCst)).then(|| kept.block.load(SeqCst))
+}
+/// Returns false for any other block.
+fn keep_radio_block(block: *mut u8) -> bool {
+    let kept = RADIO_BLOCKS.iter().find(|kept| kept.block.load(SeqCst) == block);
+    kept.inspect(|kept| kept.lent.store(false, SeqCst)).is_some()
+}
+/// Gets the large blocks that are not there yet.
+fn get_radio_blocks(radio: Radio) -> EspResult {
+    for size in radio.missing() {
+        let empty = RADIO_BLOCKS.iter().find(|kept| kept.block.load(SeqCst).is_null()).ok_or(EspErr::NO_MEM)?;
+        let block = Layout::from_size_align(size, 16).map_or(null_mut(), |layout| allocate(layout, Pool::Internal));
+        if block.is_null() {
+            return Err(EspErr::NO_MEM);
+        }
+        empty.block.store(block, SeqCst);
+        empty.size.store(size, SeqCst);
+    }
+    Ok(())
+}
+/// Whether this radio could start now in place of the one that runs. `stack` is the size of a thread that must start
+/// first, or 0.
+pub fn radio_fits(radio: Radio, stack: usize) -> bool {
+    /// For the other blocks of the driver, and for everything else that runs.
+    const REST: usize = 24 * 1024;
+    let timers = if radio == Radio::Wifi && !RADIO_TIMERS.load(SeqCst) { TIMER_STACK } else { 0 };
+    // Gets everything at the same time. The blocks go back at the end.
+    let mut blocks = [const { None }; 4];
+    for (size, block) in [stack, timers].into_iter().filter(|size| *size > 0).chain(radio.missing()).zip(&mut blocks) {
+        *block = Buffer::new(size, Pool::Internal);
+        if block.is_none() {
+            return false;
+        }
+    }
+    internal_free() >= REST
+}
+/// Starts the thread for the timers of the Wi-Fi driver. The driver would start it with its first timer, and stop the
+/// firmware without memory for it.
+fn start_radio_timers() -> EspResult {
+    unsafe extern "C" fn nothing(_: *mut core::ffi::c_void) {}
+    if !RADIO_TIMERS.load(SeqCst) {
+        if largest_block(Pool::Internal) < TIMER_STACK {
+            return Err(EspErr::NO_MEM);
+        }
+        // SAFETY: the function uses no data.
+        unsafe { TimerHandle::new(nothing, null_mut()) }.disarm();
+        RADIO_TIMERS.store(true, SeqCst);
+    }
+    Ok(())
+}
 /// Runs the start function of a radio driver. Its locks are small blocks. If one of them would be in PSRAM, the
 /// driver must not run, so its handle is dropped and the start fails.
-pub(crate) fn start_driver<T>(start: impl FnOnce() -> EspResult<T>) -> EspResult<T> {
-    /// No start needs less than this.
+pub(crate) fn start_driver<T>(radio: Radio, start: impl FnOnce() -> EspResult<T>) -> EspResult<T> {
+    /// No start needs less than this, without the large blocks.
     const LEAST: usize = 16 * 1024;
-    let before = small_blocks_in_psram();
-    if internal_free() < LEAST {
+    // The thread of the last driver may still be about to end.
+    for _ in 0..100 {
+        if !RADIO_BLOCKS.iter().any(|kept| kept.lent.load(SeqCst)) {
+            break;
+        }
+        super::task::delay_ms(5);
+    }
+    if radio == Radio::Wifi {
+        start_radio_timers()?;
+    }
+    get_radio_blocks(radio)?;
+    if internal_free() < LEAST || largest_block(Pool::Internal) < RADIO_LEAST {
         return Err(EspErr::NO_MEM);
     }
-    let driver = start()?;
+    let before = small_blocks_in_psram();
+    RADIO_STARTS.store(true, SeqCst);
+    let driver = start();
+    RADIO_STARTS.store(false, SeqCst);
+    let driver = driver?;
     if small_blocks_in_psram() != before { Err(EspErr::NO_MEM) } else { Ok(driver) }
 }
 /// Whether compare-and-swap on a word in PSRAM gives the right results on one core. For information: ESP-IDF
@@ -96,7 +215,9 @@ pub(super) fn allocate(layout: Layout, pool: Pool) -> *mut u8 {
     // SAFETY: the size is not zero.
     unsafe {
         match pool {
-            Pool::Internal | Pool::InternalDma => take(MemoryCapability::Internal, layout),
+            Pool::Internal | Pool::InternalDma => {
+                take_radio_block(layout).unwrap_or_else(|| take(MemoryCapability::Internal, layout))
+            }
             Pool::Psram => take(MemoryCapability::External, layout),
             // The radio driver, the control path and TLS run on core 0 and share small blocks with locks and
             // reference counts between tasks. Atomics do not work in PSRAM, so these may use the reserve.
@@ -134,7 +255,7 @@ pub(super) fn allocate(layout: Layout, pool: Pool) -> *mut u8 {
 /// # Safety
 /// `block` must come from [`allocate`] with the same layout.
 pub(super) unsafe fn release(block: *mut u8, layout: Layout) {
-    if block.is_null() {
+    if block.is_null() || keep_radio_block(block) {
         return;
     }
     // SAFETY: promised by the caller.
