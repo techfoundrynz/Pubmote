@@ -624,10 +624,9 @@ impl Page {
             if ns != NS_ANY && item.ns() != ns || key.is_some_and(|k| !same_name(k, item.key())) {
                 continue;
             }
-            if datatype == ty::BLOB_DATA {
-                if if any_chunk { found != ty::BLOB_DATA } else { item.chunk_index() != chunk } {
-                    continue;
-                }
+            let other_chunk = if any_chunk { found != ty::BLOB_DATA } else { item.chunk_index() != chunk };
+            if datatype == ty::BLOB_DATA && other_chunk {
+                continue;
             }
             if any_chunk && datatype == ty::BLOB {
                 if found == ty::BLOB_IDX {

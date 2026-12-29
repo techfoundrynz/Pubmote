@@ -27,7 +27,7 @@ tests do not.
 | storage `fs.rs`: `same_answers_and_flash_content_as_the_c_library` | 7,815 commands on LittleFS, compared like NVS with the C library that the C++ firmware uses. Contains an image of `mklittlefs`, power losses, corrupt blocks, a full partition and worn directories. Tool: `lfs_ref` |
 | services `game_console.rs` | Installs a shipping game through the console task, with the commands of `install_game.py` |
 | storage `game_store.rs`, 8 tests | Metadata rules, every rule of the `game` command, an image of `install_game.py --build-fs`, a full partition, flash errors, and a power loss at every flash operation of an update |
-| services `settings_golden.rs` | 2,722 commands on the settings. Result, log lines, settings in RAM and the bytes of the NVS partition are those of the C++ code. Contains values of other versions, a full partition and power losses. Tool: `settings_ref` |
+| services `settings_golden.rs` | 2,722 commands on the settings. Only in a run for Pingumote, whose pins are in the recorded data. Result, log lines, settings in RAM and the bytes of the NVS partition are those of the C++ code. Contains values of other versions, a full partition and power losses. Tool: `settings_ref` |
 | services `settings_save.rs`, 9 tests | A store without a version loads completely, unknown choices, saving on `Worker`, `settings_flush`, failed saves, Wi-Fi strings |
 
 ## Longer runs

@@ -57,8 +57,9 @@ fn pins_change_through_the_console() {
     output_until("instead.\r\npubconsole> ");
 
     // Every kind of write in one patch: pins, calibration, IMU, boards, text and preference.
+    let imu = if pm_board::IMU_ENABLED { r#""imu_offset_x":5,"# } else { "" };
     let patch = format!(
-        r#"{{"js_x_gpio":{pin},"stick_x_center":1900,"imu_offset_x":5,"paired_boards":[],"wifi_ssid":"net","bl_level":77}}"#
+        r#"{{"js_x_gpio":{pin},"stick_x_center":1900,{imu}"paired_boards":[],"wifi_ssid":"net","bl_level":77}}"#
     );
     port::send(&format!("save_settings \"{}\" a1\n", patch.replace('"', "\\\"")));
     let reply = output_until("}\npubconsole> ");

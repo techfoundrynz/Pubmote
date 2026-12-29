@@ -18,7 +18,7 @@
 
 | Rust test | What it checks |
 | --- | --- |
-| services `settings_console.rs`: `replies_match_the_c_firmware` | 472 commands: reply, exit code, UI refresh, timer reset and all values are the same as in the compiled C code (`tests/tools/gen_settings_golden.sh`) |
+| services `settings_console.rs`: `replies_match_the_c_firmware` | Not in a run for avaspark, which has no IMU. 472 commands: reply, exit code, UI refresh, timer reset and all values are the same as in the compiled C code (`tests/tools/gen_settings_golden.sh`) |
 | services `console_real_clock.rs`: `pins_change_through_the_console` | A patch with every kind of value, on real executor threads. A command that waits for `Worker` while it blocks `Worker` hangs here |
 | services `restart.rs`, 2 tests, and `console.rs`: `a_restart_waits_for_the_paired_boards` | No restart loses a pairing that was just saved, and a write that hangs delays it by 2 s at most |
 | services `console.rs`, 8 other tests | Banner, terminal probe, UART and USB start and stop (#421, #422), all commands |

@@ -327,7 +327,9 @@ fn on_send(packet: &[u8]) {
 
 /// What the driver told `comms`.
 pub static SENT: Mutex<Vec<bool>> = Mutex::new(Vec::new());
-pub static RECEIVED: Mutex<Vec<(Mac, Vec<u8>, u8, i32)>> = Mutex::new(Vec::new());
+/// Sender, data, kind and signal strength.
+type Received = (Mac, Vec<u8>, u8, i32);
+pub static RECEIVED: Mutex<Vec<Received>> = Mutex::new(Vec::new());
 pub static FOUND: Mutex<Vec<(Mac, String, i32)>> = Mutex::new(Vec::new());
 pub fn take<T>(list: &Mutex<Vec<T>>) -> Vec<T> {
     core::mem::take(&mut *list.lock().unwrap_or_else(|e| e.into_inner()))

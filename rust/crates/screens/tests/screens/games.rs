@@ -129,7 +129,7 @@ fn the_shipped_games_run_on_the_real_screen() {
         for i in 0..200 {
             app.ui.advance_ms(33); // The timer of the screen ticks the game.
             if i % 7 == 0 {
-                app.ui.key([Key::Return, Key::UpArrow, Key::DownArrow, Key::LeftArrow, Key::RightArrow][i % 5].clone());
+                app.ui.key([Key::Return, Key::UpArrow, Key::DownArrow, Key::LeftArrow, Key::RightArrow][i % 5]);
             }
             assert_eq!(error(&app), "", "game {index}, tick {i}");
             assert_eq!(app.state().get_game_draw().row_count(), app.state().get_game_positions().row_count());
@@ -411,10 +411,10 @@ fn messages(callback: &str, calls: &[&str]) -> Vec<String> {
     };
     let app = play(&code);
     let mut found = vec![];
-    for i in 0..calls.len() {
+    for (i, call) in calls.iter().enumerate() {
         handle_game_event(i as i32, 0.0, 0.0);
         let error = error(&app);
-        assert!(error.starts_with(&format!("Game stopped ({callback}): ")), "{}: {error}", calls[i]);
+        assert!(error.starts_with(&format!("Game stopped ({callback}): ")), "{call}: {error}");
         found.push(error);
         teardown_game_properties();
         setup_game_properties();

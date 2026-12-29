@@ -1,7 +1,8 @@
 # Tests of the build, the simulator and the module boundaries
 
 IDs are those of [TESTS.md](../TESTS.md). Paths are relative to `rust/`. Run the Python tests from `rust/`:
-`PYTHONPATH=tests/tools python tests/tools/test_boundaries.py`, and the simulator's with `cargo test` in `rust/simulator`.
+`PYTHONPATH=tests/tools python tests/tools/test_boundaries.py`, and the simulator's with `cargo test` in `rust/simulator`. All tests of the workspace pass for each of the
+five boards (`PUBMOTE_BOARD`). CI runs them for Pingumote.
 
 "Shared" means: the tested script stays, serves both firmwares and was not changed. The old test stays valid and must stay in CI.
 

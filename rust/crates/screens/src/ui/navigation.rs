@@ -1,19 +1,6 @@
 //! Screen changes, stick and button navigation, and the callbacks of the window.
-use crate::ui::{
-    color_utils::generate_color_slider_track,
-    device_preferences::ui_apply_theme,
-    screen_status::{cached_active_screen, set_cached_active_screen},
-    slint_window::{get_slint_window, ui_display_ready},
-};
-use crate::{
-    display::event_loop::invoke_from_event_loop,
-    screens::{
-        about_screen::*, boards_screen::*, charge_screen::*, extras_screen::*, game_screen::*, games_screen::*,
-        imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*, settings_screen::*,
-        stats_screen::*, update_screen::*, wifi_screen::*,
-    },
-    ui_operation::ui_processing_active,
-};
+use crate::ui::{color_utils::generate_color_slider_track, device_preferences::ui_apply_theme, screen_status::{cached_active_screen, set_cached_active_screen}, slint_window::{get_slint_window, ui_display_ready}};
+use crate::{display::event_loop::invoke_from_event_loop, screens::{about_screen::*, boards_screen::*, charge_screen::*, extras_screen::*, game_screen::*, games_screen::*, imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*, settings_screen::*, stats_screen::*, update_screen::*, wifi_screen::*}, ui_operation::ui_processing_active};
 use pm_control::{
     input_router::*,
     remoteinputs::{
@@ -154,7 +141,7 @@ fn connect_callbacks(window: &AppWindow) {
         }
         let key = if steps < 0 { Key::Backtab } else { Key::Tab };
         for _ in 0..steps.clamp(-32, 32).abs() {
-            send_key(&window, key.clone(), true, true);
+            send_key(&window, key, true, true);
         }
     });
 

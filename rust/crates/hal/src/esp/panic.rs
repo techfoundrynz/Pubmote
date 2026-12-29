@@ -4,10 +4,7 @@
 //! stack watchpoint, both watchdogs, and Rust panics, which cause an illegal instruction on purpose, as
 //! `abort()` does in ESP-IDF.
 use super::{console, coredump, log, system, task, time, wdt};
-use crate::{
-    ResetReason,
-    coredump_format::{Registers, backtrace, is_memory},
-};
+use crate::{ResetReason, coredump_format::{Registers, backtrace, is_memory}};
 use core::{
     cell::UnsafeCell,
     fmt::{self, Write},
@@ -144,7 +141,9 @@ pub(super) fn handle(frame: &Context, reason: Reason) -> ! {
     let core = Cpu::current() as usize;
     if OWNER.compare_exchange(NOBODY, core as u8, SeqCst, SeqCst).is_err_and(|owner| owner != core as u8) {
         // The other core reports its crash, stops this one and restarts the chip.
-        loop {}
+        loop {
+            core::hint::spin_loop();
+        }
     }
     if ENTRIES[core].fetch_add(1, SeqCst) >= MAX_ENTRIES {
         console::write_polling(b"Panic handler entered multiple times. Abort panic handling. Rebooting ...\n");

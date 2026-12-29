@@ -100,6 +100,7 @@ The window has controls for the stick, the button and the board. More options:
 
     cd rust
     cargo test --workspace                                        # on a PC
+    cargo clippy --workspace --all-targets -- -D warnings
     python -m unittest discover -s tests/tools -p 'test_*.py'     # boards, fonts, package tools
     python simulator/simulator.py test                            # the whole firmware in the simulator
 

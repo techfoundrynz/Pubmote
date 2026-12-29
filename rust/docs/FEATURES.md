@@ -7,7 +7,7 @@ are relative to `firmware/`. The last column names the Rust file, and
 the difference if there is one. Paths there are relative to `rust/`.
 
 A ticked box means: a reviewer or a test compared the Rust code with the C++ code and found the same behaviour, or a
-difference without effect that is named in the row. It does not mean that somebody saw the feature work on a remote. The
+difference that is named in the row. [CHOICES.md](CHOICES.md) explains those with an effect. It does not mean that somebody saw the feature work on a remote. The
 tests on a remote are in `HARDWARE_TESTS.md`.
 
 857 rows are ticked, 1 is open: 28.11.
@@ -325,7 +325,7 @@ Wire format shared with vesc_express/pubmote.lisp. Byte order and lengths must n
 | [x] | 10.11 | BLE sends a dummy PAIR_INIT once notifications are on | `modules/transport/src/comms_ble.c:142` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.12 | BLE RSSI read every second in its own task; +127 is ignored | `modules/transport/src/comms_ble.c:48` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.13 | BLE receive buffer 512 bytes, reset on overflow | `modules/transport/src/comms_ble.c:103` | `crates/control/src/comms_ble.rs` |
-| [x] | 10.14 | BLE send never waits; splits by MTU minus 3; stops when the session changes | `modules/transport/src/comms_ble.c:800` | `crates/control/src/comms_ble.rs`. All parts are queued at once, at most 6 wait, like the buffers of NimBLE; see [areas/radio.md](areas/radio.md) |
+| [x] | 10.14 | BLE send never waits; splits by MTU minus 3; stops when the session changes | `modules/transport/src/comms_ble.c:800` | `crates/control/src/comms_ble.rs`. `Bluetooth` can send the first part before the next one is queued. Parts for an old link are dropped, as in C++. At most 6 wait, like the buffers of NimBLE; see [areas/radio.md](areas/radio.md) |
 | [x] | 10.15 | BLE init waits 200 ms and retries 3 times with 400 ms | `modules/transport/src/comms_ble.c:640` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.16 | BLE deinit order and its 1 s limits | `modules/transport/src/comms_ble.c:686` | `crates/control/src/comms_ble.rs` |
 | [x] | 10.17 | Channel byte bit 7 marks a BLE peer, low bits the address type | `modules/transport/src/comms_ble.c:997` | `crates/control/src/comms_ble.rs` |

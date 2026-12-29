@@ -20,7 +20,7 @@ const fn register(address: u32) -> u32 {
         0x6000_8400..0x6000_8800 => 1, // RTC_IO
         _ => panic!("not an RTC register"),
     };
-    address / 4 & 0xFF | peripheral << 8
+    (address / 4) & 0xFF | peripheral << 8
 }
 /// Reads bits `low..=high` of a register into R0.
 pub const fn rd_reg(address: u32, low: u32, high: u32) -> u32 {

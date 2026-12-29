@@ -12,6 +12,14 @@ publish = false
 # An async function called without `.await` does nothing. That must not compile.
 unused_must_use = "deny"
 
+[workspace.lints.clippy]
+# `n % 3 == 0` says the same as `n.is_multiple_of(3)`, and it looks like the C code next to it.
+manual_is_multiple_of = "allow"
+# `chunks_exact(2)` says what it does. `as_chunks` also returns the rest, which nobody needs here.
+chunks_exact_to_as_chunks = "allow"
+# `forget` on a driver of the chip says: it stays on for ever. That stays right if its type gets a `Drop` later.
+forget_non_drop = "allow"
+
 [workspace.dependencies]
 pm-board = { path = "crates/board" }
 pm-hal = { path = "crates/hal" }

@@ -155,6 +155,8 @@ jobs:
         run: |
           . "$RUNNER_TEMP/export-esp.sh"
           cargo +esp clippy --locked --release -- -D warnings
+          # Path dependencies are not checked by that. Started here, because this folder has the settings of the target.
+          cargo +esp clippy --locked --release --manifest-path ../../Cargo.toml -p pm-app -- -D warnings
       - name: Size report
         run: |
           python rust/tools/size_report.py rust/crates/firmware/target/xtensa-esp32s3-none-elf/release/pubmote \

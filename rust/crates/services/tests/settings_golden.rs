@@ -196,6 +196,9 @@ fn run(word: &[&str]) -> (Option<EspResult>, String) {
 
 #[test]
 fn same_records_logs_and_flash_as_the_cpp_firmware() {
+    if pm_board::BOARD != "pingumote_esp32s3_touch_amoled_132" {
+        return println!("Skipped: the C++ code was recorded with the pins of Pingumote");
+    }
     let _g = fake::start();
     let path = std::env::var("SETTINGS_SCRIPTS").unwrap_or("../../tests/golden/settings/scripts.txt".into());
     let scripts = std::fs::read_to_string(path).unwrap();

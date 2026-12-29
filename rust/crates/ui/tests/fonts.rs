@@ -39,7 +39,7 @@ fn compiler_embeds_pixels_for_each_wordmark_letter() {
     let source: String = GENERATED.split_whitespace().collect();
     let font = &source[source.find("from_slice(b\"SairaThinSemiBold\"").expect("no Saira font")..];
     let letters = code_points(font);
-    let size = wordmark_px(pm_board::HOR_RES.min(pm_board::VER_RES) as i32);
+    let size = wordmark_px(pm_board::HOR_RES.min(pm_board::VER_RES));
     let glyphs = &font[font.find(&format!("pixel_size:{size}i16")).expect("wordmark size is missing")..];
     let glyphs: Vec<&str> = glyphs.split("BitmapGlyph{").skip(1).collect();
     for letter in "pubmote".chars() {

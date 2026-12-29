@@ -180,7 +180,7 @@ impl<I: I2c> Sy6970<I> {
         self.set_watchdog_timer(1).await;
         // System power-down voltage 3500 mV, the default. XPowersLib shifts the whole
         // register by one bit here, which turns the 5V boost on (bit 5) ...
-        self.registers.update(REG_CONTROL, |v| (v & 0xF1 | (3500 - 3000) / 100) << 1).await;
+        self.registers.update(REG_CONTROL, |v| (v & 0xF1 | ((3500 - 3000) / 100)) << 1).await;
         // ... so turn it off again, then charging on: OTG had disabled it.
         self.registers.clear_bit(REG_CONTROL, 5).await;
         self.registers.set_bit(REG_CONTROL, 4).await;
@@ -191,11 +191,12 @@ impl<I: I2c> Sy6970<I> {
         } else {
             self.registers.clear_bit(REG_ADC, 0).await;
         }
-        self.registers.update(REG_INPUT_LIMIT, |v| v & 0xC0 | (1500 - 100) / 50).await;
+        self.registers.update(REG_INPUT_LIMIT, |v| v & 0xC0 | ((1500 - 100) / 50)).await;
         // Increased from 4208 to push resting voltage closer to 4.20V
         self.registers.update_unchecked(REG_CHARGE_VOLTAGE, |v| v & 0x03 | ((4224 - 3840) / 16) << 2).await;
+        #[allow(clippy::eq_op, reason = "128 mA in steps of 64 mA above 64 mA")]
         self.registers.update_unchecked(REG_PRECHARGE, |v| v & 0x0F | ((128 - 64) / 64) << 4).await;
-        self.registers.update_unchecked(REG_CHARGE_CURRENT, |v| v & 0x80 | 1024 / 64).await;
+        self.registers.update_unchecked(REG_CHARGE_CURRENT, |v| v & 0x80 | (1024 / 64)).await;
         self.registers.clear_bit(REG_ADC, 3).await; // No high-voltage adapter request (HVDCP).
         self.registers.update_unchecked(REG_ADC, |v| v | 1 << 6 | 1 << 7).await; // Continuous ADC, needed to read voltages.
         self.registers.set_bit(REG_CONTROL, 4).await;

@@ -1,11 +1,6 @@
 //! `firmware/src/screens/stats_screen.cpp`
 use crate::screens::ui_access::{global, on_ui, open_screen};
-use crate::{
-    display::*,
-    screens::charge_screen::charge_screen_finish_boot,
-    ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window},
-    ui_operation::*,
-};
+use crate::{display::*, screens::charge_screen::charge_screen_finish_boot, ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window}, ui_operation::*};
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
@@ -75,14 +70,7 @@ const ARC_QUANT_STEPS: f32 = 256.0;
 
 /// The new quantised fraction, only if it moved.
 fn arc_fraction_moved(value: f32, last: &SharedF32) -> Option<f32> {
-    let clamped = if value < 0.0 {
-        0.0
-    } else if value > 1.0 {
-        1.0
-    } else {
-        value
-    };
-    let quantised = libm::roundf(clamped * ARC_QUANT_STEPS) / ARC_QUANT_STEPS;
+    let quantised = libm::roundf(value.clamp(0.0, 1.0) * ARC_QUANT_STEPS) / ARC_QUANT_STEPS;
     if quantised == last.get() {
         return None;
     }

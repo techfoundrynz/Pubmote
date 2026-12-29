@@ -19,6 +19,7 @@ These are kept, or kept in part. A fix changes what the remote does, so it is yo
 | **Paired boards or the stick calibration can get lost** | ESP-IDF, `nvs_flash` | If the battery fails in one short moment of a save, the next start deletes both the old and the new record. Seen on a PC with the original library. It can be repaired without a change of the format | Kept |
 | **A new screen rotation needs a restart** | `components/slint/src/slint-esp.cpp:1023` | The function only knows two pixel formats, and the firmware uses a third one since #352. The setting is saved, but the picture does not turn | Kept. `LIVE_ROTATION` in `crates/screens/src/display/slint_display.rs` switches the repair on |
 | **"Delete" can start pairing** | `src/screens/boards_screen.cpp:128`, `:140` | After "Pair New Board" and a failed switch of the radio, the page keeps the wrong button actions. "Delete" of a board and "OK" then start ESP-NOW pairing | Kept, a test shows it |
+| **A Bluetooth board that offers no way to write looks connected** | `modules/transport/src/comms_ble.c:198` | The telemetry works, but the board never gets the stick. Only a board with a damaged Bluetooth service does that | Kept |
 
 ## Kept, with little effect
 
@@ -43,6 +44,10 @@ No decision is needed.
 | `BAT_ADC_F` has two defaults, 3 and 0 | `src/charge/adc/charge_driver_adc.c:12`, `.h:14` | The 3 never counts. A new board without the setting would read 0 V. All boards today set it |
 | A smart terminal gets the simple console on USB | ESP-IDF, started at `src/remote/console.c:433` | The question to the terminal goes out before USB can read. Costs 500 ms, and the answer ends up in front of the first command |
 | The console drops all letters that are not ASCII in simple mode | ESP-IDF, `linenoise` | They cannot be typed. The web tool sends them in another way |
+| A Bluetooth link that ends in its first two round trips is not tried again | `modules/transport/src/comms_ble.c:408` | The user has to connect again, or wait 30 s |
+| If the user changes the board while a Bluetooth link starts, the link to the old board is accepted | `modules/transport/src/comms_ble.c:366` | The gap is short |
+| After a failed change between ESP-NOW and Bluetooth, the new driver stays selected | `modules/transport/src/comms.c:120` | The next try does not change back first |
+| A Bluetooth connection right after a disconnection can wait 2 s | `modules/transport/src/comms_ble.c:275` | A delay |
 | A bad `\u` in JSON can move the end of a text | cJSON | Only with a broken message |
 | The CST9217 touch driver repeats the last touch after a read error | `components/esp_lcd_touch_cst9217/esp_lcd_touch_cst9217.c:120` | No board has this chip |
 | "Waiting for button release before sleep..." comes every 10 ms | `src/remote/powermanagement.c:445` | Fills the log |
@@ -53,6 +58,7 @@ No decision is needed.
 | Bug | Where | Effect in C++ | In the port |
 | --- | --- | --- | --- |
 | Core dumps probably do not fit | `partitions_16MB.csv:7`, `CONFIG_ESP_COREDUMP_CAPTURE_DRAM` in `sdkconfig.*` | The dump is larger than its 64 KB, so after a crash there is nothing to read. Not tried on a remote | The dump holds the stacks only, about 18 KB |
+| The remote may not find its board again after Wi-Fi was used twice | `src/remote/connection.c:246` | The start of the link fails with `ESP_ERR_NO_MEM`: its task needs 3 KB of internal RAM in one piece, and the free memory is in small pieces by then. You know this one | The tasks of the board link exist from the start and need no new stack |
 | A left Wi-Fi network comes back | `src/remote/wifi.c:93` | An address that arrives after "Cancel" makes the remote "connected", and it goes on reconnecting | A late address is ignored |
 | Long addresses of updates are cut | `src/screens/update_screen.cpp:55` | From 256 characters on, the download fails without a reason. Today's addresses are shorter | The whole address is kept |
 | A game can read freed memory | `src/screens/game_screen.cpp:255` | Only if a game gives `column` a number in place of a text | The text is copied |
