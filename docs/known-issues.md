@@ -24,6 +24,7 @@ If you fix one, remove it here. For everything between the stick and the board, 
 | A Bluetooth connection right after a disconnection can wait 2 s | `control/src/comms_ble.rs`, `on_connect_failed` | A delay |
 | After a failed change between ESP-NOW and Bluetooth, the new link stays selected | `control/src/comms.rs`, `comms_select_driver` | The next try does not change back first |
 | With a remote connected over Bluetooth, the Float Accessories page can change between "Connected" and "Connecting" | firmware of the VESC Express | The control of the board is not affected. The VESC Express sends its answers to the link that spoke last, which is mostly the remote. [vesc_express#142](https://github.com/vedderb/vesc_express/pull/142) solves it |
+| Over Bluetooth, the stick reaches a VESC Express unevenly while its Wi-Fi access point is on | firmware of the VESC Express | Both share one radio, so in every 101 ms there are 30 to 40 ms without Bluetooth packets. A changing stick arrives 20 ms later on average and 60 ms at worst, but nothing is lost. Without Wi-Fi the pauses are gone |
 | A radio keeps 21 KB (Wi-Fi, ESP-NOW) or 29 KB (Bluetooth) of internal RAM after its first use | `hal/src/esp/heap.rs`, `RADIO_BLOCKS` | Until the next restart. The other radio uses most of it again |
 
 ## Charger, sound, vibration, sensors
