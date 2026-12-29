@@ -24,7 +24,7 @@ def write_if_changed(path, content):
 
 project_dir = Path(env.subst("$PROJECT_DIR"))
 sys.path.insert(0, str(project_dir / "scripts"))
-from slint_codegen import split_resource_declarations, prepare_font_resources
+from slint_codegen import split_resource_declarations, prepare_font_sources
 from slint_fonts import font_settings as make_font_settings
 from cmake_inputs import CACHE_VARIABLE, cmake_input_fingerprint, invalidate_cmake_cache, invalidate_bootloader_cache
 build_dir = Path(env.subst("$BUILD_DIR")).resolve()
@@ -134,13 +134,14 @@ def compile_slint_files(target, source, env):
         public, private = split_resource_declarations((Path(temporary) / output_names[0]).read_text(encoding="utf-8"))
         write_if_changed(outputs[0], public.encode())
         write_if_changed(outputs[-1], private.encode())
-        for name, output in zip(output_names[1:], outputs[1:-1]):
+        contents = []
+        for name in output_names[1:]:
             content = (Path(temporary) / name).read_text(encoding="utf-8")
             include = '#include "app-window.h"'
             if content.count(include) != 1:
                 raise RuntimeError(f"Unexpected Slint include layout in {name}")
-            content = content.replace(include, include + '\n#include "app-window-resources.h"', 1)
-            content = prepare_font_resources(content)
+            contents.append(content.replace(include, include + '\n#include "app-window-resources.h"', 1))
+        for content, output in zip(prepare_font_sources(contents), outputs[1:-1]):
             write_if_changed(output, content.encode())
 
 
