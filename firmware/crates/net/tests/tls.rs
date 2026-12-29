@@ -123,7 +123,7 @@ fn chain_over_an_intermediate() {
 
 #[test]
 fn expired_and_future_certificates_are_accepted() {
-    // The remote has no wall clock, like the C++ firmware.
+    // The remote has no wall clock, so dates are not checked.
     let _g = pm_hal::fake::start();
     let ca = trusted_ca();
     for years in [(2001, 2002), (2045, 2046)] {

@@ -1,4 +1,4 @@
-//! The published telemetry. Ports the stats parts of `tests/state_test.cpp`.
+//! The published telemetry.
 use pm_control::stats::{self, *};
 use pm_core::telemetry_types::{BoardState, BoardTelemetry, RemoteChargeState};
 use pm_hal::fake;

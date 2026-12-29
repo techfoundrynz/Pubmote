@@ -28,7 +28,7 @@ use pm_hal::{
 const TAG: &CStr = c"PUBREMOTE-CONSOLE";
 const SMART_PROMPT: &str = "\x1b[0;32mpubconsole> \x1b[0m";
 const DUMB_PROMPT: &str = "pubconsole> ";
-/// `ORCHESTRATOR_PERIOD_MS`
+/// How often the console looks for a USB host.
 const POLL_MS: u32 = 250;
 /// So many polls must agree, so that a cable that settles does not start and stop
 /// the console.
@@ -187,8 +187,7 @@ async fn crash_command(_argv: &[&str]) -> i32 {
     print!("Forcing a crash for testing backtrace decoding...\n");
     // Hidden from the compiler, which may assume that nobody writes to null.
     let null = core::hint::black_box(core::ptr::null_mut::<i32>());
-    // SAFETY: not valid on purpose. Address 0 is not writable, so the CPU raises
-    // an exception, as in the C version.
+    // SAFETY: not valid on purpose. Address 0 is not writable, so the CPU raises an exception.
     unsafe { null.write_volatile(42) };
     0
 }
@@ -230,8 +229,7 @@ async fn coredump_erase_command(_argv: &[&str]) -> i32 {
 }
 
 impl Shell {
-    /// In the order of the C firmware, which `help` and completion show. ESP-IDF
-    /// moves `help` to the end.
+    /// `help` and completion show the commands in this order.
     fn new(hooks: ConsoleHooks) -> Shell {
         let mut list = Vec::new();
         let mut add =
@@ -324,8 +322,7 @@ impl Shell {
         }
     }
 
-    /// `esp_console_repl_task`: reads and runs lines until `stop`. A command that
-    /// runs then is finished first.
+    /// Reads and runs lines until `stop`. A command that runs then is finished first.
     async fn repl(&self, stop: &Signal<CriticalSectionRawMutex, ()>) {
         let dumb = !probe().await;
         logi!(TAG, "Console initialized");
@@ -367,13 +364,13 @@ impl Shell {
     }
 }
 
-/// `linenoiseProbe`: whether the terminal knows escape sequences.
+/// Whether the terminal knows escape sequences.
 async fn probe() -> bool {
     console::write(PROBE).await;
     let answer = async {
         if console::port() == ConsolePort::UsbSerialJtag {
-            // ESP-IDF has no USB input yet at this point, so the answer goes to the
-            // first command line, and every terminal gets the simple mode.
+            // As in ESP-IDF, nobody reads USB input at this point. So the answer goes to the first command line,
+            // and every terminal gets the simple mode.
             return core::future::pending().await;
         }
         let mut read = 0;
@@ -391,8 +388,7 @@ async fn usb_becomes(connected: bool) {
     }
 }
 
-/// `orchestrator_task`, `console_init` and `console_poll_usb`. Runs forever on the
-/// `System` executor.
+/// Permanent, on the `System` executor.
 ///
 /// The console works only while something is listening. Start-of-frame packets come
 /// from a real host, so a charger or power bank reads as disconnected.

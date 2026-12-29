@@ -1,4 +1,4 @@
-//! `comms_ble` over `trouble-host`, with a simulated controller and board. Ports `tests/radio/ble_test.c`.
+//! `comms_ble` over `trouble-host`, with a simulated controller and board.
 mod ble_sim;
 use ble_sim::*;
 use pm_control::comms::*;
@@ -22,7 +22,7 @@ fn framed(payload: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn sets_a_link_up_in_the_order_of_the_c_code() {
+fn sets_a_link_up_in_a_fixed_order() {
     let _guard = setup();
     connect();
     let mut sim = sim();
@@ -93,8 +93,7 @@ fn a_larger_mtu_of_the_peer_is_used() {
     run_until_idle();
     assert_eq!(sim().writes.len(), 1);
 }
-/// In C the link could change between two parts of a packet. Here all parts are queued
-/// at once, so it can only change before they are sent.
+/// All parts of a packet are queued at once, so the link can only change before they are sent.
 #[test]
 fn parts_for_an_old_link_are_dropped() {
     let _guard = setup();
@@ -218,8 +217,8 @@ fn other_attributes_are_ignored() {
     assert!(take(&RECEIVED).is_empty());
 }
 
-/// The first two packets on a link are asked by the stack, before the C code hears of
-/// the link. A link that ends then is not reported, and C does not connect again.
+/// The driver asks the board two questions before it reports a link. A link that ends before is not reported, and
+/// the driver does not connect again.
 #[test]
 fn recovers_from_a_disconnect_at_every_stage() {
     let packets = {
@@ -306,7 +305,7 @@ fn board_signals(data: &[u8]) {
     ble_port::push(&[&[2, HANDLE as u8, 0x20, len + 4, 0, len, 0, 5, 0], data].concat());
     run_until_idle();
 }
-/// As NimBLE: `ble_l2cap_sig_update_req_rx` and `ble_l2cap_sig_reject_tx`.
+/// The board may ask for other connection parameters.
 #[test]
 fn answers_requests_of_the_board_about_the_link() {
     let _guard = setup();
@@ -329,7 +328,7 @@ fn answers_requests_of_the_board_about_the_link() {
     comms_send(&BOARD, &[1]).unwrap();
 }
 #[test]
-fn reconnects_after_the_delays_of_the_c_code() {
+fn reconnects_after_500_ms_and_then_every_2_s() {
     let _guard = setup();
     connect();
     sim().in_range = false;
@@ -446,8 +445,8 @@ fn a_failed_start_is_tried_three_more_times() {
     assert!(!comms_is_initialized());
     connect();
 }
-/// `stop_failures` in C: the host does not stop. The driver then stays initialized and
-/// refuses to work, the transport is not changed, and the next try continues.
+/// The host does not stop. The driver then stays initialized and refuses to work, the transport is not changed, and
+/// the next try continues.
 #[test]
 fn a_failed_stop_can_be_repeated() {
     let _guard = setup();
@@ -468,7 +467,7 @@ fn a_failed_stop_can_be_repeated() {
     stop();
     assert!(!ble_port::state().open);
 }
-/// As in C: such a link stays up and carries telemetry, but the board never gets a packet.
+/// Such a link stays up and carries telemetry, but the board never gets a packet.
 #[test]
 fn a_link_without_the_write_characteristic_stays() {
     let _guard = setup();
@@ -490,7 +489,7 @@ fn a_link_without_the_write_characteristic_stays() {
     assert_eq!(logged("Connected to peer but NUS not ready - restarting link"), 1);
     assert_eq!(sim().count(CONNECT), 2);
 }
-/// After a stall the board gets the oldest positions first, at most six, and then new ones. NimBLE did the same.
+/// After a stall the board gets the oldest positions first, at most six, and then new ones.
 #[test]
 fn a_stall_delays_at_most_six_writes_in_order() {
     let _guard = setup();

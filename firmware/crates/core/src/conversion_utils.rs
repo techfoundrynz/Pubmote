@@ -5,7 +5,7 @@ pub const KILOMETERS_PER_HOUR_LABEL: &str = "KPH";
 pub const FAHRENHEIT_LABEL: &str = "F";
 pub const CELSIUS_LABEL: &str = "C";
 
-// C calculates these in double precision and rounds once at the end.
+// Calculated in double precision and rounded once at the end.
 pub fn convert_ms_to_kph(ms: f32) -> f32 {
     (ms as f64 * 3.6) as f32
 }

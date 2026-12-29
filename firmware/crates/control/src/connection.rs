@@ -67,7 +67,7 @@ pub fn connection_update_state(state: ConnectionState) {
     stats_update();
 }
 
-/// One pass of `connection_task` in C.
+/// One look at the link: reports a change, and gives up a lost one.
 fn check() {
     let telemetry = stats_snapshot();
     let peer = settings_get_pairing();
@@ -100,7 +100,7 @@ fn check() {
         }
     }
 }
-/// `connection_task` in C. Runs on `Control` for good.
+/// Permanent, on `Control`.
 pub async fn connection_task() {
     loop {
         SERVICE.started().await;

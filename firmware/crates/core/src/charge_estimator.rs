@@ -1,5 +1,4 @@
 //! Learns how long a charge takes, from completed charges of this remote.
-//! Port of `firmware/modules/charge_estimator`.
 use alloc::vec::Vec;
 
 pub const VOLTAGE_BINS: usize = 26;
@@ -21,7 +20,7 @@ pub struct ChargeEstimateCell {
     pub sessions: u16,
     pub reserved: u16,
 }
-/// Stored in NVS as the raw bytes of the C struct, see [`Self::to_bytes`].
+/// Stored in NVS as raw bytes, see [`Self::to_bytes`].
 #[derive(Clone, PartialEq, Eq, Debug)]
 #[repr(C)]
 pub struct ChargeEstimateModel {
@@ -48,7 +47,7 @@ pub struct ChargeEstimateSession {
 }
 
 impl ChargeEstimateModel {
-    /// `sizeof(ChargeEstimateModel)` in C, and the size of the NVS blob.
+    /// The size of the NVS blob.
     pub const BYTES: usize = 8 + 12 * CELLS;
 
     /// An all-zero model. Not valid before `charge_estimator_model_reset`.
@@ -56,7 +55,8 @@ impl ChargeEstimateModel {
         let cell = ChargeEstimateCell { seconds: 0, generation: 0, sessions: 0, reserved: 0 };
         ChargeEstimateModel { version: 0, generation: 0, cells: [cell; CELLS] }
     }
-    /// The memory layout of the C struct (little endian). Empty without memory.
+    /// The NVS blob: all fields in order, little endian. Remotes in the field have it, so the layout must not
+    /// change. Empty without memory.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
         if out.try_reserve_exact(Self::BYTES).is_err() {
@@ -196,8 +196,7 @@ fn finish_session(model: &mut ChargeEstimateModel, session: &ChargeEstimateSessi
     true
 }
 
-/// `value += alpha * (sample - value)`. The C compiler turns this into one fused
-/// `madd.s`, which rounds once; `fmaf` keeps the result bit for bit the same.
+/// `value += alpha * (sample - value)`, rounded only once. The golden test compares the bits of the result.
 fn low_pass(value: f32, alpha: f32, sample: u16) -> f32 {
     libm::fmaf(alpha, sample as f32 - value, value)
 }

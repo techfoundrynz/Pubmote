@@ -1,8 +1,8 @@
-//! The Wi-Fi station of the updater (wifi.c). The decisions are in
+//! The Wi-Fi station of the updater. The decisions are in
 //! `pm_core::wifi`; [`wifi_task`] talks to the driver.
 //!
 //! The functions with `async` wait for the task. Dropping a join cancels it at
-//! once, which replaces the cancel callback of C.
+//! once.
 use crate::ip;
 use alloc::vec::Vec;
 use core::{ffi::CStr, future::pending, net::Ipv4Addr};
@@ -265,7 +265,7 @@ async fn run(action: Action, events: &mut Option<wifi_sta::Events>) {
             }
         }
         Action::Retry(count) => {
-            let _ = wifi_sta::connect(); // an error only matters for the first try, as in C
+            let _ = wifi_sta::connect(); // an error only matters for the first try
             logi!(TAG, "Retry {count}/{MAX_RETRIES} to connect to the AP");
         }
         Action::Reconnect { ssid } => {

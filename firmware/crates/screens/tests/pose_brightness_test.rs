@@ -1,5 +1,5 @@
-//! Ports of the pose parts of `tests/imu/brightness_switch_test.cpp` and of the Stats lifecycle in
-//! `tests/test_stats_dimming.py`. The C++ test was built with and without an IMU; here each board is one case.
+//! The brightness of the Stats page by the pose of the remote, and what the page leaves behind. Boards with and
+//! without an IMU behave differently, so run it for both.
 use pm_board::{HOR_RES, IMU_ENABLED, VER_RES};
 use pm_drivers::panel::PANEL;
 use pm_hal::{fake, time};

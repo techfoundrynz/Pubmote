@@ -28,13 +28,13 @@ use embassy_time::{Duration, with_timeout};
 use pm_hal::task::{self, TaskHandle};
 
 const TAG: &CStr = c"esp-tls";
-/// `CONFIG_LWIP_TCP_WND_DEFAULT` and `CONFIG_LWIP_TCP_SND_BUF_DEFAULT`.
+/// For each direction of a connection.
 const TCP_BUFFER: usize = 5760;
-/// lwIP gives up on a name after about this time.
+/// After this time a name counts as unknown.
 const DNS_LIMIT: Duration = Duration::from_secs(14);
 /// Time to deliver the last bytes when a connection is closed.
 const CLOSE_LIMIT: Duration = Duration::from_millis(500);
-/// `CONFIG_LWIP_LOCAL_HOSTNAME`: the name that the router shows.
+/// The name that the router shows.
 const HOSTNAME: &str = "espressif";
 /// DHCP, DNS and one TCP connection.
 const SOCKETS: usize = 3;
@@ -196,7 +196,7 @@ async fn connect(
     limit(stack, timeout_ms, socket.connect((address, port))).await
 }
 
-/// Loss of the address ends the connection at once, as in lwIP. smoltcp would only notice
+/// Loss of the address ends the connection at once. smoltcp would only notice
 /// with the next packet that it can send.
 async fn limit<T, E>(
     stack: Stack<'_>,

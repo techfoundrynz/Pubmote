@@ -1,6 +1,6 @@
-"""Compile C code of the C++ firmware for the ESP32-S3 and run it in Espressif's QEMU.
+"""Compile C code for the ESP32-S3 and run it in Espressif's QEMU.
 
-Used to record golden data with the C library of ESP-IDF 6.1 (picolibc 1.8.10).
+Used to record golden data with the C library of ESP-IDF 6.1 (picolibc 1.8.10), and to run the Lua crate.
 """
 from pathlib import Path
 import subprocess

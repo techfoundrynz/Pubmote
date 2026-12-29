@@ -274,7 +274,7 @@ impl<S: Stream> Stream for TlsStream<S> {
         }
     }
 
-    /// `mbedtls_ssl_close_notify`. Gives up quickly: the connection ends anyway.
+    /// Tells the server that the connection ends. Gives up quickly: the connection ends anyway.
     async fn finish(&mut self) {
         // Data that nobody read may be in the way.
         if self.closed || !matches!(self.advance(&[], FINISH_MS).await, Ok(Need::Ready)) {

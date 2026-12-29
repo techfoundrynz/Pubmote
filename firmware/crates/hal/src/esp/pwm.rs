@@ -1,4 +1,4 @@
-//! PWM on the LEDC low speed channels, with the register sequence of ESP-IDF's `ledc.c`.
+//! PWM on the LEDC low speed channels, with the register sequence of ESP-IDF's LEDC driver.
 //!
 //! `esp_hal::ledc` cannot change the frequency of a running timer without borrowing it for each
 //! channel, and rounds dividers down. So it only switches the peripheral on here.
@@ -56,7 +56,7 @@ impl State {
         }
     }
 }
-/// `ledc_timer_config` with `LEDC_AUTO_CLK`: sets the frequency and restarts the timer.
+/// Sets the frequency, with the best clock for it, and restarts the timer.
 pub fn timer_config(timer: u8, freq_hz: u32, bits: u8) -> EspResult {
     if freq_hz == 0 || bits == 0 || bits > 14 || timer > 3 {
         crate::loge!(TAG, "freq_hz={} duty_resolution={}", freq_hz, bits);
@@ -95,7 +95,7 @@ pub fn timer_config(timer: u8, freq_hz: u32, bits: u8) -> EspResult {
         e
     })
 }
-/// `ledc_channel_config`: connects a channel to a timer and a pin.
+/// Connects a channel to a timer and a pin.
 pub fn channel_config(channel: u8, timer: u8, pin: i32, duty: u32, invert: bool) -> EspResult {
     if channel > 7 || timer > 3 || !super::gpio::is_valid(pin) {
         return Err(EspErr::INVALID_ARG);
@@ -116,7 +116,7 @@ pub fn channel_config(channel: u8, timer: u8, pin: i32, duty: u32, invert: bool)
     pin.set_output_enable(true);
     Ok(())
 }
-/// `ledc_set_duty` and `ledc_update_duty`. The duty changes at the next PWM period.
+/// The duty changes at the next PWM period.
 pub fn set_duty(channel: u8, duty: u32) -> EspResult {
     if channel > 7 {
         return Err(EspErr::INVALID_ARG);

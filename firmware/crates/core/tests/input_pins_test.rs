@@ -18,7 +18,7 @@ fn a_board_starts_with_pins_that_its_user_may_choose() {
 }
 
 #[test]
-fn masks_errors_and_warnings_match_the_c_code() {
+fn masks_errors_and_warnings_match_the_recording() {
     let name = format!("pins_{}.txt", pm_board::BOARD);
     if !path(&name).exists() {
         return println!("Skipped: {} is newer than the recorded data", pm_board::BOARD);

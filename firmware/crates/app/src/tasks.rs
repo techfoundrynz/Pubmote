@@ -1,4 +1,4 @@
-//! The executors and every permanent task. [`crate::boot`] calls these functions in the order of `main.c`.
+//! The executors and every permanent task. [`crate::boot`] calls these functions in the right order.
 //!
 //! A task that only runs at times, such as the transmitter, waits for its start signal. So all of them can
 //! start here, and nothing allocates a stack later.
@@ -91,7 +91,7 @@ pub fn start_ui() {
 pub fn start_power() {
     spawn(Exec::System, power_management_task);
 }
-/// `vehicle_monitor_init`
+/// The task that watches the state of the vehicle.
 pub fn start_vehicle_monitor() {
     spawn(Exec::System, vehicle_monitor_task);
 }
@@ -103,7 +103,8 @@ pub fn start_radio_drivers() {
     spawn(Exec::System, pm_net::wifi::net_driver_task);
     spawn(Exec::System, pm_net::wifi::net_task);
 }
-/// `radio_session_init`, and the tasks of the board link, which wait for `radio_start`.
+/// The tasks that hand the radio over between the board link and Wi-Fi, and those of the board link, which
+/// wait for `radio_start`.
 pub fn start_radio() {
     spawn(Exec::System, update_screen_task);
     spawn(Exec::System, wifi_screen_task);
@@ -112,11 +113,11 @@ pub fn start_radio() {
     spawn_control("receiver_task", receiver_task);
     spawn_control("transmitter_task", transmitter_task);
 }
-/// `test_mode_init`
+/// The task of the test mode.
 pub fn start_test_mode() {
     spawn(Exec::System, test_mode_task);
 }
-/// `orchestrator_init`, and the task that shows settings changed over the console on the open page.
+/// The console, and the task that shows settings changed over the console on the open page.
 pub fn start_console() {
     spawn(Exec::System, || {
         console_task(ConsoleHooks {

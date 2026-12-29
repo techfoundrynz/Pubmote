@@ -51,7 +51,7 @@ fn release_list_and_asset() {
     }
 }
 
-/// The released image of the C++ firmware, from GitHub into the fake flash.
+/// The newest released image, from GitHub into the fake flash.
 #[test]
 #[ignore = "needs the internet"]
 fn installs_the_newest_release() {

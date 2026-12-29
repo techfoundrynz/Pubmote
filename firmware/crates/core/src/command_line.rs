@@ -118,7 +118,7 @@ pub fn split_arguments(line: &str) -> Vec<String> {
     arguments
 }
 
-/// ESP-IDF puts one space before the hint and its format string another.
+/// Two spaces before the hint, as in ESP-IDF's console.
 fn hint_text<F>(command: &Command<F>) -> String {
     command.hint.map_or(" ".into(), |hint| format!("  {hint}"))
 }
@@ -133,8 +133,8 @@ fn describe<F>(command: &Command<F>, text: &mut String) {
     text.push('\n');
 }
 
-/// `arg_print_formatted(2, 78)`: wraps at 77 characters and indents all lines
-/// but the first by 2. Odd results for text with many newlines are the original's.
+/// Wraps at 77 characters and indents all lines but the first by 2. The result is odd for text with many newlines,
+/// but it is what ESP-IDF's console prints.
 fn wrap(text: &str, out: &mut String) {
     const WIDTH: usize = 77;
     let bytes = text.as_bytes();
@@ -297,7 +297,7 @@ fn strip_sign(text: &str) -> (bool, &str) {
         _ => (false, text),
     }
 }
-/// C's `strtol` for a 32-bit `long`. `None` without digits.
+/// Like `strtol` with a 32-bit `long`: too large numbers become the limit. `None` without digits.
 fn strtol(text: &str, base: u32) -> Option<(i32, &str)> {
     let (negative, mut digits) = strip_sign(text.trim_start_matches(is_space));
     if base == 16 && digits.get(..2).is_some_and(|start| start.eq_ignore_ascii_case("0x")) {

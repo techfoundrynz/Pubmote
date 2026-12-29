@@ -1,6 +1,6 @@
 use pm_hal::psram_timing::{PsramTuning, SETTINGS};
 
-/// `tests/tools/psram_timing_golden.c` runs ESP-IDF's own code.
+/// The golden file is what ESP-IDF's own code gives, see `firmware/tests/tools/psram_timing_golden.c`.
 #[test]
 fn chooses_as_esp_idf() {
     let mut golden = include_str!("../../../tests/golden/base/psram_timing.txt").lines();

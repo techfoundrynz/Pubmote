@@ -1,5 +1,5 @@
-//! Compares every byte, pin change, delay and log line of the panel and touch drivers with what the
-//! C++ firmware does. `tests/tools/display/panel_golden.py` records that for all boards.
+//! Compares every byte, pin change, delay and log line of the panel and touch drivers with a recording for all
+//! boards. It was made from the C++ firmware 0.12.1, which ran on every board.
 use pm_drivers::{
     panel::{LcdPanel, PANEL, PanelConfig, PanelKind, Window},
     touch::{InitFailed, TOUCH, Touch, TouchConfig, TouchKind},
@@ -182,7 +182,7 @@ fn is_bus(line: &str) -> bool {
 }
 
 #[test]
-fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
+fn drivers_match_the_recording_on_every_board() {
     let boards = boards();
     assert_eq!(boards.len(), 6);
     for board in &boards {
@@ -248,8 +248,8 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
         check("brightness 0");
         panel.set_brightness(200);
         check("brightness 200");
-        // The C++ firmware sets the brightness with each change of the high brightness mode. While that is
-        // on, it only remembers the brightness. The app decides that, so this repeats it.
+        // The recording sets the brightness with each change of the high brightness mode. While that is on, the
+        // brightness is only remembered. That is decided above the driver, so this repeats it.
         let hbm = board.panel.kind != PanelKind::Gc9a01;
         if hbm {
             panel.set_hbm(true);
@@ -285,7 +285,7 @@ fn drivers_do_the_same_as_the_cpp_firmware_on_every_board() {
         let without_time = |l: &&str| l.split_once(' ').unwrap().1.to_string();
         let pins: Vec<String> =
             select(&board.lines, |l| l.contains(" pin ") && !l.starts_with("pwm")).iter().map(without_time).collect();
-        // Rust has no `display_deinit`: nothing in the C++ firmware calls it.
+        // At its end the recording closes the panel and resets the pins. The firmware never closes it.
         let end = pins.iter().rposition(|l| !l.ends_with(" reset")).unwrap() + 1;
         assert_eq!(pin_lines(), pins[..end], "{}: pins", board.name);
         let golden_levels: Vec<(i64, i32, bool)> = select(&board.lines, |l| l.contains(" pin "))
@@ -362,7 +362,7 @@ fn touch_errors_are_reported() {
     assert_eq!(block_on(touch.read()).as_slice(), last);
     *answers.lock().unwrap() = false;
     let start = pm_hal::time::now_ms();
-    // As in C, the contact stays.
+    // The contact stays.
     assert_eq!(block_on(touch.read()).as_slice(), last);
     assert_eq!(pm_hal::time::now_ms() - start, 5 * 3 + 10 + 100 + 10 + 50);
 }

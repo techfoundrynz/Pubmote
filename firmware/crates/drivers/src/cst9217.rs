@@ -1,4 +1,4 @@
-//! CST9217: one finger, 16-bit registers. The C driver never uses its INT pin.
+//! CST9217: one finger, 16-bit registers. It is polled, its INT pin is not used.
 use crate::touch::{Contacts, InitFailed, pulse_reset};
 use core::ffi::CStr;
 use embedded_hal::digital::OutputPin;
@@ -16,7 +16,7 @@ struct NoAnswer;
 pub struct Cst9217<I, P> {
     i2c: I,
     reset: Option<P>,
-    /// The C driver keeps the contact until the next good read, also after it was delivered.
+    /// The contact stays until the next good read, also after it was delivered.
     contacts: Contacts,
 }
 impl<I: I2c, P: OutputPin> Cst9217<I, P> {
@@ -29,7 +29,7 @@ impl<I: I2c, P: OutputPin> Cst9217<I, P> {
         delay_ticks(2).await;
         Ok(())
     }
-    /// `i2c_read_reg` with its five tries.
+    /// Reads a register, with five tries.
     async fn register(&mut self, register: u16, data: &mut [u8]) -> Result<(), NoAnswer> {
         for _ in 0..RETRIES {
             if self.select(register).await.is_ok() && self.i2c.read(ADDRESS, data).await.is_ok() {
@@ -68,7 +68,7 @@ impl<I: I2c, P: OutputPin> Cst9217<I, P> {
         pm_hal::logi!(TAG, "Chip Type: 0x{:04X}, ProjectID: 0x{:04X}", chip, project);
         Ok(())
     }
-    /// `esp_lcd_touch_new_i2c_cst9217`
+    /// Resets the chip and checks that it answers.
     pub async fn init(&mut self) -> Result<(), InitFailed> {
         pulse_reset(&mut self.reset, 10, 50).await;
         self.read_config().await.map_err(|NoAnswer| {

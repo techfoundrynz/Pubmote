@@ -1,4 +1,4 @@
-//! Port of tests/test_extras_screen.py: who may start the dangerous actions, the
+//! The Extras screen: who may start the dangerous actions, the
 //! confirmation, a failed reset, and USB that arrives in between.
 use super::support::*;
 use core::panic::AssertUnwindSafe;

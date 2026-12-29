@@ -1,2 +1,2 @@
-// NVS options of the C++ firmware: every CONFIG_NVS_* switch is off in its sdkconfig files.
+// Every CONFIG_NVS_* switch of ESP-IDF is off, as in firmware up to 0.12.
 #pragma once

@@ -1,5 +1,5 @@
-//! `tests/settings_console_test.c`, and the same commands run through the C firmware
-//! (`firmware/tests/tools/gen_settings_golden.sh`).
+//! The `settings` and `save_settings` commands. `tests/golden/console/settings.txt` has their replies as recorded
+//! from the C++ firmware 0.12.1.
 mod settings_platform;
 use embassy_futures::poll_once;
 use pm_board::IMU_ENABLED;
@@ -62,9 +62,9 @@ fn stored(key: &str) -> Option<u32> {
 }
 
 #[test]
-fn replies_match_the_c_firmware() {
+fn replies_match_the_recording() {
     if !IMU_ENABLED {
-        return println!("Skipped: the C firmware was recorded for a board with an IMU");
+        return println!("Skipped: the recording is for a board with an IMU");
     }
     let _g = start();
     let golden = std::fs::read_to_string(GOLDEN).unwrap();
@@ -153,7 +153,6 @@ fn accepts_and_rejects() {
     for (key, text) in [("wifi_ssid", "123456789012345678901234567890123"), ("unknown", "value"), ("js_x_gpio", "1")] {
         assert_eq!(settings_save_string(key, text), Err(EspErr::INVALID_ARG));
     }
-    // A missing value (NULL in C) cannot be written in Rust.
 }
 
 #[test]
@@ -177,7 +176,7 @@ fn calibration_needed() {
     assert!(settings_calibration_needed(&no_y, &calibration));
 }
 
-/// `settings_save_input_pins` and `test_input_record`.
+/// A failed or damaged write never leaves new pins with an old calibration.
 #[test]
 fn pins_and_calibration_are_one_record() {
     let _g = start();

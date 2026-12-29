@@ -1,4 +1,4 @@
-//! `firmware/src/screens/extras_screen.cpp`
+//! The Extras page. Factory reset and shipping mode ask first.
 use crate::screens::ui_access::{global, set_screen};
 use crate::ui_operation::ui_operation_start;
 use alloc::boxed::Box;

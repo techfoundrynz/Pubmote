@@ -14,7 +14,7 @@ const TAG: &CStr = c"PUBREMOTE-SETTINGS";
 const SETTINGS_VERSION_KEY: &str = "settings_ver";
 const PAIRED_BLOB_VERSION: u32 = 3;
 const DEFAULT_PEER_ADDR: Mac = [0xff; 6];
-/// `COLOR_PRIMARY` of colors.h.
+/// The default theme colour.
 const COLOR_PRIMARY: u32 = 0x2095F6;
 const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     bl_level: 200,
@@ -254,7 +254,7 @@ fn init_nvs() {
         }
         result = nvs::init();
     }
-    // The C++ firmware restarts here too (ESP_ERROR_CHECK).
+    // Nothing works without settings, so the remote restarts.
     if let Err(e) = result {
         panic!("nvs_flash_init failed: {e}");
     }
@@ -267,9 +267,8 @@ pub struct SettingsChecks {
     pub validate_pins: fn(&InputPinSettings) -> Result<(), String>,
 }
 
-/// A stored enum value, or `default` if there is none. The C++ firmware uses unknown numbers unchecked, which
-/// is only possible after a downgrade from a firmware with more choices. `unknown` is the value that looks the
-/// same to the user.
+/// A stored enum value, or `default` if there is none. An unknown number is only possible after a downgrade from a
+/// firmware with more choices. `unknown` is the value for that.
 fn read_enum<T>(key: &str, from_raw: fn(i32) -> Option<T>, default: T, unknown: T) -> T {
     match nvs_read_int(key) {
         Ok(raw) => from_raw(raw as i32).unwrap_or(unknown),

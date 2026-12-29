@@ -1,4 +1,4 @@
-//! The update client against scripted servers and the fake flash (tests/radio/ota_test.c and more).
+//! The update client against scripted servers and the fake flash.
 mod common;
 use common::*;
 use pm_hal::{EspErr, EspResult, fake, fake::exec, flash};
@@ -42,7 +42,7 @@ impl OtaControl for Control {
 }
 const NEVER: u32 = u32::MAX;
 
-/// A small image that the original ESP-IDF code accepts.
+/// A small image that ESP-IDF accepts.
 fn image() -> Vec<u8> {
     let golden = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/ota/image_check.txt");
     let text = fs::read_to_string(golden).unwrap();

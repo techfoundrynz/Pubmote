@@ -1,5 +1,8 @@
-// Writes golden vectors for modules/json.rs with the real cJSON.
-// cc -I$CJSON gen_json_golden.c $CJSON/cJSON.c -lm -o gen && ./gen 1500 > golden/console/json.txt
+// Writes golden vectors for firmware/crates/core/src/json.rs with the real cJSON 1.7.19:
+//
+//   gcc -I$CJSON firmware/tests/tools/gen_json_golden.c $CJSON/cJSON.c -lm -o gen
+//   ./gen 1500 > firmware/tests/golden/console/json.txt
+//
 //   p <input as hex> <PrintUnformatted as hex, or - when cJSON rejects it>
 //   n <bits of the double> <printed number>
 #include "cJSON.h"

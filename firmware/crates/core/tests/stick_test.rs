@@ -1,10 +1,10 @@
-//! The stick curve against vectors that the C code made on the firmware's compiler and C library.
+//! The stick curve against recorded values.
 mod common;
 use common::*;
 use pm_core::stick::{AxisCalibration, convert_adc_to_axis, powf};
 
-/// The C code, line by line. It can divide by zero or by a negative number.
-fn c_convert_adc_to_axis(adc: i32, cal: &AxisCalibration) -> f32 {
+/// The formula of the recording (firmware up to 0.12). It can divide by zero or by a negative number.
+fn plain_formula(adc: i32, cal: &AxisCalibration) -> f32 {
     let mid_lower = cal.mid - cal.deadband;
     let mid_upper = cal.mid + cal.deadband;
     if adc > mid_lower && adc < mid_upper {
@@ -18,7 +18,7 @@ fn c_convert_adc_to_axis(adc: i32, cal: &AxisCalibration) -> f32 {
     if cal.expo > 1.0 {
         axis = powf(axis.abs(), cal.expo).copysign(axis);
     }
-    #[allow(clippy::manual_clamp, reason = "as in C, where a NaN stays")]
+    #[allow(clippy::manual_clamp, reason = "a NaN must stay a NaN")]
     if axis > 1.0 {
         axis = 1.0;
     } else if axis < -1.0 {
@@ -32,10 +32,10 @@ fn has_range(adc: i32, cal: &AxisCalibration) -> bool {
     let end_of_deadband = if adc > cal.mid { cal.mid + cal.deadband } else { cal.mid - cal.deadband };
     if adc > cal.mid { cal.max > end_of_deadband } else { end_of_deadband > cal.min }
 }
-/// The same bits as in C where the calibration is of use, and neutral elsewhere.
+/// The same bits as in the recording where the calibration is of use, and neutral elsewhere.
 #[track_caller]
-fn assert_value(adc: i32, cal: &AxisCalibration, axis: f32, c_axis: f32) {
-    let expected = if has_range(adc, cal) { c_axis } else { 0.0 };
+fn assert_value(adc: i32, cal: &AxisCalibration, axis: f32, plain_axis: f32) {
+    let expected = if has_range(adc, cal) { plain_axis } else { 0.0 };
     assert_eq!(axis.to_bits(), expected.to_bits(), "adc {adc}, {cal:?}: {axis} instead of {expected}");
     assert!((-1.0..=1.0).contains(&axis), "adc {adc}, {cal:?}: {axis}");
 }
@@ -51,9 +51,9 @@ fn every_reading_gives_the_same_bits_for_all_calibrations() {
         for adc in 0..4096 {
             for invert in [false, true] {
                 cal.invert = invert;
-                let c_axis = c_convert_adc_to_axis(adc, &cal);
-                hash.add_f32(c_axis); // Proves that the copy above is the C code.
-                assert_value(adc, &cal, convert_adc_to_axis(adc, &cal), c_axis);
+                let plain_axis = plain_formula(adc, &cal);
+                hash.add_f32(plain_axis); // Proves that the copy above is the recorded formula.
+                assert_value(adc, &cal, convert_adc_to_axis(adc, &cal), plain_axis);
             }
         }
         assert_eq!(hash.0, hex64(r[5]), "{cal:?}");
@@ -63,13 +63,13 @@ fn every_reading_gives_the_same_bits_for_all_calibrations() {
     assert_eq!(count, 12 * 7 * 15);
     assert!(useless > 100, "{useless}");
 }
-/// The old C code gave NaN, full speed or the wrong direction for some of these.
+/// The recorded formula gives NaN, full speed or the wrong direction for some of these.
 #[test]
 fn a_calibration_without_a_range_gives_neutral() {
     // The deadband ends exactly at the end of the stick.
     let cal = AxisCalibration { min: 1000, mid: 2000, max: 3000, deadband: 1000, expo: 1.0, invert: false };
-    assert!(c_convert_adc_to_axis(3000, &cal).is_nan() && c_convert_adc_to_axis(1000, &cal).is_nan());
-    assert_eq!((c_convert_adc_to_axis(3001, &cal), c_convert_adc_to_axis(999, &cal)), (1.0, -1.0));
+    assert!(plain_formula(3000, &cal).is_nan() && plain_formula(1000, &cal).is_nan());
+    assert_eq!((plain_formula(3001, &cal), plain_formula(999, &cal)), (1.0, -1.0));
     assert!((0..4096).all(|adc| convert_adc_to_axis(adc, &cal).to_bits() == 0));
     // One side only: the other one still works.
     let cal = AxisCalibration { max: 4095, ..cal };
@@ -80,7 +80,7 @@ fn a_calibration_without_a_range_gives_neutral() {
     let mut random = Lcg(1);
     let ends = [0, 1, 2, 9, 10, 11, 511, 2045, 2046, 2047, 4085, 4094, 4095, 4096, 32767, 65535];
     let expos = [0.0, 1.0, 1.05, 3.0, 10.0, f32::INFINITY, f32::NAN, -1.0];
-    let (mut neutral, mut c_not_finite) = (0, 0);
+    let (mut neutral, mut not_finite) = (0, 0);
     for round in 0..300_000 {
         let mut any = |limit: u32| match random.next() >> 28 {
             0..=11 => ends[(random.next() >> 28) as usize],
@@ -90,13 +90,13 @@ fn a_calibration_without_a_range_gives_neutral() {
         let expo = expos[round % expos.len()];
         let cal = AxisCalibration { min, mid, max, deadband, expo, invert: round / 8 % 2 == 1 };
         for adc in [0, 1, min - 1, min, min + 1, mid, mid + 1, max - 1, max, max + 1, 4094, 4095, any(4096)] {
-            let c_axis = c_convert_adc_to_axis(adc, &cal);
-            assert_value(adc, &cal, convert_adc_to_axis(adc, &cal), c_axis);
+            let plain_axis = plain_formula(adc, &cal);
+            assert_value(adc, &cal, convert_adc_to_axis(adc, &cal), plain_axis);
             neutral += !has_range(adc, &cal) as u32;
-            c_not_finite += !c_axis.is_finite() as u32;
+            not_finite += !plain_axis.is_finite() as u32;
         }
     }
-    assert!(neutral > 100_000 && c_not_finite > 1000, "{neutral} {c_not_finite}");
+    assert!(neutral > 100_000 && not_finite > 1000, "{neutral} {not_finite}");
 }
 #[test]
 fn single_values_match() {

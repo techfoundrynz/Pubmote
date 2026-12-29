@@ -1,4 +1,4 @@
-//! Random numbers for TLS, from the hardware generator (`esp_fill_random`).
+//! Random numbers for TLS, from the hardware generator.
 //!
 //! The generator is only truly random while the radio runs. TLS needs a WiFi
 //! connection, so it always does then.

@@ -189,7 +189,7 @@ impl OtaSelect {
     fn is_valid(&self) -> bool {
         !self.is_invalid() && self.word(28) == Self::crc(self.seq())
     }
-    /// `esp_rom_crc32_le(UINT32_MAX, seq, 4)`.
+    /// The CRC32 of the number, as the bootloader calculates it.
     fn crc(seq: u32) -> u32 {
         !seq.to_le_bytes().iter().fold(0, |crc, byte| {
             (0..8).fold(crc ^ *byte as u32, |c, _| (c >> 1) ^ if c & 1 != 0 { 0xEDB8_8320 } else { 0 })
@@ -235,7 +235,7 @@ fn default_boot_partition() -> Option<Partition> {
     [Some(APP_FACTORY)].into_iter().chain(ota).chain([Some(APP_TEST)]).find_map(|s| find(TYPE_APP, s, None))
 }
 
-/// `esp_ota_get_boot_partition`: the app that the next restart starts.
+/// The app that the next restart starts.
 pub fn boot_partition() -> Option<Partition> {
     let data = OtaData::read().ok()?;
     let count = ota_app_count();
@@ -244,13 +244,13 @@ pub fn boot_partition() -> Option<Partition> {
         _ => default_boot_partition(),
     }
 }
-/// `esp_ota_get_running_partition`.
+/// The app that runs.
 pub fn running_partition() -> Option<Partition> {
     let Some(address) = flash_io::running_address() else { return boot_partition() };
     let contains = |p: &Partition| p.kind == TYPE_APP && (p.address..p.address + p.size).contains(&address);
     partitions().ok()?.into_iter().find(contains)
 }
-/// `esp_ota_get_next_update_partition(NULL)`: the OTA slot after the running one, or the first one.
+/// Where an update goes: the OTA slot after the running one, or the first one.
 pub fn next_update_partition() -> Option<Partition> {
     let running = running_partition()?;
     let mut slots: Vec<_> = partitions().ok()?.into_iter().filter(Partition::is_ota_app).collect();
@@ -258,7 +258,7 @@ pub fn next_update_partition() -> Option<Partition> {
     let next = slots.iter().position(|p| *p == running).map_or(0, |i| i + 1);
     slots.get(next).or(slots.first()).copied()
 }
-/// `esp_ota_set_boot_partition_skip_validate`: the next restart starts this app. The caller must have checked
+/// The next restart starts this app. The caller must have checked
 /// the image, or the remote may not start again. Power loss in between keeps the old selection.
 pub fn set_boot_partition(partition: &Partition) -> EspResult {
     if partition.kind != TYPE_APP {

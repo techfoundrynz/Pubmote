@@ -29,7 +29,7 @@ pub const fn rd_reg(address: u32, low: u32, high: u32) -> u32 {
 pub const fn wr_reg_bit(address: u32, bit: u32, value: u32) -> u32 {
     register(address) | value << 10 | bit << 18 | bit << 23 | 1 << 28
 }
-/// Stops the timer that starts the program again (`I_END`). Does not halt.
+/// Stops the timer that starts the program again. Does not halt.
 pub const fn end() -> u32 {
     wr_reg_bit(RTC_CNTL_ULP_CP_TIMER_REG, 31, 0)
 }

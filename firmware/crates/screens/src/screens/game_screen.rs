@@ -1,4 +1,4 @@
-//! `firmware/src/screens/game_screen.cpp`: runs one installed Lua game.
+//! Runs one installed Lua game.
 //! The functions a game can call are in `game_api.rs`.
 use crate::screens::{
     game_api::{API, Host, host, show_frame},

@@ -1,5 +1,4 @@
-//! Checks of the old simulator that need only the UI: `verify_boards_actions` and
-//! `verify_display_test` in browser/main.rs, and that every scenario draws.
+//! Checks that need only the UI: the actions of the Boards page, the display test, and that every scenario draws.
 use pm_board::{HOR_RES, VER_RES};
 use pm_screens::display::event_loop::fake::Ui;
 use pm_simulator::fixtures::{SCENARIOS, boards, model, open, render};

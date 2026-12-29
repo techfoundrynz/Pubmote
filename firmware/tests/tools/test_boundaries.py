@@ -1,12 +1,11 @@
-"""The boundary rules of the C++ firmware, for the Rust crates. Old test: tests/test_firmware_boundaries.py."""
+"""check_boundaries.py must accept the crates as they are and report every broken rule."""
 from pathlib import Path
 import unittest
 
-import check_boundaries
-from check_boundaries import check, load, paths
+from check_boundaries import CRATES, check, load, paths
 
 FILES = load(Path(__file__).resolve().parents[2])
-# Work in progress elsewhere must not hide what a case adds, nor fail it.
+# A broken rule must not fail the other cases.
 BEFORE = check(FILES)
 
 
@@ -22,7 +21,7 @@ class BoundariesTest(unittest.TestCase):
         self.assertTrue(any(text in error for error in new), new)
 
     def test_current_architecture_passes(self):
-        self.assertEqual([e for e in BEFORE if not check_boundaries.still_to_convert(e)], [])
+        self.assertEqual(BEFORE, [])
 
     def add_dependency(self, crate, line):
         manifest = f"crates/{crate}/Cargo.toml"
@@ -41,7 +40,6 @@ class BoundariesTest(unittest.TestCase):
         self.assertEqual(check(self.files), BEFORE)
 
     def test_crate_cannot_use_undeclared_crate(self):
-        # C++: a component cannot include another one that it does not require, nor anything of the application.
         # Without the dependency Cargo does not find the crate, whatever way the path is written.
         for crate, other in (("hal", "app"), ("control", "screens"), ("control", "services"), ("services", "screens"),
                              ("drivers", "settings"), ("net", "control"), ("core", "hal"), ("ui", "settings")):
@@ -49,7 +47,7 @@ class BoundariesTest(unittest.TestCase):
             self.assertNewError(f"pm-{crate}: undeclared dependency on pm-{other}")
 
     def test_workers_and_drivers_cannot_use_slint(self):
-        # C++: pairing, other workers and the panel cannot use Slint, its generated code or a screen.
+        # The control path, other workers and the panel cannot use Slint, its generated code or a screen.
         for crate in ("control", "services", "drivers", "net"):
             self.add_dependency(crate, 'slint = "1"\npm-ui.workspace = true')
             self.assertNewError(f"pm-{crate}: Slint belongs to")
@@ -82,14 +80,14 @@ class BoundariesTest(unittest.TestCase):
         self.assertNewError("renderer must delegate")
 
     def test_application_cannot_touch_the_chip(self):
-        # New rule: only pm-hal has an esp and a host version, so chip code elsewhere breaks the tests.
+        # Only pm-hal has an esp and a host version, so chip code elsewhere breaks the tests.
         self.append("services/src/led.rs", "fn f() { esp_hal::system::software_reset(); }")
         self.assertNewError("chip crate esp_hal belongs to pm-hal")
 
     def test_layers_do_not_reach_upward(self):
         # Every crate may use only crates that come before it in the list.
         seen = set()
-        for name, allowed in check_boundaries.CRATES.items():
+        for name, allowed in CRATES.items():
             self.assertLessEqual(allowed, seen, name)
             seen.add(name)
 

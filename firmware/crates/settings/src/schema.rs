@@ -765,7 +765,7 @@ fn check_text(json: &str) -> Result<(), &'static str> {
     let (mut at, mut depth, mut in_string) = (0, 0, false);
     while let Some(c) = text.get(at) {
         match c {
-            // Strings end at a NUL in C, so an escaped one is an error.
+            // No setting may contain a NUL, so an escaped one is an error.
             b'\\' if text[at + 1..].starts_with(b"u0000") => return Err("NUL is not allowed in settings"),
             b'\\' => at += 1,
             b'"' => in_string = !in_string,

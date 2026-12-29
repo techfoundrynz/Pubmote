@@ -214,7 +214,7 @@ impl Sim {
         }
         let answers = self.on_air();
         if !is_att {
-            // NimBLE answers there as well: connection parameters and unknown requests.
+            // The answers to requests for connection parameters and to unknown requests.
             assert_eq!(packet[6..8], [5, 0], "only ATT and signalling");
             self.signals.push(att);
             return;

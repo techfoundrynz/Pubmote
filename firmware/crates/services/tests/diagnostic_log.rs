@@ -1,4 +1,4 @@
-//! Port of `tests/radio/diagnostic_test.c`.
+//! What the diagnostic log keeps, and what it leaves out.
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use pm_core::log_ring::LogRing;
 use pm_hal::{
@@ -46,7 +46,7 @@ fn capture_and_failure_paths() {
     emit(format!("E (5) PUBMOTE-OTA: {}", "x".repeat(999)).as_bytes());
     let (text, _, truncated, dropped) = snapshot();
     assert_eq!((truncated, dropped), (1, 1));
-    // Length and content as the C version stores them.
+    // The line is cut, so that the mark fits into the record.
     assert_eq!(text.lines().last().unwrap(), format!("E (5) PUBMOTE-OTA: {} [truncated]", "x".repeat(370 - 19)));
 
     assert!(diagnostic_log_clear());

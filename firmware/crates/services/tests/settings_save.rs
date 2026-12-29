@@ -68,7 +68,7 @@ fn a_store_without_a_version_loads_completely() {
     assert!(after == before);
 }
 
-/// Only after a downgrade. The C++ firmware uses the numbers unchecked, and shows the same.
+/// Only after a downgrade. Firmware up to 0.12 shows the same for such numbers.
 #[test]
 fn unknown_choices_fall_back_to_what_the_user_saw() {
     let _g = start();
@@ -108,7 +108,7 @@ fn pairing_is_saved_by_the_worker_and_the_caller_never_waits() {
     assert_eq!(settings_get_pairing().device_count, 2);
     assert!(logged("Saving pairing data...") && !logged("Pairing data saved successfully."));
     assert!(fake::nvs::image() == image, "written by the caller");
-    // Changes after the call are not part of the save, as in C.
+    // Changes after the call are not part of the save.
     settings_set_saved_secret(99);
     fake::exec::spawn(settings_save_task());
     fake::exec::run_until_idle();
@@ -196,7 +196,6 @@ fn wifi_strings_keep_their_limits() {
     assert_eq!(get_wifi_password(), "");
 }
 
-/// The last part of `test_input_record` in tests/settings_console_test.c.
 #[test]
 fn truncated_and_future_input_records_are_not_used() {
     let _g = start();
@@ -215,7 +214,6 @@ fn truncated_and_future_input_records_are_not_used() {
     assert!(settings_load_input_state().is_ok());
 }
 
-/// `test_calibration_needed` in tests/settings_console_test.c.
 #[test]
 fn calibration_needed() {
     let mut pins = InputPinSettings { js_x_gpio: 1, js_y_gpio: 2, btn1_gpio: 3, btn1_active_level: 0 };
@@ -237,7 +235,7 @@ fn calibration_needed() {
     assert!(settings_calibration_needed(&pins, &calibration));
 }
 
-/// Users share exported logs. Ports `tests/settings_store_test.c`.
+/// Users share exported logs.
 #[test]
 fn saved_text_is_never_logged() {
     let _g = start();

@@ -1,5 +1,4 @@
-//! `line_editor` and `command_line` against sessions recorded with the console
-//! component of ESP-IDF (`firmware/tests/tools/gen_console_golden.sh`).
+//! `line_editor` and `command_line` against sessions recorded with the console component of ESP-IDF.
 use pm_core::{command_line::*, line_editor::*};
 
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/console/");
@@ -11,7 +10,7 @@ fn unhex(text: &str) -> Vec<u8> {
 fn leak(bytes: Vec<u8>) -> &'static str {
     Box::leak(String::from_utf8(bytes).unwrap().into_boxed_str())
 }
-/// The test command of `gen_console_golden.c`: prints its arguments.
+/// The test command of the recording: prints its arguments.
 fn show(argv: &[&str]) -> (String, i32) {
     let text = argv.iter().enumerate().map(|(i, argument)| format!("{i}[{argument}]")).collect::<String>() + "\n";
     let result = match argv.len() {
@@ -21,7 +20,7 @@ fn show(argv: &[&str]) -> (String, i32) {
     };
     (text, result)
 }
-/// The commands of the C firmware plus those of `gen_console_input.py`.
+/// The commands of the recording: those in `commands.txt`, and some with unusual texts.
 fn commands() -> Commands<()> {
     let mut list = Vec::new();
     let mut add = |command, help, hint| list.push(Command { command, help, hint, func: () });

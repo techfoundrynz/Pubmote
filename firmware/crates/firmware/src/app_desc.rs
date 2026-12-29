@@ -4,7 +4,7 @@ use pm_board::BUILD_DATE;
 
 /// The ESP-IDF release that the settings and data formats follow.
 const IDF_VERSION: &str = "6.1.1";
-/// `CONFIG_ESPTOOLPY_FLASHMODE_VAL`: 1 for QIO, 3 for DIO. ESP-IDF refuses an update that has another one.
+/// 1 for QIO, 3 for DIO. Firmware up to 0.12, which is built on ESP-IDF, refuses an update that has another one.
 const FLASH_MODE: u8 = if pm_board::FLASH_QIO { 1 } else { 3 };
 
 #[repr(C)]

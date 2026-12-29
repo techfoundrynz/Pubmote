@@ -45,7 +45,7 @@ impl Events {
     }
 }
 
-/// `esp_wifi_scan_start` with the default settings: every channel, about 2 s. Ends with `ScanDone`.
+/// Scans every channel, about 2 s. Ends with `ScanDone`.
 pub fn scan_start() -> EspResult {
     fake::call(fake::Call::ScanStart)
 }

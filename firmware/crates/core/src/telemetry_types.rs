@@ -8,8 +8,7 @@ c_enum! {
 c_enum! { pub enum RemoteChargeState { NotCharging = 0, Charging = 1, Done = 2, Unknown = 3, } }
 c_enum! { pub enum SwitchState { Off = 0, Left = 1, Right = 2, Both = 3, } }
 
-/// `state` and `switch_state` keep the raw wire value: the C code casts without
-/// a range check.
+/// `state` and `switch_state` keep the raw wire value, also one that this firmware does not know.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct BoardTelemetry {
     /// Always km/h.

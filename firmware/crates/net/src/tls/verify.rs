@@ -1,8 +1,6 @@
 //! Server certificate checks: full chain to a public root, key usage, host name.
 //!
-//! The one thing not checked is the date. The remote has no wall clock, and the
-//! C++ firmware is built without `MBEDTLS_HAVE_TIME_DATE`, so it does not check
-//! dates either.
+//! The one thing not checked is the date, because the remote has no wall clock.
 use alloc::vec::Vec;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -14,7 +12,7 @@ use rustls::pki_types::{
 use rustls::{CertificateError, DigitallySignedStruct, Error, SignatureScheme};
 use webpki::{EndEntityCert, KeyUsage};
 
-/// As `MBEDTLS_X509_MAX_INTERMEDIATE_CA`. Without a limit a hostile server could send so many certificates with the
+/// Without a limit a hostile server could send so many certificates with the
 /// same name that the search for a path between them takes longer than the watchdog waits.
 const MAX_INTERMEDIATES: usize = 8;
 

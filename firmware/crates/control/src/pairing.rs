@@ -41,7 +41,7 @@ pub fn pairing_process_init_event(data: &[u8], event: &CommsEvent) -> bool {
     settings_set_peer(&event.mac_addr, channel);
     let mut result = Err(EspErr::FAIL);
     if let Some(_lock) = receiver_lock_channel() {
-        // Only the send decides, as in C.
+        // Only the send decides about the result.
         if !ble {
             let _ = comms_set_channel(channel);
         }

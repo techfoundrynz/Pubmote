@@ -51,7 +51,7 @@ pub fn battery_mv_to_percent(voltage_mv: u16) -> u8 {
     for pair in DISCHARGE_CURVE.windows(2) {
         let ((v1, p1), (v2, p2)) = (pair[0], pair[1]);
         if voltage_mv <= v1 && voltage_mv >= v2 {
-            // Linear interpolation between two points. Truncated, as in C.
+            // Linear interpolation between two points, rounded down.
             let position = (voltage_mv as i32 - v1 as i32) as f32 / (v2 as i32 - v1 as i32) as f32;
             return (p1 as f32 + position * (p2 as i32 - p1 as i32) as f32) as u8;
         }

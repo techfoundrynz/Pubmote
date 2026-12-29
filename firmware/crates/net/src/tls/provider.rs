@@ -427,7 +427,7 @@ tls12!(TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, Aes256Gcm, SHA384, HMAC_SHA384, 
 tls12!(TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, Aes256Gcm, SHA384, HMAC_SHA384, RSA_SCHEMES, GCM_RECORDS);
 
 /// Each of the calculations below can take 1 s. Before each one the idle context gets a turn, because its watchdog
-/// waits for no more than 5 s. Numbers are in `docs/areas/net.md`.
+/// waits for no more than 5 s.
 pub(super) fn pause() {
     pm_hal::task::delay_ms(1);
 }

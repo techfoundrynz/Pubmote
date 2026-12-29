@@ -108,7 +108,7 @@ impl Drop for Wdt {
     }
 }
 
-/// As `CONFIG_BOOTLOADER_WDT_TIME_MS`.
+/// The same time as in the bootloader.
 const BOOT_TIMEOUT_S: u64 = 9;
 fn rtc_watchdog(use_it: impl FnOnce(&mut esp_hal::rtc_cntl::Rwdt)) {
     // SAFETY: only the start uses it, and later the panic handler or deep sleep, which do not return.

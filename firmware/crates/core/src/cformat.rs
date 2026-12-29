@@ -1,9 +1,8 @@
-//! `printf` for one value, with the output of picolibc 1.8.10: the C library of
-//! the C++ firmware. Follows its `vfprintf.c`, `dtoa_ryu.c` and `dtox_engine.c`.
+//! `printf` for one value, with the output of picolibc 1.8.10. Lua games and some pages format their numbers with
+//! it, and the text must not change between versions of the firmware: up to 0.12 it came from that library.
 //!
-//! The difference to other libraries: a float is printed with at most 17
-//! digits, and never with more than its shortest exact-round-trip form has.
-//! `%.20f` of 0.1 is `0.10000000000000000000`.
+//! A float is printed with at most 17 digits, and never with more than its shortest exact-round-trip form has.
+//! Other libraries print more: here `%.20f` of 0.1 is `0.10000000000000000000`.
 use core::{
     fmt::{self, Write},
     iter::Peekable,
@@ -31,21 +30,21 @@ pub fn snprintf(out: &mut [u8], format: &[u8], value: Value) -> usize {
     len
 }
 
-/// `snprintf` into a `char[N]`.
+/// One formatted value, at most `N - 1` bytes of it.
 pub fn printf<const N: usize>(format: &str, value: Value) -> Text<N> {
     let mut text = Text::default();
     text.len = snprintf(&mut text.bytes, format.as_bytes(), value).min(N.saturating_sub(1));
     text
 }
 
-/// The text in a `char[N]`: at most `N - 1` bytes, and the rest is cut off. Needs no allocation.
+/// A text of at most `N - 1` bytes; the rest is cut off. Needs no allocation.
 #[derive(Clone, Copy)]
 pub struct Text<const N: usize> {
     bytes: [u8; N],
     len: usize,
 }
 impl<const N: usize> Text<N> {
-    /// `snprintf` with Rust's formatting, for integers and text.
+    /// Formats integers and text with `format_args!`, without a `printf` format.
     pub fn new(args: fmt::Arguments) -> Self {
         let mut text = Self::default();
         let _ = text.write_fmt(args);
@@ -431,7 +430,7 @@ impl Digits {
     }
 }
 
-/// `__dtoa_engine`: the shortest form if it fits, else rounded half to even.
+/// The shortest form if it fits, else rounded half to even.
 fn decimal_digits(value: f64, limit: Limit) -> Digits {
     let mut d = special(value);
     if !matches!(d.class, Class::Finite) || value == 0.0 {
@@ -471,8 +470,7 @@ fn decimal_digits(value: f64, limit: Limit) -> Digits {
     d
 }
 
-/// `__dtox_engine`, with its rounding: it also rounds up from below the half
-/// when the last kept digit is odd.
+/// Rounds as picolibc does: it also rounds up from below the half when the last kept digit is odd.
 fn hex_digits(value: f64, precision: Option<usize>, upper: bool) -> Digits {
     let mut d = special(value);
     if !matches!(d.class, Class::Finite) {

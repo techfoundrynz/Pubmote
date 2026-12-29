@@ -1,7 +1,6 @@
-//! RF calibration data in NVS, as `esp_phy_load_cal_and_init` of ESP-IDF keeps
-//! it. Both firmwares use the same keys, so neither needs a full calibration
-//! after a switch. Wi-Fi and Bluetooth call [`load`] before and [`store`] after
-//! they first turn the radio on.
+//! RF calibration data in NVS, with the keys of ESP-IDF. Firmware up to 0.12 uses them too, so neither needs a full
+//! calibration after a change to the other. Wi-Fi and Bluetooth call [`load`] before and [`store`] after they first
+//! turn the radio on.
 use super::nvs;
 use crate::{EspErr, EspResult, NvsValue, sync::Mutex};
 use alloc::vec::Vec;

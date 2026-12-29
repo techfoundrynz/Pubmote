@@ -1,18 +1,18 @@
-//! The Wi-Fi driver itself, `esp_wifi_init` to `esp_wifi_deinit`. ESP-NOW and
+//! The start and stop of the Wi-Fi driver itself. ESP-NOW and
 //! the station share it: whoever needs it calls `init` unless [`is_init`].
 //! Call `init` and `deinit` from a task that is pinned to core 0.
 use crate::{EspErr, EspResult, types::WifiCountry};
 use alloc::vec::Vec;
 use std::sync::Mutex;
 
-/// `esp_wifi_init`. Also starts the station mode, as `esp-radio` does. Fine to
+/// Starts the driver. Also starts the station mode, as `esp-radio` does. Fine to
 /// call while the driver is up. An error leaves nothing behind.
 pub fn init() -> EspResult {
     fake::call(fake::Call::Init)?;
     fake::with(|s| (s.init, s.started) = (true, true));
     Ok(())
 }
-/// `esp_wifi_get_mode() != ESP_ERR_WIFI_NOT_INIT`.
+/// Whether the driver is up.
 pub fn is_init() -> bool {
     fake::with(|s| s.init)
 }
@@ -44,7 +44,7 @@ pub fn deinit() -> EspResult {
     fake::with(|s| (s.init, s.started) = (false, false));
     Ok(())
 }
-/// `esp_wifi_set_ps(WIFI_PS_NONE)`.
+/// Turns power saving off.
 pub fn set_ps_none() -> EspResult {
     fake::call(fake::Call::SetPsNone)
 }

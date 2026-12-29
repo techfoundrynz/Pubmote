@@ -37,7 +37,7 @@ fn change(pin: i32, op: Op, f: impl FnOnce(&mut Pin)) {
     OPS.lock().unwrap().push((pin, op));
     f(PINS.lock().unwrap().entry(pin).or_default());
 }
-/// `gpio_config` for one pin.
+/// Sets up one pin.
 pub fn config(pin: i32, mode: Mode, pull: Pull, edge: Edge) -> EspResult {
     change(pin, Op::Config(mode, pull, edge), |p| (p.mode, p.pull, p.edge) = (mode, pull, edge));
     Ok(())

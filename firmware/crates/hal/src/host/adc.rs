@@ -20,7 +20,7 @@ pub fn channel_of(pin: i32) -> Option<(AdcUnit, i32)> {
         _ => None,
     }
 }
-/// The GPIO of a channel (`adc_oneshot_channel_to_io`).
+/// The GPIO of a channel.
 pub fn pin_of(unit: AdcUnit, channel: i32) -> i32 {
     channel + if unit == AdcUnit::One { 1 } else { 11 }
 }

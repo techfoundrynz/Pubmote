@@ -1,5 +1,4 @@
-//! Compares the packet code with the output of the C code. The vectors come from
-//! `firmware/tests/tools/radio_golden.py`.
+//! Compares the packet code with `tests/golden/radio/codec.txt`, recorded from the C++ firmware 0.12.1.
 use pm_core::{input_types::RemoteData, protocol::*, transport::*, vesc_utils::*};
 
 const GOLDEN: &str = include_str!("../../../tests/golden/radio/codec.txt");
@@ -18,7 +17,7 @@ fn kind(text: &str) -> CommsType {
     CommsType::from_raw(text.parse().unwrap()).unwrap()
 }
 
-/// The answer in the format of the C program.
+/// The answer in the format of the golden file.
 fn answer(op: &str, a: &[&str]) -> String {
     let none = || "-".to_string();
     match op {
@@ -88,7 +87,7 @@ fn answer(op: &str, a: &[&str]) -> String {
 }
 
 #[test]
-fn packets_match_the_c_code() {
+fn packets_match_the_recording() {
     let mut counts = std::collections::BTreeMap::new();
     for (number, line) in GOLDEN.lines().enumerate() {
         let (question, expected) = line.split_once(" = ").unwrap();

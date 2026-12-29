@@ -1,5 +1,4 @@
-//! Port of `tests/charger_init_test.cpp`: charger start-up when I2C transfers
-//! fail. Dispatcher and chip drivers are the real code, only the bus is a fake.
+//! Charger start-up when I2C transfers fail. Dispatcher and chip drivers are the real code, only the bus is a fake.
 use pm_hal::{
     EspErr, EspResult,
     fake::{self, exec},
@@ -82,7 +81,7 @@ fn retries(charger: Charger, good_id: u8, bad_id: u8) {
 fn sy6970() {
     let _g = fake::start();
     retries(Charger::Sy6970, 0x00, 0x03);
-    // Source detection as in platformio.ini: the first write of REG02 sets bit 0.
+    // The board file decides about the source detection: the first write of REG02 sets bit 0.
     assert_eq!(start(Charger::Sy6970, 0, 0x00), (Ok(()), 0));
     let detection = setup().iter().find(|(register, _)| *register == 2).map_or(0, |w| w.1 & 1);
     assert_eq!(detection as i32, pm_board::SY6970_DPDM_DETECT);
@@ -105,8 +104,7 @@ fn adc() {
     assert!(pm_hal::time::now_ms() == 0 && retries_logged() == 0);
 }
 
-/// From `test_charge_diagnostics.py`: UI reads only request/coalesce work; they
-/// do not touch hardware.
+/// UI reads only request/coalesce work; they do not touch hardware.
 #[test]
 fn the_ui_gets_a_snapshot_without_waiting() {
     let _g = fake::start();

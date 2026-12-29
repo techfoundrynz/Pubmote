@@ -1,5 +1,4 @@
-//! A permanent async task whose loop can be stopped and started again, like the C
-//! tasks that are deleted and created. The loop always ends at a safe point.
+//! A permanent async task whose loop can be stopped and started again. The loop always ends at a safe point.
 use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};

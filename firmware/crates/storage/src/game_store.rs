@@ -1,4 +1,4 @@
-//! The installed Lua games in `/littlefs/games`, and their upload over the console (`games/game_store.c`).
+//! The installed Lua games in `/games` of the `littlefs` partition, and their upload over the console.
 //! These functions use the flash in the calling task, so call them on `Worker`.
 use crate::fs::{self, File, FsResult, OpenMode};
 use alloc::{format, string::String, vec::Vec};
@@ -89,7 +89,7 @@ pub fn game_store_list(capacity: usize) -> Vec<GameInfo> {
     let entries = fs::read_dir(ROOT).unwrap_or_default();
     let games = entries.iter().filter_map(|entry| {
         let id = entry.name.strip_suffix(".lua")?;
-        // The C code reads the whole file for this.
+        // The metadata is in the first line, so the start of the file is enough.
         game_store_metadata(&read(id, HEADER_MAX)?).filter(|info| info.id == id)
     });
     games.take(capacity).collect()

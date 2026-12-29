@@ -456,8 +456,7 @@ async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) -> ! {
         time::delay_ticks(1000).await; // Allow effects to finish.
     }
     wdt.feed();
-    // The C code saves on the calling task; here saves may still wait for `Worker`.
-    // Its jobs run in order, so this also waits for those of the other modules.
+    // Saves may still wait for `Worker`. Its jobs run in order, so this waits for those of all modules.
     if with_timeout(SAVE_TIMEOUT, dep::settings_flush()).await.is_err() {
         loge!(TAG, "Saves did not finish before sleep");
     }
@@ -582,8 +581,8 @@ pub async fn power_management_task() {
             time::delay_ticks(ERROR_NOTE_DURATION).await; // Allow time for the note to play.
             dep::enter_protection_mode().await;
         }
-        // Only a charger chip that can cut the battery off did so above. The other boards turn off in the normal way.
-        // Not in C++: there the battery ran down to the limit of its own protection.
+        // Only a charger chip that can cut the battery off did so above. The other boards turn off in the normal
+        // way, or the battery would run down to the limit of its own protection.
         if last_time != checked_time && !dep::charge_driver_supports_shipping_mode() {
             checked_time = last_time;
             let min_voltage = board::MIN_BATTERY_VOLTAGE;

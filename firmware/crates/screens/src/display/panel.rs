@@ -1,8 +1,7 @@
 //! Brightness, high brightness mode and sleep of the panel.
 //!
 //! Any task may ask for them. The UI loop owns the panel and does it between two frames, because a
-//! command in the middle of a frame would disturb the pixel transfers. The C++ firmware has a lock for
-//! this (`panel_io_lock`).
+//! command in the middle of a frame would disturb the pixel transfers.
 use crate::display::event_loop;
 use core::{
     ffi::CStr,
@@ -96,7 +95,7 @@ pub async fn display_off() {
         pm_hal::logw!(TAG, "panel IO lock timed out; skipping panel access");
     }
     if pm_drivers::touch::TOUCH.is_some() {
-        // None of the C touch drivers implements sleep, so there it is this error too.
+        // No touch driver implements sleep. The error is expected.
         pm_hal::loge!(c"TP", "Sleep mode not supported!");
     }
 }

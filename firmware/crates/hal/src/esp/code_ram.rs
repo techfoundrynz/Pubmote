@@ -1,10 +1,9 @@
-//! Runs the program code from PSRAM, as `CONFIG_SPIRAM_FETCH_INSTRUCTIONS` does. Octal PSRAM is about
+//! Runs the program code from PSRAM. Octal PSRAM is about
 //! four times as fast as DIO flash, which is most of the frame rate. esp-hal's `code-in-psram` option
 //! does not support the ESP32-S3.
 //!
 //! The bootloader maps the code from flash. This copies the code to the end of PSRAM and points the same
-//! virtual addresses to the copy, so the image does not change. Read-only data stays in flash, as in the
-//! C++ firmware.
+//! virtual addresses to the copy, so the image does not change. Read-only data stays in flash.
 use super::{
     cache::{flush, flush_and},
     sync::IPC,

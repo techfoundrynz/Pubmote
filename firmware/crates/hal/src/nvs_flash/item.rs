@@ -30,7 +30,7 @@ pub fn is_variable_length(datatype: u8) -> bool {
     matches!(datatype, ty::BLOB | ty::SZ | ty::BLOB_DATA)
 }
 
-/// `esp_rom_crc32_le`.
+/// The CRC32 of the ROM (`esp_rom_crc32_le`), which continues from `crc`.
 pub fn crc32(crc: u32, data: &[u8]) -> u32 {
     // Half-byte table: fast enough for these sizes, and only 64 bytes.
     const TABLE: [u32; 16] = {

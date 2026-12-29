@@ -1,4 +1,4 @@
-/// Like C: NaN stays NaN and `min > max` does not panic.
+/// Unlike `f32::clamp` it does not panic for `min > max`. NaN stays NaN.
 pub fn clampf(value: f32, min: f32, max: f32) -> f32 {
     if value < min {
         min

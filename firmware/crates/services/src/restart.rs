@@ -9,8 +9,8 @@ const TAG: &CStr = c"PUBREMOTE-RESTART";
 /// A flash write takes far less. A stuck `Worker` must not prevent the restart, which may be the cure.
 const SAVE_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Restarts when every save requested so far is in flash. In C the writes were done before `esp_restart`, because
-/// the caller did them itself. Do not use it after a factory reset, which must not save anything again.
+/// Restarts when every save requested so far is in flash: `Worker` writes them some time after the request. Do not
+/// use it after a factory reset, which must not save anything again.
 pub async fn restart_remote() -> ! {
     settings_saved().await;
     system::restart()

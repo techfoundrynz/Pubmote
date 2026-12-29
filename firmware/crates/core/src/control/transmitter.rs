@@ -1,4 +1,4 @@
-//! What the transmitter sends, and when (`transmitter_task` in transmitter.c).
+//! What the transmitter sends, and when.
 use super::connection::ConnectionState;
 use crate::input_types::RemoteData;
 
@@ -16,8 +16,7 @@ const MAX_UPDATE_DELAY_MS: i64 = 500;
 const VERSION_RETRIES: u32 = 10;
 const VERSION_RETRY_INTERVAL_MS: i64 = 500;
 
-/// Compares bits like the `memcmp` in C, so -0.0 differs from 0.0 and a NaN
-/// equals itself.
+/// Compares bits, so -0.0 differs from 0.0 and a NaN equals itself.
 fn same_bits(a: &RemoteData, b: &RemoteData) -> bool {
     let bits = |d: &RemoteData| (d.js_y.to_bits(), d.js_x.to_bits(), d.bt_c, d.bt_z, d.is_rev);
     bits(a) == bits(b)
@@ -69,7 +68,7 @@ impl Transmitter {
             last_error_log_time: 0,
         }
     }
-    /// The task starts again. Only the time of the last send is kept, as in C.
+    /// The task starts again. Only the time of the last send is kept.
     pub fn restart(&mut self, state: ConnectionState) {
         let last_send_time = self.last_send_time;
         *self = Transmitter { last_send_time, last_state: state, ..Self::new(self.rate_ms as u32) };
@@ -117,7 +116,8 @@ impl Transmitter {
             _ => Send::Input,
         }
     }
-    /// The version went out. As in C, nobody looks at errors.
+    /// The version went out. Also call it after an error: [`Self::next`] repeats the request while the type of the
+    /// vehicle is unknown.
     pub fn version_sent(&mut self, pass: &Pass) {
         self.should_emit_version = false;
         self.last_send_time = pass.now;

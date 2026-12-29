@@ -55,7 +55,7 @@ impl<T> DerefMut for MutexGuard<'_, T> {
     }
 }
 
-/// Data behind a spinlock with interrupts off (`portENTER_CRITICAL`). Keep the
+/// Data behind a spinlock with interrupts off. Keep the
 /// closure short: no logging, allocation or blocking. Works in interrupts.
 pub struct Critical<T>(sync::Mutex<T>);
 impl<T> Critical<T> {

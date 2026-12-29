@@ -1,25 +1,26 @@
 """
-Guided on-air bench validation for the PubRemote comms pipeline.
+Guided check of the connection with a real remote and a real board.
 
-Flash the remote (`pio run -t upload`), pair it with a board running
+Build the firmware with `python firmware/tools/build.py <board>` and flash it as
+docs/development.md describes. Pair the remote with a board running
 float_accessories, then run:
 
     python firmware/tools/bench_check.py COM4          # or your port
     python firmware/tools/bench_check.py COM4 --baud 115200
 
 The script watches the serial log for "Connection state: X -> Y" transitions
-(emitted by connection.c) and walks you through each scenario, timing the
-recovery and comparing it against the bounds measured by comms_sim.py /
-comms_sim_ble.py. Requires pyserial (`pip install pyserial`).
+(from firmware/crates/control/src/connection.rs) and walks you through each
+scenario. A scenario fails if the state does not come within the time in
+SCENARIOS. comms_sim.py and comms_sim_ble.py show how fast a recovery can be.
+Requires pyserial (`pip install pyserial`).
 
 Scenarios:
-  1. Boot connect            expect CONNECTED within 5s of reset
-  2. Board power-cycle       expect RECONNECTING then CONNECTED; if the board
-                             stays off >30s, DISCONNECTED then auto-reconnect
-                             CONNECTED within ~15s of power-on
-  3. Walk out of range/back  expect RECONNECTING while away, CONNECTED within
-                             ~8s of return (ESP-NOW sweep) / ~4s (BLE)
-  4. Board WiFi channel move expect CONNECTED within ~8s (ESP-NOW only)
+  1. Boot connect            expect CONNECTED
+  2. Board power-cycle       expect RECONNECTING then CONNECTED. Not longer than
+                             30s: then the remote gives up (DISCONNECTED) and
+                             stays so until Menu > Connect
+  3. Walk out of range/back  expect RECONNECTING while away, then CONNECTED
+  4. Board WiFi channel move expect RECONNECTING, then CONNECTED (ESP-NOW only)
   5. Pairing cancel          open Pair New, cancel; expect reconnection to the
                              previous board (CONNECTING then CONNECTED)
   6. Manual disconnect       menu Disconnect; expect NO reconnection for 60s

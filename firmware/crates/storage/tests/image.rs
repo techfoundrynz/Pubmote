@@ -60,7 +60,7 @@ fn same_answers_as_esp_idf() {
     assert_eq!((cases, accepted), (2655, 788));
 }
 
-/// A released C++ image. Not in the repository; PUBMOTE_IMAGE names the file.
+/// A released image. Not in the repository; PUBMOTE_IMAGE names the file.
 #[test]
 #[ignore = "needs a firmware image"]
 fn accepts_a_released_image() {

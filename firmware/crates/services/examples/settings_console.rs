@@ -1,7 +1,6 @@
-//! Stands in for `settings_console_test` of the C++ firmware in the test suite of
-//! `firmware_tool`: set `SETTINGS_CONSOLE_TEST_BIN` to this program.
-//! `metadata` prints the settings. `command` runs the `save_settings` line from the
-//! input and prints both replies.
+//! The settings commands of the console as a program, for the tests of `firmware_tool`: set
+//! `SETTINGS_CONSOLE_TEST_BIN` to it. `metadata` prints the settings. `command` runs the `save_settings` line from
+//! the input and prints both replies.
 #[path = "../tests/settings_platform/mod.rs"]
 mod settings_platform;
 use pm_core::command_line::split_arguments;

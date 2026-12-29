@@ -238,7 +238,7 @@ fn lost_network_during_the_download() {
         wifi_sta::set_link(false);
         at.set(now_ms());
     });
-    // The address goes with the link, and that ends the connection, as in lwIP.
+    // The address goes with the link, and that ends the connection.
     assert_eq!(exec::block_on(apply_ota(ASSET, |_| {}, &Always)), Err(EspErr::FAIL));
     assert!(now_ms() - lost.get() < 100, "no wait for a time limit");
     assert_eq!(pm_hal::flash::boot_partition().unwrap().address, 0x1_0000);

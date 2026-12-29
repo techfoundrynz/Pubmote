@@ -52,11 +52,11 @@ fn event_to_string(event: ImuEvent) -> &'static str {
         ImuEvent::WomMotion => "Motion",
         ImuEvent::Tap => "Tap",
         ImuEvent::OrientationChange => "Orientation Change",
-        ImuEvent::DoubleTap => "Unknown", // As in C.
+        ImuEvent::DoubleTap => "Unknown", // No page names it.
     }
 }
 
-/// `imu_calibration_task` in C. Runs every 50 ms while the page is open, on the readings of the IMU task.
+/// Shows the current pose and gesture. Runs every 50 ms while the page is open, on the readings of the IMU task.
 fn update_readout() {
     if !is_imu_calibration_screen_active() {
         logi!(TAG, "IMU calibration task ended");

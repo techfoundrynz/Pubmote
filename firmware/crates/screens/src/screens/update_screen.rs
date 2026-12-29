@@ -1,4 +1,4 @@
-//! `firmware/src/screens/update_screen.cpp`
+//! The Update page: looks for a newer firmware and installs it.
 //!
 //! Entering the page hands the radio to Wi-Fi, leaving it gives the radio back. In
 //! between [`update_screen_task`] does the work of the current step.
@@ -72,7 +72,7 @@ impl OtaControl for Control {
     }
 }
 
-/// `update_status_ui`
+/// Shows the text and the buttons of the current step.
 fn show_step() {
     if !ACTIVE.load(SeqCst) {
         return;
@@ -114,7 +114,7 @@ fn show(f: impl FnOnce(UiState) + Send + 'static) {
         }
     });
 }
-/// `simple_progress_callback`. Runs on the thread of the download.
+/// Shows the progress of the download. Runs on the thread of the download.
 fn show_progress(text: &str) {
     if ACTIVE.load(SeqCst) {
         let body = String::from(text);
@@ -162,7 +162,7 @@ fn prepared(result: EspResult) {
     }
 }
 
-/// `update_task` in C. Runs on `System` for good, and does nothing between the visits.
+/// Runs on `System` for good, and does nothing between the visits.
 pub async fn update_screen_task() {
     loop {
         START.wait().await;
@@ -254,7 +254,7 @@ async fn install() -> Step {
             logi!(TAG, "Starting OTA update: {url}");
             apply_ota(&url, show_progress, &Control).await
         }
-        // Not in C, which would have used an empty entry.
+        // The selected release is not in the list.
         None => Err(EspErr::INVALID_ARG),
     };
     GATE.finish();

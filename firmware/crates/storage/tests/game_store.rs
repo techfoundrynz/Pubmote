@@ -1,4 +1,4 @@
-//! The game store part of `tests/test_games.py`, and the upload protocol of `scripts/install_game.py`.
+//! The store of the installed games, and the upload protocol of `scripts/install_game.py`.
 use pm_hal::fake::{self, flash};
 use pm_storage::{fs, game_store::*};
 use sha2::{Digest, Sha256};

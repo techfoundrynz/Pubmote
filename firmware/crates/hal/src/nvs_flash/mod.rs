@@ -1,7 +1,8 @@
-//! ESP-IDF's `nvs_flash` in Rust, with the same flash format, the same order of flash operations and the same
-//! error codes. Follows `components/nvs_flash` of ESP-IDF 6.1 closely, so the two can be compared.
+//! The NVS library: key-value pairs in flash, compatible with `nvs_flash` of ESP-IDF. It has the same flash
+//! format, the same order of flash operations and the same error codes. It follows `components/nvs_flash` of
+//! ESP-IDF 6.1 closely, so the two can be compared, as `tests/nvs.rs` does.
 //!
-//! The C++ firmware and other ESP-IDF code can read what this writes, and the reverse. Not included: NVS
+//! Firmware up to 0.12, which is built on ESP-IDF, can read what this writes, and the reverse. Not included: NVS
 //! encryption, read-only partitions and floating point values, which the firmware does not use.
 //!
 //! Works on any [`Flash`]: the device uses the `nvs` partition, the tests a RAM image.

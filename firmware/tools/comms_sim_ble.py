@@ -1,34 +1,34 @@
 """
-Software-in-the-loop simulation of the BLE side of the PubRemote comms
-pipeline. Mirrors:
-  - firmware/modules/transport/src/comms_ble.c  (dial, discovery, zombie recovery,
-                                      reconnect timer arming rules)
-  - firmware/src/remote/connection.c (state machine, auto-reconnect)
-  - firmware/src/remote/transmitter.c (hunting / stale-poke cadence)
-  - float_accessories BLE path       (20Hz telemetry push when activity <1s,
-                                      or legacy per-input response only)
+Simulation of both ends of the BLE link: the remote and a board with
+float_accessories. It has a copy of the state machines and timing constants of:
+  - firmware/crates/control/src/comms_ble.rs         (connect, discovery, when to
+    try again after a failure or a lost link)
+  - firmware/crates/core/src/control/connection.rs   (check_link)
+  - firmware/crates/core/src/control/transmitter.rs  (when to send)
+  - vesc_express/pubmote.lisp                        (telemetry while activity
+    <1s; older packages only answer each input)
 
 Run: python firmware/tools/comms_sim_ble.py
 """
 import random
 
-# Remote connection layer (connection.c)
+# Connection layer and transmitter: see comms_sim.py for the names of these constants
 CONN_TASK_MS = 20
 RECONNECTING_MS = 1000
 TIMEOUT_MS = 30000
 TX_RATE_MS = 20
 MAX_UPDATE_DELAY_MS = 500
 
-# BLE driver (comms_ble.c) + physical timings
-FAST_RETRY_MS = 500      # BLE_RECONNECT_FAST_DELAY_US
-SLOW_RETRY_MS = 2000     # BLE_RECONNECT_SLOW_DELAY_US
+# BLE driver (comms_ble.rs) + physical timings
+FAST_RETRY_MS = 500      # RECONNECT_FAST_DELAY_MS
+SLOW_RETRY_MS = 2000     # RECONNECT_SLOW_DELAY_MS
 DIAL_LATENCY_MS = 600    # connection establishment once peer advertises in range
 DISCOVERY_MS = 500       # svc + chr + CCCD round trips
-SUPERVISION_TIMEOUT_MS = 2000  # link drop detection after leaving range
-DIAL_TIMEOUT_MS = 30000  # ble_gap_connect timeout
+SUPERVISION_TIMEOUT_MS = 4000  # LeConnUpdate in on_connected; the link ends so long after leaving range
+DIAL_TIMEOUT_MS = 30000  # CONNECT_TIMEOUT
 
 # Board (float_accessories)
-BOARD_LOOP_MS = 50
+BOARD_LOOP_MS = 50       # see comms_sim.py
 BOARD_ACTIVITY_WINDOW_MS = 1000
 
 DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING = range(4)
@@ -41,7 +41,7 @@ class BleSim:
                  remote_cadence_fix=True, discovery_fail_times=0, seed=1):
         self.rng = random.Random(seed)
         self.remote_cadence_fix = remote_cadence_fix
-        self.busy_until = 0  # window where ble_gap_connect fails hard (EBUSY)
+        self.busy_until = 0  # window where connect_target fails (EBUSY)
         # Remote connection layer
         self.state = DISCONNECTED
         self.last_state_change = 0
@@ -70,7 +70,7 @@ class BleSim:
         self.timer_at = t + delay  # schedule_reconnect: stop + start (overwrite)
 
     def old_arm(self, t, delay):
-        # esp_timer_start_once fails silently if already armed (old behavior)
+        # without the fix: a timer that is already armed keeps its time
         if self.timer_at is None:
             self.timer_at = t + delay
 
@@ -106,7 +106,7 @@ class BleSim:
                     if self.rearm_fix:
                         self.rearm(t, SLOW_RETRY_MS)
                 elif t < self.busy_until:
-                    # ble_gap_connect hard failure (EBUSY/ENOMEM).
+                    # connect_target failed (EBUSY/ENOMEM).
                     # OLD: logged, never retried. NEW: re-arm.
                     if self.rearm_fix:
                         self.rearm(t, SLOW_RETRY_MS)
@@ -141,7 +141,7 @@ class BleSim:
             if t - self.left_range_at >= SUPERVISION_TIMEOUT_MS:
                 self.on_disconnect(t)
 
-    # --- Connection layer (connection.c) ---
+    # --- Connection layer (connection.rs) ---
     def set_state(self, s, t):
         self.state = s
         self.last_state_change = t
@@ -178,7 +178,7 @@ class BleSim:
             elif t - self.last_updated < RECONNECTING_MS:
                 self.set_state(CONNECTED, t)
 
-    # --- Transmitter (transmitter.c) ---
+    # --- Transmitter (transmitter.rs) ---
     def tx_task(self, t):
         if t % TX_RATE_MS:
             return False
@@ -188,7 +188,7 @@ class BleSim:
             return False
         if self.remote_cadence_fix:
             # BLE flow control: unchanged data capped at a 10Hz poke in ALL
-            # states (transmitter.c BLE_POKE_INTERVAL_MS). The poke doubles as
+            # states (transmitter.rs BLE_POKE_INTERVAL_MS). The poke doubles as
             # the keepalive - a settled-link 500ms keepalive left only two
             # packets of margin against the board's 1s cutoff
             min_interval = 100
@@ -291,14 +291,15 @@ check("B4 absence lands DISCONNECTED and never self-reconnects",
 check("B4 manual connect after board returns recovers <=5s",
       t is not None and t - 75000 <= 5000, f"recovered {t-75000 if t else 'never'}ms after connect")
 
-# B5: flaky link - drop every 6s, back after 2s, five times -> always recovers
+# B5: flaky link - drop every 8s, back after 5s (longer than the supervision
+# timeout), five times -> always recovers
 evs = []
 for i in range(5):
-    base = 5000 + i * 6000
-    evs += [(base, leave_range), (base + 2000, enter_range)]
+    base = 5000 + i * 8000
+    evs += [(base, leave_range), (base + 5000, enter_range)]
 s = BleSim()
 h = s.run(60000, events=evs)
-last_recovery = first_state(h, CONNECTED, after=5000 + 4 * 6000 + 2000)
+last_recovery = first_state(h, CONNECTED, after=5000 + 4 * 8000 + 5000)
 never_disc = first_state(h, DISCONNECTED, after=1000) is None
 check("B5 five successive drops always recover, never DISCONNECTED",
       last_recovery is not None and never_disc, f"final recovery at {last_recovery}, never_disc={never_disc}")
@@ -316,7 +317,7 @@ redial = any(l != LINK_IDLE for t, _, l in h if t > 5000)
 check("B6 manual disconnect: link stays down for 85s", not redial, f"re-dialed={redial}")
 
 # B7: host reset kills the link and sync; ble_on_sync's deferred connect
-# recovers once the host comes back (both old and new code have this path)
+# recovers once the host comes back
 def host_reset(sim, t):
     sim.synced = False
     sim.link = LINK_IDLE  # controller reset drops connections, no gap event
@@ -332,8 +333,8 @@ t = first_state(h, CONNECTED, after=8000)
 check("B7 host reset recovers <=3s after sync returns", t is not None and t - 8000 <= 3000,
       f"recovered {t-8000 if t else 'never'}ms after sync")
 
-# B7b: reconnect timer fires while the stack is busy (ble_gap_connect hard
-# failure, e.g. EBUSY during a scan / transient ENOMEM).
+# B7b: reconnect timer fires while the stack is busy (connect_target fails,
+# e.g. EBUSY during a scan, or ENOMEM).
 # OLD: error logged, never re-armed -> permanent stall. NEW: re-arms, recovers.
 def force_drop(sim, t):
     sim.on_disconnect(t)
@@ -347,9 +348,8 @@ check("B7b busy-stack retry failure recovers <=8s after busy clears (re-arm fix)
 
 s = BleSim(rearm_fix=False)
 h = s.run(120000, events=[(5000, busy_5s), (5001, force_drop)])
-# Note: with no self-reconnect at the connection layer, the old driver stall
-# is permanent - nothing rescues it (the historical auto-reconnect layer
-# would have re-dialed eventually).
+# The connection layer does not reconnect by itself, so nothing rescues a
+# driver that stalls.
 t = first_state(h, CONNECTED, after=10000)
 check("B7b-OLD driver stall is permanent without the re-arm fix (regression guard)",
       t is None, f"recovered at {t}")

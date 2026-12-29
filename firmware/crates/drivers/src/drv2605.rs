@@ -1,5 +1,4 @@
-//! DRV2605 haptic driver for an LRA motor. The register sequence is that of SensorLib 0.5.2
-//! (`HapticDriver_DRV2605`), which the C++ firmware used.
+//! DRV2605 haptic driver for an LRA motor. The register sequence follows SensorLib 0.5.2.
 use crate::registers::Registers;
 use core::ffi::CStr;
 use embassy_time::{Duration, Instant, Timer};
@@ -61,7 +60,6 @@ impl<I: I2c, P: OutputPin> Drv2605<I, P> {
     async fn go(&mut self, on: bool) {
         self.write(REG_GO, on as u8).await;
     }
-    /// `begin()` of SensorLib.
     async fn begin(&mut self) -> bool {
         self.connected = self.setup_chip().await.is_some();
         self.connected

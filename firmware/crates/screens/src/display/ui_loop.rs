@@ -66,7 +66,7 @@ pub struct UiLoop {
 }
 
 /// Turns a contact of the unrotated panel into the rotated window. The largest coordinate becomes
-/// 0 only at the size itself, so mirrored positions are one pixel off, as in the C++ code.
+/// 0 only at the size itself, so mirrored positions are one pixel off.
 pub fn rotate_touch(rotation: RenderingRotation, (x, y): (u16, u16)) -> (f32, f32) {
     let (x, y, w, h) = (x as f32, y as f32, HOR_RES as f32, VER_RES as f32);
     match rotation {

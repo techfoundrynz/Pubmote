@@ -1,5 +1,5 @@
-//! Compiles the original Lua 5.5.0 C sources, with the settings of the
-//! `espressif/lua` component. The only C in the firmware apart from vendor blobs.
+//! Compiles the original Lua 5.5.0 C sources, with 32-bit
+//! numbers. The only C in the firmware apart from vendor blobs.
 use std::path::Path;
 
 fn main() {

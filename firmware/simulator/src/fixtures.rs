@@ -1,7 +1,7 @@
 //! Every screen with fixed example data, for screenshots.
 //!
 //! The data, the callbacks and the key presses are those of `browser/main.rs` (`initialize`, `tick`,
-//! `handle`, `capture_scenarios`), so that a picture from here and one from the C++ project's
+//! `handle`, `capture_scenarios`), so that a picture from here and one from the browser
 //! simulator show the same thing. No firmware logic runs; `tests/tools/compare_ui.py` compares both.
 use pm_board::{HOR_RES, VER_RES};
 use pm_screens::{
@@ -13,7 +13,7 @@ use pm_ui::{
     slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},
 };
 
-/// All pictures, in the order of the old simulator.
+/// All pictures, in the order of the browser simulator.
 pub const SCENARIOS: [&str; 36] = [
     "stats",
     "stats-disconnected",
@@ -73,7 +73,7 @@ fn strings(values: &[&str]) -> ModelRc<SharedString> {
     model(values.iter().map(|s| (*s).into()).collect())
 }
 
-/// `hsv` of the old simulator, in 64 bits.
+/// `hsv` of the browser simulator, in 64 bits.
 fn hsv(h: f64, s: f64, v: f64) -> Color {
     let c = v * s;
     let h = h.rem_euclid(360.0) / 60.0;
@@ -191,7 +191,7 @@ fn initialize(ui: &Ui, controls: Controls) {
     ui.window().global::<ColorSliderGenerator>().on_generate_track(generate_color_slider_track);
 }
 
-/// `tick` of the old simulator.
+/// `tick` of the browser simulator.
 fn show_telemetry(ui: &Ui, c: Controls) {
     let state = ui.state();
     let speed = if c.connected { c.speed } else { 0.0 };

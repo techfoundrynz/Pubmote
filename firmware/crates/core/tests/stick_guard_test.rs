@@ -1,4 +1,4 @@
-//! Ports `tests/stick_guard_test.c`.
+//! Failed ADC reads of the stick.
 use pm_core::stick_guard::StickGuard;
 
 #[test]

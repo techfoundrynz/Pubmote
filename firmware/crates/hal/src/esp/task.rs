@@ -238,7 +238,7 @@ pub fn stack_use() -> Vec<StackUse> {
     }
     all
 }
-/// A running thread by its name (`xTaskGetHandle`).
+/// A running thread by its name.
 pub fn find(name: &CStr) -> Option<TaskHandle> {
     with(|slots| {
         let index = slots.iter().position(|s| s.used && !s.ended && s.name == name)?;
@@ -467,7 +467,7 @@ fn current_or(only_for_mutex: bool) -> TaskHandle {
         TaskHandle { slot: index as u8, generation: slots[index].generation }
     })
 }
-/// `ulTaskNotifyTake(pdTRUE, ..)`: waits for a notification of this task, clears
+/// Waits for a notification of this task, clears
 /// the count and returns it (0 on timeout).
 pub fn notify_take(timeout_ms: u32) -> u32 {
     let own = current();
@@ -484,7 +484,7 @@ pub fn notify_take(timeout_ms: u32) -> u32 {
     })
     .unwrap_or(0)
 }
-/// `vTaskDelay(pdMS_TO_TICKS(ms))`.
+/// Sleeps, but before the scheduler runs it waits busily. 0 only lets others run.
 pub fn delay_ms(ms: u32) {
     if !RUNNING.load(Relaxed) {
         time::delay_us(ms * 1000);
@@ -494,7 +494,7 @@ pub fn delay_ms(ms: u32) {
         rtos::usleep_until(rtos::now() + ms as u64 * 1000);
     }
 }
-/// Fixed-rate loop helper (`xTaskDelayUntil`).
+/// Fixed-rate loop helper.
 pub struct Interval {
     next: u64,
     period_ms: u32,

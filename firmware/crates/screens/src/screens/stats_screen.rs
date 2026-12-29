@@ -1,4 +1,4 @@
-//! `firmware/src/screens/stats_screen.cpp`
+//! The Stats page: shows the telemetry of the board, and dims the display by the pose of the remote.
 use crate::screens::ui_access::{global, on_ui, open_screen};
 use crate::{
     display::*,
@@ -90,7 +90,6 @@ fn snap_zero(value: f32, threshold: f32) -> f32 {
     if libm::fabsf(value) < threshold { 0.0 } else { value }
 }
 
-/// `get_connection_state_label`
 fn connection_state_label(state: ConnectionState) -> &'static str {
     match state {
         ConnectionState::Connected => "Connected",
@@ -108,7 +107,7 @@ pub struct StatsText {
     pub secondary_value: Text<32>,
     pub secondary_label: &'static str,
 }
-/// The number formats of `stats_update_screen_display`.
+/// The texts for one reading, in the units of the user.
 pub fn stats_format(telemetry: &RemoteStats, preferences: &DeviceSettings) -> StatsText {
     let imperial = preferences.distance_units == DistanceUnits::Imperial;
     let float = |value: f32| Value::Float(value.into());

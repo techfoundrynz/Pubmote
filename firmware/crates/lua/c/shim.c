@@ -37,7 +37,8 @@ static const lua_CFunction slots[] = {
   slot0, slot1, slot2, slot3, slot4, slot5, slot6, slot7,
   slot8, slot9, slot10, slot11, slot12, slot13, slot14, slot15};
 
-/* Same steps and order as 'bootstrap' in the C++ firmware's game_screen.cpp. */
+/* Opens the libraries for a game, without the functions that load code, print,
+** or reach around the limits of the VM. Then makes the 'game' table. */
 int pm_lua_bootstrap (lua_State *L) {
   static const char *const blocked[] = {
     "dofile", "loadfile", "load", "collectgarbage", "pcall",

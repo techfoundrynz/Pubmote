@@ -1,4 +1,4 @@
-//! The Wi-Fi station on the fake driver, with a router behind it (tests/radio/wifi_test.c and more).
+//! The Wi-Fi station on the fake driver, with a router behind it.
 #[path = "common/router.rs"]
 mod router;
 
@@ -315,7 +315,7 @@ fn join_gives_up_after_30_s() {
     assert_eq!(count(&Call::Disconnect), 1);
     assert_eq!(wifi_get_connection_state(), WifiState::Disconnected);
 }
-/// Dropping the future stands for the cancel callback of C.
+/// A join is cancelled by dropping its future.
 fn cancelled_after(ms: u64) {
     exec::block_on(async {
         let join = Box::pin(wifi_connect_to_network("ap", "password"));

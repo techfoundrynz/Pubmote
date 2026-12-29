@@ -8,7 +8,7 @@ const TAG: &core::ffi::CStr = c"PUBREMOTE-I2C";
 const MAX_DEVICES: usize = 8;
 
 static READY: AtomicBool = AtomicBool::new(false);
-/// Addresses used so far. The C++ firmware has a handle for each, and room for eight.
+/// Addresses used so far, at most [`MAX_DEVICES`].
 static DEVICES: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
 fn use_device(address: u8) -> EspResult {

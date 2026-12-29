@@ -1,4 +1,4 @@
-//! The Wi-Fi driver itself, `esp_wifi_init` to `esp_wifi_deinit`. ESP-NOW and
+//! The start and stop of the Wi-Fi driver itself. ESP-NOW and
 //! the station share it. See `host/wifi_core.rs` for the contract.
 //!
 //! `esp-radio` owns the driver: its init tables, tasks and interrupts. The rest
@@ -43,8 +43,7 @@ pub fn init() -> EspResult {
     if controller.is_some() {
         return Ok(());
     }
-    // Buffer counts from the CONFIG_ESP_WIFI_* values in sdkconfig. The driver
-    // table in esp-radio has no static TX buffers, so frames come from the heap.
+    // The driver table in esp-radio has no static TX buffers, so frames come from the heap.
     let config = ControllerConfig::default()
         .with_static_rx_buf_num(4)
         .with_dynamic_rx_buf_num(16)
@@ -99,7 +98,7 @@ unsafe extern "C" {
     // Private to the driver and ESP-IDF. Not 0 while it is started.
     fn esp_wifi_get_user_init_flag_internal() -> u8;
 }
-/// `wifi_deinit_internal`, without the power.
+/// Ends the driver. The caller turns the power off.
 fn tear_down() -> EspResult {
     // SAFETY: plain driver calls, in the order of ESP-IDF. Without a callback no new frame arrives, and the
     // received ones are given back while the driver still exists.

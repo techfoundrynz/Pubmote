@@ -44,11 +44,11 @@ static REMOTE_DATA: Critical<RemoteData> =
     Critical::new(RemoteData { js_y: 0.0, js_x: 0.0, bt_c: false, bt_z: false, is_rev: false });
 static JOYSTICK_DATA: Critical<JoystickData> = Critical::new(JoystickData { x: 0, y: 0 });
 
-/// Latest values for the board (`remote_data` in C).
+/// Latest values for the board.
 pub fn remote_data() -> RemoteData {
     REMOTE_DATA.get()
 }
-/// Latest raw ADC values (`joystick_data` in C).
+/// Latest raw ADC values.
 pub fn joystick_data() -> JoystickData {
     JOYSTICK_DATA.get()
 }
@@ -68,7 +68,7 @@ pub fn input_pins_button_enabled() -> bool {
 
 // ─── Stick ───────────────────────────────────────────────────────────────────
 
-/// `should_run` requests a stop; the task clears `running` as it ends.
+/// `STICK_SHOULD_RUN` requests a stop; the task clears `STICK_RUNNING` as it ends.
 static STICK_SHOULD_RUN: AtomicBool = AtomicBool::new(false);
 static STICK_RUNNING: AtomicBool = AtomicBool::new(false);
 static STICK_START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
@@ -116,8 +116,8 @@ fn read_axis(input: Option<AdcInput>, name: &str, guard: &mut StickGuard, now_ms
     }
 }
 
-/// `thumbstick_task`. Permanent, on `Control`. Samples the stick from `thumbstick_start` to
-/// `thumbstick_stop`. `activity` runs after every change (`reset_sleep_timer`).
+/// Permanent, on `Control`. Samples the stick from `thumbstick_start` to `thumbstick_stop`. `activity` runs after
+/// every change, to start the auto-off time again.
 pub async fn thumbstick_task(activity: fn()) {
     loop {
         STICK_START.wait().await;
@@ -126,7 +126,7 @@ pub async fn thumbstick_task(activity: fn()) {
         STICK_STOPPED.signal(());
     }
 }
-/// Keeps the old value when both compare equal, as in C: the remote then sends the same sign for a zero.
+/// Keeps the old value when both compare equal, so that a zero keeps its sign in the packets.
 fn store_if_changed(stored: &mut f32, axis: f32) -> bool {
     let changed = axis != *stored;
     if changed {
@@ -243,13 +243,13 @@ fn run_callback(event: ButtonEvent) -> bool {
 /// What the button needs from other modules.
 #[derive(Clone, Copy)]
 pub struct ButtonHooks {
-    /// `reset_sleep_timer`
+    /// The remote is in use.
     pub activity: fn(),
-    /// `haptic_vibrate`
+    /// Plays a vibration.
     pub vibrate: fn(HapticFeedbackPattern),
-    /// `ui_dispatch_activate`
+    /// A single click, for the UI.
     pub activate: fn(),
-    /// `ui_dispatch_activate_edge`
+    /// The press (true) and the release of a click that need not wait for a double click, for the UI.
     pub activate_edge: fn(bool),
 }
 
@@ -355,15 +355,14 @@ static BUTTON_CHANGE: Signal<CriticalSectionRawMutex, Option<(i32, bool)>> = Sig
 static BUTTON_STOPPED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 static BUTTON_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// The timer of `iot_button` and the callbacks. Permanent, on `System`. Samples the button every 5 ms from
-/// `buttons_init` to `buttons_deinit`.
+/// Permanent, on `System`. Samples the button every 5 ms from `buttons_init` to `buttons_deinit`, and runs the
+/// callbacks.
 pub async fn buttons_task(hooks: ButtonHooks) {
     let mut primary =
         PrimaryButton { hooks, click_consumed: false, activate_held: false, double_hold_at: None, last_release_us: 0 };
     let mut sampling = None;
     loop {
-        // The sample comes first when both are due, because a release then still cancels the double-hold. In C
-        // the hold timer started during a sample, so it ran just after the sample 400 ms later.
+        // The sample comes first when both are due, because a release then still cancels the double-hold.
         match select3(BUTTON_CHANGE.wait(), Sampling::next(&mut sampling), primary.double_hold_due()).await {
             Either3::First(None) => {
                 sampling = None;

@@ -1,7 +1,7 @@
-//! `powf` of picolibc 1.8.10 (`newlib/libm/math/sf_pow.c`), the C library of the C++ firmware.
+//! `powf` with the results of picolibc 1.8.10 (`newlib/libm/math/sf_pow.c`).
 //!
-//! The `libm` crate has a newer version of this function, with other constants and sometimes
-//! another last bit. The stick curve must not change at all, so this is a line by line port.
+//! The `libm` crate has a newer version of this function, with other constants and sometimes another last bit. The
+//! stick curve must not change at all with an update of the firmware, so this follows that file line by line.
 //
 // ====================================================
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
@@ -50,7 +50,7 @@ fn signed(negative: bool, x: f32) -> f32 {
     if negative { -x } else { x }
 }
 
-/// `x` to the power of `y`, bit for bit as on the C++ firmware (except the payload of a NaN).
+/// `x` to the power of `y`, bit for bit as in picolibc (except the payload of a NaN).
 pub fn powf(x: f32, y: f32) -> f32 {
     let hx = x.to_bits() as i32;
     let hy = y.to_bits() as i32;

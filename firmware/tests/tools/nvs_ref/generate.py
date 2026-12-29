@@ -2,7 +2,7 @@
 
 usage: generate.py <nvs_ref.exe> <fixed nvs_ref.exe> <output.txt> [seed] [scripts per kind] [commands per script]
 The checked-in file: generate.py nvs_ref.exe fixed/nvs_ref.exe ../../golden/nvs/scripts.txt 1 14 120
-The fixed library (build.py --fixed) has the one correction of the Rust code. A script in which it answers
+The fixed library (build.py --fixed) has the one correction of the firmware. A script in which it answers
 differently starts with a "# fixed" line and has the answers of the fixed library. Only scripts that cut the power
 may differ. The unchanged library must read every partition that the fixed one leaves after a power loss: with the
 same values and without a change to a single byte.

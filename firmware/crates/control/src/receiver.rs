@@ -150,7 +150,7 @@ fn change_channel(channel: u8, is_pairing: bool) {
     }
 }
 
-/// One pass of the loop: at most one packet, as in C.
+/// One pass of the loop: at most one packet.
 fn pass(sweep: &mut Sweep) {
     if let Ok(event) = RX_QUEUE.try_receive() {
         process_data(&event);
@@ -165,7 +165,7 @@ fn pass(sweep: &mut Sweep) {
         change_channel(channel, is_pairing);
     }
 }
-/// `receiver_task` in C. Runs on `Control` for good.
+/// Permanent, on `Control`.
 pub async fn receiver_task() {
     loop {
         SERVICE.started().await;

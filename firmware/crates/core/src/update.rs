@@ -1,10 +1,9 @@
-//! Firmware releases: the release list of the server, asset addresses and version
-//! numbers (update_client.c).
+//! Firmware releases: the release list of the server, asset addresses and version numbers.
 use crate::json::Json;
 use alloc::{format, string::String, vec::Vec};
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 
-/// Limit for the release list, with a terminator as in C.
+/// The release list must be shorter than this.
 pub const MANIFEST_CAPACITY: usize = 2048;
 /// The list has two levels. The JSON reader is recursive, and a server must not be able to use up the stack.
 const MANIFEST_NESTING: usize = 16;
@@ -90,8 +89,8 @@ pub struct FirmwareVersion {
     pub patch: i32,
 }
 impl FirmwareVersion {
-    /// Like `sscanf(text, "%d.%d.%d")` after an optional `v`: numbers that are missing stay 0, and what follows
-    /// the third one is ignored.
+    /// Reads `major.minor.patch` after an optional `v`. Numbers that are missing stay 0, and what follows the third
+    /// one is ignored.
     pub fn parse(text: &str) -> Self {
         let mut version = FirmwareVersion::default();
         let mut rest = without_v(text);
@@ -107,11 +106,11 @@ impl FirmwareVersion {
         version
     }
 }
-/// The text that `parse_version_string` logs.
+/// The version without its `v`.
 pub fn without_v(text: &str) -> &str {
     text.strip_prefix(['v', 'V']).unwrap_or(text)
 }
-/// `%d` with a limited range.
+/// A decimal number after optional spaces and a sign, limited to the range of an `i32`, and the text behind it.
 fn scan_number(text: &str) -> Option<(i32, &str)> {
     let text = text.trim_start_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
     let (sign, digits) = match text.as_bytes().first()? {
@@ -158,7 +157,7 @@ pub fn newer_releases(
     installed: FirmwareVersion,
     parse: impl Fn(&str) -> FirmwareVersion,
 ) -> Vec<Offer> {
-    // C reads both tags, also an empty one.
+    // Always calls `parse` for both tags, also for a missing one, because it may write the log.
     let newer = |asset: &Option<Asset>| parse(asset.as_ref().map_or("", |a| &a.tag)) > installed;
     let (stable, prerelease) = (newer(&assets.stable), newer(&assets.prerelease));
     let offer = |asset: &Asset, note: &str| Offer { name: format!("{}{note}", asset.tag), url: asset.url.clone() };
@@ -171,8 +170,8 @@ const IDLE: u8 = 0;
 const DOWNLOADING: u8 = 1;
 const CANCELLED: u8 = 2;
 const COMMITTING: u8 = 3;
-/// Decides between leaving the page and the last step of an update (`OtaPhase` in update_screen.cpp). Once the
-/// last step has begun, the user can no longer leave.
+/// Decides between leaving the page and the last step of an update. Once the last step has begun, the user can no
+/// longer leave.
 pub struct OtaGate(AtomicU8);
 impl OtaGate {
     #[allow(clippy::new_without_default)]
@@ -188,11 +187,11 @@ impl OtaGate {
     pub fn is_cancelled(&self) -> bool {
         self.0.load(SeqCst) == CANCELLED
     }
-    /// `ota_begin_commit`
+    /// True if the last step may begin. False after a cancel.
     pub fn begin_commit(&self) -> bool {
         self.0.compare_exchange(DOWNLOADING, COMMITTING, SeqCst, SeqCst).is_ok()
     }
-    /// `ota_request_cancel`. False if it is too late.
+    /// False if it is too late.
     pub fn request_cancel(&self) -> bool {
         self.0.compare_exchange(DOWNLOADING, CANCELLED, SeqCst, SeqCst) != Err(COMMITTING)
     }

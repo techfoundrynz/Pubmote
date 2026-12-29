@@ -155,7 +155,7 @@ pub fn set_config(ssid: &str, password: &str) -> EspResult {
     })
 }
 pub fn connect() -> EspResult {
-    // SAFETY: as above. `esp_wifi_connect` only adds roaming, which is off.
+    // SAFETY: as above. The function without `_internal` only adds roaming, which is off.
     EspErr::check(unsafe { sys::esp_wifi_connect_internal() })
 }
 pub fn disconnect() -> EspResult {

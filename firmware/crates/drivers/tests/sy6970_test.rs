@@ -1,5 +1,4 @@
-//! Port of `tests/test_charge_diagnostics.py`, except its About screen test. The
-//! real driver runs on a fake chip.
+//! What the SY6970 driver does and reports. The real driver runs on a fake chip.
 mod common;
 use common::Fake;
 use embedded_hal_async::i2c::{ErrorKind, ErrorType, I2c, Operation};
@@ -143,7 +142,7 @@ fn init(dpdm_detect: bool, compensation: (u8, u8), reg02: Option<u8>, reg08: Opt
     // Detection must already be in its final state when the input limit is set
     assert_eq!(chip(|c| c.detecting_at_limit), Some(dpdm_detect));
 }
-/// The C mock leaves the ADC and HVDCP bits of REG02 alone; here they are real.
+/// The ADC and HVDCP bits of REG02.
 const ADC_ON: u8 = 0xC0;
 #[test]
 fn source_detection_and_ir_compensation_options() {
@@ -160,7 +159,6 @@ fn source_detection_and_ir_compensation_options() {
     assert_eq!(chip(|c| c.registers[8]), None);
 }
 
-/// From `early_wake_test.cpp`.
 #[test]
 fn wake_probe_only_reads_the_status_and_fault_registers() {
     let _g = fake::start();
@@ -190,7 +188,7 @@ impl I2c for Stuck {
         Fake(transfer).transaction(address, operations).await
     }
 }
-/// The time limits of the C++ driver: 20 ms for the probe and the snapshot,
+/// The time limits: 20 ms for the probe and the snapshot,
 /// 100 ms for the log line of a refused charge, else 500 ms.
 #[test]
 fn time_limits() {

@@ -1,7 +1,7 @@
 use pm_hal::{AdcUnit, adc_curve::raw_to_mv};
 use std::fmt::Write;
 
-/// `tests/tools/adc_curve_golden.c` runs ESP-IDF's own code.
+/// The golden file is what ESP-IDF's own code gives, see `firmware/tests/tools/adc_curve_golden.c`.
 #[test]
 fn millivolts_as_in_esp_idf() {
     let golden = include_str!("../../../tests/golden/base/adc_curve.txt");

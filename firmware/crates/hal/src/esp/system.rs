@@ -9,7 +9,7 @@ use esp_hal::{
 
 static REASON: AtomicU32 = AtomicU32::new(ResetReason::Unknown as u32);
 
-/// `esp_restart`. The last log lines go out first.
+/// Restarts the chip. The last log lines go out first.
 pub fn restart() -> ! {
     super::log::flush_polling();
     software_reset()
@@ -84,8 +84,8 @@ fn from_number(n: u32) -> ResetReason {
     REASONS.get(n as usize).copied().unwrap_or(ResetReason::Unknown)
 }
 
-// The hint survives a software reset in RTC_CNTL_STORE6, in ESP-IDF's format, so both firmwares
-// understand each other's hint.
+// The hint survives a software reset in RTC_CNTL_STORE6, in ESP-IDF's format. So it is also right
+// in the first start after a change from or to firmware up to 0.12.
 const HINT_VALID: u32 = 1 << 31;
 /// Tells the next boot why the software reset happened. Used by the panic handler.
 #[esp_hal::ram]
@@ -134,7 +134,7 @@ pub(super) fn init_reset_reason() {
     }
 }
 
-/// `esp_brownout_init` at level 7: a system reset when the supply falls below about 2.44 V. ESP-IDF resets
+/// Brownout detection at level 7: a system reset when the supply falls below about 2.44 V. ESP-IDF resets
 /// from an interrupt and passes the reason in the hint. Here the hardware does it, as ESP-IDF does without
 /// that interrupt, so it also works when the program hangs. The reason comes from the reset cause.
 pub(super) fn init_brownout() {
@@ -145,7 +145,7 @@ pub(super) fn init_brownout() {
     /// The analog detector resets the whole chip, which looks like a power-on. The bootloader turns it on.
     const ANALOG_RESET: u32 = 1 << 1;
     let rtc = LPWR::regs();
-    // SAFETY: the values of `brownout_hal_config`. All fields are wide enough.
+    // SAFETY: the values that ESP-IDF uses. All fields are wide enough.
     unsafe {
         rtc.fib_sel().modify(|r, w| w.bits(r.bits() & !ANALOG_RESET));
         rtc.brown_out().modify(|_, w| {

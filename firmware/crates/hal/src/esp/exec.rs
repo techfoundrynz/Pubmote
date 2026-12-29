@@ -1,4 +1,4 @@
-//! The embassy executors, each on its own `esp-rtos` thread. See `docs/ARCHITECTURE.md`.
+//! The embassy executors, each on its own `esp-rtos` thread. See `docs/architecture.md`.
 use super::{
     heap,
     sync::Critical,
@@ -109,7 +109,7 @@ pub async fn on_worker<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static
     jobs::queue(f).await
 }
 /// For a call on `Worker` that waits for up to 5 s and gives the CPU away meanwhile, such as the stop of the Wi-Fi
-/// driver. The watchdog of the idle context still runs, as in the C++ firmware, which watches no worker.
+/// driver. The watchdog of the idle context still runs.
 pub(super) fn without_watchdog<R>(f: impl FnOnce() -> R) -> R {
     let watchdog = WATCHDOGS.with(|all| all[Exec::Worker as usize].take());
     let watched = watchdog.is_some();

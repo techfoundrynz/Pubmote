@@ -1,4 +1,4 @@
-//! Start, stop and hand-over of ESP-NOW with failing steps. Ports `tests/radio/espnow_test.c`.
+//! Start, stop and hand-over of ESP-NOW with failing steps.
 use pm_control::comms::{self, *};
 use pm_hal::{
     EspErr, EspResult,
@@ -99,7 +99,7 @@ fn starts_on_channel_1_without_a_saved_one() {
     assert_eq!(init(), Ok(()));
     assert_eq!(channels(), (1, 6));
 }
-/// The settings that the C code makes, in its order.
+/// The settings of the radio, in the order of the calls.
 #[test]
 fn configures_the_radio_as_before() {
     let _g = stopped(6);

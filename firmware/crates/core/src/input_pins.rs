@@ -10,9 +10,8 @@ const VALID: u64 = 0x1_FFFF_FFFF_FFFF & !(0xF << 22);
 const ADC1: u64 = 0x3FF << 1;
 const ADC2: u64 = 0x3FF << 11;
 const RTC: u64 = 0x3F_FFFF;
-/// SPI flash and PSRAM (GPIO 26 to 32). As `esp_gpio_reserve` in ESP-IDF, this also has the bits of
-/// GPIOs that do not exist, and misses 33 to 37, which octal PSRAM uses. Those can be neither an axis
-/// nor the button.
+/// SPI flash and PSRAM (GPIO 26 to 32), and the GPIOs that do not exist. Octal PSRAM also uses 33 to 37. They are
+/// not listed here, because they can be neither an axis nor the button.
 const MEMORY: u64 = !VALID | 0x7F << 26;
 
 fn is_valid(gpio: i8) -> bool {
@@ -103,7 +102,7 @@ impl fmt::Display for PinError {
         }
     }
 }
-/// `input_pins_validate`. Reports the first problem, in the order of the C code.
+/// Reports the first problem. The order of the checks decides which text the user sees.
 pub fn validate(pins: &Pins) -> Result<(), PinError> {
     if pins.button_level > 1 {
         return Err(PinError::ButtonLevel);
@@ -137,7 +136,7 @@ pub fn validate(pins: &Pins) -> Result<(), PinError> {
     }
     Ok(())
 }
-/// Notes about allowed pins (`input_pins_warnings`). The text is empty if there are none.
+/// Notes about allowed pins. The text is empty if there are none.
 pub struct Warnings<'a>(pub &'a Pins);
 impl fmt::Display for Warnings<'_> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {

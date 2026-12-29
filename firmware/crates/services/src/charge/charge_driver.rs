@@ -33,7 +33,7 @@ const CHARGER: Charger = if board::PMU_SY6970 {
     Charger::Adc
 };
 
-/// The bus for the chargers. Unlike `pm_hal::bus::I2cBus` it logs each failed transfer, as the C code does.
+/// The bus for the chargers. Unlike `pm_hal::bus::I2cBus` it logs each failed transfer.
 pub struct ChargerBus;
 impl ErrorType for ChargerBus {
     type Error = EspErr;

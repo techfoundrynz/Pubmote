@@ -1,5 +1,4 @@
-//! Compares `cformat` with recorded results of the C library of the C++ firmware
-//! (`firmware/tests/tools/picolibc`).
+//! Compares `cformat` with results of picolibc 1.8.10 (made by `firmware/tests/tools/picolibc`).
 use pm_core::cformat::{Text, Value, printf, snprintf};
 
 fn golden(kind: &str) -> impl Iterator<Item = Vec<&'static str>> {

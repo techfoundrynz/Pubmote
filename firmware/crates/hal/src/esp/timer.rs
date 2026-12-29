@@ -1,4 +1,4 @@
-//! `esp_timer`: all callbacks run on one task (priority 22, core 0), as in ESP-IDF.
+//! Timers with callbacks, which all run on one task (priority 22, core 0).
 use super::{
     sync::{IPC, Waiters, block_on},
     task::{self, TaskConfig},
@@ -33,7 +33,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     IPC.lock(|| f(unsafe { &mut *STATE.0.get() }))
 }
 
-/// An `esp_timer`. Callbacks run on the timer task and must not block.
+/// Callbacks run on the timer task and must not block.
 pub struct Timer(u32);
 
 impl Timer {
@@ -59,7 +59,7 @@ impl Timer {
             }
         });
     }
-    /// Starts or restarts the timer. (C code always stops before starting.)
+    /// Starts or restarts the timer.
     pub fn start_once(&self, us: u64) -> EspResult {
         self.arm(Some(us), None);
         Ok(())

@@ -1,6 +1,6 @@
-//! The button logic of Espressif's `iot_button` 4.2.1 (`button_handler`), for the events we use.
+//! Turns the level of a button into events. The timing follows Espressif's `iot_button` 4.2.1.
 
-/// `CONFIG_BUTTON_PERIOD_TIME_MS`: call [`Button::tick`] this often.
+/// Call [`Button::tick`] this often.
 pub const TICK_MS: u32 = 5;
 pub const SHORT_PRESS_MS: u32 = 180;
 pub const LONG_PRESS_MS: u32 = 1000;
@@ -32,7 +32,7 @@ enum State {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Button {
     state: State,
-    /// Ticks since the last change of `state`, with the exceptions of the C code.
+    /// Ticks since the last press or release. They go on during a long press.
     ticks: u32,
     /// The debounced level.
     pressed: bool,

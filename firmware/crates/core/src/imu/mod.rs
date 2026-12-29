@@ -7,8 +7,8 @@ pub mod types;
 
 use libm::fmaf;
 
-/// `x * x + y * y + z * z` with the rounding of the C++ build: GCC merges each `a * b + c` into one
-/// `madd.s`, which rounds once. The detectors compare such sums with a limit, so keep it.
+/// `x * x + y * y + z * z` with fused operations, which round once each. The detectors compare such sums with a
+/// limit and the golden test compares the bits of their state, so keep the order.
 fn squared_length(x: f32, y: f32, z: f32) -> f32 {
     fmaf(z, z, fmaf(x, x, y * y))
 }

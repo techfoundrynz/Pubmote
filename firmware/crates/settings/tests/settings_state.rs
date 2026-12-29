@@ -1,4 +1,4 @@
-//! Port of the settings cases of tests/state_test.cpp and the settings use in tests/pairing_test.c.
+//! The settings in RAM: limits, the list of paired boards, and access from several threads.
 use pm_settings::{state::*, types::*};
 use std::sync::atomic::{AtomicU32, Ordering};
 

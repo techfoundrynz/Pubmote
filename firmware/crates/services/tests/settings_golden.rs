@@ -1,6 +1,6 @@
-//! Runs the scripts of `firmware/tests/tools/settings_ref/generate.py` and compares every answer with the settings
-//! code of the C++ firmware: result, log lines, settings in RAM and all bytes of the NVS partition. The scripts
-//! contain values of other firmware versions, full partitions and power losses.
+//! Runs the scripts in `tests/golden/settings/scripts.txt` and compares every answer with the recording from the
+//! C++ firmware 0.12.1: result, log lines, settings in RAM and all bytes of the NVS partition. The scripts contain
+//! values of other firmware versions, full partitions and power losses.
 use pm_control::boards::*;
 use pm_hal::{EspErr, EspResult, NvsValue, fake, nvs};
 use pm_services::radio_session::settings_replace_pairing;
@@ -195,9 +195,9 @@ fn run(word: &[&str]) -> (Option<EspResult>, String) {
 }
 
 #[test]
-fn same_records_logs_and_flash_as_the_cpp_firmware() {
+fn same_records_logs_and_flash_as_in_the_recording() {
     if pm_board::BOARD != "pingumote_esp32s3_touch_amoled_132" {
-        return println!("Skipped: the C++ code was recorded with the pins of Pingumote");
+        return println!("Skipped: the recording has the pins of Pingumote");
     }
     let _g = fake::start();
     let path = std::env::var("SETTINGS_SCRIPTS").unwrap_or("../../tests/golden/settings/scripts.txt".into());

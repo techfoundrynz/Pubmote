@@ -59,7 +59,6 @@ impl Sh8601 {
     fn tx(&mut self, cmd: u8, params: &[u8]) -> EspResult {
         self.bus.tx_param(cmd, params).inspect_err(|_| pm_hal::loge!(TAG, "send command failed"))
     }
-    /// `panel_sh8601_reset`
     pub async fn reset(&mut self) -> EspResult {
         if let Some(pin) = &mut self.reset {
             // Pins of the ESP32 cannot fail.
@@ -75,7 +74,6 @@ impl Sh8601 {
         self.last = (None, None);
         Ok(())
     }
-    /// `panel_sh8601_init`
     pub async fn init(&mut self) -> EspResult {
         self.tx(0x36, &[self.madctl])?;
         self.tx(0x3A, &[0x55])?; // RGB565

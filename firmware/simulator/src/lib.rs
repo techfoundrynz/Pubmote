@@ -1,4 +1,4 @@
-//! Runs the firmware on a computer. See `firmware/docs/areas/tools.md`.
+//! Runs the firmware on a computer. See `docs/simulator.md`.
 pub mod access_point;
 pub mod commands;
 pub mod devices;

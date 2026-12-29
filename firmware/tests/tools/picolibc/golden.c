@@ -1,4 +1,4 @@
-/* Prints what the C library of the C++ firmware returns. See make.py. */
+/* Prints what the functions of picolibc return. See make.py. */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>

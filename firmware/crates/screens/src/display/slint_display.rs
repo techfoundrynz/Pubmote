@@ -258,7 +258,7 @@ impl FpsOverlay {
         });
     }
 }
-/// `slint_input_task`: moves the focus with the stick, and decides whether the stick controls the board.
+/// Moves the focus with the stick, and decides whether the stick controls the board.
 /// On `Control`, from [`display_init`] on.
 pub async fn stick_navigation_task() {
     let mut overlay = FpsOverlay::default();

@@ -1,5 +1,4 @@
-//! `tests/console_boot_test.cpp`, and the start and stop of the USB console
-//! (pull requests #421 and #422).
+//! The console commands, and the start and stop of the USB console.
 use pm_control::boards::save_pairing_data;
 use pm_hal::{
     ConsolePort, CoredumpSummary, EspErr, console,
@@ -222,7 +221,7 @@ fn plain_commands() {
     assert_eq!(logged(), ["Rebooting..."]);
 }
 
-/// In C the paired boards are in flash when `save_pairing_data` returns. Here `Worker` writes them later.
+/// `save_pairing_data` returns before the paired boards are in flash: `Worker` writes them later.
 #[test]
 fn a_restart_waits_for_the_paired_boards() {
     let _g = fake::start();

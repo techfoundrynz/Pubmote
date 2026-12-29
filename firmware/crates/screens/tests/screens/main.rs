@@ -1,5 +1,5 @@
 //! The screens with the real window, navigation, input router and settings. Only
-//! the radio is a recorder. See `firmware/docs/tests/screens.md`.
+//! the radio is a recorder. See `docs/testing.md`.
 mod about;
 mod boards;
 mod charge;

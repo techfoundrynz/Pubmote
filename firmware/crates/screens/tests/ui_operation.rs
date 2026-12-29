@@ -1,5 +1,4 @@
-//! Port of tests/radio/ui_operation_test.cpp (the overlay part; the reset steps
-//! of that file belong to `radio_session`).
+//! Work behind the overlay: its order, errors, restarts, and saves without an overlay.
 use pm_hal::{EspErr, EspResult};
 use pm_screens::{display::event_loop::fake::Ui, ui_operation::*};
 use pm_services::radio_session::{SessionDone, SessionWork};
@@ -150,7 +149,6 @@ fn slow_work_is_dismissed_at_once() {
     assert!(!ui_processing_active());
 }
 
-// Not in the C++ test: the quiet saves.
 #[test]
 fn quiet_saves_collapse_and_run_before_an_operation() {
     let _g = pm_hal::fake::start();

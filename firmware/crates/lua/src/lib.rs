@@ -1,4 +1,4 @@
-//! Lua 5.5.0 as the C++ firmware runs it: the original C interpreter with 32-bit
+//! Lua 5.5.0 for the installable games: the original C interpreter with 32-bit
 //! numbers, behind a small safe interface.
 //!
 //! The interpreter is C (see `build.rs`); everything it needs from a C library

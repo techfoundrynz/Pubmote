@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opens a core dump of the Rust firmware with Espressif's own tools.
+"""Opens a core dump of the firmware with Espressif's own tools.
 
     python firmware/tests/tools/check_coredump.py --elf pubmote.elf --gdb xtensa-esp32s3-elf-gdb
 
@@ -7,7 +7,7 @@
 This script proves that `esp-coredump` and its GDB can read that file: they must accept the checksum and find the
 panic reason, both tasks, the registers and the calls that the test put into it.
 
-Needs `pip install esp-coredump`, Espressif's GDB, and any ELF of the Rust firmware. The tools compare the hash of
+Needs `pip install esp-coredump`, Espressif's GDB, and any ELF of the firmware. The tools compare the hash of
 the ELF, so the script writes the hash of this ELF into its copy of the dump.
 """
 import argparse

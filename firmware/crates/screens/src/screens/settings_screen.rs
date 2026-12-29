@@ -1,4 +1,4 @@
-//! `firmware/src/screens/settings_screen.cpp`
+//! The Settings page, with a live preview of the display settings.
 use crate::screens::ui_access::{global, on_ui, set_screen};
 use crate::{
     display::{display_set_bl_level, display_set_rotation},

@@ -1,4 +1,4 @@
-//! Port of `tests/sleep_timer_test.c`.
+//! When the remote turns itself off.
 use pm_hal::fake::{self, exec};
 use pm_services::sleep_timer::{fake as timer, reset_sleep_timer, sleep_timer_init, sleep_timer_task};
 use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
@@ -38,7 +38,7 @@ fn a_cancelled_or_rearmed_timer_never_shuts_down() {
     timer::queued_callback();
     assert_eq!(SHUTDOWNS.load(SeqCst), 1);
 
-    // Not in the C test: the armed timer itself fires at the deadline, once.
+    // The armed timer itself fires at the deadline, once.
     exec::spawn(sleep_timer_task());
     exec::run_until_idle();
     set_minutes(2);

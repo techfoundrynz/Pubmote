@@ -21,7 +21,7 @@ static STATE: Mutex<State> = Mutex::new(State { clocks: ClockUse::new(), ops: Ve
 fn record(op: Op) {
     STATE.lock().unwrap().ops.push(op);
 }
-/// `ledc_timer_config` with `LEDC_AUTO_CLK`: sets the frequency and restarts the timer.
+/// Sets the frequency and restarts the timer.
 pub fn timer_config(timer: u8, freq_hz: u32, bits: u8) -> EspResult {
     record(Op::Timer { timer, freq_hz, bits });
     if freq_hz == 0 || bits == 0 {
@@ -30,12 +30,11 @@ pub fn timer_config(timer: u8, freq_hz: u32, bits: u8) -> EspResult {
     let (clock, _) = auto_divisor(freq_hz, bits).ok_or(EspErr::FAIL)?;
     STATE.lock().unwrap().clocks.claim(timer, clock)
 }
-/// `ledc_channel_config`: connects a channel to a timer and a pin.
+/// Connects a channel to a timer and a pin.
 pub fn channel_config(channel: u8, timer: u8, pin: i32, duty: u32, invert: bool) -> EspResult {
     record(Op::Channel { channel, timer, pin, duty, invert });
     if super::gpio::is_valid(pin) { Ok(()) } else { Err(EspErr::INVALID_ARG) }
 }
-/// `ledc_set_duty` and `ledc_update_duty`.
 pub fn set_duty(channel: u8, duty: u32) -> EspResult {
     record(Op::Duty { channel, duty });
     Ok(())

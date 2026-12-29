@@ -1,4 +1,4 @@
-//! The check of a firmware image, as `esp_image_verify` does it for the ESP32-S3 without secure boot. The
+//! The check of a firmware image, as ESP-IDF does it for the ESP32-S3 without secure boot. The
 //! bootloader makes the same checks, so an image that passes here also starts.
 use alloc::vec;
 use pm_hal::{ChipVersion, EspErr, EspResult};
@@ -48,7 +48,6 @@ pub async fn verify(
         let len = u32::from_le_bytes([segment[4], segment[5], segment[6], segment[7]]);
         check_segment(index, load_address, len, address + at)?;
         if len > size.saturating_sub(at) {
-            // ESP-IDF first reads on behind the partition, and fails at the end.
             pm_hal::loge!(TAG, "Segment {index} doesn't fit in partition length {size}");
             return Err(EspErr::IMAGE_INVALID);
         }
@@ -97,7 +96,7 @@ pub async fn verify(
 fn u16_at(data: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([data[at], data[at + 1]])
 }
-/// `verify_image_header` and `bootloader_common_check_chip_validity`.
+/// The magic number, and whether the image is for this chip and its revision.
 fn check_header(address: u32, header: &[u8; HEADER_LEN as usize], chip: &ChipVersion) -> EspResult {
     if header[0] != MAGIC {
         pm_hal::loge!(TAG, "image at {address:#x} has invalid magic byte (nothing flashed here?)");
@@ -132,11 +131,11 @@ fn check_header(address: u32, header: &[u8; HEADER_LEN as usize], chip: &ChipVer
     }
     Ok(())
 }
-/// `IS_FIELD_SET`.
+/// Erased or zero means that no limit was set.
 fn is_set(revision: u16) -> bool {
     revision != 0 && revision != u16::MAX
 }
-/// `bootloader_common_check_efuse_blk_validity`.
+/// Whether the image supports the revision of the efuse block.
 fn check_block_revision(min: u16, max: u16, chip: &ChipVersion) -> EspResult {
     let found = chip.block_revision;
     let failed = |sign, limit| {

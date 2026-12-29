@@ -38,7 +38,7 @@ fn calibration(unit: AdcUnit) -> AdcCalibUnit {
 /// Creates both one-shot units and their calibration (12 bit, 12 dB).
 pub fn init() -> EspResult {
     ADC.with(|()| {
-        // SAFETY: the same bits as `regi2c_saradc_enable`, and `ADC` is held.
+        // SAFETY: the bits that ESP-IDF sets here, and `ADC` is held.
         unsafe {
             ANA_CONFIG.write_volatile(ANA_CONFIG.read_volatile() & !ANA_SAR_OFF);
             ANA_CONFIG2.write_volatile(ANA_CONFIG2.read_volatile() | ANA_SAR_CONFIG2);
@@ -68,7 +68,7 @@ pub fn channel_of(pin: i32) -> Option<(AdcUnit, i32)> {
         _ => None,
     }
 }
-/// The GPIO of a channel (`adc_oneshot_channel_to_io`).
+/// The GPIO of a channel.
 pub fn pin_of(unit: AdcUnit, channel: i32) -> i32 {
     channel + if unit == AdcUnit::One { 1 } else { 11 }
 }
@@ -194,8 +194,8 @@ fn convert(unit: AdcUnit, pads: u16) -> Option<u32> {
     }
 }
 
-/// Finds the offset code of a chip without factory calibration, by measuring ground
-/// (`adc_hal_self_calibration`). Average of 10 searches, without the lowest and the highest.
+/// Finds the offset code of a chip without factory calibration, by measuring ground, as ESP-IDF does.
+/// Average of 10 searches, without the lowest and the highest.
 fn self_calibrate(unit: AdcUnit) -> u32 {
     let (register, high, low): Field = if unit == AdcUnit::One { (7, 5, 5) } else { (7, 7, 7) };
     select(unit);

@@ -1,11 +1,11 @@
-//! The colour of the status LEDs at any time. A port of the animation in `led.c`.
+//! The colour of the status LEDs at any time.
 use libm::{cosf, fmaf, pow, round};
 
 /// Time between two frames.
 pub const FRAME_MS: u32 = 10;
 const BRIGHTNESS_STEP: i32 = 5;
 const TRANSITION_US: i64 = 200_000;
-/// `float gamma = 2.2` of the C code, used as a double.
+/// 2.2 in 32-bit precision, which gives the colours of the golden file.
 const GAMMA: f64 = 2.2f32 as f64;
 
 c_enum! { pub enum LedEffect { None = 0, Pulse = 1, Solid = 2, Rainbow = 3, Charging = 4, } }
@@ -30,7 +30,7 @@ impl Rgb {
         Rgb { r: f(self.r, other.r), g: f(self.g, other.g), b: f(self.b, other.b) }
     }
 }
-/// Scales a colour with gamma correction (`adjustBrightness`).
+/// Scales a colour with gamma correction.
 fn adjust_brightness(color: Rgb, scaling: f32) -> Rgb {
     let corrected = pow(scaling as f64, GAMMA) as f32;
     color.map2(color, |c, _| round((c as f32 * corrected) as f64) as u8)
@@ -38,7 +38,7 @@ fn adjust_brightness(color: Rgb, scaling: f32) -> Rgb {
 /// One gentle breath every two seconds.
 fn breath_level(now_us: i64) -> f32 {
     let phase = (now_us % 2_000_000) as f32 / 2_000_000.0;
-    // Merged operations as GCC made them.
+    // Fused operations: the golden file has the bits of these results.
     fmaf(0.28, fmaf(-0.5, cosf(phase * 6.283_185_5), 0.5), 0.12)
 }
 

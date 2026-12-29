@@ -98,7 +98,7 @@ fn pins_change_while_the_inputs_run() {
     exec::block_on(input_pins_apply(&pins(INPUT_PIN_DISABLED, INPUT_PIN_DISABLED, INPUT_PIN_DISABLED))).unwrap();
     exec::run_for_ms(50);
     assert_eq!((remote_data().js_x, remote_data().js_y, watchdogs()), (0.0, 0.0, 0));
-    assert_eq!(fake::gpio::pin(d as i32).pull, Pull::Up); // As `gpio_reset_pin` leaves it.
+    assert_eq!(fake::gpio::pin(d as i32).pull, Pull::Up); // As `gpio::reset_pin` leaves it.
     assert_eq!(press(d), 0);
 
     // And on again; the saved pins are the last ones.

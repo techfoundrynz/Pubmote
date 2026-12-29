@@ -1,4 +1,4 @@
-//! The pairing steps. Ports `tests/pairing_test.c`.
+//! The pairing steps.
 use pm_control::{
     comms::{self, *},
     connection::{self, *},

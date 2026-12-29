@@ -1,4 +1,4 @@
-//! New: the C++ firmware has these decisions inside its power task code.
+//! What counts as the cause of a wake.
 use pm_core::wake::*;
 
 const BUTTON: i32 = 2;

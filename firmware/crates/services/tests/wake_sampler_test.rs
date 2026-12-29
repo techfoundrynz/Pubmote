@@ -1,6 +1,5 @@
-//! Ports of `tests/wake_hold_test.cpp` and `tests/wake_rtc_restore_test.cpp`,
-//! and of the wake stub around them. The ULP program is checked twice: its words
-//! are the ones of ESP-IDF's macro assembler, and a simulator runs those words.
+//! The check of the power-on hold: the ULP program, its result, and the wake stub around it. The ULP program is
+//! checked twice: its words are the ones of ESP-IDF's macro assembler, and a simulator runs those words.
 use pm_hal::{EspErr, fake, task::Wdt, ulp, ulp_fsm, wake_sampler::*};
 use pm_services::wake_button_sampler::{WakeButtonSample::*, *};
 use std::{cell::RefCell, collections::BTreeMap};
@@ -228,7 +227,7 @@ fn restore_connects_the_input_before_the_hold_ends() {
         }
     }
 }
-/// Not in the C tests: the rest of the stub, `ulp_run` of ESP-IDF.
+/// The rest of the stub does what `ulp_run` of ESP-IDF does.
 #[test]
 fn stub_starts_the_program_only_after_a_button_wake() {
     let armed =

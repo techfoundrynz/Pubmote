@@ -1,27 +1,29 @@
 """
-Software-in-the-loop simulation of the PubRemote <-> float_accessories comms
-pipeline. Faithfully mirrors the state machines and timing constants of:
-  - firmware/src/remote/connection.c   (connection_task state machine;
-    DISCONNECTED is terminal - connect only on boot or user action)
-  - firmware/src/remote/transmitter.c  (tx cadence, hunting vs connected dedupe)
-  - firmware/src/remote/receiver.c     (channel hop sweep, grace, hop cursor)
-  - float_accessories lib/pubmote.lisp (20Hz loop, 1s activity window)
+Simulation of both ends of the ESP-NOW link: the remote and a board with
+float_accessories. It has a copy of the state machines and timing constants of:
+  - firmware/crates/core/src/control/connection.rs   (check_link; DISCONNECTED
+    is terminal - connect only on boot or user action)
+  - firmware/crates/core/src/control/transmitter.rs  (when to send, with less
+    traffic for unchanged input on a settled link)
+  - firmware/crates/core/src/control/receiver.rs     (channel sweep, grace)
+  - vesc_express/pubmote.lisp                        (loop, 1s activity window)
+The tasks around them are in firmware/crates/control/src.
 
 Time base: 5ms steps (gcd of all task periods).
 """
 import random
 
-# --- Constants mirrored from source ---
-TX_RATE_MS = 20                  # platformio.ini
-MAX_UPDATE_DELAY_MS = 500        # transmitter.c
-CONN_TASK_MS = 20                # connection.c CONNECTION_TIMER_DELAY_MS
-RECONNECTING_MS = 1000           # connection.c RECONNECTING_DURATION_MS
-TIMEOUT_MS = 30000               # connection.c TIMEOUT_DURATION_MS
-RX_TASK_MS = 5                   # receiver.c RECEIVER_TASK_DELAY_MS
-HOP_INTERVAL_MS = 200            # receiver.c CHANNEL_HOP_INTERVAL_MS
-HOP_GRACE_MS = 3000              # receiver.c RECONNECT_HOP_GRACE_MS
-NUM_CHANNELS = 14
-BOARD_LOOP_MS = 50               # pubmote-loop-delay 20Hz
+# --- Copies of the constants in the sources. The names behind them are the names there. ---
+TX_RATE_MS = 20                  # crates/board/src/lib.rs
+MAX_UPDATE_DELAY_MS = 500        # transmitter.rs
+CONN_TASK_MS = 20                # connection.rs CONNECTION_TIMER_DELAY_MS
+RECONNECTING_MS = 1000           # connection.rs RECONNECTING_DURATION_MS
+TIMEOUT_MS = 30000               # connection.rs TIMEOUT_DURATION_MS
+RX_TASK_MS = 5                   # receiver.rs RECEIVER_TASK_DELAY_MS
+HOP_INTERVAL_MS = 200            # receiver.rs CHANNEL_HOP_INTERVAL_MS
+HOP_GRACE_MS = 3000              # receiver.rs RECONNECT_HOP_GRACE_MS
+NUM_CHANNELS = 14                # receiver.rs NUM_AVAIL_WIFI_CHANNELS
+BOARD_LOOP_MS = 50               # 20Hz. The board has a setting, pubmote-loop-delay
 BOARD_ACTIVITY_WINDOW_MS = 1000  # should-send-message < 1.0s
 
 DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING = range(4)
@@ -34,8 +36,8 @@ class Remote:
     def __init__(self, saved_channel, hunting_tx_fix=True, reconnect_hop_fix=True):
         self.state = DISCONNECTED
         self.last_state_change = 0
-        self.last_updated = -10**9   # remoteStats.lastUpdated (never)
-        self.saved_channel = saved_channel  # pairing_settings.channel
+        self.last_updated = -10**9   # RemoteStats.last_updated (never)
+        self.saved_channel = saved_channel  # PairingSettings.channel
         self.radio_channel = saved_channel
         self.hop_accum = 0
         self.hop_cursor = 0
@@ -101,7 +103,7 @@ class Remote:
             return False
         should_transmit = self.state in (CONNECTED, CONNECTING, RECONNECTING)
         if not should_transmit:
-            self.last_send = t  # reset last send time (transmitter.c else branch)
+            self.last_send = t  # as in the last branch of the transmitter
             return False
         # Dedupe: idle joystick -> unchanged data
         if self.hunting_tx_fix:
@@ -153,7 +155,7 @@ def run(scenario, duration_ms, saved_channel=3, board_channel=3, loss=0.0,
         received = False
         if b.board_loop_sends(t):
             # Delivery requires channel match; remote processes telemetry only
-            # in CONNECTED/CONNECTING/RECONNECTING (process_board_data gate)
+            # in CONNECTED/CONNECTING/RECONNECTING
             if (r.radio_channel == b.channel and rng.random() >= loss
                     and r.state != DISCONNECTED):
                 r.last_updated = t

@@ -225,7 +225,7 @@ impl Runner {
 }
 
 #[test]
-fn same_answers_and_flash_content_as_the_c_library() {
+fn same_answers_and_flash_content_as_the_original() {
     let _g = pm_hal::fake::start();
     let path = std::env::var("LFS_SCRIPTS").unwrap_or("../../tests/golden/littlefs/scripts.txt".into());
     let scripts = std::fs::read_to_string(&path).unwrap();

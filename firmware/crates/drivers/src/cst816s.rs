@@ -18,7 +18,7 @@ impl<I: I2c, P: OutputPin> Cst816s<I, P> {
     async fn register(&mut self, register: u8, data: &mut [u8]) -> Result<(), I::Error> {
         self.i2c.write_read(ADDRESS, &[register], data).await
     }
-    /// `esp_lcd_touch_new_i2c_cst816s`
+    /// Resets the chip and checks that it answers.
     pub async fn init(&mut self) -> Result<(), InitFailed> {
         pulse_reset(&mut self.reset, 200, 200).await;
         let mut id = [0];

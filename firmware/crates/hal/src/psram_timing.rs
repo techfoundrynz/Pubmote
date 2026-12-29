@@ -13,7 +13,7 @@ pub struct Setting {
 const fn setting(din_mode: u8, din_num: u8, extra_dummy: u8) -> Setting {
     Setting { din_mode, din_num, extra_dummy }
 }
-/// `MSPI_TIMING_PSRAM_CONFIG_TABLE_CORE_CLK_160M_MODULE_CLK_80M_DTR_MODE`
+/// ESP-IDF's table for a core clock of 160 MHz, a memory clock of 80 MHz and data on both clock edges.
 pub const SETTINGS: [Setting; 14] = [
     setting(0, 0, 0),
     setting(4, 2, 2),
@@ -48,7 +48,7 @@ pub struct PsramTuning {
     pub mhz: u8,
 }
 impl PsramTuning {
-    /// `s_find_max_consecutive_success_points` and `s_select_best_tuning_config_dtr`.
+    /// Takes the middle of the longest row of settings that work. Bit n of `good` is setting n.
     pub fn choose(good: u16) -> Self {
         let (mut first, mut length, mut row) = (0, 0, 0);
         for n in 0..SETTINGS.len() as u8 {

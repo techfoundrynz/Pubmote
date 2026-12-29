@@ -1,6 +1,5 @@
-//! Byte-wide register access as XPowersLib does it: a failed read is -1, and
-//! some of its functions use that value as if it was read. The callers keep
-//! such cases, so the bytes on the bus stay the same.
+//! Byte-wide register access of the charger drivers: a failed read is -1. Some callers use that value as if it
+//! was read, as XPowersLib does. That is kept, so that the bytes on the bus stay those of a tested driver.
 use embassy_time::{Duration, with_timeout};
 use embedded_hal_async::i2c::I2c;
 
@@ -40,7 +39,7 @@ impl<I: I2c> Registers<I> {
             value => self.write(register, change(value)).await,
         }
     }
-    /// The same, but XPowersLib does not check the read here.
+    /// The same, but it also writes after a failed read, as if -1 was read.
     pub async fn update_unchecked(&mut self, register: u8, change: impl FnOnce(i32) -> i32) -> bool {
         let value = self.read(register).await;
         self.write(register, change(value)).await

@@ -1,4 +1,4 @@
-//! Port of tests/radio/keypad_test.cpp.
+//! Typing, deleting and the length limit of the multi-tap editor.
 use pm_core::keypad::Keypad;
 
 #[test]

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Flash and RAM use of a firmware ELF, for the C++ and the Rust firmware alike.
+"""Flash and RAM use of a firmware ELF.
 
     python firmware/tools/size_report.py pubmote.elf
-    python firmware/tools/size_report.py firmware.elf --map PubRemote.map --top 25
-    python firmware/tools/size_report.py pubmote.elf --compare firmware.elf --markdown
+    python firmware/tools/size_report.py pubmote.elf --top 25
+    python firmware/tools/size_report.py pubmote.elf --compare old.elf --markdown
 
-Sections are sorted by address, not by name, because ESP-IDF and esp-hal name them
-differently. With --map (GNU ld) the use is listed per library. Without it, per crate,
-from the symbol names: link-time optimisation merges all Rust objects, so a map of the
-Rust build cannot tell the crates apart.
+Sections are sorted by address, not by name, because ESP-IDF (releases up to 0.12) and
+esp-hal name them differently. The use is listed per crate, from the symbol names: link-time
+optimisation merges all objects, so a map cannot tell the crates apart. For a program that
+is linked without it, --map (GNU ld) lists the use per library.
 """
 import argparse
 from collections import defaultdict
@@ -30,7 +30,7 @@ CLASSES = ["flash code", "flash data", "IRAM", "DRAM data", "DRAM bss", "heap ar
 STATIC = ("IRAM", "DRAM data", "DRAM bss")
 
 
-# The Rust firmware gives its heap internal RAM through statics with these names (hal/src/esp/boot.rs).
+# The firmware gives its heap internal RAM through statics with these names (hal/src/esp/boot.rs).
 # They are free memory, not memory in use. ESP-IDF finds the free RAM at run time instead.
 HEAP_ARENA = re.compile(r"_RN.*\d+HEAP_[A-Z0-9_]+$")
 
@@ -91,7 +91,7 @@ def totals(sections, symbols=()):
 
 
 def static_end(sections):
-    """First DRAM address after .data and .bss. In the C++ firmware the heap starts here."""
+    """First DRAM address after .data and .bss."""
     return max((address + size for name, address, size, nobits in sections
                 if classify(name, address, nobits) in ("DRAM data", "DRAM bss")), default=0)
 

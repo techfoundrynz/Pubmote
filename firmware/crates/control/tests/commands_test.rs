@@ -1,4 +1,4 @@
-//! Telemetry of the board, from the packet to the published values. Ports `tests/commands_test.c`.
+//! Telemetry of the board, from the packet to the published values.
 use pm_control::{
     commands::process_board_data,
     connection::{self, ConnectionState, connection_update_state},

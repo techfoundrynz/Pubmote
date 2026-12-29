@@ -29,8 +29,8 @@ fn read_be16(data: &[u8]) -> i16 {
 fn clamp_pct(value: u8) -> i8 {
     (value as i8).clamp(-100, 100)
 }
-/// `None` for a wrong length or secret. The mix of f64 and f32 is on purpose: it
-/// rounds as the C code does.
+/// `None` for a wrong length or secret. The mix of f64 and f32 is on purpose: it decides the last bit of the
+/// results, which the golden test compares.
 pub fn protocol_decode_board(data: &[u8], expected_secret: u32) -> Option<BoardTelemetry> {
     if data.len() != PROTOCOL_BOARD_DATA_BYTES || read_be32(data) != expected_secret {
         return None;

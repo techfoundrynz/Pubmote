@@ -14,7 +14,7 @@ fn disconnected_is_final() {
 }
 #[test]
 fn limits_are_exact() {
-    const GAP: i64 = 1000; // RECONNECTING_DURATION_MS and TIMEOUT_DURATION_MS in C
+    const GAP: i64 = 1000; // RECONNECTING_DURATION_MS and TIMEOUT_DURATION_MS
     const TIMEOUT: i64 = 30000;
     let now = 100_000;
     assert_eq!(check_link(Connected, now, 0, now - GAP), None);

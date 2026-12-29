@@ -87,7 +87,7 @@ pub const NOOP: Tag = mk(kind::FROM_NOOP, 0, 0);
 pub fn mk_if(condition: bool, kind: u32, id: u16, size: u32) -> Tag {
     if condition { mk(kind, id, size) } else { NOOP }
 }
-/// What to add to a tag to change its id. Wraps like the C code.
+/// What to add to a tag to change its id, with a wrapping addition.
 pub fn id_step(by: i32) -> u32 {
     (by as u32) << 10
 }

@@ -1,4 +1,4 @@
-//! HTTP/1.1 client for the updater, with the behaviour of `esp_http_client`.
+//! HTTP/1.1 client for the updater, with the error codes of `esp_http_client` in ESP-IDF.
 //!
 //! Only what the firmware uses: GET, explicit redirects, bodies with a length,
 //! chunked, or up to the end of the connection. `http://` is known so that a
@@ -12,7 +12,7 @@ use pm_hal::{EspErr, EspResult, loge, logw};
 
 const TAG: &CStr = c"HTTP_CLIENT";
 const USER_AGENT: &str = "ESP32 HTTP Client/1.0";
-/// Limit of ESP-IDF's HTTP parser for all headers of a response.
+/// Limit for all headers of a response.
 const MAX_HEADERS: usize = 80 * 1024;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -97,13 +97,12 @@ pub struct Client<'c, C: Connector> {
     status: i32,
     location: Option<String>,
     body: Body,
-    /// Why the last `read` stopped early, with the codes of `perform`. ESP-IDF 6.1.1 tells these apart, 6.1.0 always
-    /// gave `HTTP_INCOMPLETE_DATA`.
+    /// Why the last `read` stopped early, with the codes of `perform`.
     failure: Option<EspErr>,
 }
 
 impl<'c, C: Connector> Client<'c, C> {
-    /// `esp_http_client_init`. `None` for a bad URL.
+    /// `None` for a bad URL.
     pub fn new(connector: &'c C, config: &Config) -> Option<Self> {
         let Some(url) = Url::parse(config.url) else {
             loge!(TAG, "Error parse url {}", config.url);
@@ -132,7 +131,6 @@ impl<'c, C: Connector> Client<'c, C> {
     pub fn status_code(&self) -> i32 {
         self.status
     }
-    /// `esp_http_client_get_transport_type() == HTTP_TRANSPORT_OVER_SSL`.
     pub fn is_https(&self) -> bool {
         self.url.https
     }
@@ -326,7 +324,7 @@ impl<'c, C: Connector> Client<'c, C> {
         Some(to)
     }
 
-    /// `esp_http_client_is_complete_data_received`.
+    /// Whether the whole body has arrived.
     pub fn is_complete_data_received(&self) -> bool {
         matches!(self.body, Body::Complete)
     }
@@ -375,7 +373,7 @@ impl<'c, C: Connector> Client<'c, C> {
         Ok(done)
     }
 
-    /// `esp_http_client_set_redirection`. From https only https is accepted.
+    /// Goes to the address of a redirect. From https only https is accepted.
     pub async fn set_redirection(&mut self) -> EspResult {
         let location = self.location.as_deref().ok_or(EspErr::INVALID_ARG)?;
         if self.url.https && !starts_with_ignore_case(location, "https://") {
@@ -396,7 +394,7 @@ impl<'c, C: Connector> Client<'c, C> {
         Ok(())
     }
 
-    /// `esp_http_client_perform` with `disable_auto_redirect`: one whole request.
+    /// One whole request, without following redirects.
     /// The body goes to `on_data` in pieces, whatever the status code is.
     pub async fn perform(&mut self, on_data: impl FnMut(&[u8])) -> EspResult {
         let result = self.request(on_data).await;

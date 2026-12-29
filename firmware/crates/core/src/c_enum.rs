@@ -1,5 +1,5 @@
-/// A C enum whose integer values are stored or sent. `from_raw` rejects unknown
-/// values; `COUNT` is the number of variants (values must start at 0 for it).
+/// An enum whose integer values are stored or sent. `from_raw` rejects unknown values; `COUNT` is the number of
+/// variants (values must start at 0 for it).
 #[macro_export]
 macro_rules! c_enum {
     ($(#[$m:meta])* pub enum $name:ident { $($(#[$vm:meta])* $v:ident = $n:expr,)* }) => {

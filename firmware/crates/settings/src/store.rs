@@ -13,7 +13,7 @@ fn write(key: &str, value: &NvsValue) -> EspResult {
     open(true)?;
     nvs::set(NAMESPACE, key, value).inspect_err(|_| loge!(TAG, "Failed to write!"))?;
     logi!(TAG, "Write done");
-    // `nvs::set` has already committed, and nvs_commit() cannot fail in ESP-IDF.
+    // `nvs::set` has already committed. The line keeps the log as it was in all releases.
     logi!(TAG, "Commit done");
     Ok(())
 }
@@ -44,7 +44,7 @@ pub fn nvs_read_int(key: &str) -> EspResult<u32> {
 pub fn nvs_write_str(key: &str, value: &str) -> EspResult {
     write(key, &NvsValue::Str(value.into()))
 }
-/// Reads a string of fewer than `size` bytes: the C buffer included a terminating zero. The stored length does
+/// Reads a string of fewer than `size` bytes: `size` includes the zero at the end in flash. The stored length does
 /// not depend on what the caller expects, so a longer string is an error. 0 means no limit.
 pub fn nvs_read_str(key: &str, size: usize) -> EspResult<String> {
     open(false)?;

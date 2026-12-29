@@ -3,7 +3,7 @@
 usage: generate.py <lfs_ref.exe> <output.txt> [seed] [scripts per kind] [commands per script]
 The checked-in file: generate.py lfs_ref.exe ../../golden/littlefs/scripts.txt 1 6 90
 It includes changes to mklittlefs.img (disk version 2.0) next to it, which make_image.py made.
-Bigger runs: point LFS_SCRIPTS at another output file and run `cargo test -p pm-hal --test fs`.
+Bigger runs: point LFS_SCRIPTS at another output file and run `cargo test -p pm-storage --test fs`.
 """
 import random, subprocess, sys
 from pathlib import Path

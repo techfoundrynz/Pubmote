@@ -1,4 +1,4 @@
-//! `firmware/src/screens/about_screen.cpp`
+//! The About page: versions, battery, memory and charger values.
 use crate::screens::ui_access::{global, open_screen};
 use crate::ui::{screen_status::is_about_screen_active, slint_window::get_slint_window, ui_local::ui_local};
 use alloc::{format, rc::Rc, string::String};

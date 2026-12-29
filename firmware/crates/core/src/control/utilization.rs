@@ -1,4 +1,4 @@
-//! Alerts when duty cycle or current get close to their limits (vehicle_state.c).
+//! Alerts when duty cycle or current get close to their limits.
 c_enum! { pub enum UtilizationStatus { None = 0, Caution = 1, Warning = 2, Critical = 3, } }
 
 pub fn get_utilization_status(utilization: u8) -> UtilizationStatus {

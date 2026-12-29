@@ -1,4 +1,4 @@
-//! The HTTP client: the behaviour of `esp_http_client` that the updater depends on.
+//! The HTTP client: the bytes of a request, bodies in all forms, redirects and errors.
 mod common;
 use common::*;
 use pm_hal::EspErr;
@@ -49,7 +49,7 @@ fn request_bytes() {
     let log = script.log.borrow();
     assert_eq!(log.open, 0);
     assert_eq!(log.timeouts, [5000]);
-    // The same lines in the same order as ESP-IDF sends them.
+    // The exact lines, which are also those of firmware up to 0.12.
     let expected = "GET /a/b.bin?x=1 HTTP/1.1\r\nUser-Agent: ESP32 HTTP Client/1.0\r\nHost: one.example\r\n\
                     Accept: application/json\r\n\r\n";
     assert_eq!(log.requests, [("one.example".into(), 443, expected.into())]);
@@ -266,7 +266,7 @@ fn perform() {
     assert_eq!(run(Err(EspErr::HTTP_CONNECT)).0, Err(EspErr::HTTP_CONNECT));
     assert_eq!(run(Ok(vec![Step::Stall])).0, Err(EspErr::HTTP_EAGAIN));
     assert_eq!(run(Ok(vec![Step::Reset])).0, Err(EspErr::HTTP_FETCH_HEADER));
-    // The codes of ESP-IDF 6.1.1.
+    // The end of the connection and a time limit have different codes.
     assert_eq!(run(Ok(vec![text(ok), text("he"), Step::Reset])).0, Err(EspErr::HTTP_INCOMPLETE_DATA));
     assert_eq!(run(Ok(vec![text(ok), text("he"), Step::Stall])).0, Err(EspErr::HTTP_READ_TIMEOUT));
     assert_eq!(run(Ok(vec![text(ok), text("he")])).0, Err(EspErr::HTTP_CONNECTION_CLOSED));

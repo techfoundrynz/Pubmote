@@ -1,4 +1,4 @@
-//! `firmware/src/screens/boards_screen.cpp`
+//! The Boards page: the paired boards, the choice of the active one, and the start of a pairing.
 use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
 use crate::ui_operation::ui_operation_start;
 use alloc::{boxed::Box, string::String, vec::Vec};

@@ -1,5 +1,5 @@
 //! The `game` table of the Lua games: drawing, sound, haptics, score and input.
-//! Part of `firmware/src/screens/game_screen.cpp`; see `docs/installable-games.md`.
+//! `docs/installable-games.md` describes it for authors of games.
 use crate::screens::ui_access::global;
 use crate::ui::{slint_window::get_slint_window, ui_local::ui_local};
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
@@ -220,7 +220,7 @@ fn screen_info(args: &mut Args) -> Result<usize, Failure> {
     Ok(5)
 }
 
-/// Decodes as `mbedtls_base64_decode`: line ends are allowed, padding is required.
+/// Line ends are allowed, padding is required.
 fn base64_decode(text: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut bits, mut digits, mut padding, mut space) = (0u32, 0usize, 0usize, false);
@@ -344,7 +344,7 @@ impl LabelData {
         label.text = args.text(-1, |text| {
             check(text.len() <= MAX_TEXT, 7, c"label too long")?;
             let start = texts.len();
-            // The C++ firmware uses it as a C string.
+            // A text ends at its first NUL.
             let text = text.split(|byte| *byte == 0).next().unwrap_or_default();
             texts.push_str(&String::from_utf8_lossy(text));
             Ok(start..texts.len())

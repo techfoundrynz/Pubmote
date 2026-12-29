@@ -1,5 +1,5 @@
-//! The hand-over of the radio between the board link and Wi-Fi, with a failure at every step. Ports
-//! `tests/radio/radio_session_test.c`. Everything above the drivers is the real code.
+//! The hand-over of the radio between the board link and Wi-Fi, with a failure at every step. Everything above the
+//! drivers is the real code.
 #[path = "../../control/tests/ble_sim/mod.rs"]
 mod ble_sim;
 use pm_control::{

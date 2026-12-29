@@ -1,13 +1,12 @@
-//! Line input for the console: a port of the linenoise version in ESP-IDF 6.1,
-//! with multi-line editing, history, tab completion and hints. The byte stream
-//! to the terminal is the same, which `tests/golden/console/sessions.txt` checks.
+//! Line input for the console, with multi-line editing, history, tab completion and hints. The byte stream to the
+//! terminal is that of linenoise in ESP-IDF 6.1, which `tests/golden/console/sessions.txt` checks.
 //!
 //! A state machine: call [`LineEditor::start`], then [`LineEditor::key`] for each
 //! byte, and send [`LineEditor::take_output`] to the terminal after every call.
 use alloc::{format, string::String, vec::Vec};
 
 const HISTORY_MAX: usize = 32;
-/// With the terminating NUL of the C version.
+/// A line has at most one byte less.
 const LINE_CAPACITY: usize = 2048;
 /// Bytes that arrive faster than this, in ms, are pasted and not typed.
 const PASTE_KEY_DELAY: u32 = 30;
@@ -104,7 +103,7 @@ struct Line {
     history_index: usize,
 }
 
-/// The part of a buffer that C string functions see.
+/// The text up to its first NUL.
 fn c_str(text: &[u8]) -> &[u8] {
     text.split(|b| *b == 0).next().unwrap_or(&[])
 }
@@ -220,7 +219,7 @@ impl LineEditor {
 
     /// Asks the terminal for the cursor column.
     fn ask_column(&mut self, start: Option<i32>) {
-        // The C code also sends the terminating NUL.
+        // linenoise also sends the NUL, here and below.
         self.print(b"\x1b[6n\0");
         self.state = State::Column { answer: Vec::new(), start };
     }
@@ -372,7 +371,7 @@ impl LineEditor {
                 }
             }
         }
-        // The C code skips a NUL here.
+        // A NUL is no input.
         if byte == 0 { Event::Editing } else { self.edit_key(byte, names) }
     }
 
@@ -459,7 +458,7 @@ impl LineEditor {
         if used < columns
             && let Some(hint) = names.and_then(|names| names.hint(typed(text)))
         {
-            // The console puts a space between name and hint. Cyan, as the C firmware sets it.
+            // A space between name and hint. The hint is cyan.
             let hint = format!(" {hint}");
             out.extend_from_slice(b"\x1b[0;36;49m");
             out.extend_from_slice(&hint.as_bytes()[..hint.len().min(columns - used)]);
@@ -509,7 +508,7 @@ fn parse_column(answer: &[u8]) -> Option<i32> {
     Some(scan_int(rest.strip_prefix(b";")?)?.0)
 }
 
-/// `sscanf("%d")`.
+/// A decimal number after optional spaces and a sign, and the text behind it.
 fn scan_int(text: &[u8]) -> Option<(i32, &[u8])> {
     let text = text.trim_ascii_start();
     let digits_at = matches!(text.first(), Some(b'+' | b'-')) as usize;

@@ -1,4 +1,4 @@
-//! `esp_log`: ESP-IDF's line format, a level for each tag and a replaceable output.
+//! The log: ESP-IDF's line format, a level for each tag and a replaceable output.
 use super::{console, sync::Critical};
 use crate::line_ring::LineRing;
 use alloc::{boxed::Box, vec::Vec};

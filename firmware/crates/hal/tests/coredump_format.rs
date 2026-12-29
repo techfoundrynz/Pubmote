@@ -109,7 +109,7 @@ fn summary_names_the_task_and_its_callers() {
     check(PARTITION, &mut reader(&image)).unwrap();
     let summary = summary(PARTITION, &mut reader(&image)).unwrap();
     assert_eq!(summary.exc_task, "display");
-    // Return addresses point behind the call, so the C++ firmware shows them minus 3.
+    // Return addresses point behind the call, so the summary shows them minus 3.
     let expected = [0x4200_110E, 0x4200_1231, 0x4200_5675, 0x4200_9AB9];
     assert_eq!(summary.backtrace, expected, "{:x?}", summary.backtrace);
 }

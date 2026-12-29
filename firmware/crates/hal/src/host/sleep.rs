@@ -25,7 +25,7 @@ fn record(op: Op) {
     STATE.lock().unwrap().ops.push(op);
 }
 
-/// Bits of [`wakeup`], as `esp_sleep_get_wakeup_causes`.
+/// Why the chip woke, as bits of [`wakeup`].
 pub fn wakeup_causes() -> u32 {
     STATE.lock().unwrap().causes
 }
@@ -38,11 +38,11 @@ pub fn ext1_wakeup_status() -> u64 {
 pub fn rtc_pull(pin: i32, pull: Pull) {
     record(Op::RtcPull(pin, pull));
 }
-/// Ends the hold of an RTC pad (`rtc_gpio_hold_dis`).
+/// Ends the hold of an RTC pad.
 pub fn rtc_hold_release(pin: i32) {
     record(Op::RtcHoldRelease(pin));
 }
-/// Gives an RTC pad back to the digital GPIO matrix (`rtc_gpio_deinit`).
+/// Gives an RTC pad back to the digital GPIO matrix.
 pub fn rtc_release(pin: i32) {
     record(Op::RtcRelease(pin));
 }

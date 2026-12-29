@@ -148,7 +148,6 @@ fn pairing_starts_with_the_chosen_protocol() {
 }
 
 /// "Delete Board" and "Pair New Board" share one dialog. Each must act on its own question.
-/// Ports `tests/boards_screen_test.cpp`.
 #[test]
 fn delete_and_pair_never_get_the_answers_of_each_other() {
     let _g = fake::start();

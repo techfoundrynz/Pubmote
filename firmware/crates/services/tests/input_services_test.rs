@@ -42,7 +42,6 @@ fn haptic_calls() -> HapticCalls {
         deinit: count("PUBREMOTE-HAPTIC: Deinitializing DRV2605"),
     }
 }
-/// Port of `tests/haptic_lifecycle_test.cpp`.
 #[test]
 fn haptic_lifecycle() {
     let _g = fake::start();
@@ -208,7 +207,6 @@ fn led_frames_startup_and_end() {
     assert!(fake::led_strip::take_frames().is_empty());
     assert!(fake::log::lines().last().unwrap().contains("LED strip deinitialized"));
 }
-/// Port of `tests/test_charge_led.py`.
 #[test]
 fn charging_led_override_and_restoration() {
     let _g = fake::start();
@@ -372,7 +370,7 @@ fn solid(color: u32) -> [u8; 3] {
     let shown = led.frame(0, false);
     [shown.r, shown.g, shown.b]
 }
-/// Port of `tests/vehicle_alert_test.c`, with the real LED, buzzer and haptic tasks instead of counters.
+/// The real LED, buzzer and haptic tasks run here.
 #[test]
 fn vehicle_alerts() {
     use UtilizationStatus::{Caution, Critical, None as Normal, Warning};

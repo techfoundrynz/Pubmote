@@ -1,4 +1,4 @@
-//! Port of `tests/charge_screen_state_test.cpp`.
+//! When the charge page blanks, opens and powers the remote off.
 use pm_core::charge_screen_state::*;
 
 #[test]

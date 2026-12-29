@@ -1,4 +1,4 @@
-//! `firmware/src/screens/pairing_screen.cpp`
+//! The Pairing page: searches a board over ESP-NOW or BLE.
 use crate::screens::ui_access::{global, on_ui, open_screen, screen_from_raw, set_screen};
 use crate::{
     display::event_loop::invoke_from_event_loop,

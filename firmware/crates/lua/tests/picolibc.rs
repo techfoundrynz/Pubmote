@@ -1,5 +1,5 @@
-//! Compares the Rust versions of the C library functions with recorded results
-//! of the C++ firmware's library (`firmware/tests/tools/picolibc`).
+//! Compares the Rust versions of the C library functions with recorded results of picolibc, the library of
+//! firmware up to 0.12 (see `firmware/tests/tools/picolibc`), so that games calculate and print the same.
 use pm_lua::libc;
 
 fn golden(kind: &str) -> impl Iterator<Item = Vec<&'static str>> {

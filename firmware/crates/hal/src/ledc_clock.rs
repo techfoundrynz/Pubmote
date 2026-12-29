@@ -1,7 +1,7 @@
-//! The clock choice of ESP-IDF's LEDC driver (`LEDC_AUTO_CLK`), shared by both backends.
+//! The clock for a PWM timer, chosen as ESP-IDF's LEDC driver does. Shared by both backends.
 use crate::EspErr;
 
-/// `ledc_slow_clk_sel_t`. The value is the ID the IDF driver logs.
+/// The value is the number that ESP-IDF gives to the clock.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Clock {
     Apb,

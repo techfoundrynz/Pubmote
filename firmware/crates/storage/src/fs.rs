@@ -1,5 +1,5 @@
-//! The `littlefs` partition. Paths start at its root: `/games/x.lua` is `/littlefs/games/x.lua` in the C++
-//! firmware. Every function uses the flash in the calling task: see the rules in `flash.rs`. It needs about
+//! The `littlefs` partition. Paths start at its root: the games are in `/games`.
+//! Every function uses the flash in the calling task: see the rules in `flash.rs`. It needs about
 //! 3 KB of stack.
 pub use crate::littlefs::{DirEntry, FsError, FsResult, OpenMode};
 use crate::littlefs::{File as Slot, LittleFs};
@@ -36,12 +36,12 @@ fn with<R>(f: impl FnOnce(&mut LittleFs<Partition>) -> FsResult<R>) -> FsResult<
 fn create(state: &mut State) -> EspResult<&mut LittleFs<Partition>> {
     if state.fs.is_none() {
         let partition = flash::find(flash::TYPE_DATA, None, Some(PARTITION)).ok_or(EspErr::NOT_FOUND)?;
-        // The C++ firmware never sets the clock, so time() counts from the start there too.
+        // Nothing sets a clock, so the time of a file counts from the start of the remote.
         state.fs = Some(LittleFs::new(partition, || time::now_ms() / 1000));
     }
     state.fs.as_mut().ok_or(EspErr::NOT_FOUND)
 }
-/// `esp_vfs_littlefs_register` without formatting: fails if there is no valid file system. Does nothing if
+/// Never formats: fails if there is no valid file system. Does nothing if
 /// already mounted.
 pub fn mount() -> EspResult {
     create(&mut lock())?.mount().map_err(|_| EspErr::FAIL)
@@ -49,13 +49,13 @@ pub fn mount() -> EspResult {
 pub fn is_mounted() -> bool {
     lock().fs.as_ref().is_some_and(LittleFs::is_mounted)
 }
-/// `esp_littlefs_format`: erases all files. A mounted file system stays mounted, but open files are gone.
+/// Erases all files. A mounted file system stays mounted, but open files are gone.
 pub fn format() -> EspResult {
     let mut state = lock();
     state.generation += 1;
     create(&mut state)?.format().map_err(|_| EspErr::FAIL)
 }
-/// `esp_littlefs_info`: size and used bytes.
+/// Size and used bytes.
 pub fn info() -> FsResult<(u32, u32)> {
     with(|fs| fs.info())
 }

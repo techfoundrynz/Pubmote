@@ -507,7 +507,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
             let x = (i as u32 % width) as f64;
             let y = (i as u32 / width) as f64;
-            // Match firmware color_utils.cpp: transparency forms the track's
+            // As in crates/screens/src/ui/color_utils.rs: transparency forms the track's
             // rounded ends; the Slint Image itself has rectangular bounds.
             let dx = if x < radius {
                 x - radius
@@ -666,7 +666,7 @@ fn verify_display_test(ui: &ComponentInstance) -> Result<(), Box<dyn std::error:
 }
 
 fn speed_text(speed: f64, miles: bool) -> String {
-    // Match stats_screen.cpp: snap signed zero and drop the decimal once the
+    // As in crates/screens/src/screens/stats_screen.rs: snap signed zero and drop the decimal once the
     // reading rounds to 10. The device deliberately limits readout width.
     let converted = speed as f32 * if miles { 0.621371_f32 } else { 1.0 };
     let converted = if converted.abs() < 0.05 { 0.0 } else { converted };
@@ -819,7 +819,7 @@ fn verify_boards_actions(
     Ok(())
 }
 
-/// The visual comparison also draws the pages of older versions. Up to 0.12.2 they were in another folder.
+/// The visual comparison also draws the pages of older versions. Up to 0.12 they were in another folder.
 #[cfg(not(target_arch = "wasm32"))]
 fn app_window(ui_root: &Path) -> std::path::PathBuf {
     let old = ui_root.join("firmware/src/slint/app-window.slint");

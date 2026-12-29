@@ -714,7 +714,8 @@ async fn imu() -> Verdict {
     must((0.85..1.15).contains(&total), || format!("{total:.3} g instead of 1 g. Was it moving?"))?;
     Ok(format!("{total:.3} g"))
 }
-/// The limits of `charge_driver_sy6970.cpp`. Too much current or voltage damages the battery.
+/// Whether the registers have the limits that `drivers/src/sy6970.rs` sets. Too much current or voltage
+/// damages the battery.
 fn charger_is_safe(registers: &[i16]) -> Result<(), String> {
     let allowed: [(usize, i16, i16, &str); 5] = [
         (0x00, 0xBF, 0x1C, "input current is not 1500 mA"),
@@ -888,7 +889,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_registers_of_the_cpp_driver_are_safe() {
+    fn only_the_registers_of_the_driver_are_safe() {
         let good = [0x5C, 0, 0, 0x1A, 0x90, 0x10, 0x62];
         assert_eq!(charger_is_safe(&good), Ok(()));
         for (at, wrong) in [(0, 0x3F), (3, 0x0A), (3, 0x3A), (4, 0x20), (5, 0x13), (6, 0x82), (4, -1), (6, -1)] {

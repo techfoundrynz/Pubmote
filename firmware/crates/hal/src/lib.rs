@@ -12,7 +12,7 @@ extern crate std;
 
 pub use err::{Code, EspErr, EspResult};
 
-/// `ESP_ERROR_CHECK`: a failure here means the remote cannot work, so it restarts.
+/// A failure here means the remote cannot work, so it restarts.
 #[track_caller]
 pub fn check<T>(result: EspResult<T>) -> T {
     result.unwrap_or_else(|error| panic!("ESP_ERROR_CHECK failed: esp_err_t {:#x} ({error})", error.0))
@@ -87,10 +87,11 @@ pub use backend::wifi_sta;
 /// Wait without a time limit.
 pub const FOREVER: u32 = u32::MAX;
 
-/// The executors. Which work belongs where: see `docs/ARCHITECTURE.md`.
+/// The executors. Which work belongs where: see `docs/architecture.md`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Exec {
-    /// The Bluetooth host, above the control path as in the C++ firmware. Only starts when Bluetooth is first used.
+    /// The Bluetooth host, above the control path, so that a write leaves at once. Only starts when Bluetooth is
+    /// first used.
     Bluetooth,
     /// The vehicle control path. No poll may take longer than 500 us.
     Control,
@@ -159,9 +160,9 @@ pub mod types {
     /// Words in RTC memory that survive deep sleep.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum Retained {
-        /// Any other reset clears it (`RTC_DATA_ATTR`).
+        /// Any other reset clears it.
         PowerConnected,
-        /// Also survives a restart by software (`RTC_NOINIT_ATTR`). Anything
+        /// Also survives a restart by software. Anything
         /// after power-on.
         ShippingError,
     }
@@ -234,7 +235,7 @@ pub mod types {
         Str,
         Blob,
     }
-    /// Heap pools, as in `MALLOC_CAP_*`.
+    /// Heap pools.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     pub enum Pool {
         Default,

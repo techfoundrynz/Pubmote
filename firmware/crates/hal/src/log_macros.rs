@@ -1,4 +1,4 @@
-//! `ESP_LOGx` equivalents. The output line is the same as from C:
+//! Log lines for each level, in the format of ESP-IDF:
 //! `I (1234) TAG: message`. The tag is a `&CStr`, e.g. `c"PUBREMOTE-IMU"`.
 #[macro_export]
 macro_rules! log_at {

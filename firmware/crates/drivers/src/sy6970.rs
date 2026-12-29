@@ -1,5 +1,5 @@
-//! SY6970 charger. The register sequences are those of XPowersLib 0.3.1 and
-//! `charge_driver_sy6970.cpp`; `tests/pmu_trace_test.rs` compares them.
+//! SY6970 charger. The register sequences follow XPowersLib 0.3.1; `tests/pmu_trace_test.rs` checks every
+//! transfer.
 use crate::{ChargerError, charger_registers::Registers};
 use embassy_time::Instant;
 use embedded_hal_async::i2c::I2c;
@@ -108,7 +108,7 @@ impl<I: I2c> Sy6970<I> {
         Some(status[0] & POWER_GOOD != 0)
     }
 
-    /// `begin` and `init` of XPowersLib do the same: check the chip, watchdog off.
+    /// Checks the chip and turns its watchdog off.
     async fn check_chip(&mut self) -> bool {
         if self.registers.read(REG_CHIP).await & 0x03 != 0 {
             return false;
@@ -178,8 +178,8 @@ impl<I: I2c> Sy6970<I> {
         }
         self.check_chip().await;
         self.set_watchdog_timer(1).await;
-        // System power-down voltage 3500 mV, the default. XPowersLib shifts the whole
-        // register by one bit here, which turns the 5V boost on (bit 5) ...
+        // System power-down voltage 3500 mV, the default. As in XPowersLib, this shifts
+        // the whole register by one bit, which turns the 5V boost on (bit 5) ...
         self.registers.update(REG_CONTROL, |v| (v & 0xF1 | ((3500 - 3000) / 100)) << 1).await;
         // ... so turn it off again, then charging on: OTG had disabled it.
         self.registers.clear_bit(REG_CONTROL, 5).await;
@@ -219,7 +219,7 @@ impl<I: I2c> Sy6970<I> {
     pub async fn power_state(&mut self) -> RemotePowerState {
         self.registers.set_bit(REG_CONTROL, 6).await; // Feed the watchdog.
         let mut state = RemotePowerState::EMPTY;
-        // A failed read gives 4844 mV: XPowersLib masks the -1.
+        // A failed read gives 4844 mV, because the -1 is masked too.
         let battery = self.registers.read(REG_BATTERY_VOLTAGE).await & 0x7F;
         state.voltage = if battery == 0 { 0 } else { (battery * 20 + 2304) as u16 };
 

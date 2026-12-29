@@ -1,4 +1,4 @@
-"""Makes the test image with the mklittlefs of PlatformIO, like `pio run -t buildfs`.
+"""Makes the test image with mklittlefs, with the block and page size of scripts/install_game.py.
 
 usage: make_image.py <mklittlefs.exe> <output.img>
 """

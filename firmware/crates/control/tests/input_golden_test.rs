@@ -1,5 +1,5 @@
-//! Drives the stick task, the button task and the input router with the random input of
-//! `tests/tools/input/inputs.c`, and compares every event, its time and the values with the C firmware.
+//! Drives the stick task, the button task and the input router with the random input of the recording `inputs.txt`,
+//! and compares every event, its time and the values.
 #[path = "../../core/tests/common/mod.rs"]
 mod common;
 use common::{Fnv, Lcg, bits_of, golden};
@@ -324,9 +324,9 @@ fn stick_log_line(line: &[u8]) {
     log_line(line);
 }
 
-/// One test, because the C program ran all parts one after the other and kept its state.
+/// One test, because all parts were recorded one after the other and keep their state.
 #[test]
-fn same_events_as_in_c() {
+fn same_events_as_in_the_recording() {
     let _g = fake::start();
     let golden = golden("inputs.txt").replace('\r', "");
     log::set_output(log_line);

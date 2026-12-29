@@ -1,6 +1,6 @@
 """Builds lfs_ref.exe from the original littlefs C sources with MSVC.
 
-usage: build.py <littlefs dir, e.g. managed_components/joltwallet__littlefs/src/littlefs> <output dir>
+usage: build.py <checkout of littlefs 2.11> <output dir>
 """
 import glob, subprocess, sys
 from pathlib import Path

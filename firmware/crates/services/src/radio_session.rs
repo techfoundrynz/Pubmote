@@ -156,12 +156,11 @@ pub fn settings_replace_pairing(devices: &[PairedDevice], default_index: i8) -> 
 }
 async fn reconnect() -> EspResult {
     let result = connection_switch_comms_mode(settings_get_active_comms_mode()).await;
-    // Also after a failure, as in C. It reports the state to the user.
+    // Also after a failure: it reports the state to the user.
     connection_connect_to_default_peer();
     result
 }
-/// Starts the board link at boot, in the order of main.c. The permanent tasks of
-/// the link and the `Worker` executor must run.
+/// Starts the board link at boot. The permanent tasks of the link and the `Worker` executor must run.
 pub async fn radio_start() {
     comms_bind_channel_config(Some(|| settings_get_pairing().channel), Some(settings_set_channel));
     let _ = comms_select_driver(settings_get_active_comms_mode()).await; // comms_init reports it
@@ -170,7 +169,7 @@ pub async fn radio_start() {
     receiver_init();
     transmitter_init();
 }
-/// `worker` in C. Runs on `System` for good.
+/// Permanent, on `System`. Runs the requests one after the other.
 pub async fn radio_session_task() {
     let mut session = Session::new();
     loop {

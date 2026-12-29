@@ -1,5 +1,4 @@
-//! Port of tests/test_charge_estimator.py (the estimator itself is tested in pm-core), with
-//! the real radio session queue, console and NVS.
+//! Learned charges, with the real radio session queue, console and NVS. The estimator itself is tested in pm-core.
 use pm_control::{connection::connection_task, receiver::receiver_task, transmitter::transmitter_task};
 use pm_core::charge_estimator::ChargeEstimateModel;
 use pm_core::telemetry_types::RemoteChargeState;

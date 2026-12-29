@@ -18,7 +18,7 @@ static OUTPUT: Mutex<Output> = Mutex::new(store);
 fn store(line: &[u8]) {
     LINES.lock().unwrap().push(String::from_utf8_lossy(line).into_owned());
 }
-/// Replaces the log output and returns the previous one (`esp_log_set_vprintf`).
+/// Replaces the log output and returns the previous one.
 pub fn set_output(new: Output) -> Output {
     core::mem::replace(&mut *OUTPUT.lock().unwrap(), new)
 }

@@ -108,7 +108,7 @@ pub async fn comms_init() -> EspResult {
     }
     let driver = active();
     let callbacks = CALLBACKS.get();
-    // As in C, a failed registration does not fail the init.
+    // A failed registration does not fail the init.
     if callbacks.recv.is_some() {
         let _ = driver.register_recv_cb(callbacks.recv);
     }

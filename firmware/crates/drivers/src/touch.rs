@@ -11,9 +11,9 @@ use pm_hal::{
 };
 
 const TAG: &CStr = c"PUBREMOTE-PANEL";
-/// `CONFIG_ESP_LCD_TOUCH_MAX_POINTS`
+/// A report with more fingers than this is not valid.
 pub const MAX_POINTS: usize = 5;
-/// The C drivers wait without a limit for the bus.
+/// A transfer waits for the bus without a limit.
 const NO_TIMEOUT: i32 = -1;
 
 /// Up to [`MAX_POINTS`] fingers, in panel pixels.
@@ -59,7 +59,7 @@ pub const TOUCH: Option<TouchConfig> = if board::TP_CST816S {
 } else if board::TP_FT3168 {
     Some(TouchConfig { kind: TouchKind::Ft5x06, reset: board::TP_RST, interrupt: board::TP_INT })
 } else if board::TP_CST9217 {
-    // The C driver never uses the INT pin of this one, so it is polled.
+    // This driver does not use the INT pin, so the chip is polled.
     Some(TouchConfig { kind: TouchKind::Cst9217, reset: board::TP_RST, interrupt: None })
 } else {
     None
@@ -103,8 +103,7 @@ impl Touch {
             }
         })
     }
-    /// Asks for the contacts. After an error the result is what the C drivers give then: nothing, or for
-    /// the CST9217 the last contact.
+    /// Asks for the contacts. After an error the result is empty, or for the CST9217 the last contact.
     pub async fn read(&mut self) -> Contacts {
         match self {
             Touch::Cst816s(chip) => chip.read().await,

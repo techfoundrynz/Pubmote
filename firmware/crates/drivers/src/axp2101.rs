@@ -1,5 +1,5 @@
-//! AXP2101 power chip. The register sequences are those of XPowersLib 0.3.1 and
-//! `charge_driver_axp2101.cpp`; `tests/pmu_trace_test.rs` compares them.
+//! AXP2101 power chip. The register sequences follow XPowersLib 0.3.1; `tests/pmu_trace_test.rs` checks
+//! every transfer.
 use crate::{ChargerError, charger_registers::Registers};
 use embedded_hal_async::i2c::I2c;
 use pm_core::{battery::RemotePowerState, telemetry_types::RemoteChargeState};
@@ -33,7 +33,7 @@ impl<I: I2c> Axp2101<I> {
         assert!(min_battery_mv >= 2600 && min_battery_mv <= 3300 && min_battery_mv % 100 == 0);
         Axp2101 { registers: Registers::new(i2c, ADDRESS), power_down_steps: (min_battery_mv as i32 - 2600) / 100 }
     }
-    /// `begin` and `init` of XPowersLib do the same: check the chip, no thermistor.
+    /// Checks the chip, and sets it up for a battery without a thermistor.
     async fn check_chip(&mut self) -> bool {
         if self.registers.read(REG_CHIP).await != CHIP_ID {
             return false;
@@ -89,7 +89,7 @@ impl<I: I2c> Axp2101<I> {
         }
         // The chip has no charge current reading, so `current` stays 0.
         state.charge_state = match self.registers.read(REG_STATUS2).await {
-            -1 => RemoteChargeState::NotCharging, // XPowersLib reports "stopped".
+            -1 => RemoteChargeState::NotCharging, // The read failed.
             value => match value & 0x07 {
                 1..=3 => RemoteChargeState::Charging, // Pre-charge, constant current, constant voltage
                 4 => RemoteChargeState::Done,

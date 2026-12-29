@@ -1,4 +1,4 @@
-//! `firmware/src/screens/menu_screen.cpp`
+//! The Menu page: connect and disconnect, quick settings, power off, and the way to the other pages.
 use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
 use crate::{
     display::{display_set_hbm, display_supports_hbm},

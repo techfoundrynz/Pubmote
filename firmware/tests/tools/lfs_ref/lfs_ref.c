@@ -1,7 +1,6 @@
-// Runs scripts against the original littlefs C library on emulated NOR flash, configured like esp_littlefs in
-// the C++ firmware. One command per line on stdin, one answer per line on stdout. firmware/crates/hal/tests/fs.rs
-// runs the same scripts against the Rust code. Every answer ends with the flash operation count and a checksum
-// of the whole partition.
+// Runs scripts against the original littlefs C library on emulated NOR flash. One command per line on
+// stdin, one answer per line on stdout. firmware/crates/storage/tests/fs.rs runs the same scripts against the code
+// of the firmware. Every answer ends with the flash operation count and a checksum of the whole partition.
 #include "lfs.h"
 #include <setjmp.h>
 #include <stdio.h>
@@ -80,7 +79,7 @@ static int dev_sync(const struct lfs_config *c) {
   return 0;
 }
 
-// The values of esp_littlefs with the sdkconfig of the firmware.
+// The parameters of firmware/crates/storage/src/littlefs. Firmware up to 0.12 used the same ones.
 static struct lfs_config cfg = {.read = dev_read, .prog = dev_prog, .erase = dev_erase, .sync = dev_sync,
                                 .read_size = 128, .prog_size = 128, .block_size = BLOCK, .block_count = 0,
                                 .block_cycles = 512, .cache_size = 512, .lookahead_size = 128};

@@ -1,5 +1,4 @@
-//! QMI8658 IMU driver. The register sequences are those of SensorLib 0.5.2 (`SensorQMI8658`), which
-//! the C++ firmware used, with its additions for sleep.
+//! QMI8658 IMU driver. The register sequences follow SensorLib 0.5.2, with additions for sleep.
 use crate::registers::Registers;
 use core::ffi::CStr;
 use embedded_hal_async::i2c::I2c;
@@ -78,7 +77,7 @@ const DOUBLE_TAP_WINDOW: u16 = 200;
 const TAP_ALPHA: u8 = 8;
 const TAP_GAMMA: u8 = 32;
 const TAP_PEAK_THRESHOLD: u16 = 600;
-/// 0.25 g^2. The C++ float calculation gives 249, not 250.
+/// 0.25 g^2, less one step. Every release used this value.
 const TAP_QUIET_THRESHOLD: u16 = 249;
 
 fn millis() -> u32 {
@@ -93,7 +92,7 @@ pub struct Qmi8658<I> {
     device: Registers<I>,
     /// The address to try first; the other one follows.
     address: u8,
-    // Kept when the sensor is started again, because the library object lived for ever.
+    // Kept when the sensor is started again.
     accel_enabled: bool,
     gyro_enabled: bool,
     initialized: bool,
@@ -226,7 +225,7 @@ impl<I: I2c> Qmi8658<I> {
         }
         true
     }
-    /// The library reports no errors from here.
+    /// Reports no errors.
     async fn config_tap(&mut self) {
         self.device.clear_bit(REG_CTRL7, BIT_SYNC_MODE).await;
         let gyro = self.gyro_enabled;

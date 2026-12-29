@@ -1,5 +1,5 @@
-//! The texts of the Stats and About screens against those of the C++ code
-//! (`firmware/tests/tools/screens`), and other texts of the screens.
+//! The texts of the Stats and About screens, compared with a recording from the C++ firmware 0.12.1, and other
+//! texts of the screens.
 use pm_control::stats::RemoteStats;
 use pm_core::cformat::{Value, printf};
 use pm_core::telemetry_types::RemoteChargeState;
@@ -56,7 +56,7 @@ fn preferences() -> DeviceSettings {
 }
 
 #[test]
-fn stats_texts_equal_the_cpp_screen() {
+fn stats_texts_match_the_recording() {
     let _g = pm_hal::fake::start();
     let mut count = 0;
     for line in golden("S") {
@@ -83,7 +83,7 @@ fn stats_texts_equal_the_cpp_screen() {
         let got = [&*text.speed, &*text.board_battery, &*text.secondary_value, text.secondary_label];
         assert_eq!(got, line[8..12], "{telemetry:?} {modes:?}");
         assert_eq!(text.speed_unit, ["KPH", "MPH"][modes[0] as usize]);
-        // "-0.0" is never shown, but the voltage may be "-0.0V", as in the C++ firmware.
+        // "-0.0" is never shown, but the voltage may be "-0.0V".
         let zero = |t: &str| t.starts_with("-0") && !t.contains(|c: char| ('1'..='9').contains(&c));
         assert!(!zero(&text.speed) && !zero(&text.secondary_value));
         count += 1;
@@ -115,7 +115,7 @@ fn speed_is_rounded_and_shown_in_miles() {
 }
 
 #[test]
-fn charger_rows_equal_the_cpp_screen() {
+fn charger_rows_match_the_recording() {
     let _g = pm_hal::fake::start();
     let mut count = 0;
     for line in golden("C") {
@@ -141,7 +141,7 @@ fn charger_rows_equal_the_cpp_screen() {
 }
 
 #[test]
-fn remote_voltage_equals_the_cpp_screen() {
+fn remote_voltage_matches_the_recording() {
     let _g = pm_hal::fake::start();
     for line in golden("V") {
         let volts = f32::from(line[0].parse::<u16>().unwrap()) / 1000.0;

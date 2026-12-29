@@ -1,10 +1,9 @@
 //! Bluetooth LE transport: VESC packets over the Nordic UART service of a VESC
 //! Express or VESC.
 //!
-//! [`ble_task`] owns the `trouble-host` stack. It has an executor of its own just above
-//! `Control`, so a write leaves at once, as when the C transmitter called NimBLE. The
-//! functions of the driver run on any task and never wait: they change [`STATE`], wake
-//! the task, and queue writes in [`TX`]. So a slow HCI command never delays the stick.
+//! [`ble_task`] owns the `trouble-host` stack. It has an executor of its own just above `Control`, so a write
+//! leaves at once. The functions of the driver run on any task and never wait: they change [`STATE`], wake the
+//! task, and queue writes in [`TX`]. So a slow HCI command never delays the stick.
 use crate::comms::{CommsDriver, CommsType, DiscoveryCb, RecvCb, SendCb, comms_write_headers};
 use alloc::boxed::Box;
 use bt_hci::{
@@ -55,8 +54,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 /// For the last HCI commands of a shutdown.
 const STOP_TIMEOUT: Duration = Duration::from_millis(1000);
 const STREAM_BYTES: usize = 512;
-/// Writes that wait for the controller. More fail at once, and the transmitter then
-/// pauses. As in NimBLE: a write needs two of its 12 buffers (MSYS_1_BLOCK_COUNT).
+/// Writes that wait for the controller. More fail at once, and the transmitter then pauses. So after a stall the
+/// board gets only a few old stick positions.
 const MAX_QUEUED_WRITES: usize = 6;
 /// A framed packet.
 const MAX_FRAME: usize = 128 + 6;
@@ -68,7 +67,7 @@ const CONN_ESTABLISHMENT: u8 = 0x3e;
 /// Such a connection is tried again this often, without telling anybody.
 const MAX_REATTEMPTS: u32 = 3;
 
-/// Status codes of NimBLE (`BLE_HS_E*`), for the log.
+/// Status codes in the log. They have the numbers of NimBLE (`BLE_HS_E*`), as in the logs of firmware up to 0.12.
 mod code {
     pub const ENOMEM: i32 = 6;
     pub const ENOTCONN: i32 = 7;
@@ -122,7 +121,7 @@ struct Link {
     /// The task must close it.
     closing: bool,
 }
-/// What the radio does besides the link. NimBLE has the same rule: one at a time.
+/// What the radio does besides the link: one thing at a time.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Gap {
     Idle,
@@ -143,7 +142,7 @@ struct State {
     gap: Gap,
     scans: u32,
     link: Option<Link>,
-    /// A link that NimBLE does not report yet. It already counts as one.
+    /// A new link that is not reported yet, see [`first_round_trips`]. It already counts as one.
     unreported: bool,
     reconnect_at: Option<i64>,
     rssi: i8,
@@ -229,7 +228,7 @@ fn schedule_reconnect(delay_ms: i64) {
     });
     WAKE.signal(());
 }
-/// `ble_gap_connect` to the target.
+/// Starts to connect to the target.
 fn connect_target() -> Result<(), i32> {
     STATE.with(|s| match (s.gap, s.target) {
         (Gap::Connecting { .. }, _) => Err(code::EALREADY),
@@ -358,8 +357,8 @@ struct AdvFields<'a> {
     name: Option<&'a [u8]>,
     uuids128: &'a [u8],
 }
-/// `ble_hs_adv_parse_fields` of NimBLE, with its error codes: one bad field spoils
-/// the whole report.
+/// Reads the fields of an advertising report. One bad field spoils the whole report. The errors are NimBLE's, see
+/// [`code`].
 fn parse_adv_fields(mut data: &[u8]) -> Result<AdvFields<'_>, i32> {
     const EMSGSIZE: i32 = 4;
     let mut fields = AdvFields { name: None, uuids128: &[] };
@@ -400,7 +399,7 @@ fn parse_adv_fields(mut data: &[u8]) -> Result<AdvFields<'_>, i32> {
 
 fn on_disc(addr: &Addr, rssi: i8, data: &[u8]) {
     let mut fields = parse_adv_fields(data);
-    // As a C string: 31 bytes at most, up to the first zero.
+    // 31 bytes at most, up to the first zero.
     let name = fields.as_ref().ok().and_then(|f| f.name).unwrap_or(&[]);
     let name = &name[..name.len().min(31)];
     let name = name.split(|b| *b == 0).next().unwrap_or(&[]);
@@ -562,7 +561,7 @@ fn start_executor() -> EspResult {
     exec::start(Exec::Bluetooth, |spawner| pm_hal::check(spawner.spawn(poll_time::measured("ble_task", ble_task()))))
         .inspect_err(|_| EXECUTOR_STARTED.store(false, SeqCst))
 }
-/// `ble_host_task` and `rssi_poll_task` in C. Does nothing while BLE is off.
+/// Runs the stack from each start of BLE to its shutdown. Does nothing while BLE is off.
 async fn ble_task() {
     loop {
         START.wait().await;
@@ -685,8 +684,7 @@ async fn connect<'a, 'b>(stack: &'a Stack<'b>, central: &mut Central<'a, Hci<'b>
         if link().is_some() {
             return on_disconnected(code::HCI_BASE + reason as i32);
         }
-        // The link was never reported, and nobody hears of its end. As in C, only NimBLE
-        // itself tries again, after one of the possible reasons.
+        // The link was never reported, and nobody hears of its end. Try again only if the link never worked.
         let again = reason == CONN_ESTABLISHMENT && attempt < MAX_REATTEMPTS && !shutting_down();
         let again = STATE.with(|s| {
             s.unreported = false;
@@ -706,7 +704,7 @@ async fn create_connection<'a, 'b>(
     central: &mut Central<'a, Hci<'b>, DefaultPacketPool>,
     peer: Addr,
 ) -> Result<Connection<'a, DefaultPacketPool>, i32> {
-    // The defaults of `ble_gap_connect`.
+    // `on_connected` asks for a shorter interval later.
     let config = ConnectConfig {
         scan_config: ScanConfig {
             filter_accept_list: &[Address::new(AddrKind::new(peer.kind), BdAddr::new(peer.val))],
@@ -750,7 +748,7 @@ async fn create_connection<'a, 'b>(
 
 /// Everything on one link. Returns the HCI reason of its end.
 async fn serve(stack: &Stack<'_>, connection: Connection<'_, DefaultPacketPool>) -> u8 {
-    // NimBLE offers these two services, a peer may read the name.
+    // A peer may read the name.
     let mut table: AttributeTable<NoopRawMutex, GAP_SERVICE_ATTRIBUTE_COUNT> = AttributeTable::new();
     let gap = GapConfig::Central(CentralConfig { name: "PubRemote Client", appearance: &appearance::UNKNOWN });
     let _ = gap.build(&mut table);
@@ -799,7 +797,7 @@ async fn link_end(stack: &Stack<'_>, gatt: &GattConnection<'_, '_, DefaultPacket
         }
     }
 }
-/// NimBLE reports a new link only after these two questions to the peer.
+/// A new link is reported only after these two questions to the peer. A link that never worked ends before.
 async fn first_round_trips(stack: &Stack<'_>, connection: &Connection<'_, DefaultPacketPool>) {
     let handle = connection.handle();
     ROUND_TRIP.reset();
@@ -816,7 +814,7 @@ async fn wait_round_trip() {
     }
 }
 
-/// `BLE_GAP_EVENT_CONNECT` in C, and all that follows on this link.
+/// Reports the new link, sets it up and serves it until it ends.
 async fn on_connected(stack: &Stack<'_>, connection: &Connection<'_, DefaultPacketPool>) {
     let handle = connection.handle();
     let params = connection.params();
@@ -941,7 +939,7 @@ fn set_link(change: impl FnOnce(&mut Link)) {
 /// send a packet that it ignores (10 is REM_PAIR_INIT).
 fn send_connection_init_dummy() {
     if !ble_is_connected() {
-        // As in C, the link stays: it can still carry telemetry.
+        // The link stays: it can still carry telemetry.
         return logw!(TAG, "Cannot send dummy packet: nus_tx_handle is still 0");
     }
     logi!(TAG, "Sending connection-init dummy packet to VESC Express...");
@@ -1090,7 +1088,7 @@ pub(super) async fn ble_driver_deinit() -> EspResult {
 
 // ---- Functions of the driver
 
-/// `ble_gattc_write_no_rsp_flat`.
+/// Queues one write without response. Fails at once if too many wait.
 fn queue_write(generation: u32, part: &[u8]) -> Result<(), i32> {
     let mut write = Write { generation, len: part.len() as u8, data: [0; MAX_FRAME] };
     write.data[..part.len()].copy_from_slice(part);

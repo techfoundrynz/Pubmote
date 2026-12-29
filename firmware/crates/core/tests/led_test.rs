@@ -72,7 +72,6 @@ fn frames_match_under_random_commands() {
     }
     assert!(single.next().is_none() && hashes.next().is_none());
 }
-/// `tests/test_charge_led.py`.
 #[test]
 fn charging_override_and_restoration() {
     const THEME: Option<u32> = Some(0x0000FF);

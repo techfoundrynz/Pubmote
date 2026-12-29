@@ -29,7 +29,7 @@ fn alert(now: UtilizationStatus, worse: bool) {
         }
     }
 }
-/// `monitor_task` in C. Runs on `System` for good.
+/// Permanent, on `System`.
 pub async fn vehicle_monitor_task() {
     logi!(c"VEHICLE_STATE", "Vehicle state monitor initialized");
     let mut last = UtilizationStatus::None;
@@ -37,7 +37,7 @@ pub async fn vehicle_monitor_task() {
         let utilization = stats_utilization(&stats_snapshot());
         let now = get_utilization_status(utilization);
         match react(last, now) {
-            // After a change it looks again at once, as in C.
+            // After a change it looks again at once.
             None => delay_ticks(VEHICLE_STATE_LOOP_TIME_MS).await,
             Some(Reaction::Clear) => {
                 logd!(TAG, "Utilization normal: {utilization}%");

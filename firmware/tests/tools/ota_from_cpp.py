@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Checks an update over the air from the C++ firmware (up to 0.12) to this one, without a remote and without a network.
+"""Checks an update over the air from firmware up to 0.12 to this one, without a remote and without a network.
 
-  python firmware/tests/tools/ota_from_cpp.py <C++ release>.zip firmware/dist/<avaspark image>.bin --image-ref <exe>
+That firmware was written in C++ with ESP-IDF, and remotes in the field still update from it.
 
-1. The check that the C++ updater makes before it changes the slot (the original ESP-IDF code, image_ref/build.py).
-2. A flash as the C++ updater leaves it: bootloader, partition table, games and first slot of the release, settings
-   that the C++ code wrote, the Rust image in the second slot, and `otadata` with it.
-3. Espressif's QEMU starts that flash. The bootloader of the release must load the second slot and the Rust firmware
+  python firmware/tests/tools/ota_from_cpp.py <release up to 0.12>.zip firmware/dist/<avaspark image>.bin --image-ref <exe>
+
+1. The check that the old updater makes before it changes the slot (the original ESP-IDF code, image_ref/build.py).
+2. A flash as the old updater leaves it: bootloader, partition table, games and first slot of the release, settings
+   that the old firmware wrote, the new image in the second slot, and `otadata` with it.
+3. Espressif's QEMU starts that flash. The bootloader of the release must load the second slot and the new firmware
    must start. It gets as far as the first battery measurement, because QEMU has no ADC, see boot_qemu.py.
-4. Settings, games, first slot and `otadata` must have the same bytes as before, so the C++ firmware can start again.
+4. Settings, games, first slot and `otadata` must have the same bytes as before, so the old firmware can start again.
 
-A release for the Pingumote works too: a bootloader does not care for which board the program is. The bootloaders from
-0.12.0 on switch the flash to quad mode (QIO). QEMU then gives wrong data to a program that reads the flash in this mode, so step 3
-ends when the Rust firmware looks for its settings. A real Pingumote reads them.
+A release for the Pingumote works too: a bootloader does not care for which board the program is. The bootloaders
+from 0.12.0 on switch the flash to quad mode (QIO). QEMU then gives wrong data to a program that reads the flash in
+this mode, so step 3 ends when the new firmware looks for its settings. A real Pingumote reads them.
 """
 import argparse
 import os
@@ -29,7 +31,7 @@ import boot_qemu
 
 SLOT0, SLOT1, SLOT_SIZE = 0x10000, 0x700000, 0x6F0000
 NVS, NVS_SIZE, OTADATA, GAMES = 0x9000, 0x5000, 0xE000, 0xDF0000
-# Settings that the C++ firmware 0.12.1 wrote: brightness 77, colour, units, rotation, a stick calibration, three
+# Settings that firmware 0.12.1 wrote: brightness 77, colour, units, rotation, a stick calibration, three
 # boards, and Wi-Fi details (made up). They have the pins of the Pingumote, so the avaspark image reports them as
 # rejected and takes its own. It does not store that.
 SETTINGS = Path(__file__).resolve().parents[1] / "golden/ota/cpp_settings.bin"
@@ -53,7 +55,7 @@ def main():
     rust = args.image.read_bytes()
 
     check = subprocess.run([args.image_ref, str(args.image)], capture_output=True, text=True)
-    assert check.stdout.split() == ["0", str(len(rust))], f"the C++ updater refuses the image: {check.stdout}"
+    assert check.stdout.split() == ["0", str(len(rust))], f"the old updater refuses the image: {check.stdout}"
     print(f"image accepted, {len(rust)} of {SLOT_SIZE} bytes")
 
     flash = bytearray(b"\xff" * (16 << 20))
@@ -73,18 +75,19 @@ def main():
         log = boot_qemu.boot(flash, qemu, args.seconds, Path(folder), 3413, [])
         print("\n".join(log.splitlines()[:60]))
         after = bytearray(Path(folder, "flash.bin").read_bytes())
-        # The bootloader of the Pingumote prints to USB, which QEMU does not have. ESP-IDF prints `app_init` in C++ only.
-        assert "Loaded app from partition at offset 0x10000" not in log and "app_init:" not in log, "C++ started"
-        assert "PUBREMOTE-SETTINGS: Initializing settings" in log, "the Rust firmware did not start"
+        # The bootloader of the Pingumote prints to USB, which QEMU does not have. Only the old firmware prints
+        # `app_init`.
+        assert "Loaded app from partition at offset 0x10000" not in log and "app_init:" not in log, "the old firmware started"
+        assert "PUBREMOTE-SETTINGS: Initializing settings" in log, "the new firmware did not start"
         quad = b"qio_mode" in release.read("bootloader.bin")
         brightness = "PUBREMOTE-SETTINGS-STORE: Read done, value = 77"
-        assert quad or brightness in log, "the Rust firmware did not read the settings"
+        assert quad or brightness in log, "the new firmware did not read the settings"
         for name, start, end in [("the settings", NVS, NVS + NVS_SIZE), ("otadata", OTADATA, OTADATA + 0x2000), ("the first slot", SLOT0, SLOT1),
                                  ("the games", GAMES, 0xFF0000)]:
             assert flash[start:end] == after[start:end], f"{name} changed"
     print("\nstarted from the second slot; settings, games and first slot are the same")
     if quad:
-        print("NOT checked: that Rust reads the settings, because QEMU cannot read in quad mode")
+        print("NOT checked: that the new firmware reads the settings, because QEMU cannot read in quad mode")
 
 
 if __name__ == "__main__":

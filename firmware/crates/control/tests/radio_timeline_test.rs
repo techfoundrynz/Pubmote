@@ -1,6 +1,5 @@
-//! Runs the transmitter, receiver and connection tasks with the events of
-//! `timeline.txt` and compares every radio call and log line, with its time, with
-//! the C tasks. See `firmware/tests/tools/radio_timeline_golden.c`.
+//! Runs the transmitter, receiver and connection tasks with the events of `timeline.txt`, and compares every radio
+//! call and log line, with its time. The file was recorded from the C++ firmware 0.12.1.
 use pm_board as board;
 use pm_control::{
     comms::{self, *},
@@ -30,7 +29,7 @@ fn mac(text: &str) -> Mac {
     hex(text).try_into().unwrap()
 }
 
-// ---- The BLE driver: like in the C program it only records.
+// ---- The BLE driver, which only records.
 type Line = (i64, String);
 static LINES: std::sync::Mutex<Vec<Line>> = std::sync::Mutex::new(Vec::new());
 static SEND_RESULT: AtomicI32 = AtomicI32::new(0);
@@ -169,7 +168,7 @@ impl World {
     }
 }
 
-// ---- Output in the format of the C program
+// ---- Output in the format of the golden file
 fn radio_lines(ble: bool) -> Vec<String> {
     use fake::espnow::Event;
     let code = |r: EspResult| r.map_or_else(|e| e.0, |()| 0);
@@ -189,7 +188,7 @@ fn radio_lines(ble: bool) -> Vec<String> {
     let mut last: Option<Line> = None;
     let mut repeats = 0;
     for (at, line) in calls {
-        // The C program was built as version 1.2.3.
+        // The recording has version 1.2.3.
         let is_version = |m: &str| line.contains(&format!(" {m}00"));
         let line = if is_version("a9") || is_version("24a9") {
             assert!(line.contains(&format!("{} ", show(&version))), "{line}");
@@ -328,7 +327,7 @@ fn play(lines: &[&str]) {
         fake::exec::block_on(comms_init()).unwrap();
     }
 
-    // The tasks start in the same ticks as in the C program.
+    // The tasks start in the same ticks as in the recording.
     if !only_transmitter {
         receiver_start().unwrap();
     }
@@ -349,7 +348,7 @@ fn play(lines: &[&str]) {
         assert_eq!(now_ms(), at, "scenario {number}: {event}");
         world.apply(&a[1..]);
     }
-    // The C program stops before the tick `end`.
+    // The recording stops before the tick `end`.
     let left = end * 1000 - 1 - pm_hal::time::now_us();
     fake::exec::run_for_us(left.max(0) as u64);
 
@@ -362,14 +361,14 @@ fn play(lines: &[&str]) {
     );
     let log: Vec<&str> = of("l ").into_iter().filter(|l| l.split(' ').nth(2) != Some("ui")).collect();
     compare("log", number, &log_lines(), &log);
-    // The rest of the golden line counts the passes of the C loops.
+    // The rest of the golden line is not compared: it counts the passes of the recorded loops.
     let golden = of("f ")[0];
     let ours = final_line();
     assert!(golden.starts_with(&format!("{ours} ")), "scenario {number}\n  ours: {ours}\ngolden: {golden}");
 }
 
 #[test]
-fn tasks_match_the_c_code() {
+fn tasks_match_the_recording() {
     let lines: Vec<&str> = GOLDEN.lines().collect();
     let starts: Vec<usize> = (0..lines.len()).filter(|i| lines[*i].starts_with("S ")).collect();
     assert_eq!(starts.len(), 26);

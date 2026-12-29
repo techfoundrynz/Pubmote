@@ -97,7 +97,7 @@ fn pass(transmitter: &mut Transmitter) -> u32 {
     }
     transmitter.finish(&pass, failed, get_current_time_ms())
 }
-/// `transmitter_task` in C. Runs on `Control` for good.
+/// Permanent, on `Control`.
 pub async fn transmitter_task() {
     let mut transmitter = Transmitter::new(board::TX_RATE_MS as u32);
     loop {

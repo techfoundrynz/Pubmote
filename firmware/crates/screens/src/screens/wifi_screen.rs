@@ -1,4 +1,4 @@
-//! `firmware/src/screens/wifi_screen.cpp`
+//! The Wi-Fi page: scan, password entry, and the saved network.
 //!
 //! The first scan or join hands the radio to Wi-Fi, leaving the page gives it back.
 //! In between [`wifi_screen_task`] works on the requests of the page.
@@ -88,7 +88,7 @@ fn show_status(token: u32, operation: u32, text: impl Into<String>, busy: bool) 
 
 // ---- Session -----------------------------------------------------------------------
 
-/// `worker` in C. Runs on `System` for good, and does nothing between the visits.
+/// Runs on `System` for good, and does nothing between the visits.
 pub async fn wifi_screen_task() {
     loop {
         let token = START.wait().await;

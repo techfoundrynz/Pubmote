@@ -1,4 +1,4 @@
-//! Port of `tests/charge_estimator_test.c`, and a comparison with the C code.
+//! What the charge estimator learns, and a comparison with recorded results.
 use pm_core::charge_estimator::*;
 
 struct Rig {
@@ -103,7 +103,7 @@ fn learning_and_adaptation() {
 }
 
 #[test]
-fn blob_has_the_c_struct_layout() {
+fn blob_layout_is_fixed() {
     assert_eq!(ChargeEstimateModel::BYTES, core::mem::size_of::<ChargeEstimateModel>());
     assert_eq!(ChargeEstimateModel::BYTES, 3128);
     let mut r = rig();
@@ -116,7 +116,7 @@ fn blob_has_the_c_struct_layout() {
     assert!(!copy.load_bytes(&blob[1..]));
 }
 
-/// The generator in `tests/tools/charge_estimator_golden.c` uses the same steps.
+/// The random numbers of the recording.
 struct Rng(u32);
 impl Rng {
     fn below(&mut self, n: u32) -> u32 {
@@ -133,9 +133,9 @@ fn fnv(mut hash: u64, bytes: &[u8]) -> u64 {
     hash
 }
 
-/// Random charges, bit for bit as the C code: filter states, estimates, model.
+/// Random charges, bit for bit as recorded from the C++ firmware 0.12.1: filter states, estimates, model.
 #[test]
-fn random_curves_match_c() {
+fn random_curves_match_the_recording() {
     let golden = include_str!("../../../tests/golden/charge_estimator.txt").replace('\r', "");
     let mut out = String::new();
     for seed in 1..=40u32 {

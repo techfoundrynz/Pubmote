@@ -1,4 +1,4 @@
-//! One module per screen, as in `firmware/src/screens`.
+//! One module per screen.
 pub mod about_screen;
 pub mod boards_screen;
 pub mod charge_screen;

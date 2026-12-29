@@ -20,12 +20,14 @@ pub struct AxisCalibration {
     pub expo: f32,
     pub invert: bool,
 }
-/// `convert_adc_to_axis`: -1 to 1 in steps of 0.01.
+/// The value of an axis: -1 to 1 in steps of 0.01.
 ///
-/// This is part of the vehicle control path. A calibration can leave no way between the end of the deadband and
-/// the end of the stick. That side then gives neutral. The C++ firmware divided by zero or by a negative number
-/// there: full speed, the wrong direction or NaN. In all other cases the result has the same bits as in C++.
-/// `tests/stick_test.rs` proves it.
+/// This is part of the vehicle control path. The same reading and calibration must give the same value in every
+/// version of the firmware; `tests/stick_test.rs` compares the bits.
+///
+/// A calibration can leave no way between the end of the deadband and the end of the stick. That side then gives
+/// neutral. Without this check a division by zero or by a negative number would give full speed, the wrong
+/// direction or NaN.
 pub fn convert_adc_to_axis(adc: i32, cal: &AxisCalibration) -> f32 {
     let mid_lower = cal.mid - cal.deadband;
     let mid_upper = cal.mid + cal.deadband;
@@ -42,7 +44,7 @@ pub fn convert_adc_to_axis(adc: i32, cal: &AxisCalibration) -> f32 {
     if cal.expo > 1.0 {
         axis = powf(axis.abs(), cal.expo).copysign(axis);
     }
-    #[allow(clippy::manual_clamp, reason = "the comparisons are those of the C code")]
+    #[allow(clippy::manual_clamp, reason = "a NaN must stay a NaN")]
     if axis > 1.0 {
         axis = 1.0;
     } else if axis < -1.0 {

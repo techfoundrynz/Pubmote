@@ -1,4 +1,4 @@
-//! `firmware/src/remote/stick_guard.c`
+//! How long the last stick value may stand in for failed ADC reads.
 
 /// ADC2 reads can fail briefly while the radio is busy. Longer than this is stale.
 const STALE_MS: i64 = 200;

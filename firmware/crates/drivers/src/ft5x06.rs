@@ -31,10 +31,10 @@ impl<I: I2c, P: OutputPin> Ft5x06<I, P> {
     async fn register(&mut self, register: u8, data: &mut [u8]) -> Result<(), I::Error> {
         self.i2c.write_read(ADDRESS, &[register], data).await.inspect_err(|_| pm_hal::loge!(TAG, "I2C read error!"))
     }
-    /// `esp_lcd_touch_new_i2c_ft5x06`
+    /// Resets the chip and sets it up.
     pub async fn init(&mut self) -> Result<(), InitFailed> {
         pulse_reset(&mut self.reset, 10, 10).await;
-        // Every register is written, also after a failure, as in C.
+        // Every register is written, also after a failure.
         let mut result = Ok(());
         for (register, value) in SETUP {
             result = result.and(self.i2c.write(ADDRESS, &[register, value]).await);

@@ -76,7 +76,6 @@ impl Gc9a01 {
     fn tx(&mut self, cmd: u8, params: &[u8]) -> EspResult {
         self.bus.tx_param(cmd, params).inspect_err(|_| pm_hal::loge!(TAG, "send command failed"))
     }
-    /// `panel_gc9a01_reset`
     pub async fn reset(&mut self) -> EspResult {
         if let Some(pin) = &mut self.reset {
             // Pins of the ESP32 cannot fail.
@@ -90,7 +89,6 @@ impl Gc9a01 {
         }
         Ok(())
     }
-    /// `panel_gc9a01_init`
     pub async fn init(&mut self) -> EspResult {
         // The panel sleeps with the display off after power on and reset.
         self.tx(0x11, &[])?;

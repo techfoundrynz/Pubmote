@@ -1,4 +1,4 @@
-//! When the link counts as up, stale or lost (`connection_task` in connection.c).
+//! When the link counts as up, stale or lost.
 c_enum! { pub enum ConnectionState { Disconnected = 0, Connecting = 1, Connected = 2, Reconnecting = 3, } }
 c_enum! { pub enum PairingState { Unpaired = 0, Pairing = 1, Pending = 2, Paired = 3, } }
 

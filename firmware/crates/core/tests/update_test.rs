@@ -131,7 +131,6 @@ fn offers_only_newer_releases() {
     assert_eq!(names("v1.0.0", None), ["v1.0.0"]);
     assert_eq!(names("v0.10.9", asset("v0.11.1")), [""; 0]);
 }
-/// tests/radio/ota_gate_test.cpp
 #[test]
 fn leaving_and_the_last_step_exclude_each_other() {
     let gate = OtaGate::new();

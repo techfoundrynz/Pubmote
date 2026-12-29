@@ -50,7 +50,7 @@ impl core::ops::DerefMut for Chunk {
         self.0.as_mut_slice()
     }
 }
-/// Zeroed DMA memory that is never freed, as the chunk buffers of the C++ firmware.
+/// Zeroed DMA memory that is never freed.
 fn dma_slice<T>(count: usize) -> Option<DmaAlignedMut<'static, [T]>> {
     let buffer = Box::leak(Box::new(super::heap::Buffer::new(count * size_of::<T>(), Pool::InternalDma)?));
     // SAFETY: the buffer is leaked, zeroed, aligned to 64 bytes and large enough. `T` is only `u8` or

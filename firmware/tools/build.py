@@ -10,10 +10,10 @@ Writes for each board `<board>-v<version>.<variant>.zip` with bootloader.bin, pa
 firmware.elf and littlefs.bin, and next to it the `.bin` for an update over the air and the `.elf` for core
 dumps. The web installer, the update server and every remote know these names: do not change them.
 
-`firmware/README.md` lists the tools that must be installed. Environment:
+`docs/development.md` lists the tools that must be installed. Environment:
     PUBMOTE_CARGO      cargo command for the Xtensa toolchain (default `cargo +esp`)
     CARGO_TARGET_DIR   as for cargo
-    MKLITTLEFS         path of mklittlefs, if it is not in PATH
+    MKLITTLEFS         path of mklittlefs 3.2.0, if it is not in PATH (scripts/install_game.py reads it)
     API_BASE_URL       server of the updates (default: the public one)
 """
 import argparse
@@ -121,9 +121,8 @@ def make_image(elf, image):
 
 
 def make_filesystem(image):
-    tool = ["--mklittlefs", os.environ["MKLITTLEFS"]] if "MKLITTLEFS" in os.environ else []
     games = sorted((ROOT / "fs/games").glob("*.lua"))
-    command = [sys.executable, str(ROOT / "scripts/install_game.py"), "--build-fs", str(image), *tool, *map(str, games)]
+    command = [sys.executable, str(ROOT / "scripts/install_game.py"), "--build-fs", str(image), *map(str, games)]
     subprocess.run(command, check=True)
 
 
@@ -168,7 +167,7 @@ def main():
     parser.add_argument("--all", action="store_true", help="all boards, not only those of a release")
     parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT"), help="default: dev")
     parser.add_argument("--selftest", action="store_true",
-                        help="the image that checks the hardware (docs/HARDWARE_TESTS.md), as variant `selftest`")
+                        help="the image that checks the hardware (docs/hardware-tests.md), as variant `selftest`")
     parser.add_argument("--merged", action="store_true",
                         help="also write a `.merged.bin` for address 0. It clears the settings. Never publish it: "
                              "the update would take it for the application")

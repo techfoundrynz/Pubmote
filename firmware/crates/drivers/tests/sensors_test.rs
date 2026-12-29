@@ -1,5 +1,5 @@
-//! Compares the bus traffic, its timing, the results and the log with the C++ drivers and SensorLib
-//! (`tests/tools/input/sensors.cpp`), also with failed transfers at every place.
+//! Compares the bus traffic, its timing, the results and the log with a recording, also with failed transfers at
+//! every place. The golden files were recorded from the C++ firmware 0.12.1 with SensorLib.
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_drivers::{drv2605::Drv2605, qmi8658::Qmi8658};
 use pm_hal::{EspErr, EspResult, bus::I2cBus, fake, log, time};
@@ -181,7 +181,7 @@ async fn drv(status: u8) {
     result(chip.init().await);
     trace(format_args!("active {}", chip.is_active() as i32));
 }
-/// One bit pattern for every NaN, as in the C tool.
+/// One bit pattern for every NaN, as in the recording.
 fn bits(f: f32) -> u32 {
     if f.is_nan() { 0x7fc00000 } else { f.to_bits() }
 }

@@ -22,7 +22,7 @@ use pm_settings::{state::settings_get_imu, types::ImuCalibrationSettings};
 pub use pm_core::imu::gestures::ImuGesture;
 
 const TAG: &CStr = c"PUBREMOTE-IMU";
-/// Logs every sample as CSV for `raise_trace_replay` (`-D DEBUG_IMU` in C++).
+/// Set it to `true` to log every sample as CSV for `raise_trace_replay`.
 const DEBUG_IMU: bool = false;
 
 pub type ImuGestureCb = fn(ImuGesture);
@@ -93,7 +93,7 @@ pub async fn imu_driver_get_raw_data() -> ImuData {
 pub fn imu_latest_data() -> Option<ImuData> {
     LATEST.get().map(|data| calibrate(data, &settings_get_imu()))
 }
-/// The second half of `imu_driver_get_data`.
+/// Applies the offsets, and turns the axes of the chip into those of the remote.
 pub fn calibrate(mut data: ImuData, calibration: &ImuCalibrationSettings) -> ImuData {
     if !data.accel_valid {
         return data;
@@ -143,7 +143,7 @@ pub async fn imu_task() {
         STOPPED.signal(());
     }
 }
-/// `imu_get_data` in C.
+/// Reads the sensor once and reports the gestures.
 async fn sample(gestures: &mut Gestures) {
     let raw = imu_driver_get_raw_data().await;
     LATEST.set(Some(raw));
@@ -188,7 +188,7 @@ pub fn imu_retry_init() {
     }
 }
 
-/// The task also runs without a working sensor, as in C.
+/// The task also runs without a working sensor, so that `imu_retry_init` can start it later.
 pub async fn imu_init() {
     logi!(TAG, "imu_init called. IMU_ENABLED = {}", IMU_ENABLED as i32);
     if !IMU_ENABLED {

@@ -1,4 +1,4 @@
-//! Reads the golden files that `tests/tools/input/gen.py` made from the C firmware.
+//! Reads the files in `tests/golden/input`, which were recorded from the C++ firmware 0.12.1.
 #![allow(dead_code)]
 use std::{fs, path::PathBuf};
 
@@ -20,7 +20,7 @@ pub fn hex32(s: &str) -> u32 {
 pub fn hex64(s: &str) -> u64 {
     u64::from_str_radix(s, 16).unwrap()
 }
-/// FNV-1a over 32-bit words, as in `rt.h`.
+/// FNV-1a over 32-bit words.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Fnv(pub u64);
 impl Default for Fnv {
@@ -43,7 +43,7 @@ impl Fnv {
 pub fn bits_of(f: f32) -> u32 {
     if f.is_nan() { 0x7fc00000 } else { f.to_bits() }
 }
-/// The random numbers of `rt.h`.
+/// The random numbers of the recordings.
 pub struct Lcg(pub u32);
 impl Lcg {
     pub fn next(&mut self) -> u32 {

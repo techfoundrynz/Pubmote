@@ -1,5 +1,4 @@
-//! Port of `tests/protocol_test.c`. A too small output buffer and null pointers
-//! cannot be expressed: the encoders return arrays of the exact size.
+//! The bytes that the remote sends, and what it reads from packets of the board.
 use pm_core::{input_types::RemoteData, protocol::*};
 
 const SECRET: u32 = 0x8123_4567;
@@ -26,7 +25,7 @@ fn board_data() {
     assert!(protocol_decode_board(&packet, SECRET).is_none());
     assert!(protocol_decode_board(&packet[..33], 1).is_none());
     let decode = |packet: &[u8]| protocol_decode_board(&packet[..33], SECRET).unwrap();
-    // All duty bytes and all speed values keep the old rounding.
+    // The exact rounding of all duty bytes and all speed values.
     for i in 0..=255u8 {
         packet[19] = i;
         let old_duty = (i as f32 as f64 / 100.0 - 0.5) as f32;

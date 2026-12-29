@@ -1,4 +1,4 @@
-"""tools/size_report.py on a small ELF made here, with the section names of both toolchains."""
+"""tools/size_report.py on a small ELF made here, with the section names of ESP-IDF and of esp-hal."""
 from pathlib import Path
 import struct
 import sys

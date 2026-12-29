@@ -95,8 +95,8 @@ pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize)
     (start, if works { size } else { 0 })
 }
 
-/// Slows flash and PSRAM down to 20 MHz, as `mspi_timing_enter_low_speed_mode`. Then both work at any CPU clock. The
-/// delays for 80 MHz only fit the clock they were chosen for, and the CPU clock also changes the one of the memory.
+/// Slows flash and PSRAM down to 20 MHz. Then both work at any CPU clock. The delays for 80 MHz only fit the
+/// clock they were chosen for, and the CPU clock also changes the one of the memory.
 ///
 /// # Safety
 /// Interrupts must be off, and the other core must not run.
@@ -105,7 +105,7 @@ pub(super) unsafe fn slow_down() {
     unsafe { apply(&LOW_SPEED, NO_DELAY) }
 }
 
-/// `s_test_psram`: writes one word in every 32 bytes, then reads them all.
+/// Writes one word in every 32 bytes, then reads them all.
 ///
 /// # Safety
 /// The memory must be mapped and unused.
@@ -199,7 +199,7 @@ fn ram_setting(number: Option<u8>) -> Setting {
     number.map_or(NO_DELAY, |n| RAM_SETTINGS[n as usize])
 }
 
-/// `mspi_timing_config_set_flash_clock` and `mspi_timing_config_set_psram_clock`
+/// Sets the clocks of flash and PSRAM.
 #[inline(always)]
 unsafe fn set_speed(speed: &Speed) {
     // SAFETY: valid registers and values.
@@ -229,7 +229,7 @@ unsafe fn set_extra_dummy(cycles: u8) {
     unsafe { change(SPI0 + SMEM_TIMING_CALI, TIMING_CALI | 7 << EXTRA_DUMMY_S, value) };
 }
 
-/// `mspi_timing_enter_high_speed_mode`
+/// Goes to the full speed, with this setting for PSRAM.
 ///
 /// # Safety
 /// Interrupts must be off, and the other core must not run.
@@ -369,7 +369,7 @@ unsafe extern "C" fn __wrap_esp_rom_opiflash_exec_cmd(
     if command_word != REGISTER_READ || address != 0 || !CONFIGURED.load(Relaxed) {
         return;
     }
-    // `s_check_psram_connected`
+    // Does PSRAM keep what is written?
     let sent = [0x5a6b_7c8d_u32; PART];
     let mut received = [0; PART];
     // SAFETY: nothing uses PSRAM before `esp-hal` has set it up. The caller reads the mode registers 0 and 1 here,
@@ -385,7 +385,7 @@ unsafe extern "C" fn __wrap_esp_rom_opiflash_exec_cmd(
     }
 }
 
-/// `mspi_timing_psram_tuning`: writes a pattern at low speed and reads it at high speed with each setting.
+/// Writes a pattern at low speed and reads it at high speed with each setting.
 /// Returns the settings that worked, as bits.
 ///
 /// # Safety

@@ -1,4 +1,4 @@
-//! Port of `tests/input_router_test.c`.
+//! When the stick moves the menu and when it goes to the board.
 use pm_control::input_router::*;
 use pm_hal::fake;
 use pm_settings::{state::settings_set_pocket_mode, types::PocketMode};

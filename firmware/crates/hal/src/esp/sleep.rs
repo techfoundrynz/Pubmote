@@ -18,7 +18,7 @@ use esp_hal::{
 };
 use esp_sync::raw::{RawLock, SingleCoreInterruptLock};
 
-/// Bits of [`wakeup`], as `esp_sleep_get_wakeup_causes`.
+/// Why the chip woke, as bits of [`wakeup`].
 pub fn wakeup_causes() -> u32 {
     if system::reset_reason() != ResetReason::DeepSleep {
         return wakeup::UNDEFINED;
@@ -67,11 +67,11 @@ pub fn rtc_pull(pin: i32, pull: Pull) {
     };
     change_pad(pin, pad::PULL_UP | pad::PULL_DOWN, set);
 }
-/// Ends the hold of an RTC pad (`rtc_gpio_hold_dis`).
+/// Ends the hold of an RTC pad.
 pub fn rtc_hold_release(pin: i32) {
     gpio::hold(pin, false);
 }
-/// Gives an RTC pad back to the digital GPIO matrix (`rtc_gpio_deinit`).
+/// Gives an RTC pad back to the digital GPIO matrix.
 pub fn rtc_release(pin: i32) {
     change_pad(pin, pad::MUX_SEL, 0);
 }
@@ -81,7 +81,7 @@ fn rtc_input(pin: i32) {
 }
 
 const NO_PIN: u32 = u32::MAX;
-/// Wake sources for the next sleep, as in `s_config` of ESP-IDF.
+/// Wake sources for the next sleep.
 static EXT0: [AtomicU32; 2] = [AtomicU32::new(NO_PIN), AtomicU32::new(0)];
 static EXT1: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
 
@@ -104,7 +104,7 @@ pub fn enable_ext1(pins: u64, any_high: bool) -> EspResult {
     Ok(())
 }
 
-/// The steps of `esp_sleep_start` that arm EXT0 and EXT1. Returns true when
+/// Arms EXT0 and EXT1 with the steps of ESP-IDF. Returns true when
 /// the RTC peripherals must stay powered.
 fn arm_wake_sources() -> bool {
     let rtc = LPWR::regs();
@@ -134,7 +134,7 @@ fn arm_wake_sources() -> bool {
         rtc.ext_wakeup_conf().modify(|_, w| w.ext_wakeup1_lv().bit(any_high));
     }
     if sources == 0 {
-        // As in C++, only a reset ends this sleep. `esp-hal` does not sleep without a source, so it gets one that
+        // Only a reset ends this sleep. `esp-hal` does not sleep without a source, so it gets one that
         // never comes: EXT1 for any high pad out of none.
         sources = EXT_EVENT1_TRIG;
         // SAFETY: no pad is always valid.
@@ -146,7 +146,7 @@ fn arm_wake_sources() -> bool {
     keep_peripherals
 }
 
-/// `RTC_CNTL_DBG_ATTEN_DEEPSLEEP_DEFAULT`
+/// ESP-IDF's value for the core voltage in deep sleep.
 const DBG_ATTEN_DEEPSLEEP_DEFAULT: u8 = 14;
 
 /// Sleeps until an enabled wake source, then starts the firmware from the
@@ -158,7 +158,7 @@ pub fn deep_sleep() -> ! {
     ulp::install_wake_stub();
     let keep_peripherals = arm_wake_sources();
     let rtc = LPWR::regs();
-    // As `rtc_sleep_init`: RTC memory keeps its data in low-power mode.
+    // RTC memory keeps its data in low-power mode.
     rtc.pwc().modify(|_, w| w.slowmem_force_lpu().set_bit().fastmem_force_lpu().set_bit());
     // A reset if the chip does not get into sleep. The hardware stops this watchdog during sleep.
     // SAFETY: nothing else uses the RTC driver, and this function does not return.

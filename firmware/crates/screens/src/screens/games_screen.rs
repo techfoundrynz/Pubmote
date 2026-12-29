@@ -1,4 +1,4 @@
-//! `firmware/src/screens/games_screen.cpp`
+//! The Arcade page: the list of the installed games.
 use crate::screens::{game_screen::game_refresh_catalog, ui_access::open_screen};
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_services::haptic::haptic_vibrate;

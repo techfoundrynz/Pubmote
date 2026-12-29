@@ -1,11 +1,10 @@
-//! The motion detectors: golden traces and the ports of `tests/movement_detector_test.c`,
-//! `tests/raise_detector_test.c` and `tests/imu/brightness_switch_test.cpp`.
+//! The motion detectors: recorded traces, single movements, and the switch for the brightness.
 mod common;
 use common::*;
 use pm_core::imu::{brightness_switch::*, gestures::*, movement_detector::*, raise_detector::*, types::*};
 
 #[test]
-fn detectors_match_the_c_code_bit_by_bit() {
+fn detectors_match_the_recording_bit_by_bit() {
     let text = golden("detectors.txt");
     let mut states = records(&text, "state");
     let mut runs = 0;
@@ -24,7 +23,7 @@ fn detectors_match_the_c_code_bit_by_bit() {
                 ty = (random.next() % 2001) as f32 / 1000.0 - 1.0;
                 tz = (random.next() % 2401) as f32 / 1000.0 - 1.0;
             }
-            // Merged by GCC in the generator.
+            // Fused, as in the recording.
             x = libm::fmaf(tx - x, 0.25, x);
             y = libm::fmaf(ty - y, 0.25, y);
             z = libm::fmaf(tz - z, 0.25, z);
@@ -128,7 +127,7 @@ fn booting_on_a_table_never_raises() {
 }
 #[test]
 fn raise_hold_still_and_lower() {
-    // Held beyond the old 3-second table cutoff.
+    // There is no time limit while the remote is held up.
     let mut r = Remote::raised();
     r.pose(0.9, 5000);
     assert!(r.state.raised);

@@ -1,5 +1,4 @@
-//! When the charge page opens, blanks and powers the remote off.
-//! Pure state, UI task only. Port of `charge_screen_state.h`.
+//! When the charge page opens, blanks and powers the remote off. Pure state, UI task only.
 
 /// Blanking is distinct from dismissing the charge page.
 #[derive(Clone, Copy, Default, Debug)]

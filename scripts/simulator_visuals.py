@@ -138,7 +138,7 @@ def main():
                 shutil.rmtree(resolved)
         with (args.output / "render.log").open("w", encoding="utf-8") as log:
             render(ROOT, current, log)
-            # Up to 0.12.2 the pages were in firmware/src/slint.
+            # Up to 0.12 the pages were in firmware/src/slint.
             pages = [f"firmware/{folder}/app-window.slint" for folder in ("slint", "src/slint")]
             if args.base_root and any((args.base_root / page).exists() for page in pages):
                 render(args.base_root.resolve(), baseline, log, baseline=True)

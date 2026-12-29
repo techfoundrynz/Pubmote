@@ -6,7 +6,7 @@ static RESET: Mutex<ResetReason> = Mutex::new(ResetReason::PowerOn);
 static RESTARTS: AtomicU32 = AtomicU32::new(0);
 static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 
-/// `esp_restart`. The host fake ends the calling thread with a panic whose
+/// The host fake ends the calling thread with a panic whose
 /// payload is [`Restarted`].
 pub fn restart() -> ! {
     RESTARTS.fetch_add(1, SeqCst);

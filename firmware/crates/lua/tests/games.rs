@@ -1,5 +1,5 @@
-//! The games in `fs/games` on the Rust runtime. Port of `tests/test_games.py`;
-//! the state checks are Lua functions behind the game's own code.
+//! The games in `fs/games` on the Lua runtime of the firmware, with the checks of `tests/test_games.py`.
+//! The state checks are Lua functions behind the game's own code.
 mod common;
 use common::*;
 

@@ -1,8 +1,8 @@
 //! The Bluetooth controller as the transport of the `trouble-host` stack.
 //!
 //! [`Controller`] passes the HCI packets through a [`Filter`]. It makes the stack
-//! behave on the air like the NimBLE host of the C firmware, keeps packets away that
-//! the stack cannot handle, and reports events that the stack hides.
+//! behave on the air like the NimBLE host of firmware up to 0.12, which the boards are
+//! known to work with, keeps packets away that the stack cannot handle, and reports events that the stack hides.
 use crate::{
     EspResult,
     backend::ble_port::{self, Port},
@@ -19,7 +19,7 @@ use embedded_io::{Error, ErrorKind, ErrorType, Read, Write};
 
 /// Longest packet: a header of 4 bytes and 255 bytes of data.
 const MAX_PACKET: usize = 259;
-/// Largest ATT packet that we announce, as CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU.
+/// Largest ATT packet that we announce.
 pub const ATT_MTU: u16 = 256;
 const CID_ATT: u16 = 4;
 const CID_SIGNAL: u16 = 5;
@@ -165,7 +165,7 @@ impl Filter {
             return Outgoing::Send;
         }
         match opcode {
-            // The stack always asks for a larger MTU. NimBLE never did, only the peer.
+            // The stack always asks for a larger MTU. Here only the peer may ask, as it always was.
             0x02 => Outgoing::RefuseMtu,
             0x52 => Outgoing::SendWrite,
             // Even numbers are ours. Not a request: commands (0x40) and confirmations.

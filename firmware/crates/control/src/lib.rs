@@ -1,7 +1,7 @@
 //! The vehicle control path: stick and buttons, transmitter, receiver, connection, pairing, ESP-NOW and BLE.
 //!
-//! This part controls a vehicle. Values, order and timing are those of the C++ firmware. It does not know the UI
-//! or the services; it reports to them through [`events`].
+//! This part controls a vehicle. Its values, order and timing are checked against the recordings in
+//! `firmware/tests/golden`. It does not know the UI or the services; it reports to them through [`events`].
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn)]
 extern crate alloc;

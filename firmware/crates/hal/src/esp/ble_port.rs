@@ -18,7 +18,7 @@ pub fn open() -> EspResult<Port> {
     if heap::largest_block(Pool::Internal) < MIN_BLOCK {
         return Err(EspErr::NO_MEM);
     }
-    // The CONFIG_BT_* values of the C firmware that differ from the defaults.
+    // Only what differs from the defaults.
     let config = Config::default()
         .with_default_tx_power(TxPower::P9)
         .with_max_connections(1)

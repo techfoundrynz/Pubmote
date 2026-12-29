@@ -23,7 +23,7 @@ async fn run(argv: &[&str]) -> i32 {
         }
     }
 }
-/// `game_store_register_console` in C. The console gets it through `ConsoleHooks::commands`.
+/// The console gets it through `ConsoleHooks::commands`.
 pub fn game_store_console_command() -> Command {
     Command {
         command: "game",

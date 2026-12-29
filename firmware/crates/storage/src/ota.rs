@@ -1,4 +1,4 @@
-//! Writes a new firmware image to the free app partition and starts it at the next restart (`esp_ota_*`).
+//! Writes a new firmware image to the free app partition and starts it at the next restart.
 use crate::image;
 use alloc::vec;
 use pm_hal::{
@@ -14,13 +14,13 @@ const TAG: &core::ffi::CStr = c"esp_ota_ops";
 /// watchdog waits for no more than 5 s.
 const READS_BEFORE_PAUSE: u32 = 16;
 
-/// An update in progress. Dropping it is `esp_ota_abort`: the boot selection stays as it was.
+/// An update in progress. Dropping it ends it: the boot selection stays as it was.
 pub struct OtaWriter {
     partition: Partition,
     written: u32,
 }
 impl OtaWriter {
-    /// `esp_ota_begin` with `OTA_WITH_SEQUENTIAL_WRITES`: sectors are erased as the data arrives.
+    /// Sectors are erased as the data arrives.
     pub fn new(partition: Partition) -> EspResult<Self> {
         if !partition.is_ota_app() {
             return Err(EspErr::INVALID_ARG);
@@ -30,7 +30,7 @@ impl OtaWriter {
         }
         Ok(OtaWriter { partition, written: 0 })
     }
-    /// `esp_ota_write`. Blocks for an erase of 45 to 400 ms per 4 KB.
+    /// Blocks for an erase of 45 to 400 ms per 4 KB.
     pub fn write(&mut self, data: &[u8]) -> EspResult {
         let Some(first) = data.first() else { return Ok(()) };
         // The sectors that this data is the first to use.
@@ -47,8 +47,7 @@ impl OtaWriter {
         self.written = end;
         Ok(())
     }
-    /// `esp_ota_end` and `esp_ota_set_boot_partition`: checks what is in flash, and only then selects it.
-    /// ESP-IDF checks the same image a second time before it selects it, which takes seconds and finds nothing new.
+    /// Checks what is in flash, and only then selects it for the next start.
     ///
     /// Reads the image in jobs of 4 KB on `Worker`, so other saves can run in between, and hashes on the caller's
     /// executor or thread.

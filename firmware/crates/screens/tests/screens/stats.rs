@@ -1,5 +1,4 @@
-//! The Stats screen: port of the screen part of tests/test_stats_dimming.py, and
-//! the display of telemetry.
+//! The Stats screen: dimming by the pose, taps, the stick, and the display of telemetry.
 use super::support::*;
 use pm_board::IMU_ENABLED;
 use pm_control::{

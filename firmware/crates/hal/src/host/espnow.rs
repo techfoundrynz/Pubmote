@@ -1,4 +1,4 @@
-//! ESP-NOW frames (`esp_now_*`). The Wi-Fi driver must be up, see
+//! ESP-NOW frames. The Wi-Fi driver must be up, see
 //! [`wifi_core`](super::wifi_core).
 use crate::{EspErr, EspResult};
 use alloc::vec::Vec;

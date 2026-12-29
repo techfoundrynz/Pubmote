@@ -1,9 +1,9 @@
-//! littlefs 2.11 (disk version 2.1) on any [`Flash`], with the parameters of `esp_littlefs` in the C++ firmware.
-//! So both firmwares read and write the same file system.
+//! littlefs 2.11 (disk version 2.1) on any [`Flash`], with the parameters of `esp_littlefs` in firmware up to 0.12.
+//! So a remote keeps its files when the firmware changes, in both directions.
 //!
-//! This is a port of the original C code without `unsafe`. It gives the same bytes in flash and the same errors
-//! for the same calls: see `tests/fs.rs`. `LICENSE.md` is the licence of the original. The port leaves out what the remote does not use: seek, truncate,
-//! read and write in one handle, and the grow, shrink and migrate functions.
+//! The code follows the original C library, but without `unsafe`. It gives the same bytes in flash and the same
+//! errors for the same calls: see `tests/fs.rs`. `LICENSE.md` is the licence of the original. What the remote does
+//! not use is not here: seek, truncate, read and write in one handle, and the grow, shrink and migrate functions.
 //!
 //! Where the original stops the firmware with a failed assertion, which only a damaged file system can cause,
 //! this returns [`FsError::BROKEN`] and unmounts.

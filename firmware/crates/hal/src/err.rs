@@ -9,7 +9,7 @@ macro_rules! errors {
     ($($name:ident = $value:expr, $text:literal;)*) => {
         impl EspErr {
             $(pub const $name: EspErr = EspErr($value);)*
-            /// Same text as `esp_err_to_name`.
+            /// The name in ESP-IDF, which the log and the console show.
             pub fn name(self) -> &'static str {
                 match self.0 {
                     0 => "ESP_OK",

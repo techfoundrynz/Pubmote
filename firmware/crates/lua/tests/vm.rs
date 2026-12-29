@@ -16,7 +16,7 @@ fn holds(condition: &str) {
 }
 
 #[test]
-fn numbers_are_32_bit_and_print_like_the_cpp_firmware() {
+fn numbers_are_32_bit_and_print_as_games_expect() {
     let _g = pm_hal::fake::start();
     holds("math.maxinteger == 2147483647 and math.maxinteger + 1 == math.mininteger");
     holds("tostring(0.1) == '0.1' and tostring(1 / 3) == '0.333333343' and tostring(1.0) == '1.0'");

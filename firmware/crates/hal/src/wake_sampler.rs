@@ -134,7 +134,7 @@ pub fn start_after_button_wake(bus: &impl Bus, sampler: &mut Sampler) {
     set(bus, RTC_CNTL_ULP_CP_TIMER_REG, ULP_CP_SLP_TIMER_EN);
 }
 
-/// `ulp_timer_stop`: the program does not start again.
+/// The program does not start again.
 pub fn stop_timer(bus: &impl Bus) {
     clear(bus, RTC_CNTL_ULP_CP_TIMER_REG, ULP_CP_SLP_TIMER_EN);
 }

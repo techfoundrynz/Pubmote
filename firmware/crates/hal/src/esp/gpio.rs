@@ -42,7 +42,7 @@ fn output(pin: usize, on: bool) {
         gpio.func_out_sel_cfg(pin).write(|w| w.out_sel().bits(SIGNAL_GPIO_OUT).oen_sel().set_bit());
     }
 }
-/// Gives an RTC pad back to the digital IO MUX (`rtc_gpio_deinit`).
+/// Gives an RTC pad back to the digital IO MUX.
 fn rtc_deinit(pin: usize) {
     let rtc = RTC_IO::regs();
     match pin {
@@ -72,7 +72,7 @@ fn set_edge(pin: usize, edge: Edge) {
     GPIO::regs().pin(pin).modify(|_, w| unsafe { w.int_type().bits(kind) });
 }
 
-/// `gpio_config` for one pin.
+/// Sets up one pin.
 pub fn config(pin: i32, mode: Mode, pull: Pull, edge: Edge) -> EspResult {
     if !is_valid(pin) {
         return Err(EspErr::INVALID_ARG);
@@ -85,7 +85,7 @@ pub fn config(pin: i32, mode: Mode, pull: Pull, edge: Edge) -> EspResult {
     select_gpio(n);
     Ok(())
 }
-/// `gpio_reset_pin`: a plain GPIO with a pull-up, input and output off.
+/// Makes the pin a plain GPIO with a pull-up, input and output off.
 pub fn reset_pin(pin: i32) {
     if !is_valid(pin) {
         return;
@@ -236,7 +236,7 @@ pub fn intr_enable(pin: i32, on: bool) {
     let n = pin as usize;
     let gpio = GPIO::regs();
     if on {
-        // SAFETY: only clears an old event of this pin (`gpio_intr_enable` does the same).
+        // SAFETY: only clears an old event of this pin.
         unsafe {
             if n < 32 {
                 gpio.status_w1tc().write(|w| w.bits(1 << n));

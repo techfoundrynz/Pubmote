@@ -97,8 +97,8 @@ impl PerfLog {
             return;
         }
         let total = self.total / 60;
-        // Loop overhead outside of the drawing itself. "copy" was the byte swap of the C++ code,
-        // which already had nothing to do; it stays in the text for scripts that read it.
+        // Loop overhead outside of the drawing itself. "copy" is always 0: the renderer writes the byte
+        // order of the panel. It stays in the text for scripts that read it.
         let other = total - self.prepare / 60 - self.render / 60 - self.wait / 60;
         let screen = (HOR_RES * VER_RES) as f32;
         pm_hal::logi!(

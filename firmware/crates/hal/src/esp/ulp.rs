@@ -1,5 +1,5 @@
-//! Runs a program on the ULP FSM coprocessor. `ulp_run` of ESP-IDF is in
-//! `crate::wake_sampler`; here it runs in the deep-sleep wake stub.
+//! Runs a program on the ULP FSM coprocessor. The start of the program is in
+//! `crate::wake_sampler`, because it runs in the deep-sleep wake stub.
 use crate::{
     EspErr, EspResult,
     wake_sampler::{
@@ -93,7 +93,7 @@ pub fn arm(gpio: i32, program: &[u32], period_us: u32, memory: &[(usize, u32)]) 
     for (word, code) in program.iter().enumerate() {
         write(word, *code);
     }
-    // `ulp_set_wakeup_period`: the period counts cycles of the RTC slow clock.
+    // The period counts cycles of the RTC slow clock.
     let cycles = super::sleep::slow_clock_cycles(period_us);
     let timer_1 = RTC_CNTL_ULP_CP_TIMER_REG + 0x38; // RTC_CNTL_ULP_CP_TIMER_1_REG
     Registers.write(timer_1, Registers.read(timer_1) & 0xFF | cycles << 8);

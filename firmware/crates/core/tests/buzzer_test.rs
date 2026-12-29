@@ -29,7 +29,7 @@ impl Tone for Out {
         self.0.borrow_mut().out('d', duty as i32);
     }
 }
-/// The random commands of `buzzer.c` in the golden generator.
+/// The random commands of the recording.
 fn play(active_high: bool) -> Out {
     let out = Out::default();
     let log = |kind, value| out.0.borrow_mut().out(kind, value);
@@ -52,7 +52,7 @@ fn play(active_high: bool) -> Out {
             2 => {
                 let hz = if arg % 5 != 0 { 80 + arg % 3000 } else { 0 };
                 let ms = ((arg >> 16) % 700) as i32 - 50;
-                // The check of `buzzer_set_tone`.
+                // `buzzer_set_tone` in `pm-services` makes this check.
                 if hz == 0 || ms == 0 {
                     buzzer.set_pattern(BuzzerPattern::None);
                 } else {
@@ -82,7 +82,7 @@ fn play(active_high: bool) -> Out {
     out
 }
 #[test]
-fn pwm_calls_match_the_c_code() {
+fn pwm_calls_match_the_recording() {
     for (level, active_high) in [(1, true), (0, false)] {
         let text = golden(&format!("buzzer_{level}.txt"));
         let (expected, end) = text.trim_end().rsplit_once('\n').unwrap();

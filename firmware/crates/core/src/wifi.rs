@@ -1,18 +1,17 @@
-//! The Wi-Fi station of the updater: who has the radio, when to retry and when to
-//! give up (wifi.c). Decides only. The caller runs the [`Action`]s in order and
-//! reports what the driver says. Times are in ms.
+//! The Wi-Fi station of the updater: who has the radio, when to retry and when to give up. Decides only. The caller
+//! runs the [`Action`]s in order and reports what the driver says. Times are in ms.
 use alloc::{collections::VecDeque, string::String, vec::Vec};
 
-/// Tries after the first one (`ESP_MAXIMUM_RETRY`).
+/// Tries after the first one.
 pub const MAX_RETRIES: u32 = 5;
 pub const RECONNECT_DELAY_MS: i64 = 5000;
-/// `WIFI_SCAN_MAX_RECORDS`
+/// More access points of a scan are left out.
 pub const MAX_SCAN_RECORDS: usize = 40;
 const JOIN_LIMIT_MS: i64 = 30_000;
 /// How long a join waits for a running scan, and how long a stop waits for either.
 const RADIO_LIMIT_MS: i64 = 1000;
 const STOP_SCAN_EVERY_MS: i64 = 10;
-/// Not in C, which would wait for good. A scan takes about 2 s, so the driver has lost it.
+/// A scan takes about 2 s. After this time the driver has lost it, and waiting would never end.
 const SCAN_LIMIT_MS: i64 = 20_000;
 
 c_enum! { pub enum WifiState { Disconnected = 0, Connecting = 1, Connected = 2, Reconnecting = 3, } }
@@ -86,7 +85,7 @@ pub enum Note {
     JoinCancelled,
 }
 
-/// `radio_mutex` in C: one of these at a time.
+/// Who has the radio. One at a time.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Radio {
     Free,
@@ -160,7 +159,7 @@ impl Wifi {
         [radio, waiting, self.stopping.map(|s| s.1), self.reconnect_at].into_iter().flatten().min()
     }
 
-    /// `wifi_init`. `None` if it is up already. The number is the one in `Done`; so for all requests.
+    /// Starts the station. `None` if it is up already. The number is the one in `Done`; so for all requests.
     pub fn start(&mut self) -> Result<Option<u32>, WifiError> {
         if self.up {
             return Ok(None);
@@ -180,7 +179,7 @@ impl Wifi {
         }
         self.power_done(id, result, now);
     }
-    /// `wifi_uninit`. Waits for a running scan or join, but does not end it. `None` if it is down already.
+    /// Stops the station. Waits for a running scan or join, but does not end it. `None` if it is down already.
     pub fn stop(&mut self, now: i64) -> Result<Option<u32>, WifiError> {
         if !self.up {
             return Ok(None);
@@ -206,7 +205,7 @@ impl Wifi {
         self.free_radio(now);
     }
 
-    /// `wifi_scan_networks`
+    /// Looks for networks. [`WifiError::Busy`] while another scan or a join runs or waits.
     pub fn scan(&mut self, now: i64) -> Result<u32, WifiError> {
         if !self.up {
             return Err(WifiError::NotInit);
@@ -241,7 +240,7 @@ impl Wifi {
         self.free_radio(now);
     }
 
-    /// `wifi_connect_to_network_cancellable`. Stops a running scan. An empty password means an open network.
+    /// Connects to a network. Stops a running scan. An empty password means an open network.
     pub fn join(&mut self, ssid: &str, password: &str, now: i64) -> Result<u32, WifiError> {
         if !self.up {
             return Err(WifiError::NotInit);
@@ -305,7 +304,7 @@ impl Wifi {
         self.actions.push_back(Action::Disconnect);
     }
 
-    /// `wifi_disconnect`, before the driver call. Also forgets the network.
+    /// The user wants no connection any more. Call it before the driver call. Also forgets the network.
     pub fn disconnect(&mut self) {
         self.forget();
         self.state = WifiState::Disconnected;
@@ -325,7 +324,7 @@ impl Wifi {
         }
     }
 
-    /// `WIFI_EVENT_STA_DISCONNECTED`: the connection is lost, or a try has failed.
+    /// The driver says that the connection is lost, or that a try has failed.
     pub fn lost(&mut self, now: i64) {
         let reconnect = self.auto_reconnect && !self.ssid.is_empty();
         match self.state {
@@ -357,8 +356,8 @@ impl Wifi {
             self.reconnect_at = Some(now + RECONNECT_DELAY_MS);
         }
     }
-    /// `IP_EVENT_STA_GOT_IP`. False if it came too late, after the join was given up. (C counted as connected
-    /// then, and the next event started to reconnect.)
+    /// The station has an address. False if it came too late, after the join was given up: that connection does not
+    /// count.
     pub fn got_ip(&mut self, now: i64) -> bool {
         if self.state == WifiState::Disconnected {
             return false;

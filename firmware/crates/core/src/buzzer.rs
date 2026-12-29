@@ -1,4 +1,4 @@
-//! What the buzzer plays and when, without the PWM. A port of the state in `buzzer.c`.
+//! What the buzzer plays and when, without the PWM.
 use crate::tones::*;
 
 /// Full scale of the 10 bit PWM timer.
@@ -53,8 +53,8 @@ pub struct Buzzer<T> {
     sequence: Option<Sequence>,
     notes: [BuzzerNote; MAX_NOTES],
     note_count: usize,
-    // The C code has one variable per function, so a tone can be played with the frequency that the
-    // other function left in the timer. Kept, and listed in docs/areas/input.md.
+    // Patterns and sequences share one timer, but each remembers only the frequency that it set itself. So a
+    // tone can be played with the frequency that the other kind left in the timer.
     last_pattern_hz: u32,
     last_sequence_hz: u32,
 }

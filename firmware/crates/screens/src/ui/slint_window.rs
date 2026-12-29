@@ -27,8 +27,7 @@ pub fn get_slint_window() -> Option<AppWindow> {
 pub fn ui_display_ready() -> bool {
     PLATFORM_READY.load(SeqCst)
 }
-/// Whether the window exists. For the checks that C++ makes with
-/// `get_slint_window()` on tasks that may not use the window itself.
+/// Whether the window exists. For tasks that may not use the window itself.
 pub fn ui_window_exists() -> bool {
     WINDOW_EXISTS.load(SeqCst)
 }

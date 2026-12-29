@@ -13,7 +13,7 @@ struct Entry {
 }
 static ENTRIES: Mutex<(u64, Vec<Entry>)> = Mutex::new((0, Vec::new()));
 
-/// An `esp_timer`. Callbacks run on the timer task and must not block.
+/// Callbacks run on the timer task and must not block.
 pub struct Timer(u64);
 
 impl Timer {
@@ -40,7 +40,7 @@ impl Timer {
             std::thread::spawn(move || run_real(id, generation, delay));
         }
     }
-    /// Starts or restarts the timer. (C code always stops before starting.)
+    /// Starts or restarts the timer.
     pub fn start_once(&self, us: u64) -> EspResult {
         self.arm(Some(us), None);
         Ok(())

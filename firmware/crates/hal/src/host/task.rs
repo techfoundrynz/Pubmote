@@ -81,7 +81,7 @@ impl PartialEq for TaskHandle {
 pub fn current() -> TaskHandle {
     CURRENT.with(|c| c.borrow().clone())
 }
-/// `ulTaskNotifyTake(pdTRUE, ..)`: waits for a notification of this task, clears
+/// Waits for a notification of this task, clears
 /// the count and returns it (0 on timeout). With a manual clock a timed wait
 /// moves the clock instead of blocking.
 pub fn notify_take(timeout_ms: u32) -> u32 {
@@ -106,7 +106,7 @@ pub fn notify_take(timeout_ms: u32) -> u32 {
     }
     core::mem::take(&mut *count)
 }
-/// `vTaskDelay(pdMS_TO_TICKS(ms))`. Moves a manual clock.
+/// Waits. Moves a manual clock.
 pub fn delay_ms(ms: u32) {
     if !time::fake::advance_ms(ms as u64) {
         std::thread::sleep(Duration::from_millis(ms as u64));
@@ -114,7 +114,7 @@ pub fn delay_ms(ms: u32) {
         std::thread::yield_now();
     }
 }
-/// Fixed-rate loop helper (`xTaskDelayUntil`).
+/// Fixed-rate loop helper.
 pub struct Interval {
     next: i64,
     period_ms: u32,

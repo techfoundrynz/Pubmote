@@ -1,4 +1,4 @@
-//! The sweep through the ESP-NOW channels (`receiver_task` in receiver.c).
+//! The sweep through the ESP-NOW channels.
 use super::connection::ConnectionState;
 
 pub const RECEIVER_TASK_DELAY_MS: u32 = 5;

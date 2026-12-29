@@ -1,6 +1,6 @@
 // Runs scripts against the original ESP-IDF NVS library on an emulated 20 KB partition. One command per line
-// on stdin, one answer per line on stdout. firmware/crates/hal/tests/nvs_golden.rs runs the same scripts against
-// the Rust code. Every answer ends with the flash operation count and the CRC32 of the whole partition.
+// on stdin, one answer per line on stdout. firmware/crates/hal/tests/nvs.rs runs the same scripts against
+// the code of the firmware. Every answer ends with the flash operation count and the CRC32 of the whole partition.
 #include "esp_partition.h"
 #include "esp_rom_crc.h"
 #include "nvs.h"
@@ -18,7 +18,6 @@ static unsigned ops;
 static long cut_after = -1; // Write or erase operations left before the power fails.
 static size_t cut_bytes;    // Bytes of the failing operation that still reach the flash.
 static bool dead;
-static FILE *nvs_input = stdin;
 static esp_partition_t partition = {0x9000, SIZE, "nvs", false, false};
 
 uint32_t esp_rom_crc32_le(uint32_t crc, uint8_t const *buf, uint32_t len) {
@@ -141,10 +140,9 @@ static esp_err_t set(nvs_handle_t h, const char *key, const std::string &type, c
 }
 
 int main() {
-  if (!ops && !flash_image[0]) // settings_ref.cpp calls this again and again.
-    memset(flash_image, 0xff, SIZE);
+  memset(flash_image, 0xff, SIZE);
   char line[512];
-  while (fgets(line, sizeof(line), nvs_input)) {
+  while (fgets(line, sizeof(line), stdin)) {
     char c[16] = "", ns[260] = "", key[64] = "", type[8] = "", a[32] = "0";
     unsigned seed = 0;
     int n = sscanf(line, "%15s %255s %63s %7s %31s %u", c, ns, key, type, a, &seed);

@@ -1,5 +1,5 @@
-//! Who still owes the task watchdog a sign of life. `esp_task_wdt` keeps the same list: the hardware
-//! timer restarts when every entry has reported once.
+//! Who still owes the task watchdog a sign of life: the hardware timer
+//! restarts when every entry has reported once.
 use core::ffi::CStr;
 
 const ENTRIES: usize = 32;

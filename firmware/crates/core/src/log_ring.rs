@@ -119,8 +119,7 @@ pub struct Record {
 impl Record {
     /// `None` for lines that must not be kept.
     pub fn new(line: &[u8]) -> Option<Record> {
-        // The C version kept 383 characters of a line and called it truncated from
-        // that length on.
+        // Keeps 383 characters. A line of just that length also counts as truncated.
         let kept = &line[..line.len().min(RECORD_CAPACITY - 1)];
         if !capture_tag(kept) {
             return None;

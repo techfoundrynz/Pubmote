@@ -1,4 +1,4 @@
-//! Port of tests/splash_boot_test.cpp, with the real window, charge screen and power state.
+//! How long the splash screen stays, with the real window, charge screen and power state.
 use pm_core::telemetry_types::RemoteChargeState;
 use pm_screens::{
     display::event_loop::fake::Ui, screens::stats_screen::handle_splash_exit, ui::navigation::ui_navigation_finish_boot,

@@ -1,6 +1,5 @@
-//! Compares the charger drivers with the C++ drivers and XPowersLib, transfer by
-//! transfer: register, value, log line and result. The golden files
-//! come from `tests/tools/pmu_golden.cpp`, which makes the same random steps.
+//! Compares the charger drivers with a recording, transfer by transfer: register, value, log line and result. The
+//! golden files were recorded from the C++ firmware 0.12.1 with XPowersLib, with the same random steps.
 mod common;
 use common::Fake;
 use pm_core::battery::RemotePowerState;
@@ -75,7 +74,7 @@ fn result(text: String) {
 fn transfer(address: u8, write: &[u8], read: &mut [u8]) -> Option<()> {
     chip().transfer(address, write, read)
 }
-/// The error codes of the C++ driver.
+/// The numbers of the errors in the recording.
 fn code(result: Result<(), ChargerError>) -> i32 {
     match result {
         Ok(()) => 0,

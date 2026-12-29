@@ -36,7 +36,6 @@ pub fn mem_debug_report() {
         largest_block(Pool::Internal),
         free_size(Pool::Psram)
     );
-    // Not in the C++ firmware.
     logi!(TAG, "small blocks in PSRAM={} PSRAM atomics={:?}", small_blocks_in_psram(), psram_atomics_work());
     for (task, us) in poll_time::longest() {
         logi!(TAG, "longest poll of {task}: {us} us");

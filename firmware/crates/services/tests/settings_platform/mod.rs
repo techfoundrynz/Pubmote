@@ -1,5 +1,5 @@
-//! The start state and the stubs of `tests/settings_console_test.c`. NVS, the settings
-//! state and the input record are the real modules here.
+//! The start state and the stubs for the tests of the settings commands. NVS, the settings state and the input
+//! record are the real modules here.
 use pm_hal::EspErr;
 use pm_settings::{input_pins::store_input_pins, schema::*, state::*, types::*};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};

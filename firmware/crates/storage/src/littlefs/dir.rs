@@ -1,5 +1,5 @@
 //! Directories: a log of tags in a pair of blocks. One of the two always holds the last complete commit, so a
-//! power loss never destroys anything. Function names of the original are in the comments.
+//! power loss never destroys anything. The names in the comments are those of the functions in the C library.
 use super::{BLOCK_CYCLES, Core, FsError, FsResult, Lfs, disk::*, ensure, is_last, name_len};
 use core::cmp::Ordering;
 use pm_hal::nvs_flash::Flash;

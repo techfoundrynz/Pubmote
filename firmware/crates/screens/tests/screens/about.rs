@@ -73,8 +73,7 @@ fn the_old_list_stays_through_the_exit_animation() {
     assert!(app.state().get_about_stats() != old);
 }
 
-/// Port of `test_about_rows_survive_current_visibility_changes` of tests/test_charge_diagnostics.py,
-/// with the real driver on a fake SY6970.
+/// With the real driver on a fake SY6970.
 #[test]
 fn charger_rows_survive_a_change_of_the_current_row() {
     if !pm_board::PMU_SY6970 {

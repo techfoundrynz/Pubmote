@@ -213,7 +213,7 @@ fn update_calibration_ui_strings() {
     });
 }
 
-/// `calibration_task` in C. Runs every 30 ms while the page is open.
+/// Shows the stick, and measures it during a calibration. Runs every 30 ms while the page is open.
 fn update_readout() {
     if !is_input_calibration_screen_active() {
         logi!(TAG, "Calibration task ended");

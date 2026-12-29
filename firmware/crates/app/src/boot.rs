@@ -1,4 +1,4 @@
-//! `firmware/src/main.c`: starts all modules in order.
+//! The start of the firmware: brings up all modules in order.
 use crate::tasks;
 use alloc::boxed::Box;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
@@ -74,7 +74,7 @@ async fn init_display_and_imu() {
     check(with_timeout(Duration::from_secs(5), IMU_READY.wait()).await.map_err(|_| EspErr::TIMEOUT));
 }
 
-/// Runs on a thread of its own, which ends here, like the main task of ESP-IDF. It may block.
+/// Runs on a thread of its own, which ends here. It may block.
 pub fn app_main() {
     configure_log_levels();
     connect_layers();
@@ -100,7 +100,7 @@ pub fn app_main() {
     settings_init(&CHECKS);
     boards_init();
     wake_button_sampler_finish(&watchdog);
-    // The button is sampled from here on, as in C.
+    // The button is sampled from here on.
     tasks::start_executors();
     buttons_init();
     let left = power_started + PERIPHERAL_POWER_MS - time::now_ms();

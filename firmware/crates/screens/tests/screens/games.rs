@@ -1,5 +1,5 @@
-//! The Games screen and the game runtime of the firmware: the app part of
-//! tests/test_games.py with the real drawing functions, screens and game store.
+//! The Games screen and the game runtime of the firmware, with the real drawing functions, screens and game
+//! store. `tests/test_games.py` checks the games themselves.
 use super::support::*;
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use pm_board::{HOR_RES, VER_RES};

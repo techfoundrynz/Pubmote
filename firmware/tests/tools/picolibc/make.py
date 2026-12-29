@@ -1,4 +1,4 @@
-"""Record results of the C++ firmware's C library (picolibc 1.8.10) for the Rust tests.
+"""Record results of picolibc 1.8.10, the C library of firmware up to 0.12, for the tests of the firmware.
 
 Runs golden.c in Espressif's QEMU on an ESP32-S3, linked with the libc.a and
 libm.a of the xtensa-esp-elf toolchain that ESP-IDF 6.1 uses. Needs both tools:

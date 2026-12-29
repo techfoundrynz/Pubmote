@@ -1,13 +1,12 @@
-//! JSON with the exact output of cJSON's `PrintUnformatted` and the same
-//! accepted input as cJSON 1.7.19, which the web flasher and the settings
-//! protocol depend on.
+//! JSON with the exact output of cJSON 1.7.19 (`PrintUnformatted`) and the same accepted input, which the web
+//! flasher and the settings protocol depend on.
 //!
 //! [`JsonWriter`] writes straight into any `fmt::Write`, so a large reply needs
 //! no tree in memory. [`Json`] is the tree, mainly for parsed input.
 use alloc::{string::String, vec::Vec};
 use core::fmt::{self, Write};
 
-/// `CJSON_NESTING_LIMIT` of the sdkconfig files.
+/// Deeper documents are refused, as in cJSON.
 const NESTING_LIMIT: usize = 1000;
 
 #[derive(Clone, PartialEq, Debug)]
@@ -25,8 +24,7 @@ impl Json {
         Json::Object(Vec::new())
     }
 
-    /// Appends a member to an object, like `cJSON_AddItemToObject`: an existing
-    /// member with the same name stays. No effect on other values.
+    /// Appends a member to an object. An existing member with the same name stays. No effect on other values.
     pub fn add(&mut self, key: &str, value: impl Into<Json>) -> &mut Json {
         if let Json::Object(members) = self {
             members.push((key.into(), value.into()));
@@ -69,8 +67,7 @@ impl Json {
         text
     }
 
-    /// `cJSON_ParseWithOpts(.., require_null_terminated = true)`. Like a C
-    /// string, the text ends at its first NUL.
+    /// `None` if the text is no JSON or has something behind it. The text ends at its first NUL, as in cJSON.
     pub fn parse(text: &str) -> Option<Json> {
         let mut parser = Parser { text: until_nul(text).as_bytes(), at: 0, depth: 0 };
         // cJSON wants at least 5 bytes, counting the terminator.
@@ -269,7 +266,7 @@ fn write_number(out: &mut dyn Write, number: f64) -> fmt::Result {
     out.write_str(text.as_str())
 }
 
-/// C's `%.<precision>g`.
+/// `%.<precision>g` of `printf`.
 fn write_general(out: &mut Digits, number: f64, precision: usize) -> fmt::Result {
     let mut scientific = Digits { text: [0; 32], len: 0 };
     write!(scientific, "{:.*e}", precision - 1, libm::fabs(number))?;
@@ -308,7 +305,7 @@ struct Parser<'a> {
 
 impl Parser<'_> {
     fn peek(&self) -> u8 {
-        // cJSON sees the terminator of the C string.
+        // The end of the text reads as a NUL.
         self.text.get(self.at).copied().unwrap_or(0)
     }
     /// cJSON skips every control character, not only JSON whitespace.
@@ -466,7 +463,7 @@ impl Parser<'_> {
             };
             raw = raw.get(used..).unwrap_or_default();
         }
-        // cJSON strings are C strings: a NUL, also from an invalid \u escape, ends them.
+        // A NUL, also from an invalid \u escape, ends the text, as in cJSON.
         if let Some(nul) = out.iter().position(|b| *b == 0) {
             out.truncate(nul);
         }

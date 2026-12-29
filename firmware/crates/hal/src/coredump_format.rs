@@ -1,5 +1,5 @@
 //! The core dump image of ESP-IDF 6.1: an ELF core file with a 12-byte header and a SHA-256.
-//! `esp-coredump` and GDB read it, and so does the C++ firmware. No hardware access here.
+//! `esp-coredump` and GDB read it, and so does firmware up to 0.12. No hardware access here.
 use crate::{CoredumpSummary, EspErr, EspResult};
 use alloc::{string::String, vec::Vec};
 use sha2::{Digest, Sha256};
@@ -347,7 +347,7 @@ pub fn backtrace(
     good
 }
 
-/// `esp_core_dump_get_summary`. Also reads the dumps of the C++ firmware. The backtrace has at most
+/// The short form of a dump for the console, also of one from firmware up to 0.12. The backtrace has at most
 /// 16 code addresses, the crash first.
 pub fn summary(partition: u32, read: Read) -> EspResult<CoredumpSummary> {
     check(partition, read).map_err(|_| EspErr::FAIL)?;

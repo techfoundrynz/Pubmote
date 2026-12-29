@@ -1,4 +1,4 @@
-//! Port of tests/dma/dma_accumulator_test.cpp and tests/page_cache_test.cpp.
+//! The chunk buffers and the page slides: every pixel reaches the panel once, at the right place.
 use pm_drivers::panel::{LcdPanel, PanelConfig, PanelKind};
 use pm_hal::{
     exec::block_on,
@@ -96,8 +96,8 @@ fn transfers(window: &mut [usize; 4]) -> Vec<([usize; 4], Vec<u8>)> {
     out
 }
 
-/// The buffer in flight cannot be written: the bus owns it, and taking it early would panic. That
-/// was a check of the C++ test. The rest is checked here for each transfer.
+/// The buffer in flight cannot be written: the bus owns it, and taking it early would panic. The
+/// rest is checked here for each transfer.
 #[test]
 fn random_scenes_reach_the_panel_exactly_once() {
     let _g = fake::start();

@@ -1,4 +1,4 @@
-//! The update client (update_client.c): asks for the releases, and downloads and
+//! The update client: asks for the releases, and downloads and
 //! installs one.
 //!
 //! TLS needs the CPU for too long at a time and too much stack for an executor. So
@@ -138,7 +138,7 @@ fn check(control: &dyn OtaControl) -> EspResult {
     if control.cancelled() { Err(EspErr::INVALID_STATE) } else { Ok(()) }
 }
 
-/// Dropping the writer on any error is `esp_ota_abort`.
+/// Any error drops the writer, and the boot selection stays as it was.
 async fn download<C: Connector>(
     client: &mut Client<'_, C>,
     progress: fn(&str),

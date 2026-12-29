@@ -1,4 +1,4 @@
-//! 8-bit register access, with the helpers of SensorLib.
+//! 8-bit register access for the IMU and the haptic driver.
 use embedded_hal_async::i2c::I2c;
 
 pub struct Registers<I> {
