@@ -130,6 +130,8 @@ template <typename PixelType> struct EspPlatform : public slint::platform::Platf
     active_platform = this;
     set_rotation_callback = [](void *instance, slint::platform::SoftwareRenderer::RenderingRotation rot) {
       auto self = reinterpret_cast<EspPlatform<PixelType> *>(instance);
+      if (self->rotation == rot)
+        return;
       self->reset_page_cache();
       self->rotation = rot;
       if (self->m_window) {
@@ -1020,15 +1022,17 @@ void slint_esp_init(const SlintPlatformConfiguration<slint::Rgb8Pixel> &config) 
   slint::platform::set_platform(std::make_unique<EspPlatform<slint::Rgb8Pixel>>(config));
 }
 
+// Only the platform of the pixel type passed to slint_esp_init() is active
+template <typename PixelType> static void set_rotation(slint::platform::SoftwareRenderer::RenderingRotation rotation) {
+  using Platform = EspPlatform<PixelType>;
+  if (Platform::active_platform && Platform::set_rotation_callback)
+    Platform::set_rotation_callback(Platform::active_platform, rotation);
+}
+
 void slint_esp_set_rotation(slint::platform::SoftwareRenderer::RenderingRotation rotation) {
-  if (EspPlatform<slint::platform::Rgb565Pixel>::active_platform &&
-      EspPlatform<slint::platform::Rgb565Pixel>::set_rotation_callback) {
-    EspPlatform<slint::platform::Rgb565Pixel>::set_rotation_callback(
-        EspPlatform<slint::platform::Rgb565Pixel>::active_platform, rotation);
-  }
-  else if (EspPlatform<slint::Rgb8Pixel>::active_platform && EspPlatform<slint::Rgb8Pixel>::set_rotation_callback) {
-    EspPlatform<slint::Rgb8Pixel>::set_rotation_callback(EspPlatform<slint::Rgb8Pixel>::active_platform, rotation);
-  }
+  set_rotation<slint::platform::Rgb565Pixel>(rotation);
+  set_rotation<slint::platform::Rgb565BigEndianPixel>(rotation);
+  set_rotation<slint::Rgb8Pixel>(rotation);
 }
 
 // Force recompile for deferred byte swap

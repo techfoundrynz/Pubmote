@@ -681,6 +681,7 @@ export component AppWindow inherits Window {
         save => { UiState.settings-save(); }
 
         changed brightness => { UiState.settings-changed(); }
+        changed rotation-index => { UiState.settings-changed(); }
         changed theme-h => { UiState.settings-changed(); }
         changed theme-s => { UiState.settings-changed(); }
         changed theme-l => { UiState.settings-changed(); }
