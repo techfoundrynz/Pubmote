@@ -39,6 +39,8 @@ pub fn slint_esp_set_rotation(rotation: RenderingRotation) {
 #[derive(Clone, Copy)]
 pub struct LoopConfig {
     pub rotation: RenderingRotation,
+    /// The rotation has changed, and with it perhaps width and height of the window.
+    pub rotated: fn(RenderingRotation),
     /// The finger was lifted.
     pub touch_release: fn(),
     /// All contacts in rotated logical pixels, after every read. Empty after a release.
@@ -58,6 +60,8 @@ pub struct UiLoop {
     first_frame: Option<fn()>,
     perf_log: PerfLog,
     touch_down: bool,
+    /// The finger that is down touched a picture that has turned since. It does nothing until it is lifted.
+    touch_ignored: bool,
     last_touch: LogicalPosition,
 }
 
@@ -105,7 +109,8 @@ impl UiLoop {
         buffers: ChunkBuffers,
         config: LoopConfig,
     ) -> UiLoop {
-        window.renderer.set_rendering_rotation(config.rotation);
+        (config.rotated)(config.rotation);
+        window.set_rotation(config.rotation);
         window.renderer.set_dirty_region_alignment(2, 2);
         let _ = panel.disp_on_off(true);
         pm_hal::logi!(
@@ -124,6 +129,7 @@ impl UiLoop {
             first_frame: Some(config.first_frame),
             perf_log: PerfLog::default(),
             touch_down: false,
+            touch_ignored: false,
             last_touch: LogicalPosition::new(0.0, 0.0),
         }
     }
@@ -136,6 +142,9 @@ impl UiLoop {
         for (point, contact) in points.iter_mut().zip(contacts.as_slice()) {
             let (x, y) = rotate_touch(self.rotation, *contact);
             *point = (x / scale, y / scale);
+        }
+        if self.touch_ignored && count > 0 {
+            return;
         }
         let points = &points[..count];
         (self.config.touch_points)(points);
@@ -155,16 +164,25 @@ impl UiLoop {
             self.touch_down = true;
         } else if self.touch_down {
             (self.config.touch_release)();
-            window.dispatch_event(WindowEvent::PointerReleased { position: self.last_touch, button });
-            window.dispatch_event(WindowEvent::PointerExited);
-            self.touch_down = false;
+            if !self.touch_ignored {
+                window.dispatch_event(WindowEvent::PointerReleased { position: self.last_touch, button });
+                window.dispatch_event(WindowEvent::PointerExited);
+            }
+            (self.touch_down, self.touch_ignored) = (false, false);
         }
     }
 
     fn apply_rotation(&mut self, rotation: RenderingRotation) {
+        if self.touch_down && !self.touch_ignored {
+            // Leaving the window ends a press or a drag without a click.
+            self.window.window().dispatch_event(WindowEvent::PointerExited);
+            (self.config.touch_points)(&[]);
+            self.touch_ignored = true;
+        }
         self.pages.reset(&self.window);
         self.rotation = rotation;
-        self.window.renderer.set_rendering_rotation(rotation);
+        (self.config.rotated)(rotation);
+        self.window.set_rotation(rotation);
         self.window.forget_panel();
     }
 

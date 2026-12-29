@@ -104,7 +104,7 @@ pub fn pair(settings: &mut SettingsSnapshot, boards: &[PairedDevice], selected: 
 /// The running UI with the panel on.
 pub struct App {
     pub ui: Ui,
-    _event_loop: UiLoop,
+    event_loop: UiLoop,
 }
 impl App {
     pub fn new() -> App {
@@ -161,10 +161,14 @@ impl App {
         let mut event_loop = ui.event_loop();
         block_on(event_loop.step());
         ui.start_navigation();
-        App { ui, _event_loop: event_loop }
+        App { ui, event_loop }
     }
     pub fn state(&self) -> UiState<'_> {
         self.ui.state()
+    }
+    /// Draws one frame on the panel, as the UI task does.
+    pub fn draw(&mut self) {
+        block_on(self.event_loop.step());
     }
     /// Asks for a screen like the UI does. Its setup has run afterwards.
     pub fn open(&self, screen: Screen) {

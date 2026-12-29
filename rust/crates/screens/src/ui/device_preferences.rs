@@ -2,14 +2,14 @@ use crate::ui::slint_window::{get_slint_window, ui_window_exists};
 use crate::{
     display::{
         display_get_hbm, display_set_bl_level, display_set_hbm, display_set_rotation,
-        event_loop::invoke_from_event_loop,
+        event_loop::{invoke_from_event_loop, rotated_size},
     },
     screens::{
         charge_screen::charge_screen_display_blanked, settings_screen::setup_settings_properties,
         stats_screen::stats_screen_refresh_brightness,
     },
 };
-use pm_board::{HOR_RES, UI_SHAPE, VER_RES};
+use pm_board::UI_SHAPE;
 use pm_control::{
     remoteinputs::{input_pins_button_enabled, input_pins_x_enabled, input_pins_y_enabled},
     stats::stats_update,
@@ -22,7 +22,7 @@ use pm_settings::{
 };
 use pm_ui::{
     AppWindow, Screen, Theme, UiState,
-    slint::{Color, ComponentHandle},
+    slint::{Color, ComponentHandle, platform::software_renderer::RenderingRotation},
 };
 
 pub fn ui_dimming_mode_label(mode: DimmingMode) -> &'static str {
@@ -52,18 +52,18 @@ pub fn ui_refresh_input_support() {
         state.set_button_supported(button_supported);
     });
 }
-/// Panel resolution and shape of this board.
-pub(crate) fn apply_panel_geometry(window: &AppWindow) {
+/// Resolution and shape of this board's panel, as the user sees it with this rotation.
+pub(crate) fn apply_panel_geometry(window: &AppWindow, rotation: RenderingRotation) {
     let theme = window.global::<Theme>();
-    theme.set_panel_res(HOR_RES.min(VER_RES) as f32);
-    theme.set_panel_width(HOR_RES as f32);
-    theme.set_panel_height(VER_RES as f32);
+    let (width, height) = rotated_size(rotation);
+    theme.set_panel_res(width.min(height) as f32);
+    theme.set_panel_width(width as f32);
+    theme.set_panel_height(height as f32);
     // false = circular, true = square/rectangular
     theme.set_is_square_mode(UI_SHAPE == 1);
 }
 pub fn ui_apply_theme() {
     let Some(window) = get_slint_window() else { return };
-    apply_panel_geometry(&window);
     let theme = window.global::<Theme>();
     let [_, r, g, b] = settings_get_device().theme_color.to_be_bytes();
     theme.set_accent(Color::from_rgb_u8(r, g, b));

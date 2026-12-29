@@ -5,7 +5,7 @@ use pm_screens::display::display_get_bl_level;
 use pm_settings::{records::*, state::*, types::*};
 use pm_ui::{
     Screen, Theme,
-    slint::{Color, ComponentHandle},
+    slint::{Color, ComponentHandle, platform::software_renderer::RenderingRotation},
 };
 
 fn app() -> App {
@@ -62,7 +62,10 @@ fn sliders_preview_without_saving() {
 #[test]
 fn saving_stores_every_field_and_returns_to_the_menu() {
     let _g = fake::start();
-    let app = app();
+    let mut app = app();
+    app.draw();
+    let upright = fake::lcd::panel().pixels;
+    assert!(upright == app.ui.render_native());
     let state = app.state();
     settings_set_pocket_mode(PocketMode::Enabled); // Not a field of this screen.
     state.set_brightness(77.9);
@@ -88,6 +91,10 @@ fn saving_stores_every_field_and_returns_to_the_menu() {
     let stored = fake::nvs::dump();
     let value = |name: &str| stored.iter().find(|((_, key), _)| key == name).map(|(_, v)| v.clone());
     assert_eq!(value("theme_color"), Some(NvsValue::U32(0x0000FF)));
+    // Without a restart, the menu shows upside down.
+    app.draw();
+    assert_eq!(app.ui.rotation(), RenderingRotation::Rotate180);
+    assert!(fake::lcd::panel().pixels == app.ui.render_native());
 }
 
 #[test]

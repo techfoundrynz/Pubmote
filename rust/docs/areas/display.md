@@ -39,11 +39,26 @@
 - `display_deinit`, `ui_navigation_prepare_shutdown` and `ui_navigation_shutdown` are gone. Nothing calls them in C++.
 - SPI2 uses DMA channel 0.
 
+## Screen rotation
+
+A new rotation applies at once, from the settings page, the console or Bluetooth. `UiLoop::apply_rotation` does it between two frames:
+
+- The page snapshots of the old rotation are thrown away, also in the middle of a page change. The rest of that change is drawn with
+  new ones.
+- The next frame repaints the whole panel. The first change after it does so once more, because the renderer has forgotten its items. Then
+  only changes are drawn again.
+- Touch positions turn with the picture. **A finger that is down during the change presses nothing** and is ignored until it is lifted: it would
+  be on another place of the picture.
+- On a panel that is not square, 90° and 270° swap width and height of the window (`rotated_size`), so the pages are laid out for
+  502 x 410 pixels. C++ keeps 410 x 502 there. The picture then does not fit the panel, and touches do not fit the picture. Games ask for the size
+  when they start, so a game that runs during the change keeps the old one.
+
+The tests compare every pixel of the fake panel after a change with that after a start in the same rotation, on square and rectangular boards.
+
 ## Bugs in the C++ firmware
 
 1. A new screen rotation only shows after a restart, since the renderer writes big endian pixels (29664f61, #352):
-   `slint_esp_set_rotation` only knows the two other pixel types. Ported as it is. `LIVE_ROTATION = true` in `slint_display.rs` makes it
-   work at once; a test covers it.
+   `slint_esp_set_rotation` only knows the two other pixel types. Fixed, see above.
 2. `run_event_loop` ends by deleting its own task, so the cleanup after it never runs.
 3. The CST9217 driver reports the old contact again after a failed read. No board uses it. Ported.
 4. No touch driver implements sleep, so the controller stays awake in deep sleep. The log says "Sleep mode not supported!" each time.

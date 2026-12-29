@@ -8,11 +8,15 @@ use pm_hal::{Exec, exec::block_on, fake, lcd_types::Wires, time::now_ms};
 use pm_screens::display::{
     event_loop::fake::Ui,
     panel,
-    perf::{self, SLINT_ESP_FRAME_COUNTER},
+    perf::{self, SLINT_ESP_DIRTY_PX, SLINT_ESP_FRAME_COUNTER},
     slint_display, touch,
     ui_loop::{UiLoop, rotate_touch, slint_esp_set_rotation},
 };
-use pm_settings::state::settings_set_bl_level;
+use pm_screens::ui::device_preferences::ui_refresh_device_settings;
+use pm_settings::{
+    state::{SETTINGS_DEVICE_SCREEN_ROTATION, settings_get_device, settings_set_bl_level, settings_update_device},
+    types::{DeviceSettings, ScreenRotation},
+};
 use pm_ui::{
     Screen, UiState,
     slint::{ComponentHandle, Timer, TimerMode, platform::software_renderer::RenderingRotation},
@@ -33,7 +37,9 @@ struct Rig {
     _tick: Timer,
 }
 impl Rig {
+    /// Drop the one before first.
     fn new(screen: Screen) -> Rig {
+        fake::exec::reset();
         fake::lcd::attach_panel(W, H, PANEL.gap);
         fake::lcd::record(false);
         let finger: Arc<Mutex<Option<(u16, u16)>>> = Arc::default();
@@ -75,6 +81,15 @@ impl Rig {
         while now_ms() < end {
             self.step();
         }
+    }
+    /// Puts a finger down, moves it or lifts it.
+    fn touch(&mut self, at: Option<(u16, u16)>) {
+        *self.finger.lock().unwrap() = at;
+        if let Some(pin) = TOUCH.and_then(|config| config.interrupt) {
+            fake::gpio::drive(pin, true);
+            fake::gpio::drive(pin, false);
+        }
+        self.run_ms(60);
     }
     fn step(&mut self) {
         block_on(self.event_loop.step());
@@ -156,20 +171,224 @@ fn page_changes_in_quick_succession_end_on_the_right_page() {
     rig.assert_panel_is_current("last page");
 }
 
-#[test]
-fn a_new_rotation_repaints_the_panel() {
+const ROTATIONS: [RenderingRotation; 4] = {
     use RenderingRotation::*;
-    let _g = fake::start();
-    let mut rig = Rig::new(Screen::About);
+    [Rotate90, Rotate180, Rotate270, NoRotation]
+};
+/// Stores the setting, as the console and the Bluetooth API do. Returns the settings before.
+fn store_rotation(rotation: ScreenRotation) -> DeviceSettings {
+    let before = settings_get_device();
+    let patch = DeviceSettings { screen_rotation: rotation, ..before };
+    assert!(settings_update_device(&patch, SETTINGS_DEVICE_SCREEN_ROTATION));
+    before
+}
+/// The panel after a normal start with this rotation, on this screen.
+fn started_with(rotation: ScreenRotation, screen: Screen) -> Vec<u16> {
+    let before = store_rotation(rotation);
+    let mut rig = Rig::new(screen);
+    ui_refresh_device_settings(&settings_get_device()); // The theme and the labels
     rig.run_ms(600);
-    let upright = fake::lcd::panel().pixels;
-    // The renderer cannot rotate a window that is not square into the same panel.
-    let rotations: &[_] = if W == H { &[Rotate90, Rotate180, Rotate270, NoRotation] } else { &[Rotate180, NoRotation] };
-    for &rotation in rotations {
+    rig.assert_panel_is_current("after the start");
+    store_rotation(before.screen_rotation);
+    fake::lcd::panel().pixels
+}
+
+/// Turning a running UI gives the picture of a start with this rotation, to the last pixel.
+#[test]
+fn a_new_rotation_shows_at_once() {
+    let _g = fake::start();
+    for screen in [Screen::About, Screen::Menu] {
+        let all = [ScreenRotation::R90, ScreenRotation::R180, ScreenRotation::R270, ScreenRotation::R0];
+        let started = all.map(|rotation| started_with(rotation, screen));
+        let mut rig = Rig::new(screen);
+        ui_refresh_device_settings(&settings_get_device());
+        rig.run_ms(600);
+        assert!(fake::lcd::panel().pixels == started[3]);
+        for (i, rotation) in all.into_iter().enumerate() {
+            // From another screen of the remote, or through its console or Bluetooth.
+            let before = store_rotation(rotation);
+            ui_refresh_device_settings(&before);
+            rig.run_ms(50);
+            rig.assert_panel_is_current(&format!("{rotation:?}"));
+            assert!(fake::lcd::panel().pixels == started[i], "{screen:?} {rotation:?}");
+            assert!(i == 3 || started[i] != started[3]);
+        }
+    }
+}
+
+/// The upright picture, turned by hand, is what the panel shows.
+#[test]
+fn the_picture_turns_in_the_right_direction() {
+    let _g = fake::start();
+    let upright = started_with(ScreenRotation::R0, Screen::About);
+    let half = started_with(ScreenRotation::R180, Screen::About);
+    let bright = |pixel: u16| pixel >> 5 & 63 > 31;
+    let same = |shown: &[u16], from: &dyn Fn(usize, usize) -> usize| {
+        let equal = (0..W * H).filter(|&i| bright(shown[i]) == bright(upright[from(i % W, i / W)])).count();
+        equal as f32 / (W * H) as f32
+    };
+    // Rounded edges differ a little.
+    assert!(same(&half, &|x, y| (H - 1 - y) * W + W - 1 - x) > 0.99);
+    if W == H {
+        let left = started_with(ScreenRotation::R270, Screen::About);
+        let right = started_with(ScreenRotation::R90, Screen::About);
+        let turned = [
+            same(&right, &|x, y| (W - 1 - x) * W + y),
+            same(&left, &|x, y| x * W + W - 1 - y),
+            same(&right, &|x, y| x * W + W - 1 - y),
+        ];
+        assert!(turned[0] > 0.99 && turned[1] > 0.99 && turned[2] < 0.99, "{turned:?}");
+    }
+}
+
+#[test]
+fn partial_repaints_and_page_slides_work_in_every_rotation() {
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    rig.ui.state().set_menu_show_connect(true);
+    rig.run_ms(600);
+    for rotation in ROTATIONS {
         slint_esp_set_rotation(rotation);
+        rig.run_ms(500);
+        // The renderer forgot its items, so the first change repaints all of them again.
+        rig.ui.state().set_menu_connect_label(format!("To {rotation:?}").into());
+        rig.run_ms(100);
+        let before = frames();
+        rig.ui.state().set_menu_connect_label(format!("{rotation:?}").into());
+        rig.run_ms(100);
+        let (count, dirty) = (frames() - before, SLINT_ESP_DIRTY_PX.load(SeqCst));
+        assert!(count > 0 && dirty < (W * H / 2) as u32, "{count} frames, {dirty} pixels");
+        rig.assert_panel_is_current(&format!("{rotation:?}, a change"));
+        for screen in [Screen::About, Screen::Extras, Screen::Menu] {
+            rig.ui.state().set_screen(screen);
+            for step in 0..5 {
+                rig.run_ms(40);
+                rig.ui.state().set_version_info(format!("Version {step}").into());
+            }
+            rig.run_ms(700);
+            rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}"));
+        }
+    }
+}
+
+/// Snapshots of the old rotation must not show, whenever the change comes.
+#[test]
+fn a_rotation_during_a_page_slide_leaves_no_stale_pixels() {
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    rig.run_ms(600);
+    let mut during = 0;
+    for (i, wait) in [0, 10, 30, 60, 90, 120, 160, 200, 250].into_iter().enumerate() {
+        rig.ui.state().set_screen([Screen::About, Screen::Menu][i % 2]);
+        rig.run_ms(wait);
+        during += rig.ui.window().get_native_slide_active() as u32;
+        slint_esp_set_rotation(ROTATIONS[i % 4]);
+        if i % 3 == 0 {
+            slint_esp_set_rotation(ROTATIONS[(i + 1) % 4]); // Only the last one counts.
+        }
+        rig.run_ms(700);
+        rig.assert_panel_is_current(&format!("changed after {wait} ms"));
+    }
+    assert!(during > 3);
+}
+
+/// Where a finger touches the panel to reach this place of the turned picture.
+fn finger_at(rotation: RenderingRotation, (x, y): (f32, f32)) -> (u16, u16) {
+    use RenderingRotation::*;
+    let (w, h) = (W as f32, H as f32);
+    let (x, y) = match rotation {
+        Rotate90 => (w - y, x),
+        Rotate180 => (w - x, h - y),
+        Rotate270 => (y, h - x),
+        _ => (x, y),
+    };
+    (x as u16, y as u16)
+}
+static PRESSED: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+fn pressed() -> Vec<&'static str> {
+    std::mem::take(&mut PRESSED.lock().unwrap())
+}
+/// A menu that only writes down which button was pressed.
+fn menu_rig() -> Rig {
+    let mut rig = Rig::new(Screen::Menu);
+    let note = |name| move || PRESSED.lock().unwrap().push(name);
+    let state = rig.ui.state();
+    state.set_menu_show_connect(true);
+    state.on_menu_connect(note("connect"));
+    state.on_menu_pocket_mode(note("pocket mode"));
+    state.on_menu_toggle_dimming(note("dimming"));
+    state.on_menu_toggle_led(note("led"));
+    state.on_open_settings(note("settings"));
+    state.on_open_input_calibration(note("calibration"));
+    state.on_menu_back(note("back"));
+    rig.run_ms(600);
+    pressed();
+    rig
+}
+
+#[test]
+fn touches_hit_the_same_buttons_in_every_rotation() {
+    if TOUCH.is_none() {
+        return;
+    }
+    let _g = fake::start();
+    let mut rig = menu_rig();
+    for (i, rotation) in ROTATIONS.into_iter().enumerate() {
+        slint_esp_set_rotation(rotation);
+        rig.run_ms(600);
+        let size = rig.ui.window().window().size();
+        let (w, h) = (size.width as f32, size.height as f32);
+        assert_eq!((w, h) == (W as f32, H as f32), W == H || i % 2 == 1);
+        let mut hits = Vec::new();
+        for (x, y) in [(0.5, 0.3), (0.3, 0.45), (0.7, 0.45), (0.5, 0.6), (0.5, 0.75), (0.1, 0.5), (0.5, 0.93)] {
+            let at = ((w * x).round(), (h * y).round());
+            rig.ui.tap(at.0, at.1); // In the window, without the driver
+            rig.run_ms(300);
+            let expected = pressed();
+            rig.touch(Some(finger_at(rotation, at)));
+            rig.touch(None);
+            rig.run_ms(300);
+            assert_eq!(pressed(), expected, "{rotation:?} at {at:?}");
+            hits.extend(expected);
+        }
+        hits.sort_unstable();
+        hits.dedup();
+        assert!(hits.len() >= 2, "{rotation:?}: only {hits:?}");
+    }
+}
+
+/// The finger is still down on a place that now shows something else.
+#[test]
+fn a_rotation_under_a_finger_presses_nothing() {
+    if TOUCH.is_none() {
+        return;
+    }
+    let _g = fake::start();
+    let mut rig = menu_rig();
+    let at = |rotation| {
+        let (w, h) = if W != H && rotation != ROTATIONS[1] { (H, W) } else { (W, H) };
+        finger_at(rotation, (w as f32 * 0.5, h as f32 * 0.3))
+    };
+    let upright = (W as u16 / 2, H as u16 * 3 / 10);
+    rig.touch(Some(upright));
+    rig.touch(None);
+    let button = pressed();
+    assert_eq!(button.len(), 1);
+    for rotation in [ROTATIONS[0], ROTATIONS[1], ROTATIONS[2]] {
+        slint_esp_set_rotation(RenderingRotation::NoRotation);
         rig.run_ms(300);
-        rig.assert_panel_is_current(&format!("{rotation:?}"));
-        assert_eq!(fake::lcd::panel().pixels == upright, rotation == NoRotation);
+        rig.touch(Some(upright));
+        slint_esp_set_rotation(rotation);
+        rig.run_ms(50);
+        rig.touch(Some((upright.0 + 5, upright.1 + 5)));
+        rig.touch(None);
+        rig.run_ms(300);
+        assert_eq!(pressed(), [""; 0], "{rotation:?}");
+        rig.assert_panel_is_current("no button looks pressed");
+        // The next touch works again.
+        rig.touch(Some(at(rotation)));
+        rig.touch(None);
+        assert_eq!(pressed(), button, "{rotation:?}");
     }
 }
 
@@ -269,29 +488,23 @@ fn display_off_waits_for_the_panel_but_not_for_ever() {
 
 #[test]
 fn touches_reach_the_ui_through_the_driver() {
-    let Some(config) = TOUCH else { return };
+    if TOUCH.is_none() {
+        return;
+    }
     let _g = fake::start();
     let mut rig = Rig::new(Screen::DisplayTest);
     rig.run_ms(600);
-    let press = |rig: &mut Rig, at: Option<(u16, u16)>| {
-        *rig.finger.lock().unwrap() = at;
-        if let Some(pin) = config.interrupt {
-            fake::gpio::drive(pin, true);
-            fake::gpio::drive(pin, false);
-        }
-        rig.run_ms(60);
-    };
     let points = |rig: &Rig| -> Vec<(f32, f32)> {
         use pm_ui::slint::Model;
         rig.ui.window().global::<UiState>().get_display_test_points().iter().map(|p| (p.x, p.y)).collect()
     };
     let scale = rig.ui.window().window().scale_factor();
-    press(&mut rig, Some((100, 40)));
+    rig.touch(Some((100, 40)));
     assert_eq!(points(&rig), [(100.0 / scale, 40.0 / scale)]);
-    press(&mut rig, Some((110, 50)));
+    rig.touch(Some((110, 50)));
     assert_eq!(points(&rig), [(110.0 / scale, 50.0 / scale)]);
     assert_eq!(rig.ui.state().get_display_test_coordinates(), "X 110 Y 50");
-    press(&mut rig, None);
+    rig.touch(None);
     assert_eq!(points(&rig), []);
     assert_eq!(rig.ui.state().get_display_test_coordinates(), "X 110 Y 50");
 }

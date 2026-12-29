@@ -9,6 +9,7 @@ use crate::display::{
     ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation},
 };
 use crate::ui::{
+    device_preferences::apply_panel_geometry,
     navigation::ui_navigation_init,
     slint_window::{get_slint_window, set_slint_window, ui_window_exists},
     ui_local::ui_local,
@@ -46,11 +47,6 @@ use pm_ui::{
 };
 
 const TAG: &CStr = c"PUBREMOTE-SLINT-DISPLAY";
-/// The rotation setting of a running UI has had no effect since the renderer switched to big endian
-/// pixels: `slint_esp_set_rotation` in the C++ code only knows the other two pixel types. The new
-/// rotation shows after the next start. `true` makes it work at once.
-pub const LIVE_ROTATION: bool = false;
-
 /// Height of a full-width chunk. Three short buffers instead of two: this is internal DMA RAM, and
 /// there is little of it. The height must be even, or every other chunk would start on an odd row,
 /// which these panels show as seams.
@@ -88,8 +84,9 @@ pub fn rendering_rotation(rotation: ScreenRotation) -> RenderingRotation {
         _ => RenderingRotation::NoRotation,
     }
 }
+/// Any task: turns the picture and the touch positions of a running UI at once.
 pub fn display_set_rotation(rotation: ScreenRotation) {
-    if LIVE_ROTATION && panel_is_initialized() {
+    if panel_is_initialized() {
         slint_esp_set_rotation(rendering_rotation(rotation));
     }
 }
@@ -161,6 +158,11 @@ fn capture_page(screen: i32) {
 pub fn loop_config() -> LoopConfig {
     LoopConfig {
         rotation: rendering_rotation(settings_get_device().screen_rotation),
+        rotated: |rotation| {
+            if let Some(window) = get_slint_window() {
+                apply_panel_geometry(&window, rotation);
+            }
+        },
         touch_release: reset_sleep_timer,
         touch_points: display_test_touch_points,
         first_frame: display_first_frame,
@@ -170,6 +172,7 @@ pub fn loop_config() -> LoopConfig {
 
 fn create_window() -> Rc<UiWindowAdapter> {
     let window = AppWindow::new().unwrap();
+    apply_panel_geometry(&window, RenderingRotation::NoRotation);
     window.set_page_cache_enabled(true);
     set_slint_window(Some(window));
     event_loop::take_adapter().unwrap()

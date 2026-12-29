@@ -23,6 +23,7 @@ use crate::{
     ui_operation,
 };
 use alloc::vec::Vec;
+use pm_board::{HOR_RES, VER_RES};
 use pm_drivers::panel::{LcdPanel, PANEL};
 use pm_hal::{exec::block_on, fake::exec};
 use pm_ui::{
@@ -116,7 +117,7 @@ impl Ui {
         ui_operation::reset_for_test();
         let window = AppWindow::new().unwrap();
         let adapter = take_adapter().unwrap();
-        apply_panel_geometry(&window);
+        apply_panel_geometry(&window, RenderingRotation::NoRotation);
         window.show().unwrap();
         slint_window::set_slint_window(Some(window.clone_strong()));
         let ui = Ui { window, adapter };
@@ -181,10 +182,9 @@ impl Ui {
             self.run_pending();
         }
     }
-    /// Repaints the whole panel.
+    /// Repaints the whole panel. The picture is turned in it when the UI is rotated.
     pub fn render(&self) -> Frame {
-        let size = self.adapter.size();
-        let (width, height) = (size.width as usize, size.height as usize);
+        let (width, height) = (HOR_RES as usize, VER_RES as usize);
         let mut pixels = alloc::vec![Rgb8Pixel::default(); width * height];
         self.adapter.needs_redraw.set(false);
         self.adapter.renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
@@ -195,10 +195,9 @@ impl Ui {
     /// Repaints the whole panel in the pixel format of the firmware, as the values on the wire.
     /// [`Ui::render`] blends with more bits, so it differs slightly.
     pub fn render_native(&self) -> Vec<u16> {
-        let size = self.adapter.size();
-        let mut pixels = alloc::vec![Pixel::default(); (size.width * size.height) as usize];
+        let mut pixels = alloc::vec![Pixel::default(); HOR_RES as usize * VER_RES as usize];
         self.adapter.renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
-        self.adapter.renderer.render(&mut pixels, size.width as usize);
+        self.adapter.renderer.render(&mut pixels, HOR_RES as usize);
         self.adapter.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
         pixels.into_iter().map(|p| u16::from_be(p.0)).collect()
     }
@@ -207,7 +206,7 @@ impl Ui {
     /// waits without a limit.
     pub fn event_loop(&self) -> UiLoop {
         self.window.set_page_cache_enabled(true);
-        let buffers = ChunkBuffers::new(self.adapter.size().width as usize, CHUNK_LINES);
+        let buffers = ChunkBuffers::new(HOR_RES as usize, CHUNK_LINES);
         let Ok(buffers) = buffers else { panic!("no chunk buffers") };
         let panel = block_on(LcdPanel::start(&PANEL)).unwrap();
         panel::fake::reset();
@@ -216,8 +215,12 @@ impl Ui {
     }
     /// Rotates later frames, as the screen rotation setting does.
     pub fn set_rotation(&self, rotation: RenderingRotation) {
-        self.adapter.renderer.set_rendering_rotation(rotation);
+        apply_panel_geometry(&self.window, rotation);
+        self.adapter.set_rotation(rotation);
         self.adapter.needs_redraw.set(true);
+    }
+    pub fn rotation(&self) -> RenderingRotation {
+        self.adapter.renderer.rendering_rotation()
     }
     /// Presses and releases a key, like the stick and the button do.
     pub fn key(&self, key: Key) {

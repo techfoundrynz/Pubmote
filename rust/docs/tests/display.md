@@ -8,7 +8,7 @@ The names of the Rust UI tests are unchanged, unless the table says otherwise.
 | display.1 | `tests/page_cache_test.cpp` | screens `chunks.rs`: `page_rows_match_a_per_pixel_model` | Same model, all four rotations |
 | display.2 | `tests/dma/dma_accumulator_test.cpp` | screens `chunks.rs`: `random_scenes_reach_the_panel_exactly_once`, `a_lost_completion_is_dropped_after_250_ms`, `a_failed_transfer_only_loses_its_own_lines` | 4000 scenes, each with early and late completion. The check that nobody writes to a buffer in flight is now the type system: the bus owns the buffer |
 | display.3 | ui_cache / stationary_snapshots_match_translated_ui_and_keep_incoming_content_live | ui, same name | |
-| display.4 | ui_cache / rotation_replaces_old_native_pixels_then_resumes_incremental_rendering | ui, same name | Also screens `ui_loop.rs`: `a_new_rotation_repaints_the_panel` |
+| display.4 | ui_cache / rotation_replaces_old_native_pixels_then_resumes_incremental_rendering | ui, same name | Also screens `ui_loop.rs`: `a_new_rotation_shows_at_once` and the tests after it |
 | display.5 | ui_cache / slide_end_repaints_the_whole_panel_over_the_last_composed_frame | ui, same name | |
 | display.6 | ui_gestures / navigation_focus_waits_for_first_input | ui, same name | |
 | display.7 | ui_gestures / navigation_focus_resets_on_screen_changes_and_returning_to_pages | ui, same name | |
@@ -42,4 +42,5 @@ The names of the Rust UI tests are unchanged, unless the table says otherwise.
 | drivers `panel.rs`: `constants_of_this_build_match_its_board` | Pins, clock and gap from the build flags |
 | drivers `panel.rs`: `touch_errors_are_reported` | A controller that does not answer |
 | screens `ui_loop.rs` | The real loop with the real UI, the real drivers and a panel in memory: the panel always shows what a full repaint gives, also after page slides; frame pacing; an idle UI sends nothing; brightness and power-off of other tasks between frames; touches; the start with its tasks |
+| screens `ui_loop.rs`: `a_new_rotation_shows_at_once` and five more | A rotation of the running UI, also in the middle of a page change and with a finger down: the same pixels as after a start with it, partial repaints, page changes, and touches that hit the same buttons |
 | screens `event_loop.rs` | The event queue and the test helper |
