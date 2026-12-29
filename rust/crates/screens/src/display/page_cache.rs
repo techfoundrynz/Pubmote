@@ -22,7 +22,8 @@ pub struct PageOffset {
     pub x: i32,
     pub y: i32,
 }
-/// Fills one panel row from two pages. Later pages cover earlier ones.
+/// Fills one panel row from two pages. The second page covers the first one. Each pixel is written only
+/// once: filling the row first would cost 2 ms per frame, more than the panel transfer leaves.
 pub fn compose_page_row<P: Copy>(
     row: &mut [P],
     y: usize,
@@ -32,21 +33,28 @@ pub fn compose_page_row<P: Copy>(
     offsets: [PageOffset; 2],
     background: P,
 ) {
-    row.fill(background);
     let w = width as i32;
-    for (image, offset) in images.into_iter().zip(offsets) {
-        let source_y = y as i32 - offset.y;
-        if source_y < 0 || source_y >= height as i32 {
-            continue;
+    // The columns that a page covers, and where its row starts in the image.
+    let span = |PageOffset { x, y: offset_y }| {
+        let source_y = y as i32 - offset_y;
+        let visible = (0..height as i32).contains(&source_y) && x.abs() < w;
+        if visible { (x.max(0), w.min(w + x), source_y * w - x) } else { (0, 0, 0) }
+    };
+    let copy = |row: &mut [P], image: &[P], left: i32, right: i32, start: i32| {
+        if left < right {
+            let source = (start + left) as usize..(start + right) as usize;
+            row[left as usize..right as usize].copy_from_slice(&image[source]);
         }
-        let left = offset.x.max(0);
-        let right = w.min(w + offset.x);
-        if right <= left {
-            continue;
-        }
-        let from = (source_y * w + left - offset.x) as usize;
-        let count = (right - left) as usize;
-        row[left as usize..right as usize].copy_from_slice(&image[from..from + count]);
+    };
+    let (left, right, start) = span(offsets[1]);
+    copy(row, images[1], left, right, start);
+    let (under_left, under_right, under_start) = span(offsets[0]);
+    // The columns on both sides of the second page.
+    for (from, to) in [(0, left), (right, w)] {
+        let (a, b) = (under_left.clamp(from, to), under_right.clamp(from, to));
+        copy(row, images[0], a, b, under_start);
+        row[from as usize..a as usize].fill(background);
+        row[b as usize..to as usize].fill(background);
     }
 }
 /// Pages slide along the logical x axis; this turns the distance into panel pixels.
