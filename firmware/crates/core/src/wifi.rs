@@ -4,6 +4,8 @@ use alloc::{collections::VecDeque, string::String, vec::Vec};
 
 /// Tries after the first one.
 pub const MAX_RETRIES: u32 = 5;
+/// A join ends after this many tries in which the password did not work. One can also fail because of a weak signal.
+const MAX_WRONG_PASSWORDS: u32 = 2;
 pub const RECONNECT_DELAY_MS: i64 = 5000;
 /// More access points of a scan are left out.
 pub const MAX_SCAN_RECORDS: usize = 40;
@@ -37,6 +39,7 @@ pub enum WifiError {
     InvalidArg,
     /// The access point refused all tries.
     Refused,
+    WrongPassword,
     /// An error code of the driver.
     Driver(i32),
 }
@@ -113,6 +116,7 @@ pub struct Wifi {
     /// Network to reconnect to. The driver keeps the password.
     ssid: String,
     retries: u32,
+    wrong_passwords: u32,
     reconnect_at: Option<i64>,
     /// The join that made the current connection.
     joined: Option<u32>,
@@ -131,6 +135,7 @@ impl Wifi {
             stopping: None,
             ssid: String::new(),
             retries: 0,
+            wrong_passwords: 0,
             reconnect_at: None,
             joined: None,
             last_id: 0,
@@ -286,6 +291,7 @@ impl Wifi {
         self.ssid.clone_from(&ssid);
         self.joined = None;
         self.retries = 0;
+        self.wrong_passwords = 0;
         self.state = WifiState::Connecting;
         self.actions.push_back(Action::Join { ssid, password });
     }
@@ -324,11 +330,17 @@ impl Wifi {
         }
     }
 
-    /// The driver says that the connection is lost, or that a try has failed.
-    pub fn lost(&mut self, now: i64) {
+    /// The driver says that the connection is lost, or that a try has failed. `reason` is its number.
+    pub fn lost(&mut self, reason: u16, now: i64) {
+        self.wrong_passwords += is_wrong_password(reason) as u32;
         let reconnect = self.auto_reconnect && !self.ssid.is_empty();
         match self.state {
             WifiState::Disconnected => {}
+            WifiState::Connecting
+                if matches!(self.radio, Radio::Join { .. }) && self.wrong_passwords >= MAX_WRONG_PASSWORDS =>
+            {
+                self.end_join(Some(Note::JoinFailed { ssid: self.ssid.clone() }), WifiError::WrongPassword, now);
+            }
             WifiState::Connected => {
                 if reconnect {
                     self.actions.push_back(Action::Note(Note::ConnectionLost));
@@ -441,6 +453,14 @@ impl Wifi {
     fn done(&mut self, operation: Operation, id: u32, result: Result<(), WifiError>) {
         self.actions.push_back(Action::Done(operation, id, result));
     }
+}
+
+/// The access point does not say that a password is wrong. It stops answering while the two check the key.
+fn is_wrong_password(reason: u16) -> bool {
+    const HANDSHAKE_TIMEOUT_4WAY: u16 = 15;
+    const AUTH_FAIL: u16 = 202;
+    const HANDSHAKE_TIMEOUT: u16 = 204;
+    matches!(reason, HANDSHAKE_TIMEOUT_4WAY | AUTH_FAIL | HANDSHAKE_TIMEOUT)
 }
 
 /// A network name as the user sees it.

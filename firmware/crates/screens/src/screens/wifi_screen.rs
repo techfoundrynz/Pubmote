@@ -111,6 +111,8 @@ async fn session(token: u32) {
                     if let Some(now) = join(token, operation, ssid, password).await {
                         joined = now;
                     }
+                    // `join` has shown the result. Only a later change is news.
+                    last_state = wifi_get_connection_state();
                 }
             },
             Either3::Third(()) => {
@@ -180,8 +182,22 @@ async fn join(token: u32, operation: u32, ssid: String, password: String) -> Opt
         Either::First(()) => Err(EspErr::TIMEOUT),
         Either::Second(result) => result,
     };
-    if result.is_err() || !current_session(token) {
-        show_status(token, operation, "Connection failed. Check password or try another network.", false);
+    if let Err(error) = result {
+        show(token, operation, move |state| {
+            state.set_wifi_status("Not connected".into());
+            state.set_wifi_busy(false);
+            message(
+                "Connection failed",
+                if error == EspErr::WIFI_PASSWORD {
+                    "Check the password and try again."
+                } else {
+                    "Move closer or try another network."
+                },
+            );
+        });
+        return None;
+    }
+    if !current_session(token) {
         return None;
     }
     let (ssid, saved) = exec::on_worker(move || {
@@ -322,10 +338,13 @@ fn close_dialog() {
     ui(|state| state.set_show_confirm_dialog(false));
 }
 fn input_error(text: &str) {
+    message("Check input", text);
+}
+fn message(title: &str, text: &str) {
     ui(|state| {
         state.on_confirm_dialog_accepted(close_dialog);
         state.on_confirm_dialog_rejected(close_dialog);
-        state.set_confirm_dialog_title("Check input".into());
+        state.set_confirm_dialog_title(title.into());
         state.set_confirm_dialog_message(text.into());
         state.set_confirm_dialog_confirm_text("OK".into());
         state.set_confirm_dialog_show_cancel(false);

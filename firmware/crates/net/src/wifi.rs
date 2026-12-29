@@ -46,6 +46,7 @@ fn code(error: WifiError) -> EspErr {
         WifiError::ScanTimeout => EspErr::WIFI_TIMEOUT,
         WifiError::InvalidArg => EspErr::INVALID_ARG,
         WifiError::Refused => EspErr::FAIL,
+        WifiError::WrongPassword => EspErr::WIFI_PASSWORD,
         WifiError::Driver(code) => EspErr(code),
     }
 }
@@ -167,7 +168,7 @@ pub async fn wifi_task() {
             Either3::First(()) => {}
             Either3::Second(StationEvent::Disconnected { reason }) => {
                 logi!(TAG, "Disconnected from WiFi (reason: {reason})");
-                change(Wifi::lost);
+                change(|wifi, now| wifi.lost(reason, now));
             }
             Either3::Second(StationEvent::ScanDone) => change(Wifi::scan_done),
             Either3::Third(()) => change(Wifi::tick),

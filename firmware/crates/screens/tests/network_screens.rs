@@ -40,6 +40,7 @@ const RESTORED: Screen = Screen::About;
 enum Join {
     Accepted,
     Refused,
+    WrongPassword,
     /// No answer at all.
     Ignored,
 }
@@ -108,6 +109,7 @@ async fn access_point(joins: Rc<Cell<Join>>) {
                         wifi_sta::set_link(true);
                     }
                     Join::Refused => wifi_sta::emit(StationEvent::Disconnected { reason: 201 }),
+                    Join::WrongPassword => wifi_sta::emit(StationEvent::Disconnected { reason: 15 }),
                     Join::Ignored => {}
                 }
             }
@@ -167,6 +169,21 @@ impl Test {
     #[track_caller]
     fn wait_body(&self, text: &str) {
         self.wait(text, |t| t.body() == text && !ui_processing_active());
+    }
+    /// The dialog stays, and so does the text behind it. Closes it.
+    #[track_caller]
+    fn wait_dialog(&self, text: &str) {
+        let state = self.ui.state();
+        self.wait(text, |t| t.ui.state().get_show_confirm_dialog());
+        self.ui.advance_ms(5000);
+        assert!(state.get_show_confirm_dialog());
+        assert_eq!(
+            (state.get_confirm_dialog_title().as_str(), state.get_confirm_dialog_message().as_str()),
+            ("Connection failed", text)
+        );
+        assert_eq!(self.status(), "Not connected");
+        state.invoke_confirm_dialog_accepted();
+        assert!(!state.get_show_confirm_dialog());
     }
     #[track_caller]
     fn wait_status(&self, text: &str) {
@@ -445,7 +462,7 @@ fn open_network_and_failed_join() {
     t.joins.set(Join::Refused);
     t.ui.state().invoke_wifi_select(0);
     assert_eq!(t.status(), "Connecting...");
-    t.wait_status("Connection failed. Check password or try another network.");
+    t.wait_dialog("Move closer or try another network.");
     assert_eq!(get_wifi_ssid(), "old");
     assert!(!t.ui.state().get_wifi_busy());
     t.joins.set(Join::Accepted);
@@ -456,6 +473,20 @@ fn open_network_and_failed_join() {
     wifi_sta::with(|s| s.fail.push((Call::ScanStart, EspErr::FAIL)));
     t.ui.state().invoke_wifi_scan();
     t.wait_status("Scan failed. Try again.");
+}
+#[test]
+fn wrong_password_shows_until_the_user_closes_it() {
+    let t = start();
+    save_wifi_ssid("home").unwrap();
+    save_wifi_password("password").unwrap();
+    t.open(Screen::Wifi);
+    t.ui.state().invoke_wifi_connect_saved();
+    t.wait_status("Connected. Network saved.");
+    // The page now knows a connection. Its loss is no news after the failed join.
+    t.joins.set(Join::WrongPassword);
+    t.ui.state().invoke_wifi_connect_saved();
+    t.wait_dialog("Check the password and try again.");
+    assert_eq!((get_wifi_ssid().as_str(), get_wifi_password().as_str()), ("home", "password"));
 }
 #[test]
 fn password_rules() {

@@ -505,3 +505,22 @@ fn failed_stop_can_be_repeated() {
     assert_eq!(exec::block_on(wifi_uninit()), Ok(()));
     assert!(!wifi_is_initialized());
 }
+#[test]
+fn wrong_password_ends_a_join_early() {
+    let _t = started();
+    // As recorded on a remote that was connected before. 8 and 2 say nothing about the password.
+    let join = begin(wifi_connect_to_network("home", "wrong password"));
+    for reason in [8, 15, 2] {
+        emit(StationEvent::Disconnected { reason });
+        assert!(join.waits());
+    }
+    emit(StationEvent::Disconnected { reason: 15 });
+    assert_eq!(join.result(), Err(EspErr::WIFI_PASSWORD));
+    assert_eq!(wifi_get_connection_state(), WifiState::Disconnected);
+    assert_eq!(count(&Call::Connect), 4);
+    // A weak signal can look the same once, and the count starts again with each join.
+    let join = begin(wifi_connect_to_network("home", "password"));
+    emit(StationEvent::Disconnected { reason: 15 });
+    accept();
+    assert_eq!(join.result(), Ok(()));
+}
