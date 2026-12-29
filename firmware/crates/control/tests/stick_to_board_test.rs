@@ -144,6 +144,24 @@ fn the_board_gets_the_stick_and_the_button() {
     assert_board_gets(NEUTRAL);
 }
 
+/// Each frame carries the position of the moment it goes out, also when the 10 ms samples fall between the frames.
+#[test]
+fn a_frame_carries_the_newest_position() {
+    let _g = ride();
+    fake::exec::block_on(remoteinputs::fake::thumbstick_stop());
+    run_for_ms(5);
+    // 0.01 more in each millisecond
+    adc::read_with(Box::new(|pin| Ok(if pin == Y { 2100 + 18 * (now_ms() % 100) as i32 } else { MIDDLE })));
+    thumbstick_init();
+    let from = now_ms();
+    run_for_ms(300);
+    let sent = frames(from);
+    assert!(sent.len() >= 14, "{sent:?}");
+    for (at, input) in sent {
+        assert_eq!((input.0 * 100.0).round() as i64, at % 100, "at {at}");
+    }
+}
+
 /// The board counts the remote as lost after 1 s without a packet, so several in a row may get lost.
 #[test]
 fn a_held_stick_is_sent_every_100_ms_and_a_change_at_once() {

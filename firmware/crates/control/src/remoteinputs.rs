@@ -134,24 +134,24 @@ fn store_if_changed(stored: &mut f32, axis: f32) -> bool {
     }
     changed
 }
-async fn sample_stick(activity: fn()) {
-    // Read once: input_pins_apply() starts this again to change the assignment
-    let pins = settings_get_pins();
-    let (x_input, y_input) = (resolve_axis(pins.js_x_gpio), resolve_axis(pins.js_y_gpio));
-    let (x_input, y_input) = (config_axis(x_input, "X"), config_axis(y_input, "Y"));
+/// The stick while `thumbstick_task` samples it. Both users are on `Control` and never await while they hold the lock.
+static STICK: Mutex<CriticalSectionRawMutex, Option<Stick>> = Mutex::new(None);
 
-    // A stuck input task then resets the remote (recoverable) instead of
-    // silently dropping control input
-    let watchdog = Wdt::new(c"thumbstick_task");
-    let (mut x_guard, mut y_guard) = (StickGuard::default(), StickGuard::default());
-
-    while STICK_SHOULD_RUN.load(SeqCst) {
-        watchdog.feed();
-        let start_ms = time::now_ms();
+struct Stick {
+    x: Option<AdcInput>,
+    y: Option<AdcInput>,
+    x_guard: StickGuard,
+    y_guard: StickGuard,
+    activity: fn(),
+}
+impl Stick {
+    /// Reads both axes into `REMOTE_DATA`.
+    fn sample(&mut self) {
+        let now_ms = time::now_ms();
         let mut changed = false;
         let c = settings_get_calibration();
 
-        match read_axis(x_input, "X", &mut x_guard, start_ms) {
+        match read_axis(self.x, "X", &mut self.x_guard, now_ms) {
             Reading::Value(value) => {
                 JOYSTICK_DATA.with(|j| j.x = value as u16);
                 let calibration = AxisCalibration {
@@ -168,7 +168,7 @@ async fn sample_stick(activity: fn()) {
             Reading::Stale => REMOTE_DATA.with(|r| r.js_x = 0.0),
             Reading::Hold => {}
         }
-        match read_axis(y_input, "Y", &mut y_guard, start_ms) {
+        match read_axis(self.y, "Y", &mut self.y_guard, now_ms) {
             Reading::Value(value) => {
                 JOYSTICK_DATA.with(|j| j.y = value as u16);
                 let calibration = AxisCalibration {
@@ -186,15 +186,43 @@ async fn sample_stick(activity: fn()) {
             Reading::Hold => {}
         }
         if changed {
-            activity();
+            (self.activity)();
         }
+    }
+}
+/// Reads the stick now, for a packet that is about to go out. Without it the position would be up to one sampling
+/// period old. Does nothing while the stick is not sampled.
+pub fn thumbstick_sample_now() {
+    if let Ok(mut stick) = STICK.try_lock()
+        && let Some(stick) = stick.as_mut()
+    {
+        stick.sample();
+    }
+}
+async fn sample_stick(activity: fn()) {
+    // Read once: input_pins_apply() starts this again to change the assignment
+    let pins = settings_get_pins();
+    let (x, y) = (resolve_axis(pins.js_x_gpio), resolve_axis(pins.js_y_gpio));
+    let (x, y) = (config_axis(x, "X"), config_axis(y, "Y"));
+    let (x_guard, y_guard) = (StickGuard::default(), StickGuard::default());
+    *STICK.lock().await = Some(Stick { x, y, x_guard, y_guard, activity });
 
+    // A stuck input task then resets the remote (recoverable) instead of
+    // silently dropping control input
+    let watchdog = Wdt::new(c"thumbstick_task");
+
+    while STICK_SHOULD_RUN.load(SeqCst) {
+        watchdog.feed();
+        let start_ms = time::now_ms();
+        thumbstick_sample_now();
         let elapsed = time::now_ms() - start_ms;
         let rate = board::INPUT_RATE_MS as i64;
         // Never skip the delay: the task would then starve the rest of core 0
         let ticks = if (0..rate).contains(&elapsed) { rate - elapsed } else { 1 };
         time::delay_ticks(ticks as u32).await;
     }
+    // Before the pins change
+    *STICK.lock().await = None;
     logi!(TAG, "Thumbstick task ended");
 }
 fn thumbstick_start() {
@@ -487,6 +515,7 @@ pub mod fake {
             signal.reset();
         }
         BUTTON_CHANGE.reset();
+        *STICK.try_lock().unwrap() = None;
         CALLBACKS.set([None; ButtonEvent::COUNT]);
     }
     pub async fn thumbstick_stop() {

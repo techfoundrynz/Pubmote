@@ -170,6 +170,7 @@ board -> ESP-NOW or Bluetooth -> queue (10) -> receiver_task -> telemetry -> con
 
 - **Stick**: `thumbstick_task` reads the ADC, and `core/src/stick` applies calibration, dead zone, expo and inversion. A
   failed reading keeps the last value for 200 ms, then the stick is neutral (`core/src/stick_guard.rs`).
+  `transmitter_task` also reads it right before each packet, so the position in a packet is never an old one.
 - **Router**: while a menu or a game uses the stick, the board gets neutral.
 - **Transmitter**: `core/src/control/transmitter.rs` decides what is due, `control/src/transmitter.rs` sends it.
   - ESP-NOW: a packet every 20 ms. If nothing changed and the link is up, one every 100 ms. A failed send is tried again

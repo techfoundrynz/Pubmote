@@ -7,7 +7,7 @@ use crate::{
     connection::{ConnectionState, connection_get_state},
     input_router::input_router_forwards_to_board,
     receiver::receiver_lock_channel,
-    remoteinputs::remote_data,
+    remoteinputs::{remote_data, thumbstick_sample_now},
     service::Service,
 };
 use core::ffi::CStr;
@@ -65,8 +65,9 @@ fn send_input(transmitter: &mut Transmitter, pass: &Pass, peer: &PairingSettings
     }
     result
 }
-/// Neutral while the user controls the menus.
+/// The position of this moment. Neutral while the user controls the menus.
 fn input_for_board() -> RemoteData {
+    thumbstick_sample_now();
     let input = remote_data();
     if input_router_forwards_to_board() { input } else { RemoteData::default() }
 }
