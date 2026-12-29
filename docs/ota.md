@@ -35,6 +35,18 @@ For local web development, set `VITE_API_BASE_URL=http://127.0.0.1:8787` while
 running the Worker locally. Otherwise the tool uses `https://api.pubmote.com`.
 Deploy the Worker and web tool together; older cached web pages using `/cors` must be refreshed.
 
+## Float Accessories packages
+
+The web tool lists Float Accessories from `GET /float-accessories/v1/releases` on the same
+Worker, in the same format as the web firmware list. The Worker reads the releases of
+`techfoundrynz/express_accessories` with `RELEASES_AUTH_TOKEN` and caches the list for 60 seconds,
+so new releases appear without a commit or deployment here. Other packages in that repository,
+drafts, and releases without the universal package are left out. The request limit is the same as
+for update checks, but counted separately.
+
+Downloads are plain links to the GitHub assets. The browser only opens them, and never reads the
+bytes in script, so they need no CORS headers and no Worker download route.
+
 ## Rollout
 
 1. The `Cloudflare Worker` GitHub Actions workflow copies
