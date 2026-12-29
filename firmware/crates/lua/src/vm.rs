@@ -97,6 +97,9 @@ pub struct Config {
     pub realloc: unsafe fn(*mut u8, usize, usize) -> *mut u8,
     pub now_us: fn() -> i64,
     pub random: fn() -> u32,
+    /// The lowest address of the stack of the thread that uses the VM. A script that calls too deep gets an error
+    /// before it is full. 0 for no limit but that of Lua.
+    pub stack_end: usize,
     /// The `game` table, at most 16 functions.
     pub functions: &'static [(&'static CStr, Function)],
 }
@@ -152,6 +155,11 @@ unsafe extern "C" fn pm_lua_over_budget(l: *mut State) -> c_int {
     let shared = unsafe { shared(l) };
     shared.hooks_left -= 1;
     (shared.hooks_left <= 0 || (shared.config.now_us)() > shared.deadline) as c_int
+}
+#[unsafe(no_mangle)]
+unsafe extern "C" fn pm_lua_stack_end(l: *mut State) -> usize {
+    // SAFETY: called by the interpreter of a `Vm`.
+    unsafe { shared(l).config.stack_end }
 }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pm_lua_seed(l: *mut State) -> c_uint {

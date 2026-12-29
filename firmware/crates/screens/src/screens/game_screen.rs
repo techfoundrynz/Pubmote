@@ -8,7 +8,7 @@ use crate::{display::event_loop::invoke_from_event_loop, ui::ui_local::ui_local,
 use alloc::{boxed::Box, ffi::CString, format, string::String, vec::Vec};
 use core::{cell::RefCell, ffi::CStr, fmt::Write};
 use pm_control::{input_router::*, remoteinputs::remote_data};
-use pm_hal::{EspErr, Pool, exec, heap, sync::Mutex, system, time};
+use pm_hal::{EspErr, Pool, exec, heap, sync::Mutex, system, task, time};
 use pm_lua::{Arg, Config, Vm};
 use pm_services::{buzzer::buzzer_stop, game_store::*, sleep_timer::reset_sleep_timer};
 use pm_settings::store::{nvs_read_int, nvs_write_int};
@@ -192,6 +192,7 @@ fn start_game(source: Vec<u8>, score: u32) {
         realloc: lua_memory,
         now_us: time::now_us,
         random: system::random,
+        stack_end: task::stack_end(),
         functions: API,
     });
     let Some(vm) = vm else {

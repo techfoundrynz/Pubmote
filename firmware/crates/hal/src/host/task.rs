@@ -69,14 +69,18 @@ impl TaskHandle {
         0
     }
 }
-/// The host has no such stacks.
+/// The host cannot measure its stacks. This is an example.
 pub fn stack_use() -> Vec<crate::StackUse> {
-    Vec::new()
+    std::vec![crate::StackUse { name: c"ui", size: 33_792, unused: 18_960 }]
 }
 impl PartialEq for TaskHandle {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
+}
+/// The lowest address that the calling thread may use for its stack. 0 if it is not known, as here.
+pub fn stack_end() -> usize {
+    0
 }
 pub fn current() -> TaskHandle {
     CURRENT.with(|c| c.borrow().clone())

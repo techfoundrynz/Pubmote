@@ -138,7 +138,8 @@ python firmware/tests/tools/ota_from_cpp.py <release 0.12>.zip firmware/dist/ava
 
 ### Lua
 
-`lua_xtensa/run.py` runs number formats, math functions and the games in the interpreter, compiled for the ESP32-S3.
+`lua_xtensa/run.py` runs number formats, math functions, deeply nested scripts and the games in the interpreter,
+compiled for the ESP32-S3. It also measures the stack that they need.
 Its head has the commands.
 
 ## Core dump

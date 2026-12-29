@@ -117,28 +117,34 @@ pub(super) fn running_thread(core: usize) -> u32 {
 }
 /// Name of the thread from [`note_running`]. Takes no lock, for the panic handler.
 pub(super) fn running_name(core: usize) -> &'static str {
-    let thread = RUNNING_NOW[core].load(Relaxed);
+    name_after_crash(running_thread(core))
+}
+/// Name of a thread. Takes no lock, for the panic handler.
+pub(super) fn name_after_crash(thread: u32) -> &'static str {
     if thread == 0 {
         return "IDLE";
     }
-    after_crash()
-        .iter()
-        .find(|s| s.used && s.thread.is_some_and(|t| t.as_ptr() as u32 == thread))
-        .and_then(|s| s.name.to_str().ok())
-        .unwrap_or("?")
+    let slot = after_crash().iter().find(|s| s.used && s.thread.is_some_and(|t| t.as_ptr() as u32 == thread));
+    match slot.and_then(|s| s.name.to_str().ok()) {
+        None | Some("") => "a thread of the radio driver",
+        Some(name) => name,
+    }
 }
 /// The table without its lock, to read it after a crash.
 fn after_crash() -> &'static [Slot; SLOTS] {
     // SAFETY: the caller only reads, and the other core is stopped or changes other slots.
     unsafe { &*TABLE.0.get() }
 }
-/// Calls `f` with the name, the saved registers and the end of the stack of each thread, for the core
-/// dump. The end is 0 for a stack that this module did not make.
-pub(super) fn each_after_crash(mut f: impl FnMut(&'static CStr, u32, u32)) {
+/// Calls `f` with the name, the saved registers, and the start and the end of the stack of each thread, for the core
+/// dump. Both are 0 for a stack that this module did not make.
+pub(super) fn each_after_crash(mut f: impl FnMut(&'static CStr, u32, [u32; 2])) {
     for slot in after_crash().iter().filter(|s| s.used) {
         let Some(thread) = slot.thread else { continue };
-        let end = slot.block.map_or(0, |b| b.base as u32 + (GUARD + b.stack) as u32);
-        f(slot.name, thread.as_ptr() as u32, end);
+        let stack = slot.block.map_or([0; 2], |b| {
+            let start = b.base as u32 + GUARD as u32;
+            [start, start + b.stack as u32]
+        });
+        f(slot.name, thread.as_ptr() as u32, stack);
     }
 }
 /// Names the calling thread, if this module did not start it.
@@ -473,6 +479,10 @@ fn current_or(only_for_mutex: bool) -> TaskHandle {
         slots[index].only_for_mutex &= only_for_mutex;
         TaskHandle { slot: index as u8, generation: slots[index].generation }
     })
+}
+/// The lowest address that the calling thread may use for its stack. 0 if this module did not make the stack.
+pub fn stack_end() -> usize {
+    current().with(|s| s.block.map_or(0, |b| b.base as usize + GUARD)).unwrap_or(0)
 }
 /// Waits for a notification of this task, clears
 /// the count and returns it (0 on timeout).

@@ -159,6 +159,8 @@ no `load`, `pcall`, `setmetatable`, `print` or `collectgarbage`. Numbers have 32
 | Music | 128 notes |
 | `game.random` | 1,000,000 |
 | Score | 1,000,000,000 |
+| Nested calls | They stop with `C stack overflow` when the stack is nearly full. 20 nested functions always work |
+| Parts of a search pattern | 100 |
 | Repeat of the stick | delay up to 1 second, interval 30 ms to 1 second |
 
 A game that breaks a limit stops with a message. The firmware goes on.

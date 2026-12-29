@@ -211,3 +211,32 @@ fn a_missing_global_is_reported() {
         assert_eq!(vm.call(&[value], true, SECOND), Ok(changed));
     }
 }
+
+/// Nested calls need C stack. A script must not fill the one of its thread, which would crash the remote.
+/// `firmware/tests/tools/lua_xtensa` measures it with the frames of the device.
+#[test]
+fn deep_calls_end_with_an_error_before_the_stack_is_full() {
+    let scripts = [
+        "local function r() string.gsub('a', 'a', r) end r()".to_string(),
+        "local function r() table.sort({2, 1, 3}, r) end r()".to_string(),
+        format!("x = {}1{}", "{".repeat(190), "}".repeat(190)),
+        format!("{}{}", "x = function() ".repeat(190), "end ".repeat(190)),
+    ];
+    for script in scripts {
+        let here = 0u8;
+        // Lua keeps 13 KB free, so this leaves it 19 KB.
+        let stack_end = &raw const here as usize - 32 * 1024;
+        let mut vm = Vm::new(pm_lua::Config { stack_end, ..config(API) }).unwrap();
+        vm.bootstrap(1_000_000).unwrap();
+        let mut run = |script: &str| vm.load(script.as_bytes(), c"g").and_then(|()| vm.run(1_000_000));
+        let error = String::from_utf8(run(&script).unwrap_err()).unwrap();
+        assert!(error.contains("C stack overflow"), "{error}");
+        run("assert(string.rep('a', 3) == 'aaa')").unwrap();
+    }
+    // Without the limit, these patterns and scripts are fine, as before.
+    let mut vm = Vm::new(config(API)).unwrap();
+    vm.bootstrap(1_000_000).unwrap();
+    let script =
+        format!("x = {}1{}  assert(string.find('b', string.rep('a?', 90) .. 'b'))", "{".repeat(90), "}".repeat(90));
+    vm.load(script.as_bytes(), c"g").and_then(|()| vm.run(1_000_000)).unwrap();
+}

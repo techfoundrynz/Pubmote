@@ -117,9 +117,13 @@ pub(super) fn write(crashed: &Registers, core: usize, details: &str) {
     tasks.count = 1;
     task::note_running(core);
     let running = task::running_thread(core);
-    task::each_after_crash(|name, thread, stack_end| {
+    task::each_after_crash(|name, thread, [stack_start, mut stack_end]| {
         let name = name.to_str().unwrap_or("?");
         if thread == running {
+            // The scheduler has its own stack. The end of another one would add everything between them.
+            if !(stack_start.saturating_sub(4096)..stack_end).contains(&crashed.a[1]) {
+                stack_end = 0;
+            }
             tasks.list[0] = Task { id: thread, name, registers: *crashed, stack_end };
         } else if tasks.count < MAX_TASKS {
             // SAFETY: a thread of the scheduler starts with its saved registers.

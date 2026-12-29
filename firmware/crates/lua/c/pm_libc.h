@@ -22,6 +22,18 @@ int pm_format_int (char *out, size_t size, const char *format, int value);
 int pm_format_float (char *out, size_t size, const char *format, double value);
 int pm_format_text (char *out, size_t size, const char *format, const char *value);
 int pm_format_pointer (char *out, size_t size, const char *format, const void *value);
+
+/*
+** Lua counts nested C calls and stops at 200. Those can need 170 KB, more than
+** the thread of the games has. So the limit follows the stack that is left.
+** Each place in Lua that uses this name has the state in 'L'.
+*/
+struct lua_State;
+int pm_lua_max_calls (struct lua_State *L);
+#define LUAI_MAXCCALLS pm_lua_max_calls(L)
+/* The same for the parts of a search pattern, where Lua has 200 as well. */
+#define MAXCCALLS 100
+
 #undef snprintf
 #define snprintf(out, size, format, value) \
   _Generic((value), int: pm_format_int, double: pm_format_float, \

@@ -151,9 +151,11 @@ const API: &[(&CStr, Function)] = &[
 ];
 /// Less than in the firmware: this program has internal RAM only.
 const BUDGET: usize = 110 * 1024;
+fn config() -> Config {
+    Config { budget: BUDGET, realloc: memory, now_us: || 0, random: || 7, stack_end: 0, functions: API }
+}
 fn new_vm() -> Vm {
-    let config = Config { budget: BUDGET, realloc: memory, now_us: || 0, random: || 7, functions: API };
-    let mut vm = Vm::new(config).unwrap();
+    let mut vm = Vm::new(config()).unwrap();
     vm.bootstrap(1_000_000).unwrap();
     vm
 }
@@ -173,11 +175,9 @@ fn errors() {
         // From C, from Lua and from Rust, at different depths of the C stack.
         assert_eq!(run(&mut vm, "x = = 1"), "[string \"g\"]:1: unexpected symbol near '='");
         assert_eq!(run(&mut vm, "error('no')"), "[string \"g\"]:1: no");
-        assert_eq!(
-            run(&mut vm, "game.refuse(1, 2)"),
-            "[string \"g\"]:1: bad argument #2 to 'refuse' (out of range)"
-        );
-        let nested = "local t = {3,1,2} table.sort(t, function(a, b) string.gsub('ab', '%w', function() game.refuse() end) end)";
+        assert_eq!(run(&mut vm, "game.refuse(1, 2)"), "[string \"g\"]:1: bad argument #2 to 'refuse' (out of range)");
+        let nested =
+            "local t = {3,1,2} table.sort(t, function(a, b) string.gsub('ab', '%w', function() game.refuse() end) end)";
         assert!(run(&mut vm, nested).ends_with("(out of range)"));
         assert_eq!(run(&mut vm, "local s = string.format('%.2f %d', 1/3, 7) assert(s == '0.33 7')"), "");
         if round % 50 == 0 {
@@ -189,6 +189,56 @@ fn errors() {
         vm.collect();
     }
     say!("errors ok, {} bytes in use", vm.memory());
+}
+
+/// The stack of the user interface, without what it uses before it calls a game.
+const STACK: usize = 27 * 1024;
+/// Runs `f`, with the end of its stack as the argument. Returns the bytes that it used.
+#[inline(never)]
+fn stack_of(f: impl FnOnce(usize)) -> usize {
+    let mark = 0u32;
+    let top = &raw const mark as usize & !15;
+    let bottom = top - 2 * STACK;
+    // SAFETY: unused memory below the stack of the only thread. `f` is not deeper than 512 bytes yet.
+    unsafe {
+        for at in (bottom..top - 512).step_by(4) {
+            (at as *mut u32).write_volatile(0xA5A5_A5A5);
+        }
+        f(top - STACK);
+        let free = (bottom..top).step_by(4).take_while(|at| (*at as *const u32).read_volatile() == 0xA5A5_A5A5);
+        2 * STACK - free.count() * 4
+    }
+}
+fn deep_calls() {
+    let nest = |open: &str, close: &str, n: usize| open.repeat(n) + "1" + &close.repeat(n);
+    let blocks = |open: &str, n: usize| open.repeat(n) + &"end ".repeat(n);
+    let find = |pattern: &str, n: usize| format!("string.find(string.rep('a', 300), string.rep('{pattern}', {n}))");
+    let recursion = |call: &str| format!("local function r() {call} end r()");
+    let scripts = [
+        ("callbacks of gsub", recursion("string.gsub('a', 'a', r)"), "C stack overflow"),
+        ("callbacks of sort", recursion("table.sort({2, 1, 3}, r)"), "C stack overflow"),
+        ("150 brackets", format!("x = {}", nest("(", ")", 150)), "C stack overflow"),
+        ("150 tables", format!("x = {}", nest("{", "}", 150)), "C stack overflow"),
+        ("150 functions", blocks("x = function() ", 150), "C stack overflow"),
+        ("150 blocks", blocks("if x then ", 150), "C stack overflow"),
+        ("20 functions", blocks("x = function() ", 20), ""),
+        ("40 blocks", blocks("if x then ", 40), ""),
+        ("40 tables", format!("x = {}", nest("{", "}", 40)), ""),
+        ("90 parts of a pattern", find("a?", 90), ""),
+        ("150 parts of a pattern", find("a?", 150), "pattern too complex"),
+    ];
+    for (name, script, expected) in scripts {
+        let mut result = String::new();
+        let used = stack_of(|stack_end| {
+            let mut vm = Vm::new(Config { stack_end, ..config() }).unwrap();
+            vm.bootstrap(1_000_000).unwrap();
+            result = run(&mut vm, &script);
+            // The next script works.
+            assert_eq!(run(&mut vm, "assert(string.gsub('ab', '%w', function() return 'c' end) == 'cc')"), "");
+        });
+        say!("{name}: {used} bytes of stack, {result}");
+        assert!(used < STACK - 1024 && if expected.is_empty() { result.is_empty() } else { result.contains(expected) });
+    }
 }
 
 /// Plays each game of `files`: name and source, as C strings, ended by an empty name.
@@ -243,7 +293,8 @@ pub unsafe extern "C" fn finish(files: *const c_char) -> i32 {
         say!("{lines} lines, {failed} differ, {inexact} math results are 1 or 2 units off");
         if *files != 0 {
             errors();
-            games(files);
+            deep_calls();
+            say!("the games used {} bytes of stack", stack_of(|_| games(files)));
         }
         i32::from(failed > 0)
     }

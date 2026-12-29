@@ -2,6 +2,7 @@
 //! `esp-coredump` and GDB read it, and so does firmware up to 0.12. No hardware access here.
 use crate::{CoredumpSummary, EspErr, EspResult};
 use alloc::{string::String, vec::Vec};
+use core::iter::once;
 use sha2::{Digest, Sha256};
 
 /// ESP32-S3, ELF format 1.4 with SHA-256.
@@ -148,10 +149,10 @@ const REGISTER_NOTE: u32 = 72 + 128 * 4 + 4;
 const INFO_NOTE: u32 = 72;
 const EXTRA_NOTE: u32 = 4 + 2 * 8 + 16 * 8 + 4;
 
-fn image_len(dump: &Dump, tasks: usize) -> u32 {
-    let tasks = &dump.tasks[..tasks];
-    let segments = 2 + 2 * tasks.len() as u32;
-    let data: u32 = tasks.iter().map(|t| note_len("CORE", REGISTER_NOTE) + TCB + t.load_len()).sum();
+fn image_len(dump: &Dump, first: &Task, others: usize) -> u32 {
+    let others = &dump.tasks[1..=others];
+    let segments = 2 + 2 * (1 + others.len()) as u32;
+    let data: u32 = once(first).chain(others).map(|t| note_len("CORE", REGISTER_NOTE) + TCB + t.load_len()).sum();
     let elf = ELF_HEADER + segments * SEGMENT_HEADER + data + end_notes_len(dump);
     (HEADER + elf).next_multiple_of(BLOCK as u32) + CHECKSUM
 }
@@ -164,19 +165,27 @@ fn end_notes_len(dump: &Dump) -> u32 {
 }
 
 /// Writes the image in order, in blocks, and returns its size. `read` copies device memory.
-/// Tasks at the end are left out if the image would be larger than `limit`.
+/// Tasks at the end are left out if the image would be larger than `limit`. If the first one alone is too large, the
+/// oldest part of its stack is left out.
 pub fn write(
     dump: &Dump,
     limit: u32,
     read: &mut dyn FnMut(u32, &mut [u8]),
     write: &mut dyn FnMut(u32, &[u8; BLOCK]) -> EspResult,
 ) -> EspResult<u32> {
-    let mut count = dump.tasks.len();
-    while image_len(dump, count) > limit {
-        count = count.checked_sub(1).ok_or(EspErr::NO_MEM)?;
+    let mut first = *dump.tasks.first().ok_or(EspErr::INVALID_ARG)?;
+    let mut others = dump.tasks.len() - 1;
+    while others > 0 && image_len(dump, &first, others) > limit {
+        others -= 1;
     }
-    let total = image_len(dump, count);
-    let tasks = &dump.tasks[..count];
+    let excess = image_len(dump, &first, others).saturating_sub(limit).next_multiple_of(BLOCK as u32);
+    if excess > first.stack_len() {
+        return Err(EspErr::NO_MEM);
+    }
+    first.stack_end -= excess;
+    let total = image_len(dump, &first, others);
+    let count = 1 + others;
+    let tasks = || once(&first).chain(&dump.tasks[1..count]);
     let mut out = Output { block: [0; BLOCK], len: 0, offset: 0, hash: Sha256::new(), write, result: Ok(()) };
     out.words(&[total, VERSION, dump.chip_revision]);
 
@@ -193,13 +202,13 @@ pub fn write(
         offset += len;
     };
     segment(&mut out, PT_NOTE, 0, count as u32 * note_len("CORE", REGISTER_NOTE));
-    for task in tasks {
+    for task in tasks() {
         segment(&mut out, PT_LOAD, task.id, TCB);
         segment(&mut out, PT_LOAD, task.stack_start().wrapping_sub(FRAME), task.load_len());
     }
     segment(&mut out, PT_NOTE, 0, end_notes_len(dump));
 
-    for task in tasks {
+    for task in tasks() {
         let r = &task.registers;
         out.note("CORE", NOTE_REGISTERS, REGISTER_NOTE);
         let mut status = [0; 18];
@@ -213,7 +222,7 @@ pub fn write(
         out.words(&r.a);
         out.words(&[0; 48 + 1]);
     }
-    for (index, task) in tasks.iter().enumerate() {
+    for (index, task) in tasks().enumerate() {
         let mut tcb = [0; TCB as usize];
         let start = task.stack_start().wrapping_sub(FRAME);
         tcb[..4].copy_from_slice(&start.to_le_bytes());
@@ -242,9 +251,7 @@ pub fn write(
     out.words(&[VERSION]);
     out.bytes(&sha);
     out.note("ESP_EXTRA_INFO", NOTE_EXTRA, EXTRA_NOTE);
-    let crashed =
-        tasks.first().copied().unwrap_or(Task { id: 0, name: "", registers: Registers::default(), stack_end: 0 });
-    out.words(&[crashed.id, 232, crashed.registers.exccause, 238, crashed.registers.excvaddr]);
+    out.words(&[first.id, 232, first.registers.exccause, 238, first.registers.excvaddr]);
     for index in 0..16 {
         let (number, value) = dump.special.get(index).copied().unwrap_or((0, 0));
         out.words(&[number, value]);
@@ -298,6 +305,18 @@ pub fn check(partition: u32, read: Read) -> EspResult {
     read(end, &mut stored)?;
     let expected: [u8; 32] = hash.finalize().into();
     if stored == expected { Ok(()) } else { Err(EspErr::INVALID_CRC) }
+}
+
+/// The scheduler checks at each switch whether the stack pointer of a thread left its stack, and panics if so. That
+/// happens long after the calls that were too deep, and the message has only addresses. This gets them: the
+/// thread, and its saved registers.
+pub fn stack_overflow(message: &str) -> Option<(u32, u32)> {
+    let hex = |after: &str| {
+        let text = message.split_once(after)?.1.trim_start_matches("0x");
+        let end = text.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(text.len());
+        u32::from_str_radix(&text[..end], 16).ok()
+    };
+    Some((hex("Stack overflow detected in ")?, hex("Stack pointer: ")?))
 }
 
 /// Code address of a stack frame: the return address has the window size in its high bits, and it

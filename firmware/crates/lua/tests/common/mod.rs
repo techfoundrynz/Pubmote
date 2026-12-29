@@ -66,7 +66,7 @@ pub unsafe fn system_memory(block: *mut u8, old: usize, new: usize) -> *mut u8 {
     unsafe { pm_hal::heap::resize(block, old, new, pm_hal::Pool::Psram) }
 }
 pub fn config(functions: &'static [(&'static CStr, Function)]) -> Config {
-    Config { budget: 256 * 1024, realloc: system_memory, now_us: || 0, random: || 0x1234_5678, functions }
+    Config { budget: 256 * 1024, realloc: system_memory, now_us: || 0, random: || 0x1234_5678, stack_end: 0, functions }
 }
 pub const SECOND: i64 = 1_000_000;
 

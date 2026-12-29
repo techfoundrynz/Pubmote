@@ -2,7 +2,7 @@
 //! golden file.
 use pm_hal::{
     EspErr, EspResult,
-    coredump_format::{BLOCK, Dump, Registers, Task, check, size, summary, write},
+    coredump_format::{BLOCK, Dump, Registers, Task, check, size, stack_overflow, summary, write},
 };
 
 const PARTITION: u32 = 0x1_0000;
@@ -139,4 +139,28 @@ fn tasks_that_do_not_fit_are_left_out() {
     check(PARTITION, &mut reader(&one)).unwrap();
     assert_eq!(summary(PARTITION, &mut reader(&one)).unwrap().exc_task, "display");
     assert_eq!(image(&memory, &tasks, 100).unwrap_err(), EspErr::NO_MEM);
+}
+/// The stack of the update thread is as large as the partition.
+#[test]
+fn a_stack_that_is_too_large_keeps_its_newest_part() {
+    let (memory, tasks) = example();
+    let one = image(&memory, &tasks[..1], PARTITION).unwrap();
+    let limit = one.len() as u32 - 64;
+    let short = image(&memory, &tasks, limit).unwrap();
+    assert!(short.len() as u32 <= limit && short.len() as u32 > limit - 64);
+    check(PARTITION, &mut reader(&short)).unwrap();
+    let summary = summary(PARTITION, &mut reader(&short)).unwrap();
+    assert_eq!(summary.exc_task, "display");
+    assert_eq!(summary.backtrace[..3], [0x4200_110E, 0x4200_1231, 0x4200_5675]);
+}
+#[test]
+fn a_stack_overflow_names_the_thread() {
+    let message = "panicked at /home/x/.cargo/registry/src/index/esp-rtos-0.5.0/src/task/mod.rs:377:9:\n\
+        Stack overflow detected in 0x3fcb1234. Stack pointer: 3c0f0010, Task stack range: 3c0f1000 ..= 3c0f9000";
+    assert_eq!(stack_overflow(message), Some((0x3FCB_1234, 0x3C0F_0010)));
+    for other in
+        ["", "panicked at a.rs:1:2:\nno", "Stack overflow detected in 0x3fcb1234", "Stack overflow detected in x"]
+    {
+        assert_eq!(stack_overflow(other), None, "{other}");
+    }
 }

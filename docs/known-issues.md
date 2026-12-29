@@ -46,7 +46,6 @@ If you fix one, remove it here. For everything between the stick and the board, 
 | The message about a receiver that is too old shows only 8 bits of its version | `control/src/receiver.rs` | Version 257 would show as 1. The check itself is right |
 | "8–63 password bytes" shows a gap | `screens/src/screens/wifi_screen.rs`, `editor_done` | The font has no long dash |
 | The motion page has no name for a double tap | `screens/src/screens/imu_calibration_screen.rs` | It shows "Unknown" |
-| Games with about 200 nested calls through C functions come close to the end of the UI stack | `lua` | For example `string.gsub` with a function that calls it again |
 | The console on USB always uses the simple mode | `services/src/console.rs`, `probe` | No history and no completion. The answer of a smart terminal ends up in front of the first command, and the start waits 500 ms |
 | The console drops letters that are not ASCII | `core/src/line_editor.rs`, `finish` | A Wi-Fi name such as `Café`, saved with the web tool, loses the `é`. Choose the network on the remote instead |
 | "Waiting for button release before sleep..." comes every 10 ms | `services/src/powermanagement.rs`, `enter_sleep_internal` | Fills the log while the button is held |

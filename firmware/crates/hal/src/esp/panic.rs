@@ -6,7 +6,7 @@
 use super::{console, coredump, log, system, task, time, wdt};
 use crate::{
     ResetReason,
-    coredump_format::{Registers, backtrace, is_memory},
+    coredump_format::{Registers, backtrace, is_memory, stack_overflow},
 };
 use core::{
     cell::UnsafeCell,
@@ -80,7 +80,7 @@ const EXCEPTIONS: [&str; 40] = [
 
 /// The message of a Rust panic. Fixed memory, because the heap may be broken.
 struct Message {
-    text: [u8; 256],
+    text: [u8; 384],
     len: usize,
 }
 impl Write for Message {
@@ -94,7 +94,7 @@ impl Write for Message {
 struct Shared<T>(UnsafeCell<T>);
 // SAFETY: `MESSAGE` belongs to the core that set `PANICKED`, `STACK` to the one that won `OWNER`.
 unsafe impl<T> Sync for Shared<T> {}
-static MESSAGE: Shared<Message> = Shared(UnsafeCell::new(Message { text: [0; 256], len: 0 }));
+static MESSAGE: Shared<Message> = Shared(UnsafeCell::new(Message { text: [0; 384], len: 0 }));
 static PANICKED: AtomicBool = AtomicBool::new(false);
 type Stack = MaybeUninit<[u128; 384]>;
 /// The crashed stack may be full, so the rest runs on this one.
@@ -329,10 +329,22 @@ extern "C" fn report(job: &Job) -> ! {
     static REPORTING: AtomicBool = AtomicBool::new(false);
     static DUMPING: AtomicBool = AtomicBool::new(false);
     log::flush_after_crash();
-    let r = registers(job.frame);
+    let mut r = registers(job.frame);
     let is_panic = PANICKED.load(SeqCst) && !REPORTING.swap(true, SeqCst);
-    // SAFETY: nothing writes the message any more.
-    let message = unsafe { &*MESSAGE.0.get() };
+    // SAFETY: nothing else uses the message any more.
+    let message = unsafe { &mut *MESSAGE.0.get() };
+    if is_panic
+        && let Some((thread, saved)) = str::from_utf8(&message.text[..message.len]).ok().and_then(stack_overflow)
+    {
+        // The backtrace of the scheduler would tell nothing. The thread was interrupted near the calls that were too
+        // deep. When the message is about another thread, which has ended, the address is not that of registers.
+        let is_running = [0, thread].contains(&task::running_thread(job.core));
+        if is_running && is_memory(saved) && is_memory(saved + size_of::<Context>() as u32) && saved % 16 == 0 {
+            // SAFETY: readable memory, where the interrupt has just saved the registers.
+            r = registers(unsafe { &*(saved as *const Context) });
+        }
+        let _ = write!(message, "\nThread: {}", task::name_after_crash(thread));
+    }
     let message = str::from_utf8(&message.text[..message.len]).unwrap_or("panic message cut");
 
     let mut name = "";

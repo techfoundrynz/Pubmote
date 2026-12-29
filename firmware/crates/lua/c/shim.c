@@ -4,6 +4,7 @@
 ** record and the jump starts here.
 */
 #include "lauxlib.h"
+#include "lstate.h"
 #include "lua.h"
 #include "lualib.h"
 
@@ -16,6 +17,27 @@ typedef struct Failure {
 /* In Rust. Returns the number of results, or a negative value on failure. */
 int pm_lua_dispatch (lua_State *L, int slot, Failure *failure);
 int pm_lua_over_budget (lua_State *L);
+
+/* In Rust. The lowest address of the C stack, or 0 without a limit. */
+size_t pm_lua_stack_end (lua_State *L);
+
+/* Below this, the script gets the error "C stack overflow". It is enough for
+** the deepest function of the 'game' table, 'texture' with 11 KB, and for
+** interrupts. */
+#define LOW (13 * 1024)
+/* Below this, even the handling of an error ends. */
+#define VERY_LOW (6 * 1024)
+
+/* See pm_libc.h. 'luaE_checkcstack' raises the error if the number of calls is
+** equal to the limit, and gives up if it is far above it. */
+int pm_lua_max_calls (lua_State *L) {
+  char here;
+  size_t end = pm_lua_stack_end(L);
+  size_t left = (size_t)&here - end;
+  if (end == 0 || left > LOW)
+    return 200;
+  return left > VERY_LOW ? (int)getCcalls(L) : 0;
+}
 
 static int dispatch (lua_State *L, int slot) {
   Failure failure = {0, 0, ""};
