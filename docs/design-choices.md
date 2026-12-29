@@ -33,6 +33,10 @@ What we pay for it:
 
 - **We bring our own** NVS, LittleFS, choice of the app slot, core dump, console, log and PSRAM tuning. Each uses
   the formats of ESP-IDF, so the web tool, old settings and updates in both directions work.
+- **A driver sets every register that it needs**, also those with a good reset value. The RTC domain, the pads and the
+  clocks of the ADC keep their values through a restart, a crash and flashing, so a missing setting can stay hidden
+  for months and then fail after a deep sleep. That is how the ADC first broke. The self-test clears that domain
+  before its results count.
 - `esp-radio` is a release candidate, and pinned with `=`. ADC, LEDC, RMT, USB, DMA, PSRAM and sleep in `esp-hal`
   are marked unstable. Read their changelog before an update.
 - The compiler for the ESP32-S3 is a fork, and `core` and `alloc` are built from source.
@@ -143,6 +147,9 @@ time. The image has 4.56 MB and leaves 37 % of its slot free.
 - **The settings of the radio are those of older firmware**: ESP-NOW in station mode, no power save, transmit power
   13 dBm (52), channels 1 to 14, no encryption, no long range mode. The calibration of the radio is kept in NVS, so
   both can use it.
+- **The radio follows its temperature.** Once a second, `hal/src/esp/phy_track.rs` lets the radio library correct the
+  frequency and the transmit power, as ESP-IDF does. `esp-radio` leaves this out, so a remote that gets warm would
+  slowly drift away from the board.
 - **Channel search**: the saved channel for 3 s after a loss, then the next one every 200 ms. A new channel is saved
   when the link is up, so the next start finds the board at once.
 - **Changing the channel runs on `Control`**, so the stick is not read during the call. It never happens while

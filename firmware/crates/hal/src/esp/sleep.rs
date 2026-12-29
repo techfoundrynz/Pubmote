@@ -10,13 +10,16 @@ use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use esp_hal::{
     peripherals::{CPU_CTRL, LPWR, RTC_IO, RTC_TIMER},
     rtc_cntl::{
-        Rtc, RwdtStage,
+        Rtc, RwdtStage, WakeupSource,
         sleep::{LowPower, RtcSleepConfig},
     },
     system::{Cpu, CpuControl},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use esp_sync::raw::{RawLock, SingleCoreInterruptLock};
+
+/// `RTC_TIMER_TRIG_EN` of ESP-IDF.
+const TIMER_TRIG: u32 = 1 << 3;
 
 /// Why the chip woke, as bits of [`wakeup`].
 pub fn wakeup_causes() -> u32 {
@@ -30,6 +33,9 @@ pub fn wakeup_causes() -> u32 {
     }
     if cause & EXT_EVENT1_TRIG != 0 {
         causes |= wakeup::EXT1;
+    }
+    if cause & TIMER_TRIG != 0 {
+        causes |= wakeup::TIMER;
     }
     causes
 }
@@ -84,6 +90,8 @@ const NO_PIN: u32 = u32::MAX;
 /// Wake sources for the next sleep.
 static EXT0: [AtomicU32; 2] = [AtomicU32::new(NO_PIN), AtomicU32::new(0)];
 static EXT1: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
+/// 0 for no timer.
+static WAKE_AFTER_MS: AtomicU32 = AtomicU32::new(0);
 
 /// Wakes at a level on one pad. Keeps the RTC peripherals powered.
 pub fn enable_ext0(pin: i32, level: bool) -> EspResult {
@@ -102,6 +110,10 @@ pub fn enable_ext1(pins: u64, any_high: bool) -> EspResult {
     EXT1[0].store(pins as u32, Relaxed);
     EXT1[1].store(any_high as u32, Relaxed);
     Ok(())
+}
+/// Also wakes this time after the next sleep begins. 0 for never.
+pub fn wake_after(ms: u32) {
+    WAKE_AFTER_MS.store(ms, Relaxed);
 }
 
 /// Arms EXT0 and EXT1 with the steps of ESP-IDF. Returns true when
@@ -181,13 +193,21 @@ pub fn deep_sleep() -> ! {
     // This waits until core 1 holds no lock. The next start releases it.
     cores.park_other_core().keep_parked();
     watchdog.rwdt.feed(); // The wait can take as long as an erase of the flash.
+    // SAFETY: as above.
+    let mut sleep = LowPower::new(unsafe { LPWR::steal() });
+    let wake_after = WAKE_AFTER_MS.load(Relaxed);
+    if wake_after != 0 {
+        // This adds the timer to the sources from above.
+        sleep.set_wakeup_deadline(Instant::now() + Duration::from_millis(wake_after as u64));
+        // Without the hook of `esp-hal`, which keeps the RTC peripherals on. The timer is not one of them.
+        WakeupSource::Timer.enable_with_hooks(None, None);
+    }
     // SAFETY: interrupts stay off for good, and the other core does not run.
     unsafe {
         let _ = SingleCoreInterruptLock.enter();
         psram::slow_down();
     }
-    // SAFETY: as above.
-    LowPower::new(unsafe { LPWR::steal() }).sleep_deep(config)
+    sleep.sleep_deep(config)
 }
 
 /// Converts to cycles of the RTC slow clock, with the calibration of the boot.

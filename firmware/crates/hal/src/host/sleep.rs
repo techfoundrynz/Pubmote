@@ -11,6 +11,8 @@ pub enum Op {
     Ext0(i32, bool),
     /// GPIO mask, and true for "any high".
     Ext1(u64, bool),
+    /// Milliseconds.
+    WakeAfter(u32),
     DeepSleep,
 }
 struct State {
@@ -59,6 +61,10 @@ pub fn enable_ext1(pins: u64, any_high: bool) -> EspResult {
     record(Op::Ext1(pins, any_high));
     Ok(())
 }
+/// Also wakes this time after the next sleep begins. 0 for never.
+pub fn wake_after(ms: u32) {
+    record(Op::WakeAfter(ms));
+}
 /// Sleeps until an enabled wake source, then starts the firmware from the
 /// beginning. The host fake ends the calling thread with a panic whose payload
 /// is [`DeepSleep`].
@@ -90,7 +96,7 @@ pub mod fake {
     }
     /// Whether the sleep has a wake source. Without one, only a reset ends it.
     pub fn can_wake() -> bool {
-        STATE.lock().unwrap().ops.iter().any(|op| matches!(op, Op::Ext0(..) | Op::Ext1(..)))
+        STATE.lock().unwrap().ops.iter().any(|op| matches!(op, Op::Ext0(..) | Op::Ext1(..) | Op::WakeAfter(_)))
     }
     pub fn ops() -> Vec<Op> {
         STATE.lock().unwrap().ops.clone()

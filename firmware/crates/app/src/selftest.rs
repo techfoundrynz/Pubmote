@@ -4,6 +4,10 @@
 //! could move a vehicle. When a computer is connected, all checks run once. The console command `selftest` runs
 //! them again.
 //!
+//! Registers of the RTC domain keep their values through most resets, so a driver can work only because another
+//! firmware set one of them. So before the checks count, the remote clears that domain with a reset and goes through
+//! a deep sleep, see [`selftest_task`].
+//!
 //! Every check stands alone and has a time limit. Its output starts with its number and name, and ends with one line
 //! `selftest <number> <name> PASS|FAIL|SKIP <ms> ms <text>`.
 use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
@@ -38,6 +42,7 @@ use pm_services::{
     imu::{imu_driver_get_raw_data, imu_driver_is_initialized},
     led::{led_clear_alert, led_set_alert},
     powermanagement::{enter_sleep, power_management_is_power_connected},
+    restart::settings_saved,
     sleep_timer::reset_sleep_timer,
     wake_button_sampler::{
         WakeButtonSample, wake_button_program, wake_button_sampler_prepare, wake_button_sampler_result,
@@ -109,6 +114,7 @@ checks! {
     ble, 30, false, "starts Bluetooth and looks for boards";
     wifi, 30, false, "starts the Wi-Fi station and looks for networks. Joins none";
     stacks, 10, false, "unused stack of each thread, after all other checks";
+    wake, 30, true, "deep sleep of 3 s, then the remote starts again and runs all checks";
     sleep, 30, true, "deep sleep; wake it with the button, then the next start reports the result";
     watchdog, 30, true, "stops feeding the task watchdog, then the next start reports the result";
     crash, 10, true, "crashes, then the next start checks the reason and the core dump";
@@ -214,23 +220,80 @@ pub fn selftest_command() -> Command {
         func: run,
     }
 }
-/// Runs all checks once, when the remote has started and a computer listens. On `System`.
+
+// ─── First run ───────────────────────────────────────────────────────────────
+
+const NAMESPACE: &str = "selftest";
+/// What the check `boot` expects after a restart.
+const EXPECTED: &str = "expected";
+const EXPECT_WAKE: u8 = 1;
+const EXPECT_WATCHDOG: u8 = 2;
+const EXPECT_CRASH: u8 = 3;
+const EXPECT_RTC_RESET: u8 = 4;
+const EXPECT_TIMER_WAKE: u8 = 5;
+/// As [`EXPECT_TIMER_WAKE`], but a check failed before the sleep.
+const EXPECT_TIMER_WAKE_FAILED: u8 = 6;
+
+/// The checks after the reset of the RTC domain. Nobody has to touch the remote. The last one restarts it.
+const BEFORE_SLEEP: &[&str] = &[
+    "boot", "memory", "psram", "display", "stick", "imu", "charger", "haptic", "sampler", "espnow", "ble", "wifi",
+    "wake",
+];
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum FirstRun {
+    /// Clear the RTC domain. The next start goes on with `BeforeSleep`.
+    ResetRtc,
+    /// Run [`BEFORE_SLEEP`]. The next start goes on with `All`.
+    BeforeSleep,
+    All,
+    /// After a crash. Another restart would hide its reason, and could go on for ever.
+    AllButStale,
+}
+/// It cannot loop: after a restart, a step that restarts the remote needs the note of the step before or a power-on.
+/// `ResetRtc` needs neither, but leads to a note, or without one to the reason `Wdt`.
+fn first_run(note: Option<u8>, reason: ResetReason, rtc_is_fresh: bool) -> FirstRun {
+    use ResetReason::*;
+    match note {
+        Some(EXPECT_RTC_RESET) => FirstRun::BeforeSleep,
+        Some(_) => FirstRun::All,
+        None if matches!(reason, Panic | IntWdt | TaskWdt | Wdt | Brownout | PowerGlitch | CpuLockup) => {
+            FirstRun::AllButStale
+        }
+        None if rtc_is_fresh => FirstRun::BeforeSleep,
+        None => FirstRun::ResetRtc,
+    }
+}
+/// Runs the checks once, when the remote has started and a computer listens. On `System`.
+///
+/// This takes up to three starts: a reset that clears the RTC domain, unless the remote comes from a power-on. Then
+/// the checks that need nobody, and a deep sleep. Then all checks.
 pub async fn selftest_task() {
     while is_splash_screen_active() || console::port() == ConsolePort::UsbSerialJtag && !console::usb_connected().await
     {
         delay_ticks(250).await;
     }
     delay_ticks(5000).await; // The console starts, and a person opens the port.
-    run_checks(&[]).await;
+    let note = match on_worker(|| nvs::get(NAMESPACE, EXPECTED)).await {
+        Ok(NvsValue::U8(note)) => Some(note),
+        _ => None,
+    };
+    let mut step = first_run(note, system::reset_reason(), system::rtc_domain_is_fresh());
+    if step == FirstRun::ResetRtc {
+        // Without the note, the next start would not know that it must not do this again.
+        if expect(EXPECT_RTC_RESET).await.is_ok() {
+            line("selftest: restarting once to clear the RTC domain".into()).await;
+            settings_saved().await;
+            system::reset_rtc_domain();
+        }
+        step = FirstRun::AllButStale;
+    }
+    run_checks(if step == FirstRun::BeforeSleep { BEFORE_SLEEP } else { &[] }).await;
+    if step == FirstRun::AllButStale {
+        line("selftest: the RTC domain was not cleared, so these results do not count. Type reboot".into()).await;
+    }
 }
 
 // ─── Restart checks ──────────────────────────────────────────────────────────
-
-const NAMESPACE: &str = "selftest";
-const EXPECTED: &str = "expected";
-const EXPECT_WAKE: u8 = 1;
-const EXPECT_WATCHDOG: u8 = 2;
-const EXPECT_CRASH: u8 = 3;
 
 /// Leaves a note for the check `boot` after the restart.
 async fn expect(what: u8) -> Result<(), Stop> {
@@ -271,6 +334,17 @@ async fn boot() -> Verdict {
             must(sample == WakeButtonSample::Confirmed, || format!("woke, but the button sampler says {sample:?}"))?;
             Ok("woke from deep sleep with the button".into())
         }
+        Ok(NvsValue::U8(EXPECT_RTC_RESET)) => {
+            must(system::rtc_domain_is_fresh(), || format!("reset {reason:?} did not clear the RTC domain"))?;
+            Ok("the RTC domain is as after a power-on".into())
+        }
+        Ok(NvsValue::U8(note @ (EXPECT_TIMER_WAKE | EXPECT_TIMER_WAKE_FAILED))) => {
+            must(reason == ResetReason::DeepSleep, || format!("reset {reason:?} instead of a wake from deep sleep"))?;
+            must(note == EXPECT_TIMER_WAKE, || "woke from deep sleep, but a check failed before it".into())?;
+            // A press or the charger may come first. The remote slept all the same.
+            let by = if causes & wakeup::TIMER != 0 { "the timer" } else { "a pin" };
+            Ok(format!("woke from deep sleep with {by}"))
+        }
         Ok(NvsValue::U8(EXPECT_WATCHDOG)) => {
             must(reason == ResetReason::TaskWdt, || format!("reset {reason:?} instead of the task watchdog"))?;
             Ok("the task watchdog restarted the remote".into())
@@ -285,16 +359,29 @@ async fn boot() -> Verdict {
         _ => Ok(format!("reset {reason:?}")),
     }
 }
-async fn sleep() -> Verdict {
-    if settings_get_pins().btn1_gpio <= INPUT_PIN_DISABLED {
-        return Err(Stop::Skip("no button, so nothing could wake it"));
-    }
-    expect(EXPECT_WAKE).await?;
-    info!("sleeping now. Wait until the screen is dark, then hold the button for a second");
+/// Turns the remote off, with a note for the next start.
+async fn fall_asleep(note: u8) -> Verdict {
+    expect(note).await?;
     enter_sleep();
     delay_ticks(25_000).await;
     let _ = on_worker(|| nvs::erase_key(NAMESPACE, EXPECTED)).await;
     Err("still awake after 25 s".into())
+}
+async fn wake() -> Verdict {
+    // The fourth word of a result.
+    let failed = RESULTS.lock().iter().any(|result| result.split(' ').nth(3) == Some("FAIL"));
+    info!("sleeping for 3 s. If the screen stays dark for longer than ten seconds, hold the button for a second");
+    sleep::wake_after(3000);
+    let still_awake = fall_asleep(if failed { EXPECT_TIMER_WAKE_FAILED } else { EXPECT_TIMER_WAKE }).await;
+    sleep::wake_after(0);
+    still_awake
+}
+async fn sleep() -> Verdict {
+    if settings_get_pins().btn1_gpio <= INPUT_PIN_DISABLED {
+        return Err(Stop::Skip("no button, so nothing could wake it"));
+    }
+    info!("sleeping now. Wait until the screen is dark, then hold the button for a second");
+    fall_asleep(EXPECT_WAKE).await
 }
 async fn watchdog() -> Verdict {
     expect(EXPECT_WATCHDOG).await?;

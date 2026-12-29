@@ -157,6 +157,7 @@ pub mod types {
         pub const UNDEFINED: u32 = 1 << 0;
         pub const EXT0: u32 = 1 << 2;
         pub const EXT1: u32 = 1 << 3;
+        pub const TIMER: u32 = 1 << 4;
     }
     /// Words in RTC memory that survive deep sleep.
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]

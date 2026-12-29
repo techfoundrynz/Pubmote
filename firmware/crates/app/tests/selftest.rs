@@ -4,7 +4,7 @@
 mod ble_sim;
 
 use ble_sim::sim;
-use pm_app::selftest::selftest_command;
+use pm_app::selftest::{selftest_command, selftest_task};
 use pm_hal::{
     ApRecord, CoredumpSummary, EspErr, ResetReason, StationEvent,
     fake::{self, console, espnow, exec, gpio, nvs, sleep, system, wifi_core, wifi_sta},
@@ -12,7 +12,7 @@ use pm_hal::{
     time::{delay_ticks, now_ms},
     wakeup,
 };
-use pm_screens::display::event_loop::fake::Ui;
+use pm_screens::{display::event_loop::fake::Ui, ui::screen_status::is_splash_screen_active};
 use pm_services::settings_console::CHECKS;
 use pm_settings::{
     records::settings_init,
@@ -134,7 +134,7 @@ fn every_check_ends_and_nothing_is_sent() {
         let (word, text) = result(&output, name);
         assert!(matches!(word, "PASS" | "FAIL" | "SKIP") && !text.contains("no result within"), "{name} {word} {text}");
     }
-    for name in ["sleep", "watchdog", "crash"] {
+    for name in ["wake", "sleep", "watchdog", "crash"] {
         assert!(!output.contains(&format!(" {name} START")), "{name} restarts the remote");
     }
     assert!(output.lines().last().unwrap().starts_with(&format!("selftest DONE {} checks, ", AUTOMATIC.len())));
@@ -167,7 +167,7 @@ fn single_checks_and_wrong_names() {
     let (code, output) = selftest(&["clock", "warp"]);
     assert!(code == 1 && output.contains("no check named warp") && result(&output, "clock").0 == "PASS");
     let (code, output) = selftest(&["list"]);
-    assert_eq!((code, output.lines().count()), (0, AUTOMATIC.len() + 3));
+    assert_eq!((code, output.lines().count()), (0, AUTOMATIC.len() + 4));
 }
 
 #[test]
@@ -360,4 +360,112 @@ fn restarts_are_checked_after_the_next_start() {
     fake::ulp::start(&[(126, 2), (127, 50)]);
     let (_, output) = selftest(&["boot"]);
     assert_eq!(result(&output, "boot"), ("PASS", "woke from deep sleep with the button"));
+}
+
+/// The remote on the menu, with a computer. The first run waits for both.
+fn start_on_menu() -> pm_hal::fake::Guard {
+    let guard = start();
+    let ui = Ui::new();
+    ui.start_navigation();
+    ui.state().set_screen(Screen::Menu);
+    ui.advance_ms(1000);
+    assert!(!is_splash_screen_active());
+    console::set_connected(true);
+    console::take_output();
+    guard
+}
+/// One start of the self-test image, until its task ends or the remote restarts. Returns whether it restarted, and
+/// the output.
+fn first_run() -> (bool, String) {
+    let restarted = catch_unwind(AssertUnwindSafe(|| exec::block_on(selftest_task()))).is_err();
+    exec::reset();
+    (restarted, String::from_utf8(console::take_output()).unwrap())
+}
+fn note() -> Option<pm_hal::NvsValue> {
+    pm_hal::nvs::get("selftest", "expected").ok()
+}
+
+/// Values that other firmware left in the RTC domain must not decide a result.
+#[test]
+fn the_first_run_clears_the_rtc_domain_once() {
+    let _g = start_on_menu();
+    let empty = nvs::dump();
+    for reason in [ResetReason::Usb, ResetReason::Software, ResetReason::DeepSleep] {
+        system::set_reset_reason(reason);
+        system::set_rtc_domain_is_fresh(false);
+        let before = system::restarts();
+        let (restarted, output) = first_run();
+        assert!(restarted && system::restarts() == before + 1 && !output.contains("START"), "{output}");
+        assert_eq!(pm_hal::system::reset_reason(), ResetReason::Wdt);
+
+        // The next start goes on with the checks that need nobody, and then sleeps.
+        let (restarted, output) = first_run();
+        assert_eq!(result(&output, "boot"), ("PASS", "the RTC domain is as after a power-on"));
+        assert!(output.contains(" wifi START") && !output.contains(" button START"), "{output}");
+        // Nothing turns the remote off here.
+        assert_eq!(result(&output, "wake"), ("FAIL", "still awake after 25 s"));
+        assert!(!restarted && system::restarts() == before + 1);
+        assert_eq!(sleep::ops(), [sleep::Op::WakeAfter(3000), sleep::Op::WakeAfter(0)]);
+        assert_eq!(nvs::dump(), empty);
+        sleep::reset();
+    }
+}
+
+#[test]
+fn a_reset_that_leaves_the_rtc_domain_is_reported_and_not_repeated() {
+    let _g = start_on_menu();
+    pm_hal::nvs::set("selftest", "expected", &pm_hal::NvsValue::U8(4)).unwrap();
+    system::set_reset_reason(ResetReason::Wdt);
+    system::set_rtc_domain_is_fresh(false);
+    let (restarted, output) = first_run();
+    assert!(!restarted && system::restarts() == 0);
+    assert_eq!(result(&output, "boot"), ("FAIL", "reset Wdt did not clear the RTC domain"));
+}
+
+/// A crash keeps its reason, and a remote that cannot store the note does not restart for ever.
+#[test]
+fn without_a_cleared_rtc_domain_the_results_do_not_count() {
+    let _g = start_on_menu();
+    system::set_rtc_domain_is_fresh(false);
+    let stale = |output: &str| {
+        assert!(output.contains("selftest DONE 21 checks, "), "{output}");
+        assert!(output.lines().last().unwrap().contains("these results do not count"), "{output}");
+    };
+    for reason in [ResetReason::Panic, ResetReason::TaskWdt, ResetReason::Wdt, ResetReason::Brownout] {
+        system::set_reset_reason(reason);
+        let (restarted, output) = first_run();
+        assert!(!restarted);
+        assert_eq!(result(&output, "boot"), ("PASS", format!("reset {reason:?}").as_str()));
+        stale(&output);
+    }
+    system::set_reset_reason(ResetReason::Usb);
+    nvs::fail_key(Some("expected"), false);
+    let (restarted, output) = first_run();
+    assert!(!restarted);
+    stale(&output);
+    assert_eq!(system::restarts(), 0);
+}
+
+#[test]
+fn after_the_timer_wake_all_checks_run() {
+    let _g = start_on_menu();
+    // After a power-on, no reset is needed.
+    let (restarted, output) = first_run();
+    assert!(!restarted && output.contains(" wake START") && note().is_none(), "{output}");
+    system::set_rtc_domain_is_fresh(false);
+    for (note, reason, causes, expected) in [
+        (5, ResetReason::DeepSleep, wakeup::TIMER, ("PASS", "woke from deep sleep with the timer")),
+        (5, ResetReason::DeepSleep, wakeup::EXT1, ("PASS", "woke from deep sleep with a pin")),
+        (6, ResetReason::DeepSleep, wakeup::TIMER, ("FAIL", "woke from deep sleep, but a check failed before it")),
+        (5, ResetReason::Wdt, wakeup::UNDEFINED, ("FAIL", "reset Wdt instead of a wake from deep sleep")),
+    ] {
+        pm_hal::nvs::set("selftest", "expected", &pm_hal::NvsValue::U8(note)).unwrap();
+        system::set_reset_reason(reason);
+        sleep::set_wakeup(causes, 0);
+        let (restarted, output) = first_run();
+        assert!(!restarted);
+        assert_eq!(result(&output, "boot"), expected);
+        assert!(output.lines().last().unwrap().starts_with("selftest DONE 21 checks, "), "{output}");
+    }
+    assert_eq!(system::restarts(), 0);
 }

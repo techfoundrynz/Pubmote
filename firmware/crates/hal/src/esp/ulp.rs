@@ -114,6 +114,13 @@ pub fn stop() {
     Registers.delay_us(100); // Let an in-flight instruction retire before stopping its clock.
     stop_clock(&Registers);
 }
+/// The coprocessor keeps running through a restart, for example when the start after a button wake fails before
+/// [`stop`]. The bootloader then writes over the program that it runs.
+pub(super) fn stop_leftover() {
+    if !started() {
+        stop();
+    }
+}
 /// Reads a data word. The ULP only writes the low 16 bits.
 pub fn read(word: usize) -> u32 {
     assert!(word < WORDS);

@@ -14,10 +14,30 @@ pub fn restart() -> ! {
     super::log::flush_polling();
     software_reset()
 }
-/// For the panic handler: resets without anything else.
+/// Resets the chip together with the registers of the RTC domain, which every other reset by software leaves alone.
+/// What stays are RTC memory, the analog blocks of the chip, and chips with their own supply. For tests.
+pub fn reset_rtc_domain() -> ! {
+    super::log::flush_polling();
+    super::wdt::reset_rtc_domain()
+}
+/// Whether the last reset cleared the registers of the RTC domain, as a power-on does.
+pub fn rtc_domain_is_fresh() -> bool {
+    use SocResetReason::*;
+    let reason = esp_hal::rtc_cntl::reset_reason(Cpu::ProCpu);
+    matches!(reason, Some(ChipPowerOn | SysBrownOut | SysRtcWdt | SysSuperWdt | SysClkGlitch))
+}
+/// For the panic handler: resets without anything else. Not with `software_reset` of `esp-hal`, which waits for the lock
+/// of the clocks. The code that crashed, or the stopped core, may hold it for good.
 #[esp_hal::ram]
 pub(super) fn reset() -> ! {
-    software_reset()
+    unsafe extern "C" {
+        fn software_reset();
+    }
+    // SAFETY: the function in the ROM only sets the reset bit of the RTC domain, so no other clock must run.
+    unsafe { software_reset() };
+    loop {
+        core::hint::spin_loop();
+    }
 }
 /// The first 9 hex digits of the hash of the ELF file, as ESP-IDF shows it. The image tool puts the hash
 /// into the app descriptor, which is at the start of the read-only data.

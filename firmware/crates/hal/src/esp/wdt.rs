@@ -125,6 +125,18 @@ pub(super) fn guard_boot() {
         watchdog.feed();
     });
 }
+/// See [`crate::system::reset_rtc_domain`].
+pub(super) fn reset_rtc_domain() -> ! {
+    rtc_watchdog(|watchdog| {
+        watchdog.set_timeout(RwdtStage::Stage0, Duration::from_millis(100));
+        watchdog.enable();
+        watchdog.set_stage_action(RwdtStage::Stage0, RwdtStageAction::ResetSystem);
+        watchdog.feed();
+    });
+    loop {
+        core::hint::spin_loop();
+    }
+}
 /// Starts both watchdogs. Call on core 0 once both cores ran [`start_core`].
 pub(super) fn start() {
     // Keeps the clock of timer group 1 on.

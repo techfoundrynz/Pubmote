@@ -31,9 +31,11 @@ version is the text in `firmware/VERSION`. [Other boards](#other-boards) lists w
 
 ### What is known so far
 
-Only the self-test image has run on a remote: a Pingumote, with USB connected and the bootloader of an older
-release. **Everything from stage 2 on is open for version 0.13.0.** From stage 1, still open are touch, stick
-movement, button and sleep, and whether vibration, tones and LED are right. Numbers to compare with:
+One Pingumote has run test versions of this firmware, with the bootloader of an older release. Its self-test passed,
+and so did deep sleep: power off, start with the button, wake by USB, off with USB connected, and a setting saved right
+before power-off. Also a crash with core dump, ten restarts and 60 saves in a row. **The rest from stage 2 on is open
+for version 0.13.0, above all the link to a board.** From stage 1, still open are touch and stick movement, and whether
+vibration, tones and LED are right. Numbers to compare with:
 
 | Part | Result on that Pingumote |
 | --- | --- |
@@ -141,9 +143,27 @@ once with a cool and once with a warm remote, and run `selftest psram` each time
 
 ### 1.2 Automatic checks
 
-They start by themselves 5 s after the splash screen, when the computer is connected. Stand ready: three of them ask
-you to touch the screen, move the stick and press the button. To run them again, type `selftest`. `selftest imu`
-runs one, `selftest results` shows the last results, `selftest list` shows all.
+**Results only count after a power-on and after a deep sleep.** The clocks of the ADC, the pads and the power control
+of the chip keep their settings through a restart, a crash and flashing. So a driver can work only because the old
+version set something that the new one forgot, and then fail when the battery was empty once. The self-test does most
+of this by itself, 5 s after the splash screen, when the computer is connected:
+
+| Start | What happens |
+| --- | --- |
+| 1 | `restarting once to clear the RTC domain`: a reset that also clears those settings. Left out after a power-on |
+| 2 | 13 checks that need nobody. The last one, `wake`, sleeps for 3 s |
+| 3 | `boot` says `woke from deep sleep with the timer`. Then all checks run. If one failed in start 2, `boot` fails too |
+
+The port can close at each start: open the terminal again at once, and write into another file. If the screen stays
+dark after `wake`, hold the button for a second. After a crash nothing restarts, so that you see the reason. The last
+line then says that the results do not count: type `reboot`.
+
+**The self-test cannot clear everything:** the analog parts of the chip, the charger, the other chips on I2C, the panel
+and the PSRAM keep their state as long as they have power. So also do this once: disconnect USB and the battery, wait
+a minute, connect both, and let the self-test run. Without it, the results of the board do not count.
+
+In start 3, stand ready: three checks ask you to touch the screen, move the stick and press the button. To run all
+again, type `selftest`. `selftest imu` runs one, `selftest results` shows the last results, `selftest list` shows all.
 
 Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> ms <text>`. The last line must be
 `selftest DONE 21 checks, 0 failed`.
@@ -180,6 +200,7 @@ After each, the remote starts again, and the check `boot` tells whether it came 
 | --- | --- | --- |
 | `selftest watchdog` | Wait 5 s | `the task watchdog restarted the remote` |
 | `selftest crash` | | `core dump of system with .. addresses` |
+| `selftest wake` | | `woke from deep sleep with the timer` |
 | `selftest sleep` | Leave USB connected. When the screen is dark, wait ten seconds and hold the button for a second. Then open the console again | `woke from deep sleep with the button` |
 
 After the crash check, also run `coredump_print` and then `coredump_erase`. The web tool can decode the backtrace
@@ -303,6 +324,19 @@ A flash write stops both cores and also the interrupts of the radio. Compare bot
 
 A gap up to about 50 ms is a normal erase. A gap that reaches the time limit of the board, or a lost connection that
 the old version does not have, is a reason to stop.
+
+### Cold and warm radio
+
+The radio corrects its frequency and power once a second while the temperature changes. Nobody has measured this with
+the Rust firmware yet. For ESP-NOW and then for Bluetooth:
+
+1. Put the remote into a refrigerator for half an hour, in a closed bag against wet parts. Do not go below 0 °C.
+2. Turn it on and connect at once, with the board a few metres away. Note the signal bars and the longest gap between
+   two packets, as above.
+3. Leave it on without a break, with the brightest screen, until it is warm: an hour, best in the sun or near a heater.
+   Do not go above 45 °C.
+4. Signal and gaps must be as good as at the start, and as with the old version. A link that gets worse while the
+   remote gets warm, and is good again after `reboot`, means that the correction does not work.
 
 ## 5. Wi-Fi, updates and games
 

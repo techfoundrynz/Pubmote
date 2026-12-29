@@ -1,9 +1,10 @@
 use crate::{ChipVersion, ResetReason};
-use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::Mutex;
 
 static RESET: Mutex<ResetReason> = Mutex::new(ResetReason::PowerOn);
 static RESTARTS: AtomicU32 = AtomicU32::new(0);
+static RTC_FRESH: AtomicBool = AtomicBool::new(true);
 static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 
 /// The host fake ends the calling thread with a panic whose
@@ -11,6 +12,16 @@ static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 pub fn restart() -> ! {
     RESTARTS.fetch_add(1, SeqCst);
     std::panic::panic_any(Restarted)
+}
+/// As [`restart`]. The next start then finds the reset reason of the watchdog.
+pub fn reset_rtc_domain() -> ! {
+    fake::set_reset_reason(ResetReason::Wdt);
+    fake::set_rtc_domain_is_fresh(true);
+    restart()
+}
+/// Whether the last reset cleared the registers of the RTC domain, as a power-on does.
+pub fn rtc_domain_is_fresh() -> bool {
+    RTC_FRESH.load(SeqCst)
 }
 /// Panic payload of [`restart`], so a test can tell it from a real failure.
 pub struct Restarted;
@@ -39,11 +50,15 @@ pub mod fake {
     use super::*;
     pub fn reset() {
         set_reset_reason(ResetReason::PowerOn);
+        set_rtc_domain_is_fresh(true);
         RESTARTS.store(0, SeqCst);
         set_program_code(&[], false);
     }
     pub fn set_reset_reason(reason: ResetReason) {
         *RESET.lock().unwrap() = reason;
+    }
+    pub fn set_rtc_domain_is_fresh(fresh: bool) {
+        RTC_FRESH.store(fresh, SeqCst);
     }
     pub fn set_program_code(code: &'static [u8], in_psram: bool) {
         *CODE.lock().unwrap() = (code, in_psram);
