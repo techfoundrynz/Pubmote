@@ -144,11 +144,9 @@ static esp_err_t nvs_read(const char *key, void *value, nvs_type_t type, size_t 
         err = ESP_ERR_INVALID_SIZE;
         break;
       }
-      // Read directly into the caller buffer - no intermediate alloc/copy
+      // Read directly into the caller buffer - no intermediate alloc/copy.
+      // Never log the value: it can be the Wi-Fi password.
       err = nvs_get_str(nvs_handle, key, (char *)value, &required_size);
-      if (err == ESP_OK) {
-        ESP_LOGI(TAG, "Read done, value = %s", (char *)value);
-      }
     }
     break;
   }
