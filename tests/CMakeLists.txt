@@ -107,6 +107,18 @@ else()
 endif()
 add_test(NAME wake_rtc_restore COMMAND wake_rtc_restore_test)
 
+stage_production_fragment("${CMAKE_SOURCE_DIR}/../firmware/src/screens/boards_screen.cpp"
+  "extern \"C\" void setup_boards_properties()" "extern \"C\" void teardown_boards_properties()" "boards_screen.inc")
+add_executable(boards_screen_test boards_screen_test.cpp)
+target_include_directories(boards_screen_test PRIVATE "${STAGED}")
+target_compile_features(boards_screen_test PRIVATE cxx_std_17)
+if(MSVC)
+  target_compile_options(boards_screen_test PRIVATE /UNDEBUG)
+else()
+  target_compile_options(boards_screen_test PRIVATE -UNDEBUG)
+endif()
+add_test(NAME boards_screen COMMAND boards_screen_test)
+
 stage_production_fragment("${CMAKE_SOURCE_DIR}/../firmware/src/remote/powermanagement.c"
   "static bool check_pmu_should_wake(bool last_powered)" "#endif\n\nvoid power_management_init()" "charger_wake.inc")
 add_executable(charger_wake_test charger_wake_test.cpp)
