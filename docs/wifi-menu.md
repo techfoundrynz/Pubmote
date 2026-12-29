@@ -1,48 +1,49 @@
 # Wi-Fi menu and keyboard
 
-Open **Menu > Wi-Fi** to scan nearby networks, reconnect to the saved network,
-forget its credentials, or enter a hidden SSID using **Other network**. One
-network is remembered; the firmware tool and updater share these credentials.
-Open networks connect without a password.
+**Menu > Wi-Fi** finds networks and saves one of them. [Updates over the air](ota.md) and the web tool use the same
+saved network.
 
-Scanning or connecting pauses the board radio. Back stops Wi-Fi, restores the
-configured BLE or ESP-NOW transport and board workers, then reconnects if the
-board was connected or connecting before the session. An explicitly disconnected
-board stays disconnected. Opening the page or editing text alone does not
-interrupt board communication. Failed restoration stays on the page; Back retries.
+- **Scan networks** lists the networks nearby, the strongest first. Tap one to connect. A network without a password
+  connects at once.
+- **Other network** is for a hidden one: type its name, then its password.
+- The saved network is at the top. Tap it to connect again, or choose **Forget saved network**.
 
-If the updater has no saved network, **Set up Wi-Fi** opens this page directly.
-Back then returns to the updater using the newly saved credentials. Leaving the
-updater also restores board communication without rebooting; installing firmware
-still requires the updater's **Reboot** action.
-Back cancels a download before image validation and boot selection. A stalled
-socket uses a five-second timeout; restoration follows download cleanup. During
-the final validation/boot-selection step, Back waits for that step to finish.
+A network is saved once the remote is connected. Networks that only allow WPA3 do not work. Those that also allow
+WPA2 do.
 
-Radio preparation and restoration show the shared animated processing overlay.
-It stays visible for at least 500 ms and blocks repeated taps until completion.
-Board/protocol changes, pairing restoration, reset/restart/shutdown, settings
-and calibration saves, sensor calibration, and game storage operations use the
-same feedback. Background work uses the existing internal radio worker stack;
-Slint updates and rendering stay on the UI thread. Game Lua initialization is
-still bounded to 250 ms on that thread, after package loading has finished.
+## Wi-Fi and the board
 
-The reusable keyboard uses the standard page header, with typed text in its
-subtitle. Long input keeps its latest characters visible. Passwords start
-masked, with **Show / Hide** available.
+The remote has one radio. **Scanning or connecting ends the link to your board.** Opening the page and typing do not.
 
-- Tap a letter group again within one second to cycle characters.
-- Use **abc / ABC** for case and **123 / #+= / abc** for input mode.
-- Letters, digits, and symbols each have their own mode; letter and symbol keys
-  do not include digit shortcuts.
-- Hold **Del** to delete repeatedly; **Done** accepts input and the header's
-  back chevron discards the editor.
+- **Back** stops Wi-Fi and starts the link to the board again (Bluetooth or ESP-NOW). It connects if it was
+  connected or connecting before. If you had disconnected the board, it stays so.
+- If that fails, the page stays open. Press Back again to retry.
+- The Update page works in the same way. If no network is saved, its button **Set up Wi-Fi** opens this menu, and
+  Back leads to the update again.
+- While the radio changes over, a page with an animation blocks all input, for at least half a second.
 
-SSIDs allow 32 UTF-8 bytes. Passwords allow 8–63 bytes, a 64-digit hex key,
-or an empty value for an open network. The keypad enters ASCII and preserves
-existing UTF-8 text; deletion removes whole UTF-8 characters.
+## Keyboard
 
-`firmware/src/slint/ui/keyboard.slint` and `utilities/keypad.h` are independent
-of Wi-Fi and can be reused by other screens. Host tests are described in
-[tests/radio](../tests/radio/README.md). Touch layout and BLE/ESP-NOW handoff
-still need on-device verification.
+- Tap a key several times to go through its letters. After a pause of one second, the next tap types a new letter.
+- **abc / ABC** changes between small and capital letters.
+- The key at the bottom left changes between letters, digits and symbols: **123**, **#+=**, **abc**.
+- Hold **Del** to delete more.
+- **Done** accepts. The arrow at the top goes back without a change.
+- A password shows as stars until you press **Show**.
+- It also works with the stick, see [Joystick navigation](joystick-navigation.md).
+
+A name has up to 32 bytes. A password has 8 to 63 bytes, or 64 hexadecimal digits, or is empty for an open network.
+The keyboard only types ASCII. Other letters that are already in the text stay, and can be deleted.
+
+## In the code
+
+| Part | File in `firmware` |
+| --- | --- |
+| Page | `slint/ui/wifi.slint`, `crates/screens/src/screens/wifi_screen.rs` |
+| Keyboard, not tied to Wi-Fi | `slint/ui/keyboard.slint`, `crates/core/src/keypad.rs` |
+| Handing over the radio | `crates/services/src/radio_session.rs` |
+| Wi-Fi | `crates/net/src/wifi.rs`, `crates/hal/src/esp/wifi_sta.rs` |
+
+Tests: `crates/screens/tests/network_screens.rs`, `crates/core/tests/keypad.rs`,
+`crates/services/tests/radio_session_test.rs` and `crates/net/tests/wifi.rs`. The [simulator](simulator.md) has
+networks to try it with.

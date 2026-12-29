@@ -243,8 +243,9 @@ python scripts/sync_slint_lsp.py
 In VS Code, the task **Sync Slint LSP** runs it each time you open the folder, if you allow tasks. Reload the window
 afterwards. `--restore` goes back to the server of the extension, and `--help` lists the other options.
 
-> [!IMPORTANT] > The script writes `.vscode/settings.json` new each time, from `.vscode/settings.shared.json`. Put
-settings for everybody into the > shared file, and your own into the user settings of VS Code.
+> [!IMPORTANT]
+> The script writes `.vscode/settings.json` new each time, from `.vscode/settings.shared.json`. Put settings for everybody
+> into the shared file, and your own into the user settings of VS Code.
 
 The preview shows shape and layout. It draws arcs in another way than the remote, so it says nothing about the exact
 pixels.

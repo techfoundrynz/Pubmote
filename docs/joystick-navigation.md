@@ -1,78 +1,61 @@
 # Joystick navigation
 
-The device UI supports an up/down joystick and one button. Touch remains available.
+All pages work with a stick and one button, so you can use the remote with gloves. Touch always works too.
 
-Controls remain unfocused until the first joystick navigation movement or button
-press (or a simulator navigation key). That first input highlights the default
-control without activating it; subsequent inputs navigate and activate normally.
-Double click still performs Back immediately. Navigation focus resets on every
-screen change, including returning to a previous screen. Dialogs follow the current
-screen's navigation mode. Touch alone does not enable it.
-The menu remembers its selected item; the first input after returning reveals
-focus on that item again.
-Returning to the stats screen resets the menu selection and scroll position.
+## The basics
 
-Dual-axis remotes also support left/right. Outside editing, left/up moves to the
-previous control and right/down moves to the next, with no wrapping. Up/Left
-stops at Back; clicking it activates the parent action. While editing, Right
-increases a value and Left decreases it. Focused page dots accept Left/Right
-directly to change pages. The keyboard uses all four directions to move by row
-and column, including its footer actions; arrows stop at grid edges. Up/down-only
-remotes keep the sequential keyboard order so every key remains reachable.
+| Do | To |
+| --- | --- |
+| Move the stick up or down | Go to the previous or next item. Hold it to go on: after 750 ms, then every 500 ms |
+| Press the button | Use the item: press a button, turn a switch, start or end a change |
+| Press twice | Go back. On Settings this saves |
+| Hold for 1 second | Turn the remote off |
 
-- Up/down moves focus between available controls. Holding the stick repeats after
-  750 ms, then every 500 ms. Focused items in lists scroll into view. Focus stops
-  at the first and last control instead of wrapping around.
-  Back/save comes first at the top, followed by the page controls and footer.
-  Screens with a header Back button start on the next available control. Up once
-  highlights Back; further Up movements stop there. Click to return to the parent screen.
-  If Back is the only available control, focus starts there.
-- Click activates a button, toggles a switch, or enters/leaves value editing.
-  Focus uses theme-colored fills, markers and thumb rings; filled primary buttons
-  use their text color for the focus marker. Editing strengthens
-  the accent fill and ring on value controls. While editing,
-  up increases a value and down decreases it. Dropdown changes apply immediately.
-- Focus the page dots and click to edit the page selection. Down advances a page;
-  up returns to the previous page. Click again to resume moving between controls.
-- The color control cycles through hue, saturation and lightness on successive
-  clicks, then leaves editing. Up/down adjusts the current channel.
-- Double click leaves editing first, otherwise performs the screen's back/cancel
-  action. On Settings, back saves. On the ride screen, double click follows the
-  saved preference: Open menu is the default, and selecting None disables it.
-- Long hold retains the existing power-off behavior.
+- **Nothing is marked at first.** The first move of the stick, or the first press, shows where you are and does
+  nothing else. This starts again on each page. Touch alone never shows the mark. A double press works at once.
+- **The way ends at the first and the last item.** Lists scroll along.
+- **The arrow for "back" is above the first item.** Move up once to reach it.
+- The menu remembers its last item, until you go back to the stats page.
 
-Dialogs take focus on Cancel when present, or OK for a single-action message.
-Up/down moves between dialog actions and stops at either end; busy operations block input.
+**Remotes with a stick for both directions** can also go left (previous) and right (next). On the keyboard, all four
+directions move to the key in that direction. With one direction, the stick goes through all keys one after the
+other.
 
-During joystick center, range and deadband measurement, stick navigation pauses
-and the button advances the calibration. Double click cancels. Navigation resumes
-for expo and axis inversion. On the riding screen the stick continues to control
-the board. Returning from menus resumes joystick forwarding after the stick
-returns to its calibrated neutral position. Touch the ride statistic or battery
-display to cycle its presentation.
+## Changing a value
 
-Clicking a paired board shows its Connect and Delete actions below it, with focus on
-Connect; clicking the board again hides them. Delete asks for confirmation.
-About's version area can be clicked five times to open Extras; its diagnostics
-area can be clicked to enter up/down scrolling.
+Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.
 
-Game input still uses each game's controls. Games release double click so the
-button reaches the game on the press edge rather than after the double-click
-window. To leave a game, click then press and hold (about 0.4 s, until the buzz),
-or tap the on-screen Exit button. Holding for a full second still powers off.
-Games that use left/right movement still need that axis for gameplay.
-Gameplay disables UI focus navigation; the first button press goes to the game
-immediately. Arrow keys in the simulator also send game
-direction events. Tab does not select the game's touch Exit button.
+- Up and right give more, down and left give less.
+- A choice from a list applies at once.
+- **Page dots**: press, then down goes to the next page and up to the one before. Left and right work without a press.
+- **Colour**: each press goes on to the next part: hue, saturation, lightness, end.
+- A double press ends the change first. The next one goes back.
 
-In the desktop/browser simulator, the control window provides Up, Down, Left, Right, Click and
-Double click buttons. Tab, Shift+Tab, Enter and Escape in the remote window perform
-the single-axis navigation actions; arrow keys exercise dual-axis navigation.
-The joystick sliders remain calibration inputs.
+## Single pages
 
-Run the UI behavior checks with:
+- **Stats**: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
+  **None**. A tap on the middle or on the battery shows other values.
+- When you come back from the menu, the stick must first go to its middle before it controls the board again.
+- **Dialogs** start on **Cancel**. While the remote is busy, it takes no input.
+- **Calibration of the stick**: while it measures, only the button works. It goes to the next step, and a double
+  press cancels.
+- **Boards**: pressing on a board shows **Connect** and **Delete** below it. Delete asks first.
+- **About**: press five times on the version for [Extras](charging.md#extras-and-shipping-mode). Press on the values
+  to scroll them.
+- **Games** use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until
+  it buzzes. Or tap **Exit**. Holding for one second still turns the remote off.
+
+## In the code
+
+| Part | File in `firmware` |
+| --- | --- |
+| What an item does with a key | `slint/ui/navigation-focus.slint` |
+| What stick and button do on each page | `crates/screens/src/ui/navigation.rs`, `crates/control/src/input_router.rs` |
+| Presses, double presses, holds | `crates/core/src/button.rs`, `crates/control/src/remoteinputs.rs` |
+
+The [simulator](simulator.md#controls) has keys for all of this. The tests run the real pages:
 
 ```sh
-cargo test --manifest-path tests/ui-gestures/Cargo.toml
-python scripts/simulator.py test
+cd firmware
+cargo test -p pm-ui
 ```

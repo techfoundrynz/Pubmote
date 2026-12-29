@@ -1,10 +1,10 @@
 # Sizes of the Bluetooth stack, for the firmware and the tests. `comms_ble.rs` checks the first one.
 [env]
-# An ATT packet of 256 bytes, as CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU, and its header.
+# An ATT packet of 256 bytes, which is the MTU that the remote offers, and its header.
 TROUBLE_HOST_DEFAULT_PACKET_POOL_MTU = "260"
 TROUBLE_HOST_DEFAULT_PACKET_POOL_SIZE = "8"
 TROUBLE_HOST_CONNECTION_EVENT_QUEUE_SIZE = "4"
 TROUBLE_HOST_L2CAP_RX_QUEUE_SIZE = "4"
-# More writes wait in our own queue, which follows the rules of the C code.
+# More writes wait in our own queue (`TX` in crates/control/src/comms_ble.rs), which can refuse and drop them.
 TROUBLE_HOST_L2CAP_TX_QUEUE_SIZE = "1"
 TROUBLE_HOST_GATT_CLIENT_NOTIFICATION_QUEUE_SIZE = "4"

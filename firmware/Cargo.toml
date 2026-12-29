@@ -13,7 +13,7 @@ publish = false
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
-# `n % 3 == 0` says the same as `n.is_multiple_of(3)`, and it looks like the C code next to it.
+# `n % 3 == 0` says the same as `n.is_multiple_of(3)`.
 manual_is_multiple_of = "allow"
 # `chunks_exact(2)` says what it does. `as_chunks` also returns the rest, which nobody needs here.
 chunks_exact_to_as_chunks = "allow"

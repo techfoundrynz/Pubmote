@@ -16,8 +16,9 @@ workflows and the release all read that folder. You only write code if the board
 
 The board must have:
 
-- An **ESP32-S3 with 16 MB of flash and 8 MB of PSRAM**. Other sizes do not work: the partition table and the memory
-  setup are made for these.
+- An **ESP32-S3 with 16 MB of flash**. The partition table is made for this size.
+- **PSRAM: 8 MB (octal) is recommended.** 2 MB (quad) works too, but pages change more slowly, because the program then runs
+  from the flash.
 - A **power button on GPIO 0 to 21**. Only these pins can wake the chip from deep sleep.
 - **A stick on GPIO 1 to 20.** Pins 1 to 10 are the better choice (ADC1).
 - A **battery that the firmware can measure**: a supported charger chip, or a voltage divider on GPIO 1 to 10 that keeps

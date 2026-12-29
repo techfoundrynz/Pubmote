@@ -7,19 +7,19 @@
 3. Configure Pubmote settings:
     - On the Pubmote, navigate to the main menu by swiping down from the top of the main screen
     - Select "Settings" and swipe through the options to set your preferences
-    - Select "Save" to apply your settings
+    - Go back with the arrow at the top. This saves your settings
 
 ![](configure_pubmote_settings.gif)
 
 4. Calibrate your Pubmote:
     - On the Pubmote, navigate to the main menu by swiping down from the top of the main screen
-    - Select "Calibration"
+    - Select "Inputs"
     - Select "Start" and move through the steps, selecting "Next" to continue each step, and "Save" to store your calibration.
         - For "Move stick to center", allow the joystick to sit steady.
         - For "Move stick to min/max", move the joystick smoothly to its limits of motion in all directions.
         - For "Move stick within deadband", move the joystick just slightly off-center. This will set the inner radius the Pubmote treats as no input.
         - For "Set expo factor", you may leave this at 1.00 or adjust for more or less input to tilt ratio.
-        - For "Invert Y", you may check or uncheck this to flip the direction of the Y axis input.
+        - For "Axis options", you may turn "Invert Y" on or off to flip the direction of the Y axis input.
         - View the graph for testing and save your calibration.
 
 ![](configure_mote_calibration.gif)
@@ -44,7 +44,7 @@
 
     4. Launch Pubmote pairing:
         - On the Pubmote, navigate to the main menu by swiping down from the top of the main screen
-        - Select "Pairing" and start the pairing on the Pubmote
+        - Select "Pairing", then "Pair New"
     5. Launch VESC Express Pubmote pairing:
         - Navigate to App UI > Config > Pair Pubmote
 

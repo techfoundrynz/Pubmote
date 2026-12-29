@@ -1,106 +1,120 @@
-# OTA release discovery
+# Updates over the air
 
-Firmware requests `GET https://api.pubmote.com/ota/v1/releases?board=<HW_TYPE>`.
-The v1 response contains `stable`, `prerelease`, and `nightly`, each either
-`null` or `{ "tag": "...", "url": "https://..." }`. Downloads still use public
-GitHub release assets directly. The Worker uses GitHub's `@octokit/graphql`
-client for request serialization and HTTP/GraphQL error handling. Board names match the exact asset prefix
-`<board>-`, and only `.bin` assets qualify.
+How a remote finds, loads and installs a new version, and the server behind it. How to publish a version is in
+[Releases](releases.md).
 
-Release selection: GitHub's latest release is stable; the two
-most recently created releases are searched for the first matching non-nightly
-prerelease and the mutable `nightly` tag. Nightly publishing and firmware version
-comparison are unchanged. The Worker caches GitHub metadata for 60 seconds
-across all boards, so new releases may take up to a minute to appear.
+- [On the remote](#on-the-remote)
+- [The server](#the-server)
+- [Limits against abuse](#limits-against-abuse)
+- [Deploying the server](#deploying-the-server)
+- [Not there yet: signed firmware](#not-there-yet-signed-firmware)
 
-## Web firmware tool
+## On the remote
 
-The web tool uses `GET /ota/v1/releases?format=web` on the same Worker.
-It returns stable, prerelease, and nightly packages with board variants and dates,
-using the same cached GitHub metadata as device OTA. The firmware's compact
-`?board=<HW_TYPE>` response remains compatible with existing devices.
+Open **Menu > About > Check for updates**. The remote ends its link to the board, because Wi-Fi needs the radio, and
+brings it back when you leave the page.
 
-ZIP and ELF links point to `GET /ota/v1/download?tag=<tag>&asset=<filename>`.
-The Worker verifies the package against release metadata and streams its public
-GitHub asset. It forwards no client range/cache headers or API token, requires a
-complete upstream 200 response, and sends `Cache-Control: no-store`. All OTA
-responses, including errors, include browser CORS headers. The generic `/cors` proxy has been removed.
+1. **Next** connects to the saved Wi-Fi network. If there is none, **Set up Wi-Fi** opens the
+   [Wi-Fi menu](wifi-menu.md).
+2. The remote asks `https://api.pubmote.com` for the releases of its board.
+3. You choose between the stable version and the prerelease. Each shows only if it is newer than the one you have.
+   Nightly builds are not offered.
+4. The remote loads the image straight from GitHub into the part of the flash that is not in use, and checks it.
+5. Only then does it choose the new part for the next start. After any error, or if you go back before that, the old
+   version stays.
+6. **Reboot** starts the new version.
 
-Debug symbols are discovered through `GET /ota/v1/symbols?tag=<tag>&board=<board>`.
-The service looks up older release tags when needed and caches their metadata for
-60 seconds. Board matching is exact, and missing symbols never fall back to an
-unrelated firmware version. Update checks also use the shared release service.
+A download that breaks off fails and is not tried again by itself. Settings, pairing and games stay. Bootloader and
+partition table do too, see [What an update does not replace](releases.md#what-an-update-does-not-replace).
 
-For local web development, set `VITE_API_BASE_URL=http://127.0.0.1:8787` while
-running the Worker locally. Otherwise the tool uses `https://api.pubmote.com`.
-Deploy the Worker and web tool together; older cached web pages using `/cors` must be refreshed.
+Updates work in both directions between firmware 0.12 and newer versions. A remote never offers an older one, but
+the web tool can write it over USB.
 
-## Rollout
+| Part | File in `firmware/crates` |
+| --- | --- |
+| Page and its steps | `screens/src/screens/update_screen.rs` |
+| Release list, download, redirects | `net/src/update.rs`, `net/src/http.rs`, `net/src/tls` |
+| Rules: allowed addresses, versions, progress | `core/src/update.rs` |
+| Writing and checking the image | `storage/src/ota.rs` |
 
-1. The `Cloudflare Worker` GitHub Actions workflow copies
-   the repository's `RELEASES_AUTH_TOKEN` secret into the Worker before deploying.
-   It uses the existing `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets.
-   Checks run on relevant pull requests and pushes to `master`, or manually.
-   Deployment runs only from `master`, after API and test type checks, lint,
-   formatting, Vitest tests, and a Worker bundle check. PR checks need no secrets.
-   Deployments are serialized. The credential is
-   a Worker secret, never a firmware build flag or bundled variable.
-2. Push the changes to `master` or run that workflow, then check the manifest for a supported
-   board before distributing the new firmware. A missing secret returns 503;
-   upstream failures return 502; missing assets are represented by null channels.
-3. Build/distribute firmware. After allowing devices to migrate, replace the
-   repository secret with a new GitHub token with the minimum required read
-   permissions and rerun the Worker workflow before revoking the embedded token.
-   Old firmware depends on that token for discovery;
-   revoking it earlier requires users to update through the USB firmware tool.
+**Memory.** The release list must be shorter than 2 KB. HTTP reads 1 KB at a time for the list and 4 KB for the
+image. TLS runs in a thread with 32 KB of stack in PSRAM, which exists only during an update.
 
-For local/manual deployment, configure the Worker secret from `api` using
-`pnpm exec wrangler secret put RELEASES_AUTH_TOKEN`, then `pnpm run deploy`.
+**Certificates.** Each server must have a valid certificate from an authority that Mozilla trusts, also after a
+redirect. The roots are in the firmware. We do not pin the certificate of a server, because it changes often. Dates
+are not checked, because the remote has no clock. A redirect to plain HTTP is refused.
 
-Run `pnpm test` and `pnpm run typecheck` in `api` to validate the service.
-Tests are TypeScript Vitest tests; `pnpm run test:watch` runs them during development.
+**Tests**: `cargo test -p pm-net` in `firmware`. `firmware/tests/tools/ota_from_cpp.py` runs real updates from and
+to older releases in an emulator.
 
-## Memory and certificates
+## The server
 
-The manifest response buffer is bounded at 2 KiB (previously 32 KiB), prefers
-PSRAM, and rejects overflow. HTTP/TLS is cleaned up before JSON parsing.
-Manifest HTTP RX/TX buffers are 1 KiB/512 bytes; binary OTA RX/TX buffers are
-4 KiB/1 KiB (previously 8 KiB/4 KiB). Failed OTA sessions are aborted to release
-their allocations. These are allocation changes, not measured peak heap savings.
+A Cloudflare Worker in `api/`. It reads the releases from GitHub with a token that only the Worker has, and keeps
+the answer for 60 seconds for all boards. So a new release can take a minute to appear.
 
-TLS still verifies certificates using the ESP certificate bundle, including
-GitHub's download redirects. Reducing the bundle chiefly saves flash; pinning
-a server leaf certificate would introduce certificate-renewal failures.
-Partial OTA downloads plus a smaller mbedTLS receive buffer can save additional
-RAM, but require testing the GitHub range responses and every other HTTPS client
-before changing the shared TLS configuration. No TLS settings are changed here.
+| Request | Answer |
+| --- | --- |
+| `GET /ota/v1/releases?board=<board>` | For remotes: `stable`, `prerelease` and `nightly`, each `null` or `{ "tag": "...", "url": "https://..." }` |
+| `GET /ota/v1/releases?format=web` | For the web tool: the same three with all boards, dates and the `.zip` of each |
+| `GET /ota/v1/download?tag=<tag>&asset=<file>` | A `.zip` or `.elf` of a release. Browsers cannot load these from GitHub themselves |
+| `GET /ota/v1/symbols?tag=<tag>&board=<board>` | Where the `.elf` of exactly this version and board is, also for old releases. 404 if there is none |
 
-## Public endpoint protections
+- **Stable** is the latest release on GitHub. **Prerelease** and **nightly** come from the two newest releases.
+- A file belongs to a board if its name starts with `<board>-`. Remotes get the `.bin`, the web tool the `.zip`.
+- **Do not change the answer for remotes.** All remotes that are out there read it.
 
-The manifest remains public, matching the public GitHub binaries. Cloudflare's
-`OTA_RATE_LIMITER` binding permits 60 checks/downloads per public IP per minute at each
-Cloudflare location. Exceeding it returns 429 with `Retry-After: 60`, before
-cache/GitHub access. This is an approximate local abuse limit, not a global
-quota or device authentication. A limiter failure returns an error.
+| Status | Meaning |
+| --- | --- |
+| 400 | Wrong question |
+| 404 | No such file or symbols |
+| 429 | Too many requests |
+| 502 | GitHub does not answer, or not as expected |
+| 503 | The token is missing |
 
-The firmware manifest accepts only one `board` query parameter. Asset URLs must be canonical
-HTTPS GitHub URLs in this repository, have no credentials/query/fragment, and
-match the selected asset filename. The serialized manifest must fit the
-firmware's 2 KiB buffer. Firmware also checks the initial download URL against
-the repository and `.bin` extension before opening an OTA session. GitHub
-redirects continue to use TLS certificate verification.
+## Limits against abuse
 
-## Signed firmware rollout (not enabled)
+The server is public, as the files on GitHub are.
 
-Firmware signing remains disabled. HTTPS and URL validation do not replace
-cryptographic firmware authentication. ESP-IDF supports signed OTA verification
-without hardware Secure Boot, which is the recommended next step for this fleet:
-<https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/security/secure-boot-v2.html#signed-app-verification-without-hardware-secure-boot>
+- 60 requests per minute from one address, at each location of Cloudflare. After that it answers 429 with
+  `Retry-After: 60`. This is a rough limit and does not identify devices.
+- It only hands out files of releases of this repository. The address must be a plain HTTPS address on GitHub, and
+  fit the file.
+- The remote checks this again: only `.bin` files of releases of this repository can start an update.
 
-Before enforcement, provision and back up a persistent private signing key in
-the release pipeline, sign stable and nightly images, and test a migration
-release on hardware. Verify that valid signed updates succeed, modified and
-unsigned images fail, and USB recovery still works. Existing unsigned releases
-will no longer be installable by a device enforcing signatures. Keep hardware
-Secure Boot/eFuse changes out of this OTA migration. No signing keys were
-generated and no signature-enforcement settings were changed in this update.
+## Deploying the server
+
+The workflow **Cloudflare Worker** checks types, style, tests and the build for each pull request that changes
+`api/`. On `master` it also deploys. It needs three secrets of the repository:
+
+| Secret | For |
+| --- | --- |
+| `RELEASES_AUTH_TOKEN` | Reading the releases on GitHub. The workflow copies it into the Worker |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Deploying |
+
+After a deployment, ask for the release list of a board to see that it works.
+
+> [!WARNING]
+> Firmware before 0.9.14 asks GitHub itself, with a token of its own. If that token is revoked, these remotes find no updates any
+> more and need USB.
+
+By hand, in `api`: `pnpm exec wrangler secret put RELEASES_AUTH_TOKEN`, then `pnpm run deploy`.
+
+To develop, run `pnpm run dev` in `api`, and start the web tool with `VITE_API_BASE_URL=http://127.0.0.1:8787`.
+Tests: `pnpm test` and `pnpm run typecheck`. A firmware for another server is built with `API_BASE_URL=<address>` in
+the environment.
+
+## Not there yet: signed firmware
+
+The remote trusts HTTPS and the address, but does not check a signature. Whoever can publish a release here can
+update all remotes.
+
+ESP-IDF knows
+[signed images without Secure Boot](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/security/secure-boot-v2.html#signed-app-verification-without-hardware-secure-boot),
+which would fit. It needs:
+
+- a key for the release workflow, with a backup. If it is lost, no remote can be updated over the air any more.
+- a check of the signature in `storage/src/ota.rs`.
+- a release that is tested on remotes: signed images install, changed or unsigned ones do not, and USB still works.
+
+A remote that checks signatures cannot go back to an unsigned version over the air. Do not mix this with hardware
+Secure Boot, which burns fuses and cannot be undone.

@@ -75,7 +75,7 @@ test('rejects incompatible or malformed firmware payloads', () => {
   );
 });
 
-// Undo esp_console_split_argv's escaping; the C harness covers the real splitter.
+// Undoes the escaping. firmware/crates/core/tests/console_sessions.rs covers the splitter of the console itself.
 test('JSON command preserves quotes, slashes, whitespace and Unicode', () => {
   const values = { text: '  "quoted" \\ slash\n\t é雪 😀  ' };
   const command = settingsSaveCommand(values);
