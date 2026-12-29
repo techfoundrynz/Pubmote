@@ -33,7 +33,7 @@ impl Fnv {
         self.add(bits_of(f));
     }
     pub fn add_line(&mut self, s: &str) {
-        s.bytes().chain([b'\n']).for_each(|b| self.add(b as u32));
+        s.bytes().chain(std::iter::once(b'\n')).for_each(|b| self.add(b as u32));
     }
 }
 /// One bit pattern for every NaN.

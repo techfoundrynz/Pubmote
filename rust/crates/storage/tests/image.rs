@@ -137,9 +137,7 @@ fn a_bad_image_never_boots() {
     writer.write(&image).unwrap();
     assert_eq!(block_on(writer.finish()), Err(EspErr::OTA_VALIDATE_FAILED));
     // Aborted in the middle.
-    let mut writer = OtaWriter::new(slot).unwrap();
-    writer.write(&good_image()[..100]).unwrap();
-    drop(writer);
+    OtaWriter::new(slot).unwrap().write(&good_image()[..100]).unwrap();
     assert_eq!(flash::boot_partition().unwrap().address, APP0);
 }
 

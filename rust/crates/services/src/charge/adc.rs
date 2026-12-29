@@ -41,7 +41,7 @@ async fn adc_get_battery_voltage(channel: i32, factor: i32) -> u16 {
 }
 
 pub async fn adc_get_power_state() -> RemotePowerState {
-    adc_get_power_state_of(CHANNEL, board::BAT_ADC_F as i32).await
+    adc_get_power_state_of(CHANNEL, board::BAT_ADC_F).await
 }
 /// Public for the tests, which run for a board without this driver.
 pub async fn adc_get_power_state_of(channel: i32, factor: i32) -> RemotePowerState {

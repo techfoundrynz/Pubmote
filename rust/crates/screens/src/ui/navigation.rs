@@ -154,7 +154,7 @@ fn connect_callbacks(window: &AppWindow) {
         }
         let key = if steps < 0 { Key::Backtab } else { Key::Tab };
         for _ in 0..steps.clamp(-32, 32).abs() {
-            send_key(&window, key.clone(), true, true);
+            send_key(&window, key, true, true);
         }
     });
 

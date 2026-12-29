@@ -304,7 +304,11 @@ fn the_display_starts_with_its_tasks() {
     fake::lcd::attach_panel(W, H, PANEL.gap);
     fake::lcd::record(false);
     for addr in [0x15, 0x38, 0x5A] {
-        fake::i2c::attach(addr, Box::new(|_, read| Ok(read.fill(0))));
+        let zeros = |_: &[u8], read: &mut [u8]| {
+            read.fill(0);
+            Ok(())
+        };
+        fake::i2c::attach(addr, Box::new(zeros));
     }
     settings_set_bl_level(180);
     // As in pm-app's tasks.rs.

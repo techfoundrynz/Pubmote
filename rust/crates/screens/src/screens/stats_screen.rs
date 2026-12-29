@@ -75,14 +75,7 @@ const ARC_QUANT_STEPS: f32 = 256.0;
 
 /// The new quantised fraction, only if it moved.
 fn arc_fraction_moved(value: f32, last: &SharedF32) -> Option<f32> {
-    let clamped = if value < 0.0 {
-        0.0
-    } else if value > 1.0 {
-        1.0
-    } else {
-        value
-    };
-    let quantised = libm::roundf(clamped * ARC_QUANT_STEPS) / ARC_QUANT_STEPS;
+    let quantised = libm::roundf(value.clamp(0.0, 1.0) * ARC_QUANT_STEPS) / ARC_QUANT_STEPS;
     if quantised == last.get() {
         return None;
     }

@@ -118,7 +118,7 @@ pub fn write(level: Level, tag: &CStr, args: fmt::Arguments) {
     };
     let mut line = Line::new();
     let tag = tag.to_str().unwrap_or("?");
-    let _ = write!(line, "{color}{letter} ({}) {tag}: {args}\x1b[0m\n", super::time::now_ms() as u32);
+    let _ = writeln!(line, "{color}{letter} ({}) {tag}: {args}\x1b[0m", super::time::now_ms() as u32);
     emit(&line);
 }
 /// Plain console output, without a log prefix.

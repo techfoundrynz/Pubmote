@@ -144,7 +144,9 @@ pub(super) fn handle(frame: &Context, reason: Reason) -> ! {
     let core = Cpu::current() as usize;
     if OWNER.compare_exchange(NOBODY, core as u8, SeqCst, SeqCst).is_err_and(|owner| owner != core as u8) {
         // The other core reports its crash, stops this one and restarts the chip.
-        loop {}
+        loop {
+            core::hint::spin_loop();
+        }
     }
     if ENTRIES[core].fetch_add(1, SeqCst) >= MAX_ENTRIES {
         console::write_polling(b"Panic handler entered multiple times. Abort panic handling. Rebooting ...\n");

@@ -6,6 +6,7 @@
 //! `%.20f` of 0.1 is `0.10000000000000000000`.
 use core::{
     fmt::{self, Write},
+    iter::Peekable,
     ops::Deref,
 };
 
@@ -121,6 +122,15 @@ struct Digits {
     exponent: i32,
 }
 
+/// The digits that come next. 0 without any.
+fn number(text: &mut Peekable<impl Iterator<Item = u8>>) -> usize {
+    let mut number = 0;
+    while let Some(digit) = text.next_if(u8::is_ascii_digit) {
+        number = number * 10 + usize::from(digit - b'0');
+    }
+    number
+}
+
 impl Sink<'_> {
     fn put(&mut self, byte: u8) {
         if let Some(slot) = self.out.get_mut(self.len) {
@@ -156,20 +166,9 @@ impl Sink<'_> {
                     _ => {}
                 }
             }
-            let mut number = || {
-                let mut n = 0;
-                while let Some(d) = rest.next_if(u8::is_ascii_digit) {
-                    n = n * 10 + usize::from(d - b'0');
-                }
-                n
-            };
-            spec.width = number();
+            spec.width = number(&mut rest);
             if rest.next_if_eq(&b'.').is_some() {
-                let mut n = 0;
-                while let Some(d) = rest.next_if(u8::is_ascii_digit) {
-                    n = n * 10 + usize::from(d - b'0');
-                }
-                spec.precision = Some(n);
+                spec.precision = Some(number(&mut rest));
             }
             let Some(kind) = rest.next() else { return };
             self.convert(spec, kind, value);

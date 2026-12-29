@@ -39,7 +39,7 @@ pub fn convert_adc_to_axis(adc: i32, cal: &AxisCalibration) -> f32 {
     if cal.expo > 1.0 {
         axis = powf(axis.abs(), cal.expo).copysign(axis);
     }
-    // Not `clamp`: a NaN must pass through these comparisons as in C.
+    #[allow(clippy::manual_clamp, reason = "the comparisons are those of the C code, also for a NaN")]
     if axis > 1.0 {
         axis = 1.0;
     } else if axis < -1.0 {

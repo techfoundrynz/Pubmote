@@ -238,7 +238,7 @@ fn put_polling(byte: u8) {
     static LAST_OK_MS: AtomicU32 = AtomicU32::new(0);
     if IS_UART.load(Relaxed) {
         let uart = UART0::regs();
-        while uart.status().read().txfifo_cnt().bits() as u16 >= UART_FIFO {}
+        while uart.status().read().txfifo_cnt().bits() >= UART_FIFO {}
         // SAFETY: any byte is a valid FIFO entry.
         uart.fifo().write(|w| unsafe { w.rxfifo_rd_byte().bits(byte) });
         return;

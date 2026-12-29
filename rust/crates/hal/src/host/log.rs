@@ -38,7 +38,7 @@ pub fn write(level: Level, tag: &CStr, args: fmt::Arguments) {
 }
 /// Plain console output, without a log prefix.
 pub fn print(args: fmt::Arguments) {
-    let _ = println!("{args}");
+    println!("{args}");
 }
 /// Writes the queued lines to the console. The fake has no queue.
 pub async fn writer() -> ! {

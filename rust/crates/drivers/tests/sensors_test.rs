@@ -21,7 +21,8 @@ fn emit(line: &str) {
     let mut t = TRACE.lock().unwrap();
     t.lines += 1;
     if t.hashing {
-        t.hash = line.bytes().chain([b'\n']).fold(t.hash, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+        t.hash =
+            line.bytes().chain(std::iter::once(b'\n')).fold(t.hash, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
     } else {
         t.text += line;
         t.text.push('\n');

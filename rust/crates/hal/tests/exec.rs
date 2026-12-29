@@ -6,8 +6,9 @@ use pm_hal::{
 };
 use std::{cell::RefCell, rc::Rc, vec::Vec};
 
-fn log() -> (Rc<RefCell<Vec<i64>>>, Rc<RefCell<Vec<i64>>>) {
-    let log = Rc::<RefCell<Vec<i64>>>::default();
+type Log = Rc<RefCell<Vec<i64>>>;
+fn log() -> (Log, Log) {
+    let log = Log::default();
     (log.clone(), log)
 }
 

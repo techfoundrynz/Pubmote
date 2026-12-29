@@ -88,6 +88,7 @@ pub fn start(config: Config, main: fn()) -> ! {
     esp_rtos::start_with_idle_hook(TimerGroup::new(p.TIMG0).timer0, idle_hook);
     task::set_running();
     // SAFETY: core 1 gets the stack, and nothing else uses it.
+    #[allow(clippy::deref_addrof, reason = "a direct reference to a `static mut` is refused")]
     let core1_stack = unsafe { &mut *(&raw mut CORE1_STACK) };
     esp_rtos::start_second_core(p.CPU_CTRL, core1_stack, || idle(c"IDLE1", || ()));
     // SAFETY: core 1 has left the ROM, so nothing uses this memory any more.
