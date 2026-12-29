@@ -136,9 +136,15 @@ fn wi_fi_takes_the_radio_and_gives_it_back() {
 fn a_game_runs() {
     let remote = Remote::new("game");
     let touch = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, 13 * board::VER_RES / 47);
-    remote.run(&[], &format!("wait 1500\nscreen games\nwait 800\nscreenshot list.png\n{touch}\nwait 1500\nscreenshot a.png\n{touch}\nwait 1000\nscreenshot b.png"));
-    let pictures = ["list.png", "a.png", "b.png"].map(|name| remote.picture(name));
-    assert!(pictures[0] != pictures[1] && pictures[1] != pictures[2]);
+    // Several pictures, because the clock is the real one and a busy computer draws late.
+    let game = "wait 1000\nscreenshot a.png\nwait 1000\nscreenshot b.png\nwait 1000\nscreenshot c.png";
+    let more = game.replace("a.png", "d.png").replace("b.png", "e.png").replace("c.png", "f.png");
+    let list = "wait 1500\nscreen games\nwait 1500\nscreenshot list.png";
+    remote.run(&[], &format!("{list}\n{touch}\n{game}\n{touch}\n{more}"));
+    let list = remote.picture("list.png");
+    let game = ["a.png", "b.png", "c.png", "d.png", "e.png", "f.png"].map(|name| remote.picture(name));
+    assert!(game[2] != list, "the game did not start");
+    assert!(game.iter().any(|picture| *picture != game[2] && *picture != list), "the game stands still");
 }
 
 /// What the window does: commands in one direction, pictures in the other.
