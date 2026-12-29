@@ -6,16 +6,13 @@
 both, and writes a table and an HTML report. The data is the same fixed example data on both sides, so this checks the
 UI and its drawing. It does **not** check which values the firmware puts on the screen.
 
-Result with the same font files on both sides (108 pictures, 2026-12-29, all areas merged but the last changes of the radio part):
+Result with the same font files on both sides, both with Slint 1.20.1 (2026-12-29, C++ side at `0be61923`): **all 108 pictures are equal**,
+in every pixel. The master since then (`3bb5dd87`) changed no `.slint` file, so the pictures were not drawn again for it.
 
-| Panel | Pictures that are equal | Others |
-| --- | ---: | --- |
-| 240x240 | 36 of 36 | |
-| 466x466 | 10 of 36 | 26 pictures: the same 3 pixels at the tip of the "back" arrow, up to 77 of 255 |
-| 410x502 | 10 of 36 | 26 pictures: 3 pixels at the tip of the "back" arrow, up to 128 of 255 |
-
-"Equal" allows 2 of 255 for each colour. The reason for the arrow pixels is not known. They are in a letter of the icon font, and all
-pictures without the arrow are equal.
+With Slint 1.19.6, 26 pictures at 466x466 and 26 at 410x502 differed in three pixels at the tip of the "back" arrow. The arrow is a path with a
+corner of exactly 90 degrees. There the last bit of a coordinate decides whether the drawing library makes the corner sharp or cuts it off,
+probably because the old simulator interprets the `.slint` files and the firmware compiles them. This no longer shows with 1.20.1; why was
+not looked into.
 
 With the firmware's own bitmap fonts (`--device-fonts`), 0.5 to 17 % of the pixels differ from the old simulator:
 

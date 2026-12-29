@@ -1,8 +1,9 @@
 # Features of the C++ firmware
 
 This list is the checklist of the port. It was made from the C++ source at commit `330bb41e`
-(firmware 0.11.7) without looking at the Rust code. In master `67948085` (ESP-IDF 6.1.1) `firmware/` is the
-same. Paths without a leading folder such as `docs/`
+(firmware 0.11.7) without looking at the Rust code, and is level with master `3bb5dd87` (firmware 0.12.1,
+ESP-IDF 6.1.1, Slint 1.20.1). Between the two, `firmware/` changed the menu (row 20.8) and what happens after failed
+stick readings (row 12.3), saved text is no longer logged, and "Delete" on the boards page keeps its own actions. Paths without a leading folder such as `docs/`
 are relative to `firmware/`. The last column names the Rust file, and
 the difference if there is one. Paths there are relative to `rust/`.
 
@@ -10,7 +11,7 @@ A ticked box means: a reviewer or a test compared the Rust code with the C++ cod
 difference that is named in the row. [CHOICES.md](CHOICES.md) explains those with an effect. It does not mean that somebody saw the feature work on a remote. The
 tests on a remote are in `HARDWARE_TESTS.md`.
 
-857 rows are ticked, 1 is open: 28.11.
+859 rows are ticked, 1 is open: 28.11.
 
 | Part | Ticked | Open |
 | --- | --- | --- |
@@ -33,7 +34,7 @@ tests on a remote are in `HARDWARE_TESTS.md`.
 | 17. Slint platform loop | 11 | 0 |
 | 18. Screens: shared behaviour | 18 | 0 |
 | 19. Screen: ride statistics | 15 | 0 |
-| 20. Screen: menu | 7 | 0 |
+| 20. Screen: menu | 9 | 0 |
 | 21. Screen: settings | 4 | 0 |
 | 22. Screen: input calibration | 7 | 0 |
 | 23. Screen: pairing and boards | 7 | 0 |
@@ -171,7 +172,7 @@ Values from build flags. The board crate takes them from platformio.ini.
 | [x] | 3.4 | pingumote_esp32s3_touch_amoled_132: 466x466 CO5300 gap 8, FT3168, SY6970, PMU_INT 14, QMI8658 at 0x6B, DRV2605 EN 45, 4 LEDs on 42, ACC1 39, ACC2 46 active low, buzzer 48, button 3, stick Y 10, QIO flash | `platformio.ini:255` | `crates/board/build.rs` |
 | [x] | 3.5 | waveshare_esp32s3_touch_amoled_206: 410x502 CO5300 gap 22, FT3168, AXP2101, QMI8658, button 0, square UI | `platformio.ini:265` | `crates/board/build.rs` |
 | [x] | 3.6 | SHOW_FPS and SLINT_PERF_LOG switches, both off | `platformio.ini:49` | `crates/board/src/lib.rs` |
-| [x] | 3.7 | Firmware version 0.11.7 and BUILD_ID (md5 of board, version, date; 8 hex digits) | `prebuild_hook.py:43` | `rust/tools/build.py`. A plain `cargo build` has the ID 00000000 |
+| [x] | 3.7 | Firmware version (0.12.1, from `platformio.ini`) and BUILD_ID (md5 of board, version, date; 8 hex digits) | `prebuild_hook.py:43` | `rust/tools/build.py`. A plain `cargo build` has the ID 00000000 |
 | [x] | 3.8 | Defaults when a flag is missing: colours, UI shape, LED count, polarity, API URL, battery range | `modules/config/include/config.h:4` | `crates/board/build.rs` |
 | [x] | 3.9 | Package output names: board-vX.Y.Z.variant.{zip,bin,elf}, zip with bootloader, partitions, firmware.bin, firmware.elf and littlefs | `postbuild_hook.py:46` | `rust/tools/build.py`. One more file, `.merged.bin` |
 
@@ -503,7 +504,7 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 | [x] | 18.3 | Setup and teardown of a screen when it changes | `src/ui/navigation.cpp:197` | `crates/screens/src/ui/navigation.rs` |
 | [x] | 18.4 | Exit guard: Wi-Fi, update, pairing and game finish their work before the page leaves | `src/ui/navigation.cpp:203` | `crates/screens/src/ui/navigation.rs` |
 | [x] | 18.5 | Confirm dialog with texts, variants, optional cancel; options reset on close | `src/slint/app-window.slint:436` | `crates/screens/src/screens/wifi_screen.rs`. Shared |
-| [x] | 18.6 | Notice order: operation error, boot notice, calibration prompt, confirm dialog | `src/slint/app-window.slint:951` | Shared |
+| [x] | 18.6 | Notice order: operation error, boot notice, calibration prompt, confirm dialog | `src/slint/app-window.slint:952` | Shared |
 | [x] | 18.7 | Escape per screen (Back, save on Settings, cancel in the keyboard) | `src/slint/app-window.slint:527` | `crates/screens/src/ui/navigation.rs`. Shared |
 | [x] | 18.8 | First stick or key input only shows the focus | `src/slint/app-window.slint:516` | Shared |
 | [x] | 18.9 | Focus order, no wrap, value editing with click, menu remembers its item | `src/slint/ui/navigation-focus.slint:11` | Shared |
@@ -545,9 +546,11 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 | [x] | 20.2 | Pocket mode switch | `src/screens/menu_screen.cpp:133` | `crates/screens/src/screens/menu_screen.rs` |
 | [x] | 20.3 | Dimming cycles through the supported modes | `src/screens/menu_screen.cpp:145` | `crates/screens/src/screens/menu_screen.rs` |
 | [x] | 20.4 | LED mode cycles off, solid, rainbow | `src/screens/menu_screen.cpp:160` | `crates/screens/src/screens/menu_screen.rs` |
-| [x] | 20.5 | Entries: Settings, Inputs, IMU, Pairing, Wi-Fi, About | `src/slint/ui/menu.slint:106` | `crates/screens/src/ui/navigation.rs`. Shared |
+| [x] | 20.5 | Entries: Settings, Inputs, IMU, Pairing, Wi-Fi, About | `src/slint/ui/menu.slint:108` | `crates/screens/src/ui/navigation.rs`. Shared |
 | [x] | 20.6 | Shutdown with confirmation | `src/screens/menu_screen.cpp:191` | `crates/screens/src/screens/menu_screen.rs` |
 | [x] | 20.7 | Back returns to the ride screen | `src/screens/stats_screen.cpp:415` | `crates/screens/src/screens/stats_screen.rs` |
+| [x] | 20.8 | Returning to the ride screen puts the menu back to its top and first item, also while it still scrolls | `src/slint/ui/menu.slint:37` | Shared. `crates/ui/tests/ui_gestures/main.rs` tests it |
+| [x] | 20.9 | Moving the selection scrolls smoothly (Slint 1.20) | `platformio.ini:57` | The same Slint version: `Cargo.toml` |
 
 ## 21. Screen: settings
 
@@ -672,11 +675,11 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
-| [x] | 30.1 | Panic prints a backtrace on the console and restarts at once | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2118` | `crates/hal/src/esp/panic.rs` |
-| [x] | 30.2 | Core dump (ELF, with DRAM) to the coredump partition, checked at boot | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2474` | `crates/hal/src/esp/coredump.rs`, `crates/hal/src/coredump_format.rs`. Differs, documented in `docs/CHOICES.md`: stacks and registers only, no DRAM |
-| [x] | 30.3 | Task watchdog 5 s with panic, both idle tasks watched | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2144` | `crates/hal/src/esp/wdt.rs` |
-| [x] | 30.4 | Interrupt watchdog 300 ms on both cores | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2139` | `crates/hal/src/esp/wdt.rs`. Differs, documented in `docs/CHOICES.md`: the first 300 ms give a warning, the second a restart |
-| [x] | 30.5 | Brownout detector level 7 | `sdkconfig.pingumote_esp32s3_touch_amoled_132:1862` | `crates/hal/src/esp/boot.rs`. A reset without the interrupt that prints a line |
+| [x] | 30.1 | Panic prints a backtrace on the console and restarts at once | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2155` | `crates/hal/src/esp/panic.rs` |
+| [x] | 30.2 | Core dump (ELF, with DRAM) to the coredump partition, checked at boot | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2511` | `crates/hal/src/esp/coredump.rs`, `crates/hal/src/coredump_format.rs`. Differs, documented in `docs/CHOICES.md`: stacks and registers only, no DRAM |
+| [x] | 30.3 | Task watchdog 5 s with panic, both idle tasks watched | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2181` | `crates/hal/src/esp/wdt.rs` |
+| [x] | 30.4 | Interrupt watchdog 300 ms on both cores | `sdkconfig.pingumote_esp32s3_touch_amoled_132:2176` | `crates/hal/src/esp/wdt.rs`. Differs, documented in `docs/CHOICES.md`: the first 300 ms give a warning, the second a restart |
+| [x] | 30.5 | Brownout detector level 7 | `sdkconfig.pingumote_esp32s3_touch_amoled_132:1899` | `crates/hal/src/esp/boot.rs`. A reset without the interrupt that prints a line |
 | [x] | 30.6 | Bootloader watchdog 9 s | `sdkconfig.pingumote_esp32s3_touch_amoled_132:739` | `crates/hal/src/esp/boot.rs`, `crates/hal/src/esp/wdt.rs`. The RTC watchdog also covers the start of PSRAM and the code copy |
 | [x] | 30.7 | No app rollback: a new image is valid once it is selected | `sdkconfig.pingumote_esp32s3_touch_amoled_132:678` | `crates/storage/src/ota.rs`. `rust/tools/build_bootloader.py` |
 
