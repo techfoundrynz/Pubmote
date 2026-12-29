@@ -101,10 +101,10 @@ jobs:
         if: steps.current.outputs.deploy == 'true'
         with:
           name: firmware-tool-site
-          path: .pio/firmware-tool-site
+          path: build/firmware-tool-site
       - name: Publish site while preserving simulator previews
         id: pages
         if: steps.current.outputs.deploy == 'true'
         uses: ./.github/actions/publish-pages
         with:
-          source: .pio/firmware-tool-site
+          source: build/firmware-tool-site

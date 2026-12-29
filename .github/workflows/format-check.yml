@@ -4,9 +4,10 @@ name: Format Check
 on:
   pull_request:
     paths:
-      - 'firmware/src/**'
-      - 'firmware/modules/**'
-      - '.clang-format'
+      - 'firmware/**.rs'
+      - 'firmware/**.toml'
+      - 'firmware/**.slint'
+      - 'firmware/**/Cargo.lock'
       - '.github/workflows/format-check.yml'
     branches:
       - master
@@ -14,30 +15,65 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: format-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Other versions format and warn differently. Change it together with firmware/README.md.
+  HOST_RUST: 1.98.1
+
 jobs:
-  clang-format:
+  rustfmt:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout PR
-        uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: '3.11'
-
-      # Pinned: other clang-format versions format some constructs differently.
-      # Keep in step with the version bundled with the VS Code C/C++ extension.
-      - name: Install clang-format
-        run: pip install clang-format==23.1.0
-
-      # Vendored code under firmware/components is intentionally not checked.
+          persist-credentials: false
       - name: Check formatting
+        working-directory: firmware
         run: |
-          clang-format --version
-          if ! git ls-files -z 'firmware/src/*.c' 'firmware/src/*.h' 'firmware/src/*.cpp' 'firmware/src/*.hpp' \
-              'firmware/modules/*.c' 'firmware/modules/*.h' 'firmware/modules/*.cpp' 'firmware/modules/*.hpp' \
-              | xargs -0 -r clang-format --style=file --dry-run --Werror; then
-            echo "::error::C/C++ sources are not formatted. Run clang-format 23.1.0 (or format-on-save in VS Code) on the files above."
+          rustup toolchain install "$HOST_RUST" --profile minimal --component rustfmt
+          rustup default "$HOST_RUST"
+          failed=0
+          for folder in . crates/firmware simulator simulator/window simulator/browser; do
+            cargo fmt --all --manifest-path "$folder/Cargo.toml" --check || failed=1
+          done
+          if [ "$failed" = 1 ]; then
+            echo "::error::Rust sources are not formatted. Run cargo fmt --all in the folders above."
             exit 1
           fi
+
+  # The build job of Firmware CI checks the code that only the device has.
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust and the libraries for Slint
+        run: |
+          rustup toolchain install "$HOST_RUST" --profile minimal --component clippy
+          rustup default "$HOST_RUST"
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libwayland-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            firmware/target
+            firmware/simulator/target
+          key: firmware-clippy-1.98.1-${{ hashFiles('firmware/Cargo.lock', 'firmware/simulator/Cargo.lock') }}
+      - name: Firmware
+        working-directory: firmware
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Simulator
+        working-directory: firmware/simulator
+        run: |
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo clippy --locked --manifest-path window/Cargo.toml --target-dir target -- -D warnings

@@ -1,12 +1,12 @@
 name: Publish Release
 
-# Runs on a master push that touches platformio.ini, or manually
+# Runs on a master push that touches the firmware version, or manually
 on:
   push:
     branches:
       - master
     paths:
-      - platformio.ini
+      - firmware/VERSION
   workflow_dispatch:
     inputs:
       force_run:
@@ -15,7 +15,7 @@ on:
         default: false
         type: boolean
       custom_version:
-        description: 'Custom version tag (e.g., v1.2.3) - leave empty to use version from platformio.ini'
+        description: 'Custom version tag (e.g., v1.2.3) - leave empty to use version from firmware/VERSION'
         required: false
         default: ''
         type: string
@@ -49,7 +49,8 @@ jobs:
     outputs:
       should_continue: ${{ steps.check_changes.outputs.should_continue }}
       version_tag: ${{ steps.extract_version.outputs.version_tag }}
-              
+      boards: ${{ steps.boards.outputs.boards }}
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -67,8 +68,6 @@ jobs:
           fi
 
           # If manually triggered without force_run, still check for version changes
-          FILE="platformio.ini"
-
           # Compare against the push's parent, not the file's history - only 2
           # commits are fetched, so a history walk can return HEAD itself
           if ! git rev-parse --verify HEAD^ >/dev/null 2>&1; then
@@ -79,11 +78,11 @@ jobs:
 
           echo "Comparing commits: $(git rev-parse HEAD^) -> HEAD"
 
-          # Compare the version value itself, so unrelated edits to this file do not
-          # trigger a release and a reformat of the line does not look like a bump
-          extract() { grep '^custom_firmware_version' | awk -F'=' '{print $2}' | tr -d '[:space:]'; }
-          OLD_VERSION=$(git show HEAD^:"$FILE" 2>/dev/null | extract)
-          NEW_VERSION=$(extract < "$FILE")
+          # Compare the version value itself, so that a reformat of the file does not look like a bump.
+          # Up to 0.12 the version was in platformio.ini.
+          OLD_VERSION=$( { git show HEAD^:firmware/VERSION 2>/dev/null \
+            || git show HEAD^:platformio.ini | grep '^custom_firmware_version' | awk -F'=' '{print $2}'; } | tr -d '[:space:]')
+          NEW_VERSION=$(tr -d '[:space:]' < firmware/VERSION)
 
           CHANGED=false
           if [ "$OLD_VERSION" != "$NEW_VERSION" ]; then
@@ -107,43 +106,58 @@ jobs:
             VERSION_TAG="${{ github.event.inputs.custom_version }}"
             echo "Using custom version: $VERSION_TAG"
           else
-            VERSION=$(grep '^custom_firmware_version' platformio.ini | awk -F'=' '{print $2}' | tr -d '[:space:]')
+            VERSION=$(tr -d '[:space:]' < firmware/VERSION)
             VERSION_TAG="v${VERSION}"
             echo "Extracted Version from file: $VERSION_TAG"
           fi
 
           echo "version_tag=$VERSION_TAG" >> $GITHUB_OUTPUT
 
-  build_and_release:
+      - name: List the boards of a release
+        id: boards
+        run: echo "boards=$(python3 firmware/tools/boards.py)" >> $GITHUB_OUTPUT
+
+  build:
+    name: Build (${{ matrix.board }})
     needs: check_version_update
     if: needs.check_version_update.outputs.should_continue == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        board: ${{ fromJSON(needs.check_version_update.outputs.boards) }}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0 # The image contains the text of `git describe`.
+        persist-credentials: false
+    - uses: ./.github/actions/firmware-toolchain
+      with:
+        github-token: ${{ github.token }}
+    - name: Build and pack
+      run: python firmware/tools/build.py --variant release --out dist "${{ matrix.board }}"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: firmware-${{ matrix.board }}
+        path: dist
+        if-no-files-found: error
+        retention-days: 14
+
+  build_and_release:
+    needs: [check_version_update, build]
 
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
 
-    - uses: actions/cache@v4
+    - uses: actions/download-artifact@v4
       with:
-        path: |
-          ~/.cache/pip
-          ~/.platformio/.cache
-        key: ${{ runner.os }}-pio
-
-    - uses: actions/setup-python@v5
-      with:
-        python-version: 3.11
-
-    - name: Install PlatformIO Core
-      run: pip install --upgrade platformio
-
-    - name: Build PlatformIO Project
-      run: |
-          sed -i 's/build_type = debug/build_type = release/g' platformio.ini
-          pio run -t package
-      env:
-          PLATFORMIO_BUILD_FLAGS: |
-            -D RELEASE_VARIANT=\"release\"
+        pattern: firmware-*
+        path: dist
+        merge-multiple: true
 
     - name: Create Git Tag
       run: |
@@ -158,9 +172,9 @@ jobs:
       with: 
         tag_name: ${{ needs.check_version_update.outputs.version_tag }}
         files: |
-          *.zip
-          *.bin
-          *.elf
+          dist/*.zip
+          dist/*.bin
+          dist/*.elf
         prerelease: true
         fail_on_unmatched_files: true
         generate_release_notes: true

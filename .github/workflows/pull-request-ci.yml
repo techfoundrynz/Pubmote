@@ -1,111 +1,176 @@
-name: PlatformIO CI
+name: Firmware CI
 
-# Runs on every opened, reopened, or updated PR
+# Runs on every opened, reopened, or updated PR. The runs on master fill the caches for the PRs.
 on:
   pull_request:
-    paths:
+    branches: [master]
+    paths: &paths
       - 'firmware/**'
-      - 'platformio.ini'
-      - 'CMakeLists.txt'
-      - 'prebuild_hook.py'
-      - 'scripts/cmake_inputs.py'
-      - 'postbuild_hook.py'
-      - 'scripts/install_game.py'
+      - '!firmware/docs/**'
       - 'fs/games/**'
-      - 'tests/**'
-      - 'scripts/check_firmware_boundaries.py'
-      - 'docs/firmware-architecture.md'
+      - 'scripts/install_game.py'
+      - 'scripts/simulator_visuals.py'
       - 'firmware_tool/src/services/settingsProtocol.ts'
       - 'firmware_tool/tests/settingsProtocol.test.ts'
+      - '.github/actions/firmware-toolchain/**'
       - '.github/workflows/pull-request-ci.yml'
-    types: 
-      - opened
-      - reopened
-      - synchronize
-      - ready_for_review
-    branches:
-      - master
+  push:
+    branches: [master]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Smaller caches. A backtrace still has the names of the functions.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  # Change it together with firmware/README.md.
+  HOST_RUST: 1.98.1
 
 jobs:
-  firmware-boundaries:
+  boards:
+    name: Boards, boundaries and tools
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      boards: ${{ steps.boards.outputs.boards }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Check firmware component boundaries
+      - name: List the boards
+        id: boards
+        run: echo "boards=$(python firmware/tools/boards.py --all)" >> "$GITHUB_OUTPUT"
+      - name: Module boundaries, font sizes, package and report tools
+        working-directory: firmware/tests/tools
         run: |
-          python scripts/check_firmware_boundaries.py
-          python -m unittest discover -s tests -p test_firmware_boundaries.py
-          python -m unittest discover -s tests -p test_cmake_inputs.py
+          python check_boundaries.py
+          python -m unittest discover -v -p 'test_*.py'
 
-  build:
-    if: github.event.pull_request.draft == false
-
+  host-tests:
+    name: Tests (${{ matrix.board }})
+    needs: boards
     runs-on: ubuntu-latest
-
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(needs.boards.outputs.boards) }}
+    env:
+      PUBMOTE_BOARD: ${{ matrix.board }}
     steps:
-      # Check out the PR branch
-      - name: Checkout PR branch
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust and the font library for the Slint compiler
+        run: |
+          rustup toolchain install "$HOST_RUST" --profile minimal
+          rustup default "$HOST_RUST"
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev
       - uses: actions/cache@v4
         with:
           path: |
-            ~/.cache/pip
-            ~/.platformio/.cache
-          key: ${{ runner.os }}-pio
-          
+            ~/.cargo/registry
+            ~/.cargo/git
+            firmware/target
+          key: firmware-tests-1.98.1-${{ hashFiles('firmware/Cargo.lock') }}
+      - name: Tests
+        working-directory: firmware
+        run: cargo test --locked --workspace
+
+      # The tool's settings protocol against the real firmware handler
+      - uses: actions/setup-node@v4
+        if: matrix.board == 'pingumote_esp32s3_touch_amoled_132'
+        with:
+          node-version: '22'
+      - name: Cross-language settings test
+        if: matrix.board == 'pingumote_esp32s3_touch_amoled_132'
+        env:
+          SETTINGS_CONSOLE_TEST_BIN: ${{ github.workspace }}/firmware/target/debug/examples/settings_console
+        run: |
+          cargo build --locked --manifest-path firmware/Cargo.toml -p pm-services --example settings_console
+          corepack enable && pnpm i --frozen-lockfile
+          pnpm --filter @pubmote/firmware-tool exec vitest run tests/settingsProtocol.test.ts
+
+  # The whole firmware with simulated hardware, once for each panel size.
+  simulator:
+    name: Simulator (${{ matrix.size }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['240 240', '466 466', '410 502']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install PlatformIO Core
-        run: pip install --upgrade platformio
-
-      - name: Build PlatformIO Project
-        run: pio run -t package -e leafblaster_esp32s3_touch_amoled_143_co5300
-        env:
-          PLATFORMIO_BUILD_FLAGS: |
-            -D RELEASE_VARIANT=\"release\"
-
-  host-tests:
-    if: github.event.pull_request.draft == false
-
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout PR branch
-        uses: actions/checkout@v4
-
-      - name: Check out ESP-IDF test dependencies
-        uses: actions/checkout@v4
-        with:
-          repository: espressif/esp-idf
-          ref: v5.5
-          path: .pio/test-idf
-          persist-credentials: false
-          sparse-checkout: |
-            components/console
-            components/json
-
-      - name: Build and run C tests
+      - name: Install Rust and the libraries for Slint
         run: |
-          git -C .pio/test-idf submodule update --init components/json/cJSON
-          cmake -S tests -B .pio/host-tests -DIDF_PATH="$GITHUB_WORKSPACE/.pio/test-idf"
-          cmake --build .pio/host-tests
-          ctest --test-dir .pio/host-tests --output-on-failure
-
-      - uses: actions/setup-node@v4
+          rustup toolchain install "$HOST_RUST" --profile minimal
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libwayland-dev
+      - uses: actions/cache@v4
         with:
-          node-version: '22'
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            firmware/simulator/target
+            firmware/simulator/window/target
+          key: firmware-simulator-1.98.1-${{ hashFiles('firmware/simulator/Cargo.lock', 'firmware/simulator/window/Cargo.lock') }}
+      - name: Test and build
+        run: |
+          set -- ${{ matrix.size }}
+          python firmware/simulator/simulator.py test --width "$1" --height "$2"
+          python firmware/simulator/simulator.py build --width "$1" --height "$2"
 
-      - name: Install dependencies
-        run: corepack enable && pnpm i --frozen-lockfile
-
-      # The tool's settings protocol against the real firmware handler
-      - name: Run cross-language settings test
-        env:
-          SETTINGS_CONSOLE_TEST_BIN: ${{ github.workspace }}/.pio/host-tests/settings_console_test
-        run: pnpm --filter @pubmote/firmware-tool exec vitest run tests/settingsProtocol.test.ts
+  build:
+    name: Build (${{ matrix.board }})
+    needs: boards
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(needs.boards.outputs.boards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # The image contains the text of `git describe`.
+      - uses: ./.github/actions/firmware-toolchain
+        with:
+          github-token: ${{ github.token }}
+      # Also checks the stack of every task, and that the image fits.
+      - name: Build and pack
+        run: python firmware/tools/build.py --variant ci --merged "${{ matrix.board }}"
+      - name: Clippy for the code that only the device has
+        if: matrix.board == 'pingumote_esp32s3_touch_amoled_132'
+        working-directory: firmware/crates/firmware
+        run: |
+          cargo +esp clippy --locked --release -- -D warnings
+          # Path dependencies are not checked by that. Started here, because this folder has the settings of the target.
+          cargo +esp clippy --locked --release --manifest-path ../../Cargo.toml -p pm-app -- -D warnings
+      - name: Size report
+        run: |
+          python firmware/tools/size_report.py firmware/crates/firmware/target/xtensa-esp32s3-none-elf/release/pubmote \
+            --markdown >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.board }}
+          path: firmware/dist
+          if-no-files-found: error
+          retention-days: 14

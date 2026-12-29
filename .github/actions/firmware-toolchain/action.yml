@@ -1,0 +1,45 @@
+name: Firmware toolchain
+description: Installs what firmware/tools/build.py needs. Change the versions together with firmware/README.md.
+
+inputs:
+  github-token:
+    description: For the downloads from GitHub, which are limited without one
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          firmware/crates/firmware/target
+        key: firmware-xtensa-1.100.0.0-${{ hashFiles('firmware/crates/firmware/Cargo.lock') }}
+    # espup is Espressif's installer. It fetches the compiler from the releases of esp-rs/rust-build
+    # and the linker (xtensa-esp-elf GCC) from the releases of espressif/crosstool-NG.
+    - name: Install the Xtensa toolchain
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        curl --fail --location --retry 3 --proto '=https' --output "$RUNNER_TEMP/espup" \
+          https://github.com/esp-rs/espup/releases/download/v0.19.0/espup-x86_64-unknown-linux-gnu
+        chmod +x "$RUNNER_TEMP/espup"
+        "$RUNNER_TEMP/espup" install --targets esp32s3 --toolchain-version 1.100.0.0 --export-file "$RUNNER_TEMP/export-esp.sh"
+        . "$RUNNER_TEMP/export-esp.sh"
+        dirname "$(command -v xtensa-esp32s3-elf-gcc)" >> "$GITHUB_PATH"
+    - name: Install the font library for the Slint compiler and the tools that pack the image
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libfontconfig1-dev
+        pip install esptool==5.7.0
+        curl --fail --location --retry 3 --proto '=https' --output "$RUNNER_TEMP/mklittlefs.tar.gz" \
+          https://github.com/earlephilhower/mklittlefs/releases/download/3.2.0/x86_64-linux-gnu-mklittlefs-975bd0f.tar.gz
+        echo "e4a0948bf5c06cb8fdc216bb81ae89e65bd3d49a6007ddcd4fe4b51fe05abb75  $RUNNER_TEMP/mklittlefs.tar.gz" | sha256sum --check
+        tar --extract --gzip --file "$RUNNER_TEMP/mklittlefs.tar.gz" --directory "$RUNNER_TEMP" --strip-components 1
+        echo "MKLITTLEFS=$RUNNER_TEMP/mklittlefs" >> "$GITHUB_ENV"

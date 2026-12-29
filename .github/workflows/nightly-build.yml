@@ -20,6 +20,7 @@ jobs:
     outputs:
       tag_up_to_date: ${{ steps.compare_hashes.outputs.TAG_UP_TO_DATE }}
       tag_found: ${{ steps.check_for_tag.outputs.TAG_FOUND }}
+      boards: ${{ steps.boards.outputs.boards }}
 
     steps:
       - name: Checkout repository
@@ -62,9 +63,43 @@ jobs:
           echo "Nightly tag is already up to date with master. Skipping build."
           exit 0
 
-  delete_old_release:
+      - name: List the boards of a release
+        id: boards
+        run: echo "boards=$(python3 firmware/tools/boards.py)" >> $GITHUB_OUTPUT
+
+  build:
+    name: Build (${{ matrix.board }})
     if: ${{ github.repository == 'techfoundrynz/Pubmote' && needs.check_tag_up_to_date.outputs.tag_up_to_date == 'NO' }}
     needs: check_tag_up_to_date
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        board: ${{ fromJSON(needs.check_tag_up_to_date.outputs.boards) }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0 # The image contains the text of `git describe`.
+          persist-credentials: false
+      - uses: ./.github/actions/firmware-toolchain
+        with:
+          github-token: ${{ github.token }}
+      - name: Build and pack
+        run: python firmware/tools/build.py --variant nightly --out dist "${{ matrix.board }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.board }}
+          path: |
+            dist/*.zip
+            dist/*.bin
+          if-no-files-found: error
+          retention-days: 14
+
+  # Only after every build: a failed one must not leave the users without a nightly build.
+  delete_old_release:
+    if: ${{ github.repository == 'techfoundrynz/Pubmote' && needs.check_tag_up_to_date.outputs.tag_up_to_date == 'NO' }}
+    needs: [check_tag_up_to_date, build]
 
     permissions:
       # Write permission is required to create a github release
@@ -113,27 +148,11 @@ jobs:
         with:
           ref: master
 
-      - uses: actions/cache@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: |
-            ~/.cache/pip
-            ~/.platformio/.cache
-          key: ${{ runner.os }}-pio
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: 3.11
-
-      - name: Install PlatformIO Core
-        run: pip install --upgrade platformio
-
-      - name: Build PlatformIO Project
-        run: |
-          sed -i 's/build_type = debug/build_type = release/g' platformio.ini
-          pio run -t package
-        env:
-          PLATFORMIO_BUILD_FLAGS: |
-            -D RELEASE_VARIANT=\"nightly\"
+          pattern: firmware-*
+          path: dist
+          merge-multiple: true
 
       - name: Get Current Date
         id: get_date
@@ -143,8 +162,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            *.zip
-            *.bin
+            dist/*.zip
+            dist/*.bin
           name: "${{ steps.get_date.outputs.TODAY }} Nightly Build"
           prerelease: true
           tag_name: "nightly"
