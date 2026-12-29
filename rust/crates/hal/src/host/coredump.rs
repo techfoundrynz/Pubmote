@@ -8,6 +8,8 @@ static IMAGE: Mutex<EspResult<CoredumpSummary>> = Mutex::new(Err(EspErr::NOT_FOU
 pub fn image_check() -> EspResult {
     IMAGE.lock().unwrap().as_ref().map(|_| ()).map_err(|e| *e)
 }
+/// The start has ended well.
+pub fn start_done() {}
 pub fn image_erase() -> EspResult {
     *IMAGE.lock().unwrap() = Err(EspErr::NOT_FOUND);
     Ok(())

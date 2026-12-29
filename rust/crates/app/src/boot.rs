@@ -145,6 +145,7 @@ pub fn app_main() {
 
     // The runtime tasks take over the watchdog.
     drop(watchdog);
+    pm_hal::coredump::start_done();
     logi!(TAG, "Boot complete");
     ui_navigation_finish_boot();
 }

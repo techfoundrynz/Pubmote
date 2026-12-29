@@ -5,8 +5,8 @@ use super::{
     sync::{Critical, IPC, Waiters, block_on},
     time,
 };
-use crate::{EspErr, EspResult, Pool};
-use alloc::boxed::Box;
+use crate::{EspErr, EspResult, Pool, StackUse};
+use alloc::{boxed::Box, vec::Vec};
 use core::{
     alloc::Layout,
     cell::UnsafeCell,
@@ -180,6 +180,63 @@ impl TaskHandle {
     pub fn name(&self) -> &'static CStr {
         self.with(|s| s.name).unwrap_or(c"")
     }
+}
+/// Stacks that this module did not allocate, and the one of a thread that has ended.
+struct Watched {
+    name: &'static CStr,
+    base: usize,
+    size: u32,
+    /// Set for a thread that has ended.
+    unused: Option<u32>,
+}
+static WATCHED: Critical<[Option<Watched>; 3]> = Critical::new([const { None }; 3]);
+fn watch(watched: Watched) {
+    WATCHED.with(|all| {
+        if let Some(free) = all.iter_mut().find(|w| w.is_none()) {
+            *free = Some(watched);
+        }
+    });
+}
+/// Marks a stack as unused, so that [`stack_use`] can measure it.
+///
+/// # Safety
+/// Nothing uses this memory yet. It stays a stack for good.
+pub(super) unsafe fn watch_stack(name: &'static CStr, base: *mut u8, size: usize) {
+    // SAFETY: promised by the caller.
+    unsafe { base.write_bytes(PAINT, size) };
+    watch(Watched { name, base: base as usize, size: size as u32, unused: None });
+}
+/// Keeps the stack use of the calling thread, which is about to end.
+pub(super) fn keep_stack_use() {
+    let own = current();
+    let size = own.with(|s| s.block.map_or(0, |b| b.stack as u32)).unwrap_or(0);
+    watch(Watched { name: own.name(), base: 0, size, unused: Some(own.stack_high_water()) });
+}
+/// At the low end of a watched stack: the guard of the scheduler, and what esp-hal hands to core 1 when it starts.
+const START_DATA: usize = 256;
+/// Counts the bytes that a stack never used.
+fn unused(base: usize, size: u32) -> u32 {
+    // SAFETY: the memory of a stack is always readable. If its thread ends meanwhile, the count is wrong, no more.
+    let bytes = (base..base + size as usize).map(|at| unsafe { (at as *const u8).read_volatile() });
+    bytes.take_while(|byte| *byte == PAINT).count() as u32
+}
+/// All stacks, with the one of `main`, which has ended. Without those that the radio driver makes. Takes a moment.
+pub fn stack_use() -> Vec<StackUse> {
+    let mut blocks = Vec::with_capacity(SLOTS);
+    with(|slots| {
+        let running = slots.iter().filter(|s| s.used && !s.ended);
+        blocks.extend(running.filter_map(|s| s.block.map(|b| (s.name, b.base as usize + GUARD, b.stack as u32))));
+    });
+    let mut all: Vec<_> =
+        blocks.into_iter().map(|(name, base, size)| StackUse { name, size, unused: unused(base, size) }).collect();
+    for n in 0..3 {
+        let watched = WATCHED.with(|all| all[n].as_ref().map(|w| (w.name, w.base, w.size, w.unused)));
+        if let Some((name, base, size, ended)) = watched {
+            let unused = ended.unwrap_or_else(|| unused(base + START_DATA, size - START_DATA as u32));
+            all.push(StackUse { name, size, unused });
+        }
+    }
+    all
 }
 /// A running thread by its name (`xTaskGetHandle`).
 pub fn find(name: &CStr) -> Option<TaskHandle> {

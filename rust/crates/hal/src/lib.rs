@@ -24,6 +24,7 @@ pub mod adc_curve;
 pub mod ble;
 pub mod bus;
 pub mod coredump_format;
+mod early_crashes;
 mod err;
 #[cfg_attr(not(target_os = "none"), allow(dead_code))]
 #[cfg(target_os = "none")]
@@ -100,6 +101,14 @@ pub enum Exec {
     /// Slint and the screens, on the second core.
     Ui,
 }
+/// The stack of a thread, in bytes.
+#[derive(Clone, Copy, Debug)]
+pub struct StackUse {
+    pub name: &'static core::ffi::CStr,
+    pub size: u32,
+    /// Never used so far. Interrupts use the stack of the running thread, so they count too.
+    pub unused: u32,
+}
 /// How many tasks can wait for one executor to start them. More than all permanent tasks, so it does not matter
 /// whether an executor gets to run while others spawn.
 pub const MAX_STARTING: usize = 32;
@@ -115,12 +124,13 @@ impl Exec {
             Exec::Ui => c"ui",
         }
     }
+    /// `tools/stack_check.py` checks in each build that the tasks fit. The self-test measures the real use.
     pub const fn stack(self) -> u32 {
         match self {
-            Exec::Bluetooth => 8 * 1024,
+            Exec::Bluetooth => 10 * 1024,
             Exec::Control => 6 * 1024,
-            Exec::System => 8 * 1024,
-            Exec::Worker => 8 * 1024,
+            Exec::System => 12 * 1024,
+            Exec::Worker => 10 * 1024,
             Exec::Ui => 32 * 1024,
         }
     }

@@ -69,6 +69,10 @@ impl TaskHandle {
         0
     }
 }
+/// The host has no such stacks.
+pub fn stack_use() -> Vec<crate::StackUse> {
+    Vec::new()
+}
 impl PartialEq for TaskHandle {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)

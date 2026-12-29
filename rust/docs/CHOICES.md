@@ -134,6 +134,7 @@ time after which the remote sees a lost connection.
 | **Interrupts blocked for 300 ms** give a warning, and a second time in a row a restart. After 3 s the hardware restarts the remote. C++ restarts after 300 ms (FEATURES 30.4) | A slow erase of the flash blocks interrupts for up to 400 ms |
 | The console has no answer "Out of memory". The remote restarts (FEATURES 6.10) | Rust ends the program when a small block of memory is not available. The largest answer is far below the free memory |
 | A core dump has registers and stacks, but no other memory. Async tasks show as their executor (FEATURES 30.2) | The dump of the C++ firmware does not fit into its partition |
+| If several starts in a row crash, the core dump of the first one is kept | Each crash would erase the flash again and lose the first cause |
 | With a supply voltage that is too low, the line "Brownout detector was triggered" is missing. The next start still reports the reason | The hardware restarts the chip directly |
 | If the converter for stick and battery does not answer, the remote restarts after 250 ms, not after 300 ms | It has its own time limit. In C++ the interrupt watchdog does it |
 | PSRAM that fails its test at 80 MHz, or stops the start there, runs at 40 MHz | C++ restarts again and again |
@@ -147,7 +148,7 @@ time after which the remote sees a lost connection.
 | If the chip does not go to sleep within 1 s, it restarts, also in the first steps of the start | As ESP-IDF does, but written again |
 | Damaged Bluetooth packets are dropped without an answer. C++ answers "not supported" | They would crash the Bluetooth library, so a filter in front of it removes them |
 | A game that runs out of memory while the firmware looks for one of its functions stops with an error | C++ restarted the remote |
-| After a restart, the first line of the ROM can name another reason (`rst:0x3`, before `rst:0xc`). The USB port may disappear for a moment | The chip is reset with its USB part. Not tried on a remote |
+| After a restart, the first line of the ROM can name another reason (`rst:0x3`, before `rst:0xc`). The USB port may disappear for a moment | The chip is reset with its USB part. Seen on a Pingumote |
 
 ### Internal, and speed
 
@@ -159,7 +160,7 @@ time after which the remote sees a lost connection.
 | Touch has its own task and no longer waits for the end of a frame | Faster reaction |
 | No lock around the display. If the brightness changes several times during a frame, the last value counts | One task owns the display |
 | A Bluetooth scan starts only when the old connection has ended, and sending starts when all parts of the service are found, a moment later than in C++ | Rules of the Bluetooth library |
-| The stack of 8 KB for Bluetooth stays reserved after Bluetooth was used once. C++ used 4 KB and gave it back | An executor cannot end. Remotes that only use ESP-NOW never reserve it |
+| The stack of 10 KB for Bluetooth stays reserved after Bluetooth was used once. C++ used 4 KB and gave it back | An executor cannot end. Remotes that only use ESP-NOW never reserve it |
 | The stick is not read while the radio changes its channel. This never happens while connected | Both run on `Control` |
 | Small blocks of memory for core 0 may use the reserve of internal RAM | Some counters of the radio driver do not work in PSRAM |
 | TLS runs on its own thread with 32 KB in PSRAM. C++ used 8 KB of internal RAM. TLS 1.3 is possible, C++ has only 1.2 | The Rust library needs a larger stack |

@@ -3,8 +3,13 @@ use super::{flash_io, panic::registers, sync::Critical, system, task};
 use crate::{
     CoredumpSummary, EspErr, EspResult,
     coredump_format::{self as format, BLOCK, Dump, Registers, Task, is_memory},
+    early_crashes,
 };
-use core::{ffi::CStr, slice};
+use core::{
+    ffi::CStr,
+    slice,
+    sync::atomic::{AtomicBool, Ordering::Relaxed},
+};
 use esp_hal::{
     flash::{Config, Flash, MultiCoreStrategy},
     peripherals::FLASH,
@@ -17,6 +22,38 @@ const START: u32 = 0xFF_0000;
 const SIZE: u32 = 0x1_0000;
 /// `CONFIG_ESP_COREDUMP_MAX_TASKS_NUM` is 64, but there are fewer slots.
 const MAX_TASKS: usize = 40;
+
+/// Crashes in a row before the end of the start, see [`early_crashes`].
+#[esp_hal::ram(unstable(rtc_slow, persistent))]
+static mut EARLY_CRASHES: u32 = 0;
+static STARTED: AtomicBool = AtomicBool::new(false);
+/// There was a whole core dump when the remote started.
+static FOUND: AtomicBool = AtomicBool::new(false);
+
+/// The start has ended well. A later crash writes a core dump in any case.
+pub fn start_done() {
+    STARTED.store(true, Relaxed);
+    // SAFETY: an aligned word in RTC memory. Only this function, called once, and the panic handler use it.
+    unsafe { (&raw mut EARLY_CRASHES).write_volatile(early_crashes::NONE) };
+}
+/// Whether to keep the core dump of the first of several starts in a row that crashed. Counts this crash.
+fn keep_first() -> bool {
+    if STARTED.load(Relaxed) {
+        return false;
+    }
+    // SAFETY: as above, and nothing else runs any more.
+    let crashes = unsafe {
+        let word = &raw mut EARLY_CRASHES;
+        let (next, crashes) = early_crashes::add(word.read_volatile());
+        word.write_volatile(next);
+        crashes
+    };
+    let keep = crashes > 1 && FOUND.load(Relaxed);
+    if keep {
+        logi!(TAG, "{crashes} starts in a row crashed. The core dump of the first one is kept");
+    }
+    keep
+}
 
 /// Reads a range of the partition.
 fn read(offset: u32, out: &mut [u8]) -> EspResult {
@@ -56,6 +93,7 @@ pub(super) fn check_boot() {
     if image_check().is_ok()
         && let Ok(size) = format::size(SIZE, &mut read)
     {
+        FOUND.store(true, Relaxed);
         logi!(TAG, "Found core dump {size} bytes in flash @ 0x{START:x}");
     }
 }
@@ -70,6 +108,9 @@ static TASKS: Critical<Tasks> = Critical::new(Tasks { list: [NO_TASK; MAX_TASKS]
 
 /// Writes a core dump. Only for the panic handler, with the other core stopped.
 pub(super) fn write(crashed: &Registers, core: usize, details: &str) {
+    if keep_first() {
+        return;
+    }
     logi!(TAG, "Save core dump to flash...");
     // SAFETY: nothing else uses the list.
     let tasks = unsafe { TASKS.after_crash() };

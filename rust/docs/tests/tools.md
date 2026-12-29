@@ -54,6 +54,7 @@ five boards (`PUBMOTE_BOARD`). CI runs them for Pingumote.
 | `test_boundaries.py: test_atomics_cannot_be_on_the_heap` | Nothing with atomics is allocated, because the heap can be PSRAM |
 | `test_boundaries.py: test_comments_and_strings_are_not_paths` | The checker itself |
 | `test_boards.py` (6 tests) | Pins, sizes and settings of all boards equal those of the C++ headers and `platformio.ini` |
+| `test_stack_check.py` (7 tests) | The stack check of the build on a small listing: deepest calls, recursion, unknown tasks |
 | `test_size_report.py` (5 tests) | The memory report on small hand-made ELF files |
 | `simulator/src/*` (unit tests) | The simulated chips, the simulated board (`vesc_express/pubmote.lisp`), the commands and the link to the window |
 | `simulator/tests/remote.rs` (8 tests) | The whole firmware on the real clock: stick, button and lost link, pairing, a refused pairing, sleep and wake, settings over the console and a restart, a Lua game, the hand-over of the radio to Wi-Fi and back, and the connection to the window. For all three panels. |

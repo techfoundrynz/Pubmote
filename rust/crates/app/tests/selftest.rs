@@ -21,7 +21,7 @@ use pm_settings::{
 use pm_ui::Screen;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-const AUTOMATIC: [&str; 20] = [
+const AUTOMATIC: [&str; 21] = [
     "boot",
     "memory",
     "psram",
@@ -42,6 +42,7 @@ const AUTOMATIC: [&str; 20] = [
     "espnow",
     "ble",
     "wifi",
+    "stacks",
 ];
 /// The board in range.
 const BOARD: [u8; 6] = ble_sim::BOARD;

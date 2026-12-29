@@ -77,8 +77,27 @@ QEMU ran the normal image of avaspark, with the changes described below, for 90 
 **Wi-Fi and Bluetooth are missing in these numbers**, and they need the most. So C++ (25 to 33 KB free on the menu, lowest about 1 KB) can only be
 compared on a remote, with the memory report of the console.
 
-- Stacks: four executors with 6, 8, 8 and 32 KB, and a fifth with 8 KB once Bluetooth is used, replace the tasks listed there. FreeRTOS has a separate stack for interrupts. esp-rtos uses
-  the stack of the running thread, so each thread gets 1 KB more than it asks for.
+- Stacks: five executors replace the tasks listed there, the fifth once Bluetooth is used. FreeRTOS has a separate stack for interrupts. esp-rtos
+  uses the stack of the running thread, so each thread gets 1 KB more than it asks for. The first start on a Pingumote crashed because two stacks
+  were too small, so `tools/stack_check.py` now runs in each build: it adds up the frames of the deepest calls of each task, and stops the
+  build if a stack has too little left. The self-test measures the rest, with interrupts and calls through pointers:
+
+  | Thread | Stack | Deepest calls, from the build | Never used, with 1 KB for interrupts |
+  | --- | --- | --- | --- |
+  | `system` | 12 KB | 8,304 | 7,024 of 13,312 |
+  | `worker` | 10 KB | 6,112 | 8,624 of 11,264 |
+  | `bluetooth` | 10 KB | 6,448 | 8,256 of 11,264 |
+  | `control` | 6 KB | 1,776 | 5,712 of 7,168 |
+  | `ui` | 32 KB | 18,144 | 18,960 of 33,792 |
+  | `main`, ends after the start | 8 KB | 4,848 | 5,600 of 9,216 |
+  | `esp_timer` | 3.5 KB | 528 | 4,640 of 5,120 |
+  | `update`, in PSRAM, only during an update | 32 KB | 19,088 | not measured |
+  | Idle context of core 0 and 1 | 8 and 4 KB | | 2,356 of 7,544 and 2,960 of 4,096 |
+
+  Measured on a Pingumote with the self-test image. It scans for networks and boards but connects to nothing. The deepest calls of `system` need a
+  Wi-Fi connection, those of `worker` a new game. The threads that the radio driver makes for itself are not in the table.
+- An `async fn` keeps what it waits for inside its own future, and polling copies it. The I2C driver has a future of 350 bytes, which cost 1.8 KB of
+  stack in every layer above it. `i2c::transfer` now keeps it on the heap. That took 7 KB off the start-up and 6 KB off the charger.
 - The heap uses TLSF, the algorithm of ESP-IDF. The list that esp-alloc uses by default gets slow with many small blocks.
 - Which RAM a block gets follows the ESP-IDF settings: up to 512 bytes internal first, larger blocks PSRAM, 32 KB internal kept
   back for DMA. **New rule**: blocks up to 512 bytes that core 0 asks for may use the reserve. The radio driver, embassy and `Arc` put locks and
@@ -96,7 +115,9 @@ compared on a remote, with the memory report of the console.
   gone. The reset reason after the start is still "brownout".
 - **Core dump.** It has registers and stacks of all threads, but not the whole RAM (`CAPTURE_DRAM`). The format is unchanged, and
   `firmware_tool` and `esp-coredump` read it. An async task has no stack, so a dump shows the executor and the task that ran.
-  `esp-coredump` cannot show thread names, because it looks for a FreeRTOS type.
+  `esp-coredump` cannot show thread names, because it looks for a FreeRTOS type. **New**: if several starts in a row crash before "Boot
+  complete", only the first one writes a dump. The others would erase the flash every time and lose the cause. This needs the start to get as far as the
+  check for an old dump, about 1.1 s.
 - **Panics** are Rust panics with file, line and text, and a backtrace in the ESP-IDF format.
 - **App description.** The compile time is UTC. The project name, version, ESP-IDF version and ELF hash are where ESP-IDF puts them.
 - **ADC.** If the hardware does not answer within 250 ms, the remote restarts. ESP-IDF waits with interrupts off until its

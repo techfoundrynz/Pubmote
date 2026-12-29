@@ -123,6 +123,7 @@ def package(board, version, variant, out, jobs, selftest=False):
     rows = partitions(PARTITIONS.read_text(encoding="utf-8"))
     at = {name: (offset, size) for name, _, _, offset, size in rows}
     built = compile_elf(board, version, variant, jobs, selftest)
+    subprocess.run([sys.executable, str(ROOT / "rust/tools/stack_check.py"), str(built)], check=True)
     parts = built.parent / "package" / board
     parts.mkdir(parents=True, exist_ok=True)
     elf, image, filesystem = parts / "firmware.elf", parts / "firmware.bin", parts / "littlefs.bin"

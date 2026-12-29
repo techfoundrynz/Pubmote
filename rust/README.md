@@ -108,6 +108,7 @@ The window has controls for the stick, the button and the board. More options:
 - `tests/tools/boot_qemu.py` boots a packed avaspark image in Espressif's QEMU and prints the console. Read its header for what
   QEMU cannot do.
 - `tools/size_report.py` compares two builds, also with the C++ firmware.
+- `tools/stack_check.py` checks that the deepest calls of every task fit into its stack. `tools/build.py` runs it for each image.
 
 ## Bootloader
 
@@ -116,8 +117,8 @@ firmware must start from it anyway. `rust/bootloader` holds the three variants t
 QIO or DIO, and messages on USB or UART.
 
 **No remote needs a new bootloader for the Rust firmware.** In QEMU, the avaspark image starts from the bootloaders of the
-C++ releases 0.9.0 (ESP-IDF 5.5.0), 0.11.0 (6.1.0) and 0.12.0 (6.1.1) as from our own. The partition table is the same in all of them. Not
-tried on a remote.
+C++ releases 0.9.0 (ESP-IDF 5.5.0), 0.11.0 (6.1.0) and 0.12.0 (6.1.1) as from our own. The partition table is the same in all of them. A
+Pingumote started it from its C++ bootloader (ESP-IDF 6.1.0).
 
 Nothing in the port is a workaround for an old bootloader, and speed, memory and start time would hardly change with a new one: clocks,
 PSRAM and the code copy belong to the application. A new one would allow these, for C++ as well:

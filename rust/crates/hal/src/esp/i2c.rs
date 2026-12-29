@@ -1,5 +1,6 @@
 //! The shared I2C bus on I2C0.
 use crate::{EspErr, EspResult};
+use alloc::boxed::Box;
 use core::{
     future::Future,
     pin::Pin,
@@ -70,7 +71,10 @@ pub async fn transfer(addr: u8, write: &[u8], read: &mut [u8], timeout_ms: i32) 
         (true, false) => &mut both[1..],
         (false, false) => &mut both[..],
     };
-    match within(timeout_ms, SendFuture(async { bus.0.transaction_async(addr, operations).await })).await {
+    // On the heap: each `async fn` between here and the task keeps a copy of what it waits for, and its poll function
+    // up to two more on the stack. The 350 bytes of the driver's future became 1.8 KB of stack for each layer.
+    let transfer = Box::pin(SendFuture(async { bus.0.transaction_async(addr, operations).await }));
+    match within(timeout_ms, transfer).await {
         Some(Ok(())) => Ok(()),
         // ESP-IDF 6.1 reports every failed transfer this way, also one that took too long.
         _ => Err(EspErr::INVALID_RESPONSE),

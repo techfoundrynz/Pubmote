@@ -19,6 +19,8 @@ const TAG: &core::ffi::CStr = c"mmu_psram";
 
 /// How soon the stack of an ended thread is free again.
 const IDLE_PERIOD_MS: u32 = 50;
+/// Room for the function that marks the unused stack.
+const RED_ZONE: usize = 512;
 const CACHE_FREE: usize = 32 * 1024;
 
 unsafe extern "C" {
@@ -26,6 +28,8 @@ unsafe extern "C" {
     /// that starts core 1 has its stack there.
     static mut _pm_heap_start: u8;
     static mut _pm_heap_end: u8;
+    /// The low end of the stack of the boot context.
+    static mut _stack_end_cpu0: u8;
 }
 /// What the data cache leaves free of its RAM.
 #[unsafe(link_section = ".dcache_reclaimed_uninit")]
@@ -56,6 +60,12 @@ extern "C" fn __wrap_ets_set_appcpu_boot_addr(address: u32) {
 /// Never returns. `main` runs as FreeRTOS' main task: priority 1, core 0, 8 KB stack.
 pub fn start(config: Config, main: fn()) -> ! {
     enable_fpu();
+    let here = 0u32;
+    // SAFETY: the stack below this function is not in use.
+    unsafe {
+        let end = &raw mut _stack_end_cpu0;
+        task::watch_stack(c"IDLE0", end, (&raw const here) as usize - end as usize - RED_ZONE);
+    }
     console::set_port(config.log_port);
     system::init_reset_reason();
     sleep::save_ext1_wakeup_status();
@@ -90,6 +100,8 @@ pub fn start(config: Config, main: fn()) -> ! {
     // SAFETY: core 1 gets the stack, and nothing else uses it.
     #[allow(clippy::deref_addrof, reason = "a direct reference to a `static mut` is refused")]
     let core1_stack = unsafe { &mut *(&raw mut CORE1_STACK) };
+    // SAFETY: nothing runs on this stack yet.
+    unsafe { task::watch_stack(c"IDLE1", (&raw mut CORE1_STACK).cast(), size_of::<Stack<4096>>()) };
     esp_rtos::start_second_core(p.CPU_CTRL, core1_stack, || idle(c"IDLE1", || ()));
     // SAFETY: core 1 has left the ROM, so nothing uses this memory any more.
     unsafe {
@@ -99,6 +111,10 @@ pub fn start(config: Config, main: fn()) -> ! {
     timer::start();
     coredump::check_boot();
     let config = task::TaskConfig { name: c"main", stack: 8192, priority: 1, core: Some(0) };
+    let main = move || {
+        main();
+        task::keep_stack_use();
+    };
     task::spawn(config, main).unwrap();
     wdt::start();
     idle(c"IDLE0", task::reap)

@@ -20,8 +20,8 @@ use pm_control::{
 };
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{
-    ConsolePort, EspErr, EspResult, Exec, NvsValue, Pool, ResetReason, adc, console, coredump, exec::on_worker, flash,
-    gpio, heap, nvs, poll_time, sleep, sync::Mutex, system, task, time, time::delay_ticks, ulp, wakeup,
+    ConsolePort, EspErr, EspResult, NvsValue, Pool, ResetReason, adc, console, coredump, exec::on_worker, flash, gpio,
+    heap, nvs, poll_time, sleep, sync::Mutex, system, task, time, time::delay_ticks, ulp, wakeup,
 };
 use pm_net::wifi::{wifi_init, wifi_scan_networks, wifi_uninit};
 use pm_screens::{
@@ -31,7 +31,7 @@ use pm_screens::{
 };
 use pm_services::{
     buzzer::buzzer_set_tone,
-    charge::charge_driver::charge_driver_get_diagnostics,
+    charge::charge_driver::{ChargeDiagnostics, charge_driver_get_diagnostics},
     console::{Command, Reply, console_write},
     haptic::{haptic_stop_vibration, haptic_vibrate},
     i2c::i2c_read,
@@ -89,7 +89,7 @@ macro_rules! checks {
 }
 checks! {
     boot, 5, false, "why it started, the version, and the result of a restart that a check asked for";
-    memory, 10, false, "free memory, a pattern in PSRAM and DMA memory, unused stack of each thread";
+    memory, 10, false, "free memory, a pattern in PSRAM and DMA memory";
     psram, 60, false, "how octal PSRAM reads its data, a pattern in most of it, and the code there compared with the flash";
     clock, 5, false, "length of a pause, and the time to run a job on Worker";
     partitions, 5, false, "flash size, partition table, and which app runs and starts next";
@@ -108,6 +108,7 @@ checks! {
     espnow, 30, false, "starts ESP-NOW and listens on every channel. Sends nothing";
     ble, 30, false, "starts Bluetooth and looks for boards";
     wifi, 30, false, "starts the Wi-Fi station and looks for networks. Joins none";
+    stacks, 10, false, "unused stack of each thread, after all other checks";
     sleep, 30, true, "deep sleep; wake it with the button, then the next start reports the result";
     watchdog, 30, true, "stops feeding the task watchdog, then the next start reports the result";
     crash, 10, true, "crashes, then the next start checks the reason and the core dump";
@@ -345,23 +346,23 @@ async fn memory() -> Verdict {
     let small = heap::small_blocks_in_psram();
     info!("atomics in PSRAM work: {:?}, small blocks of core 0 in PSRAM: {small}", heap::psram_atomics_work());
     must(small == 0, || format!("{small} small blocks are in PSRAM, where locks do not work"))?;
-    let mut full = String::new();
-    for name in Exec::ALL.map(Exec::name).into_iter().chain([c"esp_timer"]) {
-        // Counts the bytes that the thread has never touched.
-        let unused = on_worker(move || task::find(name).map(|task| task.stack_high_water())).await;
-        let name = name.to_str().unwrap_or("");
-        match unused {
-            Some(unused) => {
-                info!("stack of {name}: {unused} bytes never used");
-                if unused < 512 {
-                    full = format!("the stack of {name} is almost full: {unused} bytes left");
-                }
-            }
-            None => info!("stack of {name}: not found"),
+    Ok("memory works".into())
+}
+/// Every stack keeps this much. Interrupts use the stack of the running thread, and not all of them came yet.
+const STACK_RESERVE: u32 = 1024;
+/// Runs last, so that the drivers and the radio have run before.
+async fn stacks() -> Verdict {
+    let all = on_worker(task::stack_use).await;
+    let mut full = Vec::new();
+    for stack in &all {
+        let name = stack.name.to_str().unwrap_or("");
+        info!("stack of {name}: {} bytes, {} never used", stack.size, stack.unused);
+        if stack.unused < STACK_RESERVE {
+            full.push(name);
         }
     }
-    must(full.is_empty(), || full)?;
-    Ok("memory works".into())
+    must(full.is_empty(), || format!("less than {STACK_RESERVE} bytes left: {}", full.join(", ")))?;
+    Ok(format!("{} stacks have room", all.len()))
 }
 /// The code segment of the running app: its address, and its place in the partition.
 struct CodeSegment {
@@ -713,11 +714,41 @@ async fn imu() -> Verdict {
     must((0.85..1.15).contains(&total), || format!("{total:.3} g instead of 1 g. Was it moving?"))?;
     Ok(format!("{total:.3} g"))
 }
+/// The limits of `charge_driver_sy6970.cpp`. Too much current or voltage damages the battery.
+fn charger_is_safe(registers: &[i16]) -> Result<(), String> {
+    let allowed: [(usize, i16, i16, &str); 5] = [
+        (0x00, 0xBF, 0x1C, "input current is not 1500 mA"),
+        (0x03, 0x30, 0x10, "charging is off, or the 5 V output is on"),
+        (0x04, 0x7F, 0x10, "charge current is not 1024 mA"),
+        (0x05, 0xFF, 0x10, "termination current is not 64 mA"),
+        (0x06, 0xFD, 0x60, "charge voltage is not 4224 mV"),
+    ];
+    for (at, mask, value, text) in allowed {
+        let read = registers.get(at).copied().unwrap_or(-1);
+        if read < 0 || read & mask != value {
+            return Err(format!("register {at:#04x} is {read:#04x}, {text}"));
+        }
+    }
+    Ok(())
+}
 async fn charger() -> Verdict {
-    if let Some(d) = charge_driver_get_diagnostics() {
+    if charge_driver_get_diagnostics().is_some() {
+        // The power task reads them within a second after the first request. Until then there is no or an old copy.
+        let asked = time::now_ms();
+        let fresh = |d: &ChargeDiagnostics| d.sample_ms as i64 >= asked;
+        let mut d = ChargeDiagnostics::EMPTY;
+        for _ in 0..50 {
+            delay_ticks(100).await;
+            d = charge_driver_get_diagnostics().unwrap_or(d);
+            if fresh(&d) {
+                break;
+            }
+        }
+        must(fresh(&d), || "the charger registers were not read".into())?;
         info!("{}: fault {:#x}, sampled {} ms after the start", d.chip, d.fault_current, d.sample_ms);
         let registers: String = d.registers.iter().map(|value| format!(" {value:02x}")).collect();
         info!("registers from 0x00:{registers}");
+        charger_is_safe(&d.registers).map_err(|text| format!("STOP, disconnect USB: {text}"))?;
     }
     // From the power task, which reads the charger every second.
     let stats = stats_snapshot();
@@ -850,4 +881,21 @@ async fn wifi() -> Verdict {
     // The names are not shown: they belong to other people too.
     let strongest = networks.iter().map(|network| network.rssi).max().ok_or("no network found")?;
     Ok(format!("{} networks in {ms} ms, strongest {strongest} dBm", networks.len()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_registers_of_the_cpp_driver_are_safe() {
+        let good = [0x5C, 0, 0, 0x1A, 0x90, 0x10, 0x62];
+        assert_eq!(charger_is_safe(&good), Ok(()));
+        for (at, wrong) in [(0, 0x3F), (3, 0x0A), (3, 0x3A), (4, 0x20), (5, 0x13), (6, 0x82), (4, -1), (6, -1)] {
+            let mut registers = good;
+            registers[at] = wrong;
+            assert!(charger_is_safe(&registers).is_err(), "{at} {wrong:#x}");
+        }
+        assert!(charger_is_safe(&[]).is_err());
+    }
 }

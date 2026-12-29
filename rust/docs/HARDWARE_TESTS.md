@@ -1,7 +1,7 @@
 # Hardware test plan
 
-The Rust firmware has never run on a remote. Everything so far was tested on a PC and, for the start-up, in an emulator. This plan
-finds the big problems first, with nothing connected that can move. Pingumote comes first, the other boards are at the end.
+The self-test image has run on one Pingumote, see [What has passed](#what-has-passed). The normal firmware has never run on a remote: it was
+tested on a PC and, for the start-up, in an emulator. This plan finds the big problems first, with nothing connected that can move. Pingumote comes first, the other boards are at the end.
 
 | Stage | Vehicle | Finds |
 | --- | --- | --- |
@@ -18,6 +18,22 @@ finds the big problems first, with nothing connected that can move. Pingumote co
 
 **"Cannot move"** means: the wheel is off the ground and clear of everything, or the motor is disconnected. Someone can cut the power without
 reaching past the wheel.
+
+### What has passed
+
+Pingumote, version 0.12.1, self-test image, 2026-12-29, bootloader of the C++ firmware. USB connected, vehicle off.
+
+| Part | Result |
+| --- | --- |
+| Start | `Boot complete` after 1.50 s, ten restarts in a row. PSRAM at 80 MHz, setting 4, 2 to 6 work, the same each time |
+| Memory | 88 KB of internal RAM free at least on the menu. ESP-NOW takes 21 KB, Bluetooth 36 KB, Wi-Fi 20 KB, one at a time |
+| Code in PSRAM | 3,006 KB equal to the flash |
+| Display | 33.4 ms for a full frame: scene 3.5, drawing 28.1, waiting for the panel 0.5 |
+| Charger | Registers as in 1.4: `5c`, `1a`, `10`, `10`, `62`. No fault, 4,224 mV |
+| Motion sensor | 0.982 g |
+| Radio | ESP-NOW listens on 14 channels. Bluetooth and Wi-Fi find boards and networks |
+| Restarts | The checks `watchdog` and `crash`. The core dump of the first of four crashes in a row is kept |
+| **Not yet** | Touch, stick movement, button, sleep. Whether vibration, tones and LED are right. Everything from stage 2 on |
 
 Do the stages in order. **Stop and go back to C++** if one of these happens from stage 4 on: a restart while connected, a stick value that is
 wrong or frozen, or a vehicle that does not notice a lost remote. Write down the last lines of the log.
@@ -90,7 +106,7 @@ to see a start from the beginning.
 
 ### 1.1 Does it start?
 
-The riskiest moment: PSRAM, the second core and code in PSRAM have never run on a chip.
+The riskiest moment on a board that has not run it yet: PSRAM, the second core and code in PSRAM.
 
 | Look for | If not |
 | --- | --- |
@@ -109,12 +125,12 @@ a warm remote, and run `selftest psram` each time.
 They start by themselves 5 s after the splash screen, when the computer is connected. Stand ready: two of them ask for a touch and a button press. To
 run them again, type `selftest`. `selftest imu` runs one, `selftest results` shows the last results, `selftest list` shows all.
 
-Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> ms <text>`. The last line must be `selftest DONE 20 checks, 0 failed`.
+Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> ms <text>`. The last line must be `selftest DONE 21 checks, 0 failed`.
 
 | Check | What you do | Good result on Pingumote |
 | --- | --- | --- |
 | `boot` | | `reset PowerOn` or the reason of the last start, right version and board |
-| `memory` | | `small blocks of core 0 in PSRAM: 0`, no stack with less than 512 bytes. Note all numbers. Also note "atomics in PSRAM work": either answer is fine, the firmware does not rely on it |
+| `memory` | | `small blocks of core 0 in PSRAM: 0`. Note all numbers. Also note "atomics in PSRAM work": either answer is fine, the firmware does not rely on it |
 | `psram` | | `octal, 80 MHz, tuned setting ..`, several MB written and read, and `.. KB of code in PSRAM are right`. **Write down the setting and the row of settings that work.** It takes some seconds |
 | `clock` | | A pause of 200 ms takes 200,000 to 205,000 us |
 | `partitions` | | 16384 KB, six partitions, `runs app0, next start app0, next update into app1` |
@@ -125,12 +141,13 @@ Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> m
 | `stick` | Move it to both ends for 5 s | The raw value moves by more than half of 0 to 4095, `result` goes from about -1 to +1 in the right direction, and back to exactly `+0.000` |
 | `button` | Press shortly, below a second | `pressed for ... ms` |
 | `imu` | Lay it down | 0.95 to 1.05 g, and turn rates near 0 |
-| `charger` | | `battery ... mV` as on the About page of C++, `USB power true`, fault `0x0` |
+| `charger` | | `battery ... mV` as on the About page of C++, `USB power true`, fault `0x0`. FAIL with `STOP, disconnect USB` means that a register of [1.4](#14-charger-before-you-leave-it-alone) is wrong or cannot be read |
 | `haptic`, `buzzer`, `led` | Feel, hear, look | Vibration, two tones, red then green then blue on all four LEDs. PASS alone only means that the commands went out |
 | `sampler` | | PASS |
 | `espnow` | | PASS. "Nothing heard" is normal when no board is near |
 | `ble` | | PASS. A board that is switched on shows as heard, but nothing connects to it |
 | `wifi` | | Finds your networks. Shows only the number and the signal strength |
+| `stacks` | | At least 1,024 bytes of each stack were never used. Runs last, so that the radio has run before. Note all numbers |
 
 If one check fails, the others still count. Run a failed one again alone, twice.
 
@@ -151,7 +168,8 @@ same build.
 
 The Rust code writes the registers of the SY6970. A wrong value could charge the battery too fast or too high.
 
-1. Run `selftest charger` with USB connected. It prints all registers from 0x00 on. These must have the values of the C++ code:
+1. Run `selftest charger` with USB connected. It prints all registers from 0x00 on, and
+   fails if one of these does not have the value of the C++ code:
 
    | Register | Must be | Meaning |
    | --- | --- | --- |
