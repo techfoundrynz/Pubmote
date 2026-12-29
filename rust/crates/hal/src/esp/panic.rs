@@ -4,7 +4,10 @@
 //! stack watchpoint, both watchdogs, and Rust panics, which cause an illegal instruction on purpose, as
 //! `abort()` does in ESP-IDF.
 use super::{console, coredump, log, system, task, time, wdt};
-use crate::{ResetReason, coredump_format::{Registers, backtrace, is_memory}};
+use crate::{
+    ResetReason,
+    coredump_format::{Registers, backtrace, is_memory},
+};
 use core::{
     cell::UnsafeCell,
     fmt::{self, Write},

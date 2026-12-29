@@ -1,6 +1,11 @@
 //! `firmware/src/screens/stats_screen.cpp`
 use crate::screens::ui_access::{global, on_ui, open_screen};
-use crate::{display::*, screens::charge_screen::charge_screen_finish_boot, ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window}, ui_operation::*};
+use crate::{
+    display::*,
+    screens::charge_screen::charge_screen_finish_boot,
+    ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window},
+    ui_operation::*,
+};
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
