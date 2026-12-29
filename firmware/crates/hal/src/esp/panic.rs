@@ -12,10 +12,10 @@ use core::{
     cell::UnsafeCell,
     fmt::{self, Write},
     mem::MaybeUninit,
-    sync::atomic::{AtomicBool, AtomicU8, Ordering::SeqCst},
+    sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering::SeqCst},
 };
 use esp_hal::{
-    peripherals::{LPWR, RTC_TIMER},
+    peripherals::{EXTMEM, LPWR, RTC_TIMER},
     rtc_cntl::{Rtc, RwdtStage, RwdtStageAction},
     system::Cpu,
     time::Duration,
@@ -96,8 +96,9 @@ struct Shared<T>(UnsafeCell<T>);
 unsafe impl<T> Sync for Shared<T> {}
 static MESSAGE: Shared<Message> = Shared(UnsafeCell::new(Message { text: [0; 256], len: 0 }));
 static PANICKED: AtomicBool = AtomicBool::new(false);
+type Stack = MaybeUninit<[u128; 384]>;
 /// The crashed stack may be full, so the rest runs on this one.
-static STACK: Shared<MaybeUninit<[u128; 384]>> = Shared(UnsafeCell::new(MaybeUninit::uninit()));
+static STACK: Shared<Stack> = Shared(UnsafeCell::new(MaybeUninit::uninit()));
 
 /// For the panic handler of the firmware.
 pub fn panicked(info: &core::panic::PanicInfo) -> ! {
@@ -116,6 +117,73 @@ pub fn panicked(info: &core::panic::PanicInfo) -> ! {
 extern "C" fn __user_exception(_cause: ExceptionCause, frame: &mut Context) {
     handle(frame, Reason::Exception)
 }
+// An exception inside the code that saves the registers for another one. This replaces the handler of `xtensa-lx-rt`,
+// which calls Rust code with the EXCM bit still set. The CPU does not define function calls in that state, and each one
+// can cause the next exception, until the stack is full. As ESP-IDF's `_xt_panic`, this one clears the bit, and takes the
+// address from EPC1, where the first exception happened.
+// With a bad stack pointer the handler itself fails as well. The second attempt uses `STACK` and leaves the registers
+// of the callers alone.
+core::arch::global_asm!(
+    "
+    .section .rwtext, \"ax\", @progbits
+    .global __naked_double_exception
+    .p2align 2
+    .type __naked_double_exception, @function
+__naked_double_exception:           // a0 is in EXCSAVE1
+    wsr     a2, EXCSAVE6            // nothing returns from here, so nothing needs its old value
+    movi    a0, {again}
+    l32i    a2, a0, 0
+    bnez    a2, 1f
+    movi    a2, 1
+    s32i    a2, a0, 0
+    addmi   a0, a1, -256
+    j       2f
+1:
+    rsr     a0, WINDOWBASE
+    ssl     a0
+    movi    a0, 1
+    sll     a0, a0
+    wsr     a0, WINDOWSTART
+    rsync
+    movi    a0, {stack} + {stack_size} - 64 - 256
+2:
+    s32i    a1, a0, 12              // the fields of `Context`
+    mov     a1, a0
+    l32i    a0, a1, 12
+    s32e    a0, a1, -12             // for the backtrace, as is the word below
+    rsr     a0, EPC1
+    s32i    a0, a1, 0
+    s32e    a0, a1, -16
+    rsr     a0, PS
+    s32i    a0, a1, 4
+    rsr     a0, EXCSAVE1
+    s32i    a0, a1, 8
+    rsr     a0, EXCCAUSE
+    s32i    a0, a1, 76
+    rsr     a0, EXCVADDR
+    s32i    a0, a1, 80
+    rsr     a2, EXCSAVE6
+    call0   save_context
+    movi    a0, 0x40025             // window overflows on, user mode, interrupts off up to level 5
+    wsr     a0, PS
+    rsync
+    l32i    a6, a1, 76
+    mov     a7, a1
+    call4   __double_exception
+    .size __naked_double_exception, . - __naked_double_exception
+    ",
+    again = sym DOUBLE_EXCEPTION,
+    stack = sym STACK,
+    stack_size = const size_of::<Stack>(),
+);
+/// Not 0 once a core had such an exception.
+static DOUBLE_EXCEPTION: AtomicU32 = AtomicU32::new(0);
+const _: () = {
+    use core::mem::offset_of;
+    assert!(offset_of!(Context, PC) == 0 && offset_of!(Context, PS) == 4 && offset_of!(Context, A0) == 8);
+    assert!(offset_of!(Context, A1) == 12 && offset_of!(Context, EXCCAUSE) == 76);
+    assert!(offset_of!(Context, EXCVADDR) == 80 && size_of::<Context>() <= 256);
+};
 #[unsafe(no_mangle)]
 #[esp_hal::ram]
 extern "C" fn __double_exception(_cause: ExceptionCause, frame: &mut Context) {
@@ -148,10 +216,12 @@ pub(super) fn handle(frame: &Context, reason: Reason) -> ! {
             core::hint::spin_loop();
         }
     }
+    caches_on();
     if ENTRIES[core].fetch_add(1, SeqCst) >= MAX_ENTRIES {
         console::write_polling(b"Panic handler entered multiple times. Abort panic handling. Rebooting ...\n");
-        system::reset();
+        reset(core);
     }
+    task::note_running(core);
     // First the watchdog that also resets the RTC domain: a stalled core stays stalled in other resets.
     // SAFETY: nothing else runs any more.
     let mut rtc = Rtc::new(unsafe { RTC_TIMER::steal() });
@@ -179,19 +249,49 @@ pub(super) fn handle(frame: &Context, reason: Reason) -> ! {
         )
     }
 }
+/// A crash during a flash operation finds the caches off. The code and the constants behind this call need them.
 #[esp_hal::ram]
-fn stall(core: usize) {
-    let rtc = LPWR::regs();
-    // SAFETY: these two values stop a core.
+fn caches_on() {
+    unsafe extern "C" {
+        fn Cache_Resume_ICache(autoload: u32);
+        fn Cache_Resume_DCache(autoload: u32);
+    }
+    let cache = EXTMEM::regs();
+    // SAFETY: the ROM functions run from ROM and only turn the caches on. Nothing changes the mapping any more.
     unsafe {
-        if core == 0 {
-            rtc.sw_cpu_stall().modify(|_, w| w.sw_stall_procpu_c1().bits(0x21));
-            rtc.options0().modify(|_, w| w.sw_stall_procpu_c0().bits(2));
-        } else {
-            rtc.sw_cpu_stall().modify(|_, w| w.sw_stall_appcpu_c1().bits(0x21));
-            rtc.options0().modify(|_, w| w.sw_stall_appcpu_c0().bits(2));
+        if cache.dcache_ctrl().read().dcache_enable().bit_is_clear() {
+            Cache_Resume_DCache(0);
+        }
+        if cache.icache_ctrl().read().icache_enable().bit_is_clear() {
+            Cache_Resume_ICache(0);
         }
     }
+}
+#[esp_hal::ram]
+fn stall(core: usize) {
+    // These two values stop a core.
+    set_stall(core, 0x21, 2);
+}
+#[esp_hal::ram]
+fn set_stall(core: usize, c1: u8, c0: u8) {
+    let rtc = LPWR::regs();
+    // SAFETY: any value is valid.
+    unsafe {
+        if core == 0 {
+            rtc.sw_cpu_stall().modify(|_, w| w.sw_stall_procpu_c1().bits(c1));
+            rtc.options0().modify(|_, w| w.sw_stall_procpu_c0().bits(c0));
+        } else {
+            rtc.sw_cpu_stall().modify(|_, w| w.sw_stall_appcpu_c1().bits(c1));
+            rtc.options0().modify(|_, w| w.sw_stall_appcpu_c0().bits(c0));
+        }
+    }
+}
+/// The reset keeps the registers of the RTC domain, so a stopped core 0 would not start again. The remote would stay
+/// off until the watchdog resets that domain too, and forget why it restarted.
+#[esp_hal::ram]
+fn reset(core: usize) -> ! {
+    set_stall(1 - core, 0, 0);
+    system::reset()
 }
 
 /// Prints without locks and without the heap.
@@ -283,7 +383,7 @@ extern "C" fn report(job: &Job) -> ! {
     }
     out!("Rebooting...\n");
     time::delay_us(1000); // The last bytes leave the port.
-    system::reset()
+    reset(job.core)
 }
 fn print_registers(r: &Registers, core: usize) {
     const NAMES: [&str; 24] = [
