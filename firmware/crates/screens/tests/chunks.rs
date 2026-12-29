@@ -21,6 +21,7 @@ const PANEL: PanelConfig = PanelConfig {
     bus: Bus { clk: 1, cs: 2, wires: Wires::Quad { data: [3, 4, 5, 6] }, hz: 80_000_000 },
     reset: None,
     backlight: None,
+    backlight_inverted: false,
     gap: (6, 0),
 };
 
