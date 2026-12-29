@@ -14,7 +14,7 @@ const QUERY = `query ($after: String) {
     releases(first: 100, after: $after, orderBy: {field: CREATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        tagName publishedAt isDraft isPrerelease
+        tagName createdAt isDraft isPrerelease
         assets: releaseAssets(first: 50) { nodes { name } }
       }
     }
@@ -27,7 +27,7 @@ interface ReleasePage {
       pageInfo: { hasNextPage: boolean; endCursor: string | null };
       nodes: {
         tagName: string;
-        publishedAt: string | null;
+        createdAt: string;
         isDraft: boolean;
         isPrerelease: boolean;
         assets: { nodes: { name: string }[] };
@@ -54,7 +54,8 @@ async function fetchReleases(token: string) {
       // The universal package. The others only fit one chip.
       const name = `float_accessories-${version}.vescpkg`;
       if (!release.assets.nodes.some((asset) => asset.name === name)) continue;
-      const date = release.publishedAt ?? '';
+      // The date of the commit. The versions up to 4.1.0 were published here much later.
+      const date = release.createdAt;
       releases.push({
         version: `v${version}`,
         date,

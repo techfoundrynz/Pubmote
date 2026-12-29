@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { FirmwareVersion } from '../types';
-import { fetchFloatAccessoriesReleases, mergeVersions } from '../utils/floatAccessories';
+import { fetchFloatAccessoriesReleases } from '../utils/floatAccessories';
 
-// The bundled versions stay usable when the release service does not answer.
+// Then the page links to the releases instead.
 const TIMEOUT_MS = 10000;
 
 export function useFloatAccessories() {
-  const [released, setReleased] = useState<FirmwareVersion[]>([]);
+  const [versions, setVersions] = useState<FirmwareVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -17,7 +17,7 @@ export function useFloatAccessories() {
     async function loadReleases() {
       try {
         const releases = await fetchFloatAccessoriesReleases(controller.signal);
-        if (active) setReleased(releases);
+        if (active) setVersions(releases);
       } catch (err) {
         if (!active) return;
         console.error('Failed to load Float Accessories releases:', err);
@@ -35,5 +35,5 @@ export function useFloatAccessories() {
     };
   }, []);
 
-  return { versions: mergeVersions(released), loading, failed };
+  return { versions, loading, failed };
 }

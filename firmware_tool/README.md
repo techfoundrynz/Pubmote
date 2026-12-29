@@ -13,9 +13,5 @@ through the API Worker, and a new release shows up within about a minute. A rele
   chip are not listed
 - it is not a draft. Pre-releases are listed, with a "Prerelease" badge
 
-Versions up to 4.1.0 have no GitHub release. Their files are in `public/float_accessories` and
-their entries in `src/utils/floatAccessories.ts`. If one of them gets a release, the list uses the
-release, and the file and entry here can be removed.
-
-If the Worker or GitHub cannot be reached, the tool lists only those older versions and links to
+The tool shows the date of the tagged commit. If the Worker or GitHub cannot be reached, it links to
 the releases page. See [docs/ota.md](../docs/ota.md) for the endpoint.

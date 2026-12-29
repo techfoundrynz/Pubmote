@@ -8,7 +8,7 @@ const env = { RELEASES_AUTH_TOKEN: 'secret', OTA_RATE_LIMITER: { limit } };
 function release(tagName: string, names: string[], options = {}) {
   return {
     tagName,
-    publishedAt: '2026-12-29T09:59:22Z',
+    createdAt: '2026-12-29T09:59:22Z',
     isDraft: false,
     isPrerelease: true,
     assets: { nodes: names.map((name) => ({ name })) },

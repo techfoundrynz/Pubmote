@@ -55,15 +55,14 @@ export function FloatAccessoriesSelector() {
           onChange={(value) => handleVersionSelect(value as string)}
           label={loading ? 'Loading...' : 'Download Float Accessories'}
           icon={<Tag className="h-4 w-4" />}
-          disabled={loading}
+          disabled={versions.length === 0}
           width="fixed"
           dropdownWidth={400}
         />
       </div>
       {failed && (
         <p role="alert" className="text-sm text-yellow-500">
-          The newest versions could not be loaded. Older versions are still listed above. Get the
-          newest from the{' '}
+          The versions could not be loaded. Get the package from the{' '}
           <a
             href={FLOAT_ACCESSORIES_RELEASES_URL}
             target="_blank"
@@ -79,11 +78,11 @@ export function FloatAccessoriesSelector() {
       <div className="space-y-4">
         <div className="space-y-4 rounded-lg bg-[var(--color-bg-tertiary)] px-4">
           <ul className="p-4" style={{ listStyleType: 'decimal' }}>
-            <li>Select a build to download from the dropdown above and unzip it</li>
+            <li>Select a build to download from the dropdown above</li>
             <li>In VESC Tool, connect to your VESC Express</li>
             <li>Navigate to "VESC Packages" on desktop, or "Package Store" on mobile</li>
             <li>Select "Load Custom" on desktop, or "..." &gt; "Install from file..." on mobile</li>
-            <li>Select the unzipped Float Accessories package (.vescpkg file)</li>
+            <li>Select the downloaded Float Accessories package (.vescpkg file)</li>
             <li>Install</li>
           </ul>
         </div>
