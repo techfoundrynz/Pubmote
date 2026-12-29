@@ -19,6 +19,7 @@ use pm_hal::{
 use pm_services::{charge::charge_driver::RemotePowerState, powermanagement::*, wake_button_sampler::WakeButtonSample};
 use pm_settings::types::*;
 use std::{
+    collections::VecDeque,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::Mutex,
 };
@@ -32,11 +33,15 @@ struct World {
     powered: bool,
     /// Result of the charger probe before the normal start-up.
     probe_supported: bool,
+    /// A computer is on the cable.
+    usb_host: bool,
     sample: WakeButtonSample,
     shipping_supported: bool,
     cutoff: Result<(), EspErr>,
     cutoff_removes_power: bool,
     voltage: u16,
+    /// The next readings of the voltage.
+    voltages: VecDeque<u16>,
     board_state: i32,
     /// The saves of the settings never end.
     saves_hang: bool,
@@ -108,12 +113,15 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         get_power_state: || {
             later(|| {
                 call("power");
-                world(|w| RemotePowerState {
-                    voltage: w.voltage,
-                    charge_state: RemoteChargeState::NotCharging,
-                    current: 0,
-                    is_powered: w.powered,
-                    is_fault: false,
+                world(|w| {
+                    w.voltage = w.voltages.pop_front().unwrap_or(w.voltage);
+                    RemotePowerState {
+                        voltage: w.voltage,
+                        charge_state: RemoteChargeState::NotCharging,
+                        current: 0,
+                        is_powered: w.powered,
+                        is_fault: false,
+                    }
                 })
             })
         },
@@ -138,6 +146,7 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         stats_snapshot: || world(|w| stats(w.voltage, w.board_state)),
         stats_update: || {},
         unregister_primary_button_cb: |event| call(format!("unbind {event:?}")),
+        usb_connected: || later(|| world(|w| w.usb_host)),
         wake_button_sampler_result: || world(|w| w.sample),
     }
 }
@@ -171,11 +180,13 @@ fn boot(pmu_int: Option<i32>) {
         pins: InputPinSettings { js_x_gpio: -1, js_y_gpio: -1, btn1_gpio: BUTTON as i8, btn1_active_level: 0 },
         powered: false,
         probe_supported: true,
+        usb_host: false,
         sample: WakeButtonSample::Unavailable,
         shipping_supported: true,
         cutoff: Ok(()),
         cutoff_removes_power: true,
         voltage: 3900,
+        voltages: VecDeque::new(),
         board_state: 0,
         saves_hang: false,
         calls: Vec::new(),
@@ -582,6 +593,100 @@ fn an_empty_battery_enters_protection_mode_after_the_tone() {
     at_ms(550, enter_sleep);
     assert_eq!(end_of(power_management_task()), End::Slept);
     assert_eq!(calls()[..2], [format!("tone {NOTE_ERROR} 500"), "protection".into()]);
+}
+/// Runs the power task of a board whose charger cannot cut the battery off. `voltages` are the readings, one after
+/// the other; the last one stays. Returns the time when the remote turned off, if it did within a minute.
+fn empty_battery(voltages: &[u16], change: impl FnOnce(&mut World)) -> Option<i64> {
+    boot(None);
+    world(|w| {
+        w.shipping_supported = false;
+        (w.voltage, w.voltages) = (3900, voltages.iter().copied().collect());
+        change(w);
+    });
+    at_ms(60_000, || std::panic::panic_any(StillOn));
+    let end = catch_unwind(AssertUnwindSafe(|| exec::block_on(power_management_task())));
+    let error = end.unwrap_err();
+    if error.is::<StillOn>() {
+        return None;
+    }
+    assert!(error.is::<DeepSleep>());
+    Some(pm_hal::time::now_ms())
+}
+struct StillOn;
+const LOW: u16 = pm_board::MIN_BATTERY_VOLTAGE - 1;
+#[test]
+fn an_empty_battery_turns_a_board_without_cutoff_off_in_the_normal_way() {
+    let _g = fake::start();
+    let off = empty_battery(&[LOW], |_| {}).unwrap();
+    assert!((5_000..10_000).contains(&off), "{off} ms");
+    let steps_taken = calls();
+    // It beeps as before, and then does what the power button does: vibrate, save, sleep.
+    assert!(count(&format!("tone {NOTE_ERROR} 500")) >= 5 && count("charger_cutoff") == 0);
+    let at = |name: &str| steps_taken.iter().position(|c| c == name).unwrap();
+    assert!(at("vibrate") < at("display_off") && at("display_off") < at("settings_flush"));
+    assert!(at("settings_flush") < at("charger_deinit"));
+    assert!(fake::log::lines().iter().any(|l| l.contains("Battery empty: 2999 mV. Turning off.")));
+    // The button can wake it again.
+    assert!(fake::sleep::can_wake());
+    // At the limit itself it stays on.
+    assert_eq!(empty_battery(&[LOW + 1], |_| {}), None);
+}
+#[test]
+fn a_low_reading_or_a_dip_keeps_the_remote_on() {
+    let _g = fake::start();
+    let ok = 3300;
+    assert_eq!(empty_battery(&[LOW, ok], |_| {}), None);
+    assert_eq!(empty_battery(&[2500, ok], |_| {}), None);
+    // Up to four low readings in a row, again and again.
+    let dips: Vec<u16> = [LOW, LOW, 2600, LOW, ok].repeat(20);
+    assert_eq!(empty_battery(&dips, |_| {}), None);
+    // Failed readings say nothing. They neither turn the remote off nor hide an empty battery.
+    assert_eq!(empty_battery(&[0], |_| {}), None);
+    assert!(empty_battery(&[LOW, 0, LOW, 0, LOW, 0, LOW, LOW, LOW], |_| {}).is_some());
+}
+#[test]
+fn an_empty_battery_with_a_cable_keeps_the_remote_on() {
+    let _g = fake::start();
+    assert_eq!(empty_battery(&[LOW], |w| w.powered = true), None);
+    assert_eq!(count("tone"), 0);
+    // The boards without a charger chip do not know that they charge, but they see a computer.
+    assert_eq!(empty_battery(&[LOW], |w| w.usb_host = true), None);
+    let off = empty_battery(&[LOW], |w| {
+        w.usb_host = true;
+        at_ms(20_000, || world(|w| w.usb_host = false));
+    });
+    assert!((25_000..30_000).contains(&off.unwrap()), "{off:?}");
+}
+#[test]
+fn an_empty_battery_does_not_turn_the_remote_off_under_a_rider() {
+    use pm_core::telemetry_types::BoardState;
+    let _g = fake::start();
+    for state in [
+        BoardState::Running,
+        BoardState::RunningTiltback,
+        BoardState::RunningWheelslip,
+        BoardState::RunningUpsidedown,
+        BoardState::RunningFlywheel,
+    ] {
+        assert_eq!(empty_battery(&[LOW], |w| w.board_state = state as i32), None, "{state:?}");
+        assert!(count(&format!("tone {NOTE_ERROR} 500")) > 50); // But it warns.
+    }
+    // It turns off when the ride ends.
+    fn stop() {
+        world(|w| w.board_state = BoardState::Startup as i32);
+    }
+    let off = empty_battery(&[LOW], |w| {
+        w.board_state = BoardState::Running as i32;
+        at_ms(20_000, stop);
+    });
+    assert!((20_000..23_500).contains(&off.unwrap()), "{off:?}");
+}
+/// The charger chip of these boards cuts the battery off, at the first low reading as in C++.
+#[test]
+fn boards_with_cutoff_keep_their_way_to_turn_off() {
+    let _g = fake::start();
+    assert_eq!(empty_battery(&[LOW], |w| w.shipping_supported = true), None);
+    assert!(count("protection") > 50 && count("vibrate") == 0);
 }
 #[test]
 fn start_up_binds_the_power_button_after_its_release() {

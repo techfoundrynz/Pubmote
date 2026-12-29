@@ -33,9 +33,11 @@ use pm_control::{
     connection::{ConnectionState, connection_update_state},
     remoteinputs::{ButtonEvent, input_pins_button_enabled, register_primary_button_cb, unregister_primary_button_cb},
 };
+use pm_core::battery::EmptyBattery;
 use pm_core::tones::{NOTE_ERROR, NOTE_SUCCESS};
 use pm_core::wake::{PowerChange, WakeCause, WakeSources, power_change, wake_cause};
 use pm_core::{haptic::HapticFeedbackPattern, telemetry_types::BoardState};
+use pm_hal::console::usb_connected;
 use pm_hal::{
     Edge, EspErr, EspResult, Mode, Pull, ResetReason, Retained, check, exec, gpio, logd, loge, logi, logw, pwm, sleep,
     sync::Critical, system, task::Wdt, time, wakeup,
@@ -124,6 +126,7 @@ deps! {
         imu_deinit() -> ();
         led_deinit() -> ();
         settings_flush() -> ();
+        usb_connected() -> bool;
     }
 }
 
@@ -257,13 +260,14 @@ fn enable_wake() -> EspResult {
 fn empty_long_press_hold() -> bool {
     true
 }
-fn power_button_long_press_hold() -> bool {
+/// Somebody rides the board. The state is reset when the link is given up.
+fn board_is_running() -> bool {
     use BoardState::*;
     let state = dep::stats_snapshot().state;
-    if [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip]
-        .iter()
-        .any(|s| *s as i32 == state)
-    {
+    [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip].iter().any(|s| *s as i32 == state)
+}
+fn power_button_long_press_hold() -> bool {
+    if board_is_running() {
         logi!(TAG, "Power button long press hold detected. Ignoring.");
         return false;
     }
@@ -523,6 +527,8 @@ const FORCE_SLEEP_HOLD_US: i64 = 10 * 1000 * 1000;
 pub async fn power_management_task() {
     let mut last_time = 0;
     let mut force_sleep_hold_start = 0;
+    let mut empty_battery = EmptyBattery::default();
+    let mut checked_time = 0;
 
     // If this task ever hangs, nothing could act on the shutdown flag and the
     // remote could not be turned off - panic and reboot instead.
@@ -575,6 +581,20 @@ pub async fn power_management_task() {
             dep::buzzer_set_tone(NOTE_ERROR, ERROR_NOTE_DURATION as i32);
             time::delay_ticks(ERROR_NOTE_DURATION).await; // Allow time for the note to play.
             dep::enter_protection_mode().await;
+        }
+        // Only a charger chip that can cut the battery off did so above. The other boards turn off in the normal way.
+        // Not in C++: there the battery ran down to the limit of its own protection.
+        if last_time != checked_time && !dep::charge_driver_supports_shipping_mode() {
+            checked_time = last_time;
+            let min_voltage = board::MIN_BATTERY_VOLTAGE;
+            // Boards without a charger chip only see a computer on the cable, no plain charger.
+            let is_powered = is_power_connected() || voltage < min_voltage && dep::usb_connected().await;
+            let empty = empty_battery.update(last_time / 1000, voltage, min_voltage, is_powered);
+            // As with the power button, never under a rider. The warning above goes on until the ride ends.
+            if empty && !board_is_running() {
+                logw!(TAG, "Battery empty: {voltage} mV. Turning off.");
+                enter_sleep_internal(false, wdt).await;
+            }
         }
 
         select(time::delay_ticks(100), REQUESTED.wait()).await;

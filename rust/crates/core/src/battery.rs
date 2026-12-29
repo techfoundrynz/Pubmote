@@ -58,3 +58,33 @@ pub fn battery_mv_to_percent(voltage_mv: u16) -> u8 {
     }
     0
 }
+
+/// Tells an empty battery from a single low reading and from a short dip under load. For boards whose charger chip
+/// cannot cut the battery off.
+#[derive(Default)]
+pub struct EmptyBattery {
+    /// When the low readings began, and how many there were since.
+    low_since: Option<(i64, u32)>,
+}
+impl EmptyBattery {
+    /// The voltage must stay low for this long,
+    pub const MIN_TIME_MS: i64 = 5000;
+    /// and in at least this many readings. There is about one per second.
+    pub const MIN_READINGS: u32 = 5;
+    /// The chip itself needs 3 V, so no battery that feeds it gives less than this. It is 0 after a failed reading.
+    const LOWEST_REAL_VOLTAGE: u16 = 2000;
+
+    /// Call it once for each new reading. True when the remote should turn off.
+    pub fn update(&mut self, now_ms: i64, voltage: u16, min_voltage: u16, is_powered: bool) -> bool {
+        if is_powered || voltage >= min_voltage {
+            self.low_since = None;
+            return false;
+        }
+        if voltage < Self::LOWEST_REAL_VOLTAGE {
+            return false; // Says nothing about the battery.
+        }
+        let (since, readings) = self.low_since.get_or_insert((now_ms, 0));
+        *readings += 1;
+        now_ms - *since >= Self::MIN_TIME_MS && *readings >= Self::MIN_READINGS
+    }
+}

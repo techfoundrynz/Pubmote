@@ -34,10 +34,25 @@ Files: `services/src/{powermanagement,wake_button_sampler,sleep_timer}.rs`, `ser
   work as inputs.
 - `libm::fmaf` replaces the fused multiply-add of the C compiler in the estimator. Random charge curves give the same bits.
 
+## An empty battery
+
+Boards with the SY6970 cut the battery off at the first reading below 3.0 V without USB, as in C++. The other boards, avaspark, leafblaster and
+waveshare, never turned off for this reason in C++. Now `core/src/battery.rs` (`EmptyBattery`) decides for them:
+
+- Each low reading plays the error tone, as before. There is about one reading per second.
+- After 5 s and five readings that are all low, the remote turns off through the same code as the power button: vibration, saves, sleep.
+- One reading of 3.0 V or more starts again from zero. So does USB power.
+- A reading below 2.0 V says nothing: the chip could not run from such a battery. A failed reading gives 0 V.
+- **While somebody rides, it does not turn off** but goes on beeping, and turns off when the ride ends. The power button follows the same rule:
+  the states `Running`, `RunningTiltback`, `RunningWheelslip`, `RunningUpsidedown` and `RunningFlywheel`. A connection that is given up ends
+  these states.
+- Avaspark and leafblaster have no charger chip that the firmware can ask. A computer on the USB port of a leafblaster counts as power, because the USB
+  part of the chip sees it. **A plain charger does not, and nothing does on the avaspark**, whose console is a serial port. With an
+  empty battery these remotes turn off although they charge. Charging goes on while they are off.
+- The AXP2101 of the waveshare is also set to cut the power at 3.0 V by itself, as in C++. It may be faster than the firmware.
+
 ## Bugs and oddities of the C++ firmware, ported as they are
 
-- An empty battery on a board without SY6970: `enter_protection_mode` does nothing there, so the error tone repeats and the remote never
-  sleeps for this reason.
 - The result of `enter_protection_mode` is ignored in the power task. If the cut-off fails, the remote stays on and tries again.
 - XPowersLib's `setSysPowerDownVoltage` writes the whole register with a wrong shift, which turns on the boost. The driver's next call
   (`disableOTG`) repairs that.

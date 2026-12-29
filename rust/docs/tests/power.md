@@ -32,6 +32,8 @@ WS is `wake_sampler_test.rs` in services.
 - core `charge_estimator_test.rs`: `random_curves_match_c`, `blob_has_the_c_struct_layout`.
 - WS: `program_is_what_the_idf_assembler_makes`, `pad_registers_are_those_of_the_idf`, `stub_starts_the_program_only_after_a_button_wake`.
 - core `wake_test.rs`: why the remote woke up.
-- PM: the power task, start-up, the empty battery, the 10 s hold, the 200 ms settle time of the charger interrupt, and the wait for saves.
+- core `battery_test.rs` and five tests in PM: the empty battery on boards without a cutoff. Lasting low voltage, one low reading, repeated dips, failed
+  readings, a cable, a computer on USB, a ride, the saves before sleep, and boards with a cutoff as before.
+- PM: the power task, start-up, the empty battery with the SY6970, the 10 s hold, the 200 ms settle time of the charger interrupt, and the wait for saves.
 
 The golden files come from `tests/tools/{power_golden.py, charge_estimator_golden.c, pmu_golden.cpp, ulp_golden.c, rtc_pads_golden.c}`.
