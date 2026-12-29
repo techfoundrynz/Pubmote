@@ -50,20 +50,20 @@ FPS instead of 34 to 36. The option `code-in-psram` of esp-hal does not support 
 
 ## Memory
 
-Board: pingumote. C++ is commit `b1a322c7`, built with ESP-IDF 6.1.1. [baseline.md](baseline.md) has more numbers of an older build.
+Board: pingumote. Both at 0.12.1 with Slint 1.20.1; C++ is the image of the release. [baseline.md](baseline.md) has more numbers of an older build.
 Repeat the Rust numbers with `python rust/tools/build.py <board>`.
 
 | Bytes | C++ | Rust | Rust, self-test |
 | --- | ---: | ---: | ---: |
-| `firmware.bin` | 4,398,240 | 4,747,600 | 4,188,976 |
-| Code in flash | 3,229,104 | 3,709,653 | 3,244,941 |
-| Constants in flash, with fonts and pictures | 992,880 | 929,924 | 837,964 |
-| Code in internal RAM | 148,480 | 76,360 | 76,360 |
-| Data in internal RAM | 63,692 | 86,192 | 84,104 |
-| Fixed internal RAM, sum of the two | 212,172 | 162,552 | 160,464 |
-| Internal heap before the first task | not measured | 269,296 | 271,360 |
+| `firmware.bin` | 4,448,704 | 4,557,392 | 3,994,320 |
+| Code in flash | 3,264,188 | 3,548,553 | 3,079,613 |
+| Constants in flash, with fonts and pictures | 1,008,180 | 900,052 | 807,876 |
+| Code in internal RAM | 148,480 | 76,384 | 76,384 |
+| Data in internal RAM | 63,784 | 86,936 | 84,840 |
+| Fixed internal RAM, sum of the two | 212,264 | 163,320 | 161,224 |
+| Internal heap before the first task, at 0.11.7 | not measured | 269,296 | 271,360 |
 
-The larger image still leaves 35 % of the app slot free. All fonts are constants in flash; none is in internal RAM.
+The larger image still leaves 37 % of the app slot free. All fonts are constants in flash; none is in internal RAM.
 
 QEMU ran the normal image of avaspark, with the changes described below, for 90 s:
 

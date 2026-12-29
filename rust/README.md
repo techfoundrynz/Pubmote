@@ -61,8 +61,8 @@ For a quick check without packing, start Cargo in the firmware crate, because on
 
 ## Flash
 
-**The first time, follow [HARDWARE_TESTS.md](docs/HARDWARE_TESTS.md).** It starts with a copy of the whole flash, which is the way back
-to the C++ firmware with all settings. It also begins with the self-test image, which cannot move a board.
+**The first time, follow [HARDWARE_TESTS.md](docs/HARDWARE_TESTS.md).** It starts with the self-test image, which cannot move a board,
+and tells how to go back to the C++ firmware.
 
 To replace only the application and keep bootloader, settings and games:
 
