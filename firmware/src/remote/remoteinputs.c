@@ -21,6 +21,7 @@
 #include "remote/settings_state.h"
 #include "rom/gpio.h"
 #include "settings_api.h"
+#include "stick_guard.h"
 #include "time.h"
 #include "ui/device_preferences.h"
 #include "ui/input_navigation.h"
@@ -160,6 +161,9 @@ static void thumbstick_task(void *pvParameters) {
     y_enabled = false;
   }
 
+  StickGuard x_guard = {0};
+  StickGuard y_guard = {0};
+
   // Subscribe to the task watchdog: a hung input task then panics and reboots
   // the remote (recoverable) instead of silently dropping control input
   ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
@@ -186,6 +190,7 @@ static void thumbstick_task(void *pvParameters) {
       read_err = adc_oneshot_read(x_adc_handle, x_channel, &x_value);
 
       if (read_err == ESP_OK) {
+        stick_guard_read_ok(&x_guard);
         joystick_data.x = x_value;
         float new_x = convert_adc_to_axis(x_value, x_min, x_center, x_max, deadband, expo, invert_x);
         float curr_x = remote_data.js_x;
@@ -197,6 +202,9 @@ static void thumbstick_task(void *pvParameters) {
       }
       else {
         ESP_LOGE(TAG, "Error reading X axis: %d", read_err);
+        if (!stick_guard_read_failed(&x_guard, newTime)) {
+          remote_data.js_x = 0;
+        }
       }
     }
 
@@ -205,7 +213,7 @@ static void thumbstick_task(void *pvParameters) {
       read_err = adc_oneshot_read(y_adc_handle, y_channel, &y_value);
 
       if (read_err == ESP_OK) {
-
+        stick_guard_read_ok(&y_guard);
         joystick_data.y = y_value;
         float new_y = convert_adc_to_axis(y_value, y_min, y_center, y_max, deadband, expo, invert_y);
         float curr_y = remote_data.js_y;
@@ -217,6 +225,9 @@ static void thumbstick_task(void *pvParameters) {
       }
       else {
         ESP_LOGE(TAG, "Error reading Y axis: %d", read_err);
+        if (!stick_guard_read_failed(&y_guard, newTime)) {
+          remote_data.js_y = 0;
+        }
       }
     }
 
