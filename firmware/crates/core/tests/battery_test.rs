@@ -1,4 +1,4 @@
-//! When an empty battery turns the remote off. Only in the Rust version.
+//! When an empty battery turns the remote off.
 use pm_core::battery::EmptyBattery;
 
 const MIN: u16 = 3000;
@@ -34,4 +34,23 @@ fn many_quick_readings_are_not_enough() {
     // And a long pause between two readings is not enough either.
     let mut battery = EmptyBattery::default();
     assert!(!battery.update(0, 2900, MIN, false) && !battery.update(60_000, 2900, MIN, false));
+}
+#[test]
+fn an_empty_battery_stays_empty_until_a_good_reading() {
+    let mut battery = EmptyBattery::default();
+    let mut read = |second: i64, mv, powered| battery.update(second * 1000, mv, MIN, powered);
+    assert!((0..5).all(|s| !read(s, 2900, false)));
+    assert!(read(5, 2900, false) && read(60, 2900, false));
+    assert!(!read(61, 3000, false) && !read(62, 2999, false) && !read(66, 2999, false));
+    assert!(!read(68, 2999, true));
+    assert!((70..75).all(|s| !read(s, 2999, false)));
+    assert!(read(75, 2999, false));
+}
+#[test]
+fn failed_readings_do_not_hide_an_empty_battery() {
+    let mut battery = EmptyBattery::default();
+    let mut read = |second: i64, mv| battery.update(second * 1000, mv, MIN, false);
+    assert!((0..60).all(|s| !read(s, 0)));
+    assert!((60..65).all(|s| !read(s, 2900) && !read(s, 0)));
+    assert!(read(65, 2900));
 }

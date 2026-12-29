@@ -63,7 +63,7 @@ fn every_reading_gives_the_same_bits_for_all_calibrations() {
     assert_eq!(count, 12 * 7 * 15);
     assert!(useless > 100, "{useless}");
 }
-/// Only in the Rust version: the C code gives NaN, full speed or the wrong direction for some of these.
+/// The old C code gave NaN, full speed or the wrong direction for some of these.
 #[test]
 fn a_calibration_without_a_range_gives_neutral() {
     // The deadband ends exactly at the end of the stick.
@@ -131,4 +131,27 @@ fn the_deadband_gives_a_positive_zero_also_when_inverted() {
     assert_eq!(convert_adc_to_axis(2046, &cal).to_bits(), 0);
     assert_eq!(convert_adc_to_axis(0, &cal), 1.0);
     assert_eq!(convert_adc_to_axis(4095, &cal), -1.0);
+}
+#[test]
+fn a_calibration_that_a_person_can_check() {
+    let full = |adc, expo, invert| {
+        convert_adc_to_axis(adc, &AxisCalibration { min: 100, mid: 2000, max: 4000, deadband: 50, expo, invert })
+    };
+    assert_eq!([full(100, 1.0, false), full(4000, 1.0, false), full(4000, 1.0, true)], [-1.0, 1.0, -1.0]);
+    assert_eq!([full(2049, 1.0, false), full(3025, 1.0, false), full(3025, 2.0, false)], [0.0, 0.5, 0.25]);
+    // A side without travel past the deadband stays neutral. The other side still works.
+    for adc in 0..4096 {
+        for expo in [1.0, 2.0] {
+            let at = |min, mid, max, deadband| {
+                convert_adc_to_axis(adc, &AxisCalibration { min, mid, max, deadband, expo, invert: false })
+            };
+            for max in [2050, 2010] {
+                let axis = at(100, 2000, max, 50);
+                assert!(if adc > 2000 { axis == 0.0 } else { (-1.0..=0.0).contains(&axis) }, "{adc}: {axis}");
+            }
+            let axis = at(1950, 2000, 4000, 50);
+            assert!(if adc <= 2000 { axis == 0.0 } else { (0.0..=1.0).contains(&axis) }, "{adc}: {axis}");
+            assert_eq!(at(0, 0, 0, 0), 0.0);
+        }
+    }
 }
