@@ -63,6 +63,14 @@ class StackCheckTests(unittest.TestCase):
         self.assertEqual((functions[0x42000000].calls, functions[0x42000000].unknown), (set(), 1))
         self.assertEqual(Depths(functions).of(0x42000200)[0], 16 + 64)
 
+    def test_constants_behind_a_function_are_not_calls(self):
+        lines = function(0x42000000, "a", 16, "retw.n", "call0\t42000100 <b>") + function(0x42000100, "b", 64)
+        table = ["", "SYMBOL TABLE:", "42000000 l     F .text\t00000006 _a", "42000100 g     F .text\t00000000 .hidden b"]
+        sizes = stack_check.symbol_sizes(table)
+        self.assertEqual(sizes, {0x42000000: 6})
+        self.assertEqual(Depths(parse(lines, sizes)).of(0x42000000)[0], 16)
+        self.assertEqual(Depths(parse(lines)).of(0x42000000)[0], 16 + 64)
+
     def test_a_recursion_counts_once(self):
         functions = parse(function(0x42000000, "a", 16, "call8\t42000100 <b>")
                           + function(0x42000100, "b", 32, "call8\t42000000 <a>", "call8\t40001234 <rom>"))

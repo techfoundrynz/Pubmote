@@ -48,8 +48,18 @@ class Function:
         self.name, self.frame, self.calls, self.unknown = name, 0, set(), 0
 
 
-def parse(lines):
-    """Functions by address, from `objdump -d -C --no-show-raw-insn`."""
+SYMBOL = re.compile(r"^([0-9a-f]{8}) .{7} \S+\t([0-9a-f]{8}) ")
+
+
+def symbol_sizes(lines):
+    """Sizes by address, from `objdump -t`. Assembly has none."""
+    found = (SYMBOL.match(line) for line in lines)
+    return {int(m[1], 16): int(m[2], 16) for m in found if m and int(m[2], 16)}
+
+
+def parse(lines, sizes={}):
+    """Functions by address, from `objdump -d -C --no-show-raw-insn`. objdump also prints the constants behind a
+    function as instructions, and some look like calls, so nothing after the end of the symbol counts."""
     functions, current, start, known = {}, None, None, {}
     for line in lines:
         line = line.rstrip()
@@ -61,6 +71,8 @@ def parse(lines):
         if not match or current is None:
             continue
         address, op, args = int(match[1], 16), match[2], match[3]
+        if start in sizes and address >= start + sizes[start]:
+            continue
         first = args.split(",")[0].strip()
         if op == "entry":
             if address == start:
@@ -206,9 +218,13 @@ def main():
     parser.add_argument("--path", metavar="NAME", help="also show the deepest calls of functions with this in the name")
     args = parser.parse_args()
     sys.setrecursionlimit(20000)
+    symbols = subprocess.run([OBJDUMP, "-t", args.elf], capture_output=True, text=True, encoding="utf-8", check=True)
+    sizes = symbol_sizes(symbols.stdout.splitlines())
+    if not sizes:
+        raise SystemExit(f"{OBJDUMP} shows no symbol sizes")
     command = [OBJDUMP, "-d", "-C", "--no-show-raw-insn", args.elf]
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as process:
-        functions = parse(process.stdout)
+        functions = parse(process.stdout, sizes)
     if process.returncode:
         raise SystemExit(f"{OBJDUMP} failed")
     if args.path:
