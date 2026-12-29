@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -42,11 +43,31 @@ def command(port, text, timeout=15):
     raise TimeoutError(f'No acknowledgement for {text.split()[1]} (upload was not activated)')
 
 
+def open_console(serial, name):
+    """The port of a remote whose console answers."""
+    port = serial.Serial(baudrate=115200, timeout=.5)
+    port.port = name
+    # On boards with a USB serial chip, these lines can restart the remote.
+    port.dtr = port.rts = False
+    port.open()
+    # It may still be starting, and the console loses what comes before its first prompt.
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        port.write(b'\n')
+        port.flush()
+        if b'pubconsole>' in port.read_until(b'pubconsole>'):
+            time.sleep(.2)
+            port.reset_input_buffer()
+            return port
+    port.close()
+    raise TimeoutError('The console does not answer. Is the remote on, and no other program using the port?')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port')
     parser.add_argument('--build-fs', type=Path, metavar='IMAGE', help='Build a distributable 2 MiB LittleFS image instead of uploading')
-    parser.add_argument('--mklittlefs', type=Path, help='Override the PlatformIO mklittlefs executable')
+    parser.add_argument('--mklittlefs', type=Path, help='mklittlefs 3.2.0 (default: MKLITTLEFS, then PATH)')
     parser.add_argument('--format', action='store_true', help='ERASE ALL LittleFS content first, including non-game files')
     parser.add_argument('--remove', metavar='GAME_ID')
     parser.add_argument('games', nargs='*', type=Path)
@@ -57,12 +78,10 @@ def main():
     if args.build_fs:
         if not packages or args.port or args.remove or args.format:
             parser.error('--build-fs requires game files and cannot be combined with device operations')
-        tool = args.mklittlefs or shutil.which('mklittlefs')
+        tool = args.mklittlefs or os.environ.get('MKLITTLEFS') or shutil.which('mklittlefs')
         if not tool:
-            directory = Path.home() / '.platformio/packages/tool-mklittlefs'
-            tool = next((p for p in (directory/'mklittlefs.exe', directory/'mklittlefs') if p.is_file()), None)
-        if not tool:
-            parser.error('Install PlatformIO mklittlefs or supply --mklittlefs PATH')
+            parser.error('Install mklittlefs 3.2.0 (https://github.com/earlephilhower/mklittlefs) and put it into PATH, '
+                         'or give its path with --mklittlefs or MKLITTLEFS')
         args.build_fs.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as directory:
             games = Path(directory) / 'games'
@@ -81,9 +100,7 @@ def main():
         parser.error('Specify game files or --remove')
     import serial
 
-    with serial.Serial(args.port, 115200, timeout=.5) as port:
-        time.sleep(2)  # Allow USB console initialization/debounce.
-        port.write(b'\n'); port.flush(); time.sleep(.2); port.reset_input_buffer()
+    with open_console(serial, args.port) as port:
         if args.format:
             command(port, 'game format ERASE_LITTLEFS', 60)
         if args.remove:

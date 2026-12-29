@@ -1,0 +1,7 @@
+extends = "leafblaster_esp32s3_touch_amoled_143"
+description = "Leafblaster with the Waveshare 1.43 inch round AMOLED, CO5300 panel"
+release = true
+
+[display]
+driver = "co5300"
+x_gap = 6

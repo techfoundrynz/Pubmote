@@ -1,0 +1,174 @@
+"""check_boundaries.py must accept the crates as they are and report every broken rule."""
+from pathlib import Path
+import unittest
+
+from check_boundaries import CRATES, check, load, paths
+
+FILES = load(Path(__file__).resolve().parents[2])
+# A broken rule must not fail the other cases.
+BEFORE = check(FILES)
+
+
+class BoundariesTest(unittest.TestCase):
+    def setUp(self):
+        self.files = dict(FILES)
+
+    def append(self, relative, content):
+        self.files[f"crates/{relative}"] += "\n" + content + "\n"
+
+    def assertNewError(self, text):
+        new = set(check(self.files)) - set(BEFORE)
+        self.assertTrue(any(text in error for error in new), new)
+
+    def test_current_architecture_passes(self):
+        self.assertEqual(BEFORE, [])
+
+    def add_dependency(self, crate, line):
+        manifest = f"crates/{crate}/Cargo.toml"
+        self.assertIn("[dependencies]\n", self.files[manifest])
+        self.files[manifest] = self.files[manifest].replace("[dependencies]\n", f"[dependencies]\n{line}\n", 1)
+
+    def test_driver_cannot_reach_application_settings(self):
+        for line in ("use pm_settings::state::settings_get_pairing;", "use crate::pairing;", "use super::{comms::x, connection::y};"):
+            with self.subTest(line):
+                path = "crates/control/src/espnow.rs"
+                original = self.files[path]
+                self.append("control/src/espnow.rs", line)
+                self.assertNewError("espnow.rs: a link carries bytes and cannot use")
+                self.files[path] = original
+        self.append("control/src/espnow.rs", "use pm_settings::types::Mac as M; use super::comms::CommsType as T;")
+        self.assertEqual(check(self.files), BEFORE)
+
+    def test_crate_cannot_use_undeclared_crate(self):
+        # Without the dependency Cargo does not find the crate, whatever way the path is written.
+        for crate, other in (("hal", "app"), ("control", "screens"), ("control", "services"), ("services", "screens"),
+                             ("drivers", "settings"), ("net", "control"), ("core", "hal"), ("ui", "settings")):
+            self.add_dependency(crate, f"pm-{other}.workspace = true")
+            self.assertNewError(f"pm-{crate}: undeclared dependency on pm-{other}")
+
+    def test_workers_and_drivers_cannot_use_slint(self):
+        # The control path, other workers and the panel cannot use Slint, its generated code or a screen.
+        for crate in ("control", "services", "drivers", "net"):
+            self.add_dependency(crate, 'slint = "1"\npm-ui.workspace = true')
+            self.assertNewError(f"pm-{crate}: Slint belongs to")
+            self.assertNewError(f"pm-{crate}: undeclared dependency on pm-ui")
+        self.append("app/src/boot.rs", "fn f() -> pm_ui::AppWindow { todo!() }")
+        self.assertNewError("boot.rs: Slint access belongs to pm-screens")
+
+    def test_file_without_mod_line_is_rejected_in_a_module(self):
+        self.files["crates/hal/src/host/accidental.rs"] = "fn accidental() {}"
+        self.assertNewError("accidental.rs: file is not part of the crate")
+
+    def test_file_without_mod_line_is_rejected_in_the_application(self):
+        self.files["crates/app/src/accidental.rs"] = "fn accidental() {}"
+        self.assertNewError("accidental.rs: file is not part of the crate")
+
+    def test_connection_state_cannot_become_public(self):
+        self.append("control/src/connection.rs", "pub static STATE: Mutex<ConnectionState> = todo!();")
+        self.assertNewError("state must remain private")
+
+    def test_settings_state_cannot_become_public(self):
+        self.append("settings/src/records.rs", "pub(crate) static S: Critical<DeviceSettings> = todo!();")
+        self.assertNewError("state must remain private")
+
+    def test_telemetry_state_cannot_become_public(self):
+        self.append("control/src/stats.rs", "pub static REMOTE_STATS: Mutex<RemoteStats> = todo!();")
+        self.assertNewError("state must remain private")
+
+    def test_renderer_cannot_own_screen_lifecycle(self):
+        self.append("screens/src/display/event_loop.rs", "use crate::screens::menu_screen;")
+        self.assertNewError("renderer must delegate")
+
+    def test_application_cannot_touch_the_chip(self):
+        # Only pm-hal has an esp and a host version, so chip code elsewhere breaks the tests.
+        self.append("services/src/led.rs", "fn f() { esp_hal::system::software_reset(); }")
+        self.assertNewError("chip crate esp_hal belongs to pm-hal")
+
+    def test_layers_do_not_reach_upward(self):
+        # Every crate may use only crates that come before it in the list.
+        seen = set()
+        for name, allowed in CRATES.items():
+            self.assertLessEqual(allowed, seen, name)
+            seen.add(name)
+
+    def test_only_exec_makes_threads(self):
+        for line in ("fn f() { std::thread::spawn(|| {}); }", "use pm_hal::{task::{self, spawn}};",
+                     "use std::thread::{self, Builder};", "static S: PsramStack = PsramStack::new();"):
+            with self.subTest(line):
+                path = "crates/services/src/led.rs"
+                original = self.files[path]
+                self.append("services/src/led.rs", line)
+                self.assertNewError("src/led.rs: threads belong to pm_hal::exec")
+                self.files[path] = original
+        exec_file = "crates/hal/src/host/exec.rs"
+        self.files[exec_file] = "pub fn f() { std::thread::spawn(|| {}); }"
+        self.assertFalse(any("exec.rs: threads" in e for e in check(self.files)))
+
+    def test_only_one_file_starts_tasks(self):
+        self.append("services/src/led.rs", "#[embassy_executor::task]\nasync fn led() {}")
+        self.append("services/src/imu.rs", "use pm_hal::exec::{self, Exec}; fn f() { exec::spawn(Exec::Ui, g()); }")
+        self.assertNewError("src/led.rs: tasks are started in")
+        self.assertNewError("src/imu.rs: tasks are started in")
+        self.files["crates/app/src/tasks.rs"] = "#[embassy_executor::task]\nasync fn led() {}"
+        self.assertFalse(any("tasks.rs: tasks" in e for e in check(self.files)))
+
+    def test_control_path_cannot_use_embassy_timers(self):
+        for file, line in (("transmitter", "async fn f() { embassy_time::Timer::after_millis(1).await; }"),
+                           ("receiver", "use embassy_time::{Duration, Ticker};"),
+                           ("connection", "use embassy_time::*;")):
+            self.append(f"control/src/{file}.rs", line)
+            self.assertNewError(f"src/{file}.rs: the control path waits with pm_hal::time")
+        self.append("services/src/led.rs", "use embassy_time::Timer;")
+        self.assertFalse(any("led.rs: the control path" in e for e in check(self.files)))
+
+    def test_stick_loop_cannot_use_embassy_timers(self):
+        path = "crates/control/src/remoteinputs.rs"
+        source = self.files[path]
+        self.assertIn("time::delay_ticks(", source)
+        self.files[path] = source.replace("time::delay_ticks(", "Timer::after_ticks(", 1)
+        self.assertNewError("the stick waits with pm_hal::time")
+        self.files[path] = source.replace("async fn sample_stick", "async fn sample", 1)
+        self.assertNewError("cannot find sample_stick")
+
+    def test_atomics_cannot_be_on_the_heap(self):
+        led = "crates/services/src/led.rs"
+        original = self.files[led]
+        for line, error in (
+            ("use alloc::{boxed::Box, sync::{Arc, Weak}};", "alloc::sync uses atomics"),
+            ("fn f() { alloc::sync::Arc::new(1); }", "alloc::sync uses atomics"),
+            ("use alloc::sync;", "alloc::sync uses atomics"),
+            ("use alloc::task::Wake;", "alloc::sync uses atomics"),
+            ("use portable_atomic_util::Arc;", "portable_atomic_util uses the same instruction"),
+            ("fn f() { Box::new(AtomicBool::new(true)); }", "AtomicBool contains atomics"),
+            ("type T = Rc<Signal<CriticalSectionRawMutex, u8>>;", "Signal contains atomics"),
+            ("fn f() { let a = vec![AtomicU32::new(0)]; }", "AtomicU32 contains atomics"),
+            ("struct Inner { busy: AtomicBool } struct Outer(Inner); fn f() { Box::new(Outer(a)); }", "Outer contains atomics"),
+        ):
+            with self.subTest(line):
+                self.append("services/src/led.rs", line)
+                self.assertNewError(f"src/led.rs: {error}")
+                self.files[led] = original
+        for file, line in (
+            ("services/src/led.rs", "static A: AtomicBool = AtomicBool::new(true); type T = Box<&'static AtomicBool>;"),
+            ("services/src/led.rs", "struct S { on: bool } fn f(s: S) { Box::new(s); }"),
+            ("services/src/led.rs", "#[cfg(test)] mod tests { use alloc::sync::Arc; }"),
+            ("hal/src/host/adc.rs", "use alloc::sync::Arc;"),
+            ("hal/src/esp/exec.rs", "fn f() { Box::new(Signal::new()); }"),
+        ):
+            with self.subTest(line):
+                self.append(file, line)
+                self.assertFalse(any("atomics" in e for e in set(check(self.files)) - set(BEFORE)))
+
+    def test_core_has_no_clock(self):
+        manifest = "crates/core/Cargo.toml"
+        self.files[manifest] = '[package]\nname = "pm-core"\n[dependencies]\nembassy-time = "0.5"\nslint = "1"\n'
+        self.assertNewError("pm-core: pure logic does not wait")
+        self.assertNewError("pm-core: Slint belongs to")
+
+    def test_comments_and_strings_are_not_paths(self):
+        found = paths('// use crate::screens::a;\nconst A: &str = "crate::ui::b"; /* slint::c */ use crate::x::{y, z as w};', ())
+        self.assertEqual(found, {"crate::x::y", "crate::x::z"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -50,22 +50,17 @@ jobs:
             echo "build_value=" >> $GITHUB_OUTPUT
           fi
 
-      # Step 2: Validate the extracted build_value against the platformio.ini file
+      # Step 2: Validate the extracted build_value against the board files
       - name: Validate build_value
         id: validate-build-value
         env:
           BOARD: ${{ steps.check_comment.outputs.build_value }}
         run: |
-          if [[ "${{ steps.check_comment.outputs.comment_valid }}" == "true" ]]; then
-            # Check if the build_value exists in platformio.ini
-            if [[ -n "$BOARD" ]] && grep -qF "[env:$BOARD]" platformio.ini; then
-              echo "Build value is valid."
-              echo "comment_valid=true" >> $GITHUB_OUTPUT
-            else
-              echo "Build value is invalid."
-              echo "comment_valid=false" >> $GITHUB_OUTPUT
-            fi
+          if [[ -n "$BOARD" && -f "firmware/boards/$BOARD.toml" ]]; then
+            echo "Build value is valid."
+            echo "comment_valid=true" >> $GITHUB_OUTPUT
           else
+            echo "Build value is missing or invalid."
             echo "comment_valid=false" >> $GITHUB_OUTPUT
           fi
 
@@ -99,39 +94,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0 # The image contains the text of `git describe`.
 
-      - uses: actions/cache@v4
+      - uses: ./.github/actions/firmware-toolchain
         with:
-          path: |
-            ~/.cache/pip
-            ~/.platformio/.cache
-          key: ${{ runner.os }}-pio
+          github-token: ${{ github.token }}
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: 3.11
+      # Build the firmware for the extracted build_value
+      - name: Build and pack
+        run: python firmware/tools/build.py --variant qa --out dist "${{ needs.check_comment.outputs.build_value }}"
 
-      - name: Install PlatformIO Core
-        run: pip install --upgrade platformio
-
-      # Build the project using the extracted build_value
-      - name: Build PlatformIO Project
-        run: |
-          sed -i 's/build_type = debug/build_type = release/g' platformio.ini
-          pio run -t package -e ${{ needs.check_comment.outputs.build_value }}
-        env:
-          PLATFORMIO_BUILD_FLAGS: |
-            -D RELEASE_VARIANT=\"qa\"
-  
-      # Create a folder named according to the build and copy the build files into it
+      # Create a folder named according to the build and put the build files into it
       - name: Create build folder and copy files
-        run: |
-          build_folder="${{ needs.check_comment.outputs.build_value }}-${GITHUB_SHA}-qa"
-          mkdir -p "$build_folder"
-          cp .pio/build/${{ needs.check_comment.outputs.build_value }}/bootloader.bin "$build_folder/"
-          cp .pio/build/${{ needs.check_comment.outputs.build_value }}/partitions.bin "$build_folder/"
-          cp .pio/build/${{ needs.check_comment.outputs.build_value }}/firmware.bin "$build_folder/"
-          cp .pio/build/${{ needs.check_comment.outputs.build_value }}/littlefs.bin "$build_folder/"
+        run: unzip dist/*.qa.zip -x firmware.elf -d "${{ needs.check_comment.outputs.build_value }}-${GITHUB_SHA}-qa"
 
       # Upload the ZIP file as an artifact
       - name: Upload build artifacts

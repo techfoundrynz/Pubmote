@@ -1,115 +1,84 @@
-# Display dimming and raise-to-view
+# Dimming and raise to high brightness
 
-The menu's Dimming setting offers the following modes. Saved brightness is never
-changed by these temporary overrides.
+**Menu > Dimming** saves power while nobody looks at the display. HBM is the high brightness mode of AMOLED panels.
 
-| Mode | Raised on Stats | Lowered on Stats | Other pages |
+| Mode | Stats page, remote raised | Stats page, remote lowered | Other pages |
 | --- | --- | --- | --- |
-| Off | Saved brightness | Saved brightness | Saved brightness |
-| 50% | Saved brightness | Half saved brightness | Saved brightness |
-| Screen off | Saved brightness | Zero brightness | Saved brightness |
-| HBM raised | HBM | Saved brightness | Saved brightness |
+| Off | your brightness | your brightness | your brightness |
+| 50% | your brightness | half of it | your brightness |
+| Screen off | your brightness | dark | your brightness |
+| HBM raised | HBM | your brightness | your brightness |
 | HBM always | HBM | HBM | HBM |
 
-Pose modes require an IMU. Both HBM choices also require a supported display;
-permanent HBM remains available without an IMU. The menu skips unsupported modes,
-and settings metadata omits those choices while retaining their numeric IDs.
-Confirmation/processing dialogs and pocket mode suppress automatic overrides.
-Entering Stats starts lowered until a pose arrives; leaving restores normal
-display preferences. Stale queued gestures cannot affect another page or visit.
-Settings refreshes use the current pose with the newly saved brightness.
+- The menu only shows what the remote can do. The three modes in the middle need a motion sensor. HBM needs a panel
+  that has it.
+- Your brightness setting never changes.
+- During a dialog, a long operation and in pocket mode, the display has your brightness. **HBM always** stays on.
+- The stats page starts as "lowered", until the sensor says something else.
+- Raising the remote also starts the auto-off time again, unless the mode is Off.
+- The [charge page](charging.md#charge-page) goes dark by itself after 30 seconds, whatever the mode.
 
-The preference is stored as `dimming_mode` and defaults to Off when missing.
-An unsupported or invalid mode also falls back to Off. Charging retains its independent
-30-second blanking and wake behavior, including temporarily disabling HBM always
-while blanked and restoring it on wake/exit.
+## How it knows
 
-Raise detection uses calibrated accelerometer samples at the existing approximately
-20 Hz task rate. The QMI8658 accelerometer and gyro configuration is unchanged;
-gyro measurements remain available for calibration and diagnostics.
+The motion sensor is read about 20 times per second. Only the acceleration counts, not the rotation.
 
-`firmware/src/imu/raise_detector.c` contains the detector and its tuning constants:
+- **Raised**: the display points up enough to read it (Z above 0.75 of gravity), and the remote was moved or lowered
+  in the last 2.5 seconds. So a remote that lies on a table at the start does not count as raised.
+- **Lowered**: Z is below 0.55. Between the two values nothing changes, so it does not flicker.
+- **After 15 seconds** it counts as lowered again. A hand that holds still and a table look the same to the sensor.
+  Moving or lowering the remote starts it again.
+- **A change applies at once.** For the next 500 ms, the display ignores a change back. After that, the position at
+  that moment counts.
 
-| Parameter | Initial value |
+| Value | In `raise_detector.rs` | |
+| --- | --- | --- |
+| Raised, lowered | `ENTER_Z`, `EXIT_Z` | 0.75, 0.55 |
+| Movement that counts | `PICKUP_RESIDUAL_G` | 0.12 g away from the filtered position |
+| Filter for the position | `FILTER_MS` | 150 ms |
+| Time from movement to raised | `ARM_MS` | 2.5 s |
+| Longest time raised | `MAX_RAISED_MS` | 15 s |
+| Valid strength of the acceleration | `MIN_ACCEL_G`, `MAX_ACCEL_G` | 0.8 to 1.2 g |
+| Bad readings until it counts as lowered | `INVALID_MS` | 500 ms |
+| Gap after which the filter starts again | `SAMPLE_GAP_MS` | 250 ms |
+
+The 500 ms for a change back are in `brightness_switch.rs`. **These values have not been tuned with recordings of
+real rides.**
+
+## In the code
+
+| Part | File in `firmware/crates` |
 | --- | --- |
-| Pickup motion filter time constant | 150 ms |
-| Enter viewing pose | Current valid, normalized Z > 0.75 |
-| Leave viewing pose | Current valid, normalized Z < 0.55 |
-| Pose confirmation delay | None |
-| Brightness/HBM switch bounce suppression | 500 ms after an accepted change |
-| Maximum reading window | 15 seconds |
-| Pickup/lowered-pose arming window | 2.5 seconds |
-| Accepted acceleration magnitude | 0.8-1.2 g |
-| Sustained invalid-sample timeout | 500 ms |
+| Raised or lowered, change back | `core/src/imu/raise_detector.rs`, `core/src/imu/brightness_switch.rs` |
+| Movement, for the charge page | `core/src/imu/movement_detector.rs` |
+| Which mode gives which brightness | `settings/src/dimming.rs` |
+| Reading the sensor | `services/src/imu.rs` |
+| Stats page | `screens/src/screens/stats_screen.rs` |
 
-A lowered pose or acceleration residual above 0.12 g arms detection. A valid
-viewing pose changes the detector state immediately, with no pose dwell timer.
-A static face-up remote at startup is not considered raised. Holding the remote still
-no longer classifies it as a table after three seconds. The 15-second reading
-window bounds the raised state because accelerometer data cannot reliably distinguish
-a stationary hand-held remote from a table in the same orientation. After
-timeout, fresh movement or lowering is needed to rearm it.
-
-`firmware/src/imu/brightness_switch.c` suppresses bouncing at the actual display switch.
-The first change applies immediately. Opposite requests during the next
-500 ms are ignored in both directions; they do not extend the window. At or after
-500 ms, a different current request can apply immediately. Requests are retried
-at the sensor task rate, and the UI coalesces them to the latest detector state.
-An ignored opposite request is never queued to fire later: if the requested state
-returns to the displayed state, nothing changes when the window expires.
-
-For example, raising to saved brightness at 0 ms suppresses dim requests at
-100-499 ms. If the remote is raised again by 500 ms, it stays at saved brightness.
-If it remains lowered at 500 ms, it dims. The same suppression applies in reverse.
-This is immediate switching with bounce suppression, not a requirement to remain
-in either pose for 500 ms. Existing dialog suppression, screen teardown, and
-explicit setting changes restore the requested display state immediately. Entering Stats
-resets the switch guard.
-
-Invalid sensor reads are explicitly flagged and excluded from calibration and
-pose detection. A sustained invalid sample stream lowers the detector after
-500 ms. Gaps longer than 250 ms restart the pickup motion filter and clear
-arming; missing data cannot fabricate pickup motion.
-
-## Validation and trace capture
-
-Run the detector tests independently of ESP-IDF:
+Tests, in `firmware`:
 
 ```sh
-cmake -S tests/imu -B .pio/imu-tests
-cmake --build .pio/imu-tests
-ctest --test-dir .pio/imu-tests --output-on-failure
+cargo test -p pm-core --test imu_test
+cargo test -p pm-screens --test pose_brightness_test
 ```
 
-The main host suite includes the detector, pose-brightness and switch tests. Scenarios cover
-startup on a table, pickup, steady reading, immediate pose transitions, threshold
-hysteresis, timeout, invalid samples, and scheduling gaps. Switch tests cover
-immediate first changes, bouncing in both directions, the exact 500-ms boundary,
-returning to the displayed state, persistent latest requests, and session reset.
-`python tests/test_stats_dimming.py` exercises production Stats lifecycle and boot
-settings loading with and without an IMU, including screen-off, HBM capability guards,
-dialogs, preference changes and charging isolation.
+## Tuning with recordings
 
-For hardware tuning, add `-D DEBUG_IMU=1` to the selected board's build flags and
-capture the serial monitor. `raise_trace` CSV records contain monotonic ms,
-calibrated acceleration X/Y/Z in g, gyro X/Y/Z in degrees/s, accelerometer and
-gyro validity flags, and detector raised state. Capture each of these separately:
+1. Set `DEBUG_IMU` in `services/src/imu.rs` to `true`, build and flash. Do not commit that.
+2. Save the log to a file. Each reading gives a line: time in ms, acceleration X, Y, Z in g, rotation X, Y, Z in
+   degrees per second, two flags for valid values, and whether the remote counts as raised.
 
-- Lowered-to-view raises and lowering, with different hands and grip angles.
-- Picking up and placing down the remote without changing its orientation.
-- Reading while holding still for more than three seconds.
-- Table rest, face down, pocket mode, and confirmation-dialog suppression.
-- Riding vibration, acceleration, and turning, to check false activations.
+   ```text
+   raise_trace,12345,0.0120,-0.0310,0.9980,0.100,0.200,-0.100,1,1,0
+   ```
 
-Replay a log against the compiled detector:
+3. Record each of these on its own: raising and lowering with both hands, picking up without turning, reading for
+   more than 3 seconds, lying on a table, face down, in a pocket, and riding with vibration and turns.
+4. Change the constants and run the recording again:
 
-```sh
-.pio/imu-tests/raise_trace_replay monitor.log > replay.csv
-```
+   ```sh
+   cd firmware
+   cargo run -p pm-core --example raise_trace_replay -- monitor.log > replay.csv
+   ```
 
-On Windows, use the `.exe` suffix and the generator's configuration directory
-where applicable. Split monitor logs at reboot so timestamps remain monotonic.
-The replay outputs recorded and recomputed states for comparison; annotate the
-intended reading intervals separately to evaluate false positives and latency.
-The supplied tests use synthetic samples. Hardware thresholds and riding
-behavior still require validation on a device before treating them as tuned.
+   The last two columns are the state from the recording and the new one. Split the log at each restart, because the
+   time must only go up.

@@ -1,0 +1,4608 @@
+case drv
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+51 r 5a 00 1 500 e0
+52 w 5a 01 00 500 ok
+53 w 5a 02 00 500 ok
+54 w 5a 04 01 500 ok
+55 w 5a 05 00 500 ok
+56 w 5a 0d 00 500 ok
+57 w 5a 0e 00 500 ok
+58 w 5a 0f 00 500 ok
+59 w 5a 10 00 500 ok
+60 w 5a 13 64 500 ok
+61 r 5a 1a 1 500 b6
+62 w 5a 1a 36 500 ok
+63 r 5a 1d 1 500 80
+64 w 5a 1d a0 500 ok
+65 w 5a 03 06 500 ok
+66 r 5a 1a 1 500 36
+67 w 5a 1a b6 500 ok
+68 w 5a 01 07 500 ok
+log I (68) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (88) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (108) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (128) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (148) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+169 r 5a 00 1 500 e0
+log I (169) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Calibration complete
+170 w 5a 01 00 500 ok
+log I (170) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver initialized successfully. Took 100 ms
+170 result 0
+170 active 1
+log I (170) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 0
+171 w 5a 0c 00 500 ok
+172 w 5a 0c 00 500 ok
+log I (172) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 1
+173 w 5a 0c 00 500 ok
+174 w 5a 04 01 500 ok
+175 w 5a 0c 01 500 ok
+log I (175) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 1 played successfully
+log I (175) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 2
+176 w 5a 0c 00 500 ok
+177 w 5a 04 0a 500 ok
+178 w 5a 0c 01 500 ok
+log I (178) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 2 played successfully
+log I (178) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 3
+179 w 5a 0c 00 500 ok
+180 w 5a 04 0c 500 ok
+181 w 5a 0c 01 500 ok
+log I (181) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 3 played successfully
+log I (181) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 4
+182 w 5a 0c 00 500 ok
+183 w 5a 04 07 500 ok
+184 w 5a 0c 01 500 ok
+log I (184) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 4 played successfully
+log I (184) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 5
+185 w 5a 0c 00 500 ok
+186 w 5a 04 0d 500 ok
+187 w 5a 0c 01 500 ok
+log I (187) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 5 played successfully
+log I (187) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 6
+188 w 5a 0c 00 500 ok
+189 w 5a 04 0e 500 ok
+190 w 5a 0c 01 500 ok
+log I (190) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 6 played successfully
+log I (190) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 7
+191 w 5a 0c 00 500 ok
+192 w 5a 04 0f 500 ok
+193 w 5a 0c 01 500 ok
+log I (193) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 7 played successfully
+log I (193) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 8
+194 w 5a 0c 00 500 ok
+195 w 5a 04 10 500 ok
+196 w 5a 0c 01 500 ok
+log I (196) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 8 played successfully
+197 w 5a 0c 00 500 ok
+log I (197) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Deinitializing DRV2605 haptic driver
+198 w 5a 0c 00 500 ok
+log I (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver deinitialized
+log E (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log W (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log I (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+259 r 5a 00 1 500 e0
+260 w 5a 01 00 500 ok
+261 w 5a 02 00 500 ok
+262 w 5a 04 01 500 ok
+263 w 5a 05 00 500 ok
+264 w 5a 0d 00 500 ok
+265 w 5a 0e 00 500 ok
+266 w 5a 0f 00 500 ok
+267 w 5a 10 00 500 ok
+268 w 5a 13 64 500 ok
+269 r 5a 1a 1 500 b6
+270 w 5a 1a 36 500 ok
+271 r 5a 1d 1 500 a0
+272 w 5a 1d a0 500 ok
+273 w 5a 03 06 500 ok
+274 r 5a 1a 1 500 36
+275 w 5a 1a b6 500 ok
+276 w 5a 01 07 500 ok
+log I (276) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (296) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (316) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (336) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (356) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+377 r 5a 00 1 500 e0
+log I (377) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Calibration complete
+378 w 5a 01 00 500 ok
+log I (378) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver initialized successfully. Took 100 ms
+378 result 0
+378 active 1
+fault drv 0 1 112 15719ccc1a2fc6bd
+fault drv 1 1 111 1ffa82a9a248be13
+fault drv 2 1 111 08f5312d8530ba95
+fault drv 3 1 111 a087e2fd2724b8db
+fault drv 4 1 111 53e286230dcf2789
+fault drv 5 1 111 f72885854cdc466b
+fault drv 6 1 111 c5ebe6355bd2268d
+fault drv 7 1 111 12d84a82caa58a27
+fault drv 8 1 111 43109174fc24b7a9
+fault drv 9 1 111 70adb797d42d4137
+fault drv 10 1 122 7c29b743f8adb858
+fault drv 11 1 111 caf277441e31f4cc
+fault drv 12 1 124 49864689398e5993
+fault drv 13 1 111 41e7a65b14abef0e
+fault drv 14 1 111 64632a421448911d
+fault drv 15 1 110 9df13ac24f9d0acd
+fault drv 16 1 111 89d80f7de3c0ed68
+fault drv 17 1 111 02cf04027ed2a655
+fault drv 18 1 111 022c395cc860a066
+fault drv 19 1 111 b15327d7466c2c9f
+fault drv 20 1 111 59e812b59197b219
+fault drv 21 1 111 c138aad6848bfe29
+fault drv 22 1 111 0a24f28b09ef02f9
+fault drv 23 1 111 d3ef4d94f0968ef9
+fault drv 24 1 111 9afee1cac7fcf021
+fault drv 25 1 111 e7db32106d685767
+fault drv 26 1 111 ba24a2d8a09f78c3
+fault drv 27 1 111 4b8897460a6faccf
+fault drv 28 1 111 0f7eefc7b3e09d61
+fault drv 29 1 111 7ac36af30983a015
+fault drv 30 1 111 a9f4eeacf14cee25
+fault drv 31 1 111 180f02bd871ece27
+fault drv 32 1 111 f082a066f1ea8807
+fault drv 33 1 111 bdec8a8f8ca0c9cb
+fault drv 34 1 111 863b7cf5092060e9
+fault drv 35 1 111 e5ad8b49a553d5f5
+fault drv 36 1 111 1716d66361e99dad
+fault drv 37 1 111 cc225c85dff38fdb
+fault drv 38 1 111 827b4d4f04c301ff
+fault drv 39 1 111 db6ad7e51c46cb47
+fault drv 40 1 111 7e4c9cf2f1968215
+fault drv 41 1 111 2ea7edf5ce560731
+fault drv 42 1 111 37eb133b7d1470bd
+fault drv 43 1 111 665f9c7cbf3860e7
+fault drv 44 1 111 c4bc79d401d434a7
+fault drv 45 1 111 22f4ae0ccf7f51af
+fault drv 46 1 111 392472504f081b59
+fault drv 47 1 111 5e4afdb56ca87659
+fault drv 48 1 112 f7e4e9571d250a52
+fault drv 49 1 111 98d0b2cb7c412601
+fault drv 50 1 111 07f42cd1acdfe2f9
+fault drv 51 1 111 c21ce4c6e50244e1
+fault drv 52 1 111 3f414e495c2ceb2d
+fault drv 53 1 111 a5cbe033a8290a21
+fault drv 54 1 111 fde76812a216b63d
+fault drv 55 1 111 3f1f469fb3263d89
+fault drv 56 1 111 23988c22b11b1c55
+fault drv 57 1 111 c33a74c04dc209c1
+fault drv 58 1 122 15fad1b60adc1d76
+fault drv 59 1 111 5bbd7692190216e8
+fault drv 60 1 124 085170f5d5436cec
+fault drv 61 1 111 e4d7b5da6aa85209
+fault drv 62 1 111 ac3893f63136e31d
+fault drv 63 1 110 99802b98ee9b40fa
+fault drv 64 1 111 44e29daaa850c787
+fault drv 65 1 111 c7b8ad4bf0e3f80b
+fault drv 66 1 111 84cda903a777ea12
+fault drv 67 1 111 769fbf4e3eb89799
+fault drv 0 2 113 420be307fc48ddcc
+fault drv 1 2 111 2b6bfa6353a687de
+fault drv 2 2 111 149ddedf5a1f73ea
+fault drv 3 2 111 af057e78e52894da
+fault drv 4 2 111 c3ffb549bb7658be
+fault drv 5 2 111 ea62c898624ac8e6
+fault drv 6 2 111 cb32f54fbcf8fb1e
+fault drv 7 2 111 dac6996109be898e
+fault drv 8 2 111 cd27fee39a0f93da
+fault drv 9 2 122 331884afa129196b
+fault drv 10 2 123 a64f28983f3bac84
+fault drv 11 2 124 070986ab197cdb89
+fault drv 12 2 125 d6c248c8b03c1b22
+fault drv 13 2 111 b1c05178cc6d336b
+fault drv 14 2 110 cd100d35df62827e
+fault drv 15 2 110 96adc2b14a82ed04
+fault drv 16 2 111 4944e24a25af02e9
+fault drv 17 2 111 510dc5adff1c7ac3
+fault drv 18 2 111 af081d60384c80f1
+fault drv 19 2 111 907ddec3b2fa134e
+fault drv 20 2 111 fa0232ba3e027f9c
+fault drv 21 2 111 56126264e97ad8ac
+fault drv 22 2 111 322c95f6472b073c
+fault drv 23 2 111 a8bba9c0c1cd36d4
+fault drv 24 2 111 14eab5cc15f54f9a
+fault drv 25 2 111 5e17f280feacf8a8
+fault drv 26 2 111 4963cefa852810c8
+fault drv 27 2 111 267241ff67c54e5e
+fault drv 28 2 111 a92a2ab42f13d8c0
+fault drv 29 2 111 9fb09b64cc1866ec
+fault drv 30 2 111 a3deaa62209ee59e
+fault drv 31 2 111 a0ddffd161a804fc
+fault drv 32 2 111 a97991ad70645640
+fault drv 33 2 111 5a4367aa958d4762
+fault drv 34 2 111 d221e4b04d43e7e8
+fault drv 35 2 111 1914f46977c18df4
+fault drv 36 2 111 6d6bac5743d2ad3a
+fault drv 37 2 111 395131245bbf4dc8
+fault drv 38 2 111 3d839d77350369b4
+fault drv 39 2 111 56ca5b0157409f1a
+fault drv 40 2 111 b341d1e26ea59928
+fault drv 41 2 111 52cf083e3fdd2e08
+fault drv 42 2 111 57c42d1f0032d72e
+fault drv 43 2 111 510565bad4e3f7f4
+fault drv 44 2 111 679c500f3272736c
+fault drv 45 2 111 3a4626b7914f3986
+fault drv 46 2 111 6e0d26765d3b846c
+fault drv 47 2 112 bcd8abe4477ef741
+fault drv 48 2 113 f30debb354792925
+fault drv 49 2 111 6edaa9279e7b32c4
+fault drv 50 2 111 f5e04eb59e8baf34
+fault drv 51 2 111 0686479a0f3d5390
+fault drv 52 2 111 6c51121784bb2678
+fault drv 53 2 111 9a79a2abeabe5a00
+fault drv 54 2 111 93b8b97ffa3b1040
+fault drv 55 2 111 1afbe71afe5bb5b8
+fault drv 56 2 111 cdc5bdb62939b940
+fault drv 57 2 122 308b3377499900c7
+fault drv 58 2 123 6cfc55db3eddc0b8
+fault drv 59 2 124 2074e88e422a7c76
+fault drv 60 2 125 15c4039222dd69d0
+fault drv 61 2 111 62498afcedb0f488
+fault drv 62 2 110 b38545e487b032c7
+fault drv 63 2 110 17cbc7590b2c7769
+fault drv 64 2 111 497b545bbb26c788
+fault drv 65 2 111 a032807be2fcb8bd
+fault drv 66 2 111 58a68df9999ea607
+fault drv 67 2 111 769fbf4e3eb89799
+fault drv 0 5 56 2cd2c8edf5440627
+fault drv 1 5 111 2b7783c584161a63
+fault drv 2 5 111 28a400e917acdb65
+fault drv 3 5 111 560a933e0df0724f
+fault drv 4 5 111 67c68d4810251a15
+fault drv 5 5 111 917540fda853dce3
+fault drv 6 5 122 ecbf17b26d7f80b8
+fault drv 7 5 123 bb5d30d61c0589e1
+fault drv 8 5 64 17c90809bed435df
+fault drv 9 5 65 cfbc85d07b51525c
+fault drv 10 5 66 77fb1d2bd54dcf08
+fault drv 11 5 67 674ddd1204227ed7
+fault drv 12 5 68 5fb2bc7483c97196
+fault drv 13 5 110 a7b103b02d83d919
+fault drv 14 5 110 9a8dc37f68b17e1e
+fault drv 15 5 110 9425062ba7198f0c
+fault drv 16 5 111 99f7e9b42f622ac9
+fault drv 17 5 111 72e9ba55ab5e7154
+fault drv 18 5 111 e6b1b9df17e729c8
+fault drv 19 5 111 8298fc9e24fd2597
+fault drv 20 5 111 aade1eefca3c24c9
+fault drv 21 5 111 3b0853e5b900e167
+fault drv 22 5 111 ff9dab7a430e2a7d
+fault drv 23 5 111 40625a4b8399063b
+fault drv 24 5 111 b977daf2c3d8f5cf
+fault drv 25 5 111 6d5af10d3f9f719f
+fault drv 26 5 111 a7a3b87adc87cf0d
+fault drv 27 5 111 c6ca30f724422b85
+fault drv 28 5 111 db956dc9e8dda799
+fault drv 29 5 111 d1921f74984d6b53
+fault drv 30 5 111 99905b7de4990073
+fault drv 31 5 111 0363ecb0e8afed97
+fault drv 32 5 111 54d7ed20a9162735
+fault drv 33 5 111 ab29fd60ee68369d
+fault drv 34 5 111 a675a29d581d6b35
+fault drv 35 5 111 77f13c966cbebb43
+fault drv 36 5 111 dffda71149c48277
+fault drv 37 5 111 3b6bb898edf9b377
+fault drv 38 5 111 a178c01a5e6dc749
+fault drv 39 5 111 5efaf09d38677d55
+fault drv 40 5 111 72e97097bc782ec1
+fault drv 41 5 111 b305fc04ba0abe2b
+fault drv 42 5 111 70ac18536e1904cf
+fault drv 43 5 111 8c818445377fb4af
+fault drv 44 5 112 b592f065219d51ca
+fault drv 45 5 113 2523ac4703e62c8e
+fault drv 46 5 89 24e1b60a79b7f6db
+fault drv 47 5 89 21a9a9d237f1b516
+fault drv 48 5 89 ec2ed02112bda6e7
+fault drv 49 5 111 8b707935b73e8e65
+fault drv 50 5 111 ce98e1549359a219
+fault drv 51 5 111 4a22d38bd75584d9
+fault drv 52 5 111 ca63951d461b2bed
+fault drv 53 5 111 50a3402992f97239
+fault drv 54 5 122 3ae2cee05fe27436
+fault drv 55 5 123 9ce373a65128c82b
+fault drv 56 5 99 ed436310d23b15ec
+fault drv 57 5 99 391963b0c93ceccf
+fault drv 58 5 99 fc5202727456408c
+fault drv 59 5 101 6f3cbe31c78374be
+fault drv 60 5 101 4810f32c7a39edd1
+fault drv 61 5 110 eb1c382b485a0f83
+fault drv 62 5 110 ac355568ca6aead7
+fault drv 63 5 110 72bc4a10d5362cd6
+fault drv 64 5 111 c314b44788a59caf
+fault drv 65 5 111 0195d9e1e4488c00
+fault drv 66 5 111 58a68df9999ea607
+fault drv 67 5 111 769fbf4e3eb89799
+fault drv 0 100 32 f51dfaf78645875f
+fault drv 1 100 42 6a734795c22155f2
+fault drv 2 100 42 4e7fce748d41b86d
+fault drv 3 100 42 92051affe3ef01e0
+fault drv 4 100 42 f18165dde5e3ab73
+fault drv 5 100 42 f04c56e29c68e38a
+fault drv 6 100 42 5432871407a9a4c5
+fault drv 7 100 42 dbfb04f1aa8c7328
+fault drv 8 100 42 f723e5293aa53b97
+fault drv 9 100 42 43af2188c196c63e
+fault drv 10 100 42 7019c188b7e3f965
+fault drv 11 100 44 4cec4b226e5a9bfd
+fault drv 12 100 44 fa10839b6b018f5e
+fault drv 13 100 88 e48a4089aa214aca
+fault drv 14 100 88 cfa2528f8eb8264f
+fault drv 15 100 88 419d38a87fd464ac
+fault drv 16 100 89 9560ff7123ce1060
+fault drv 17 100 89 bb301ca004033dc3
+fault drv 18 100 89 e16fe6d91115ff8a
+fault drv 19 100 89 0754a7f7d23b6fe4
+fault drv 20 100 89 da55628307ea002b
+fault drv 21 100 89 efc721fc162908c6
+fault drv 22 100 89 4219f3769f298147
+fault drv 23 100 89 22b98c5021c1d762
+fault drv 24 100 89 590fec4634616f83
+fault drv 25 100 89 17f68d81787abec6
+fault drv 26 100 89 b741f5fa8d0748b5
+fault drv 27 100 89 343e949af102787e
+fault drv 28 100 89 2be11a60922daeed
+fault drv 29 100 89 ea954c2377e31df8
+fault drv 30 100 89 ad3cfbad74b9150d
+fault drv 31 100 89 993fb76c20fc8744
+fault drv 32 100 89 f854b24c13d395cb
+fault drv 33 100 89 628916b32a2d8130
+fault drv 34 100 89 b61062ad5a60a16b
+fault drv 35 100 89 7e994a4280b1eb0e
+fault drv 36 100 89 a050d8dbd6d9ce63
+fault drv 37 100 89 131a7e2bbfc1dc62
+fault drv 38 100 89 c6e42aa0362e43bd
+fault drv 39 100 89 afbb6f324a137c1a
+fault drv 40 100 89 d74c507afcbd40e1
+fault drv 41 100 89 56bd06a63c16fe30
+fault drv 42 100 89 bd1b236598feff79
+fault drv 43 100 89 d38e92b92447f828
+fault drv 44 100 89 3bee261969b5b27f
+fault drv 45 100 89 3a6e265849c0ee3c
+fault drv 46 100 89 24e1b60a79b7f6db
+fault drv 47 100 89 21a9a9d237f1b516
+fault drv 48 100 89 ec2ed02112bda6e7
+fault drv 49 100 99 fb378b7b943434f3
+fault drv 50 100 99 412dae74cd6f5710
+fault drv 51 100 99 e31506015905d277
+fault drv 52 100 99 81ca154e2fa73e64
+fault drv 53 100 99 adcbc79ac997a287
+fault drv 54 100 99 ddc81b0e70f2834c
+fault drv 55 100 99 83e9446a08e80967
+fault drv 56 100 99 ed436310d23b15ec
+fault drv 57 100 99 391963b0c93ceccf
+fault drv 58 100 99 fc5202727456408c
+fault drv 59 100 101 6f3cbe31c78374be
+fault drv 60 100 101 4810f32c7a39edd1
+fault drv 61 100 110 1cdb3e8a270aa2ee
+fault drv 62 100 110 ac355568ca6aead7
+fault drv 63 100 110 72bc4a10d5362cd6
+fault drv 64 100 111 c314b44788a59caf
+fault drv 65 100 111 0195d9e1e4488c00
+fault drv 66 100 111 58a68df9999ea607
+fault drv 67 100 111 769fbf4e3eb89799
+case drv wrong id
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+51 r 5a 00 1 500 20
+62 r 5a 00 1 500 20
+73 r 5a 00 1 500 20
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 did not respond
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 initialization failed
+73 result -1
+73 active 0
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log W (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log I (73) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Deinitializing DRV2605 haptic driver
+log I (83) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver deinitialized
+log E (83) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log W (83) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log I (83) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (83) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+134 r 5a 00 1 500 20
+145 r 5a 00 1 500 20
+156 r 5a 00 1 500 20
+log E (156) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 did not respond
+log E (156) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 initialization failed
+156 result -1
+156 active 0
+case drv id 2604
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+51 r 5a 00 1 500 80
+52 w 5a 01 00 500 ok
+53 w 5a 02 00 500 ok
+54 w 5a 04 01 500 ok
+55 w 5a 05 00 500 ok
+56 w 5a 0d 00 500 ok
+57 w 5a 0e 00 500 ok
+58 w 5a 0f 00 500 ok
+59 w 5a 10 00 500 ok
+60 w 5a 13 64 500 ok
+61 r 5a 1a 1 500 b6
+62 w 5a 1a 36 500 ok
+63 r 5a 1d 1 500 80
+64 w 5a 1d a0 500 ok
+65 w 5a 03 06 500 ok
+66 r 5a 1a 1 500 36
+67 w 5a 1a b6 500 ok
+68 w 5a 01 07 500 ok
+log I (68) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (88) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (108) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (128) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (148) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+169 r 5a 00 1 500 80
+log I (169) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Calibration complete
+170 w 5a 01 00 500 ok
+log I (170) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver initialized successfully. Took 100 ms
+170 result 0
+170 active 1
+log I (170) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 0
+171 w 5a 0c 00 500 ok
+172 w 5a 0c 00 500 ok
+log I (172) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 1
+173 w 5a 0c 00 500 ok
+174 w 5a 04 01 500 ok
+175 w 5a 0c 01 500 ok
+log I (175) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 1 played successfully
+log I (175) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 2
+176 w 5a 0c 00 500 ok
+177 w 5a 04 0a 500 ok
+178 w 5a 0c 01 500 ok
+log I (178) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 2 played successfully
+log I (178) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 3
+179 w 5a 0c 00 500 ok
+180 w 5a 04 0c 500 ok
+181 w 5a 0c 01 500 ok
+log I (181) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 3 played successfully
+log I (181) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 4
+182 w 5a 0c 00 500 ok
+183 w 5a 04 07 500 ok
+184 w 5a 0c 01 500 ok
+log I (184) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 4 played successfully
+log I (184) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 5
+185 w 5a 0c 00 500 ok
+186 w 5a 04 0d 500 ok
+187 w 5a 0c 01 500 ok
+log I (187) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 5 played successfully
+log I (187) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 6
+188 w 5a 0c 00 500 ok
+189 w 5a 04 0e 500 ok
+190 w 5a 0c 01 500 ok
+log I (190) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 6 played successfully
+log I (190) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 7
+191 w 5a 0c 00 500 ok
+192 w 5a 04 0f 500 ok
+193 w 5a 0c 01 500 ok
+log I (193) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 7 played successfully
+log I (193) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Playing vibration pattern: 8
+194 w 5a 0c 00 500 ok
+195 w 5a 04 10 500 ok
+196 w 5a 0c 01 500 ok
+log I (196) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Vibration pattern 8 played successfully
+197 w 5a 0c 00 500 ok
+log I (197) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Deinitializing DRV2605 haptic driver
+198 w 5a 0c 00 500 ok
+log I (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver deinitialized
+log E (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log W (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log I (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (208) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+259 r 5a 00 1 500 80
+260 w 5a 01 00 500 ok
+261 w 5a 02 00 500 ok
+262 w 5a 04 01 500 ok
+263 w 5a 05 00 500 ok
+264 w 5a 0d 00 500 ok
+265 w 5a 0e 00 500 ok
+266 w 5a 0f 00 500 ok
+267 w 5a 10 00 500 ok
+268 w 5a 13 64 500 ok
+269 r 5a 1a 1 500 b6
+270 w 5a 1a 36 500 ok
+271 r 5a 1d 1 500 a0
+272 w 5a 1d a0 500 ok
+273 w 5a 03 06 500 ok
+274 r 5a 1a 1 500 36
+275 w 5a 1a b6 500 ok
+276 w 5a 01 07 500 ok
+log I (276) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (296) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (316) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (336) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (356) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+377 r 5a 00 1 500 80
+log I (377) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Calibration complete
+378 w 5a 01 00 500 ok
+log I (378) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver initialized successfully. Took 100 ms
+378 result 0
+378 active 1
+case drv calibration failed
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (0) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+51 r 5a 00 1 500 e8
+52 w 5a 01 00 500 ok
+53 w 5a 02 00 500 ok
+54 w 5a 04 01 500 ok
+55 w 5a 05 00 500 ok
+56 w 5a 0d 00 500 ok
+57 w 5a 0e 00 500 ok
+58 w 5a 0f 00 500 ok
+59 w 5a 10 00 500 ok
+60 w 5a 13 64 500 ok
+61 r 5a 1a 1 500 b6
+62 w 5a 1a 36 500 ok
+63 r 5a 1d 1 500 80
+64 w 5a 1d a0 500 ok
+65 w 5a 03 06 500 ok
+66 r 5a 1a 1 500 36
+67 w 5a 1a b6 500 ok
+68 w 5a 01 07 500 ok
+log I (68) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (88) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (108) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (128) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (148) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+169 r 5a 00 1 500 e8
+log E (169) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Calibration failed
+log I (169) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (189) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (209) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (229) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (249) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (269) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (289) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (309) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (329) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (349) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 calibration timeout
+log I (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver initialized successfully. Took 300 ms
+369 result 0
+369 active 0
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log E (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log W (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log I (369) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Deinitializing DRV2605 haptic driver
+370 w 5a 0c 00 500 ok
+log I (380) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver deinitialized
+log E (380) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log W (380) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 not initialized
+log I (380) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Initializing DRV2605 haptic driver
+log I (380) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Haptic enable pin configured and activated
+431 r 5a 00 1 500 e8
+432 w 5a 01 00 500 ok
+433 w 5a 02 00 500 ok
+434 w 5a 04 01 500 ok
+435 w 5a 05 00 500 ok
+436 w 5a 0d 00 500 ok
+437 w 5a 0e 00 500 ok
+438 w 5a 0f 00 500 ok
+439 w 5a 10 00 500 ok
+440 w 5a 13 64 500 ok
+441 r 5a 1a 1 500 b6
+442 w 5a 1a 36 500 ok
+443 r 5a 1d 1 500 a0
+444 w 5a 1d a0 500 ok
+445 w 5a 03 06 500 ok
+446 r 5a 1a 1 500 36
+447 w 5a 1a b6 500 ok
+448 w 5a 01 07 500 ok
+log I (448) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (468) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (488) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (508) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (528) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+549 r 5a 00 1 500 e8
+log E (549) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Calibration failed
+log I (549) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (569) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (589) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (609) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (629) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (649) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (669) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (689) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (709) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log I (729) PUBREMOTE-HAPTIC_DRIVER_DRV2605: Waiting for DRV2605 calibration to complete...
+log E (749) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 calibration timeout
+log I (749) PUBREMOTE-HAPTIC_DRIVER_DRV2605: DRV2605 haptic driver initialized successfully. Took 300 ms
+749 result 0
+749 active 0
+case qmi
+0 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log W (6000) PUBREMOTE-IMU_DRIVER_QMI8658: IMU not initialized
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6000) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6001 r 6b 02 1 500 00
+6002 w 6b 02 00 500 ok
+6003 w 6b 60 b0 500 ok
+6006 r 6b 4d 1 500 00
+6017 r 6b 4d 1 500 80
+6018 r 6b 02 1 500 20
+6019 w 6b 02 60 500 ok
+6020 r 6b 00 1 500 05
+6021 w 6b 09 80 500 ok
+6022 w 6b 0a 10 500 ok
+6023 r 6b 2d 1 500 00
+6025 r 6b 2d 1 500 80
+6026 w 6b 0a 00 500 ok
+6027 r 6b 2d 1 500 80
+6029 r 6b 2d 1 500 00
+6030 r 6b 49 3 500 00
+6031 r 6b 51 6 500 00
+6032 r 6b 00 1 500 05
+log I (6032) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6033 w 6b 03 15 500 ok
+6034 r 6b 06 1 500 00
+6035 w 6b 06 00 500 ok
+6036 r 6b 06 1 500 00
+6037 w 6b 06 01 500 ok
+6038 r 6b 08 1 500 00
+6039 w 6b 08 01 500 ok
+log I (6039) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6040 w 6b 04 55 500 ok
+6041 r 6b 06 1 500 01
+6042 w 6b 06 01 500 ok
+6043 r 6b 06 1 500 01
+6044 w 6b 06 11 500 ok
+6045 r 6b 08 1 500 01
+6046 w 6b 08 03 500 ok
+log I (6046) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6046) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6047 r 6b 08 1 500 03
+6048 w 6b 08 03 500 ok
+6049 r 6b 08 1 500 03
+6050 w 6b 08 01 500 ok
+6051 r 6b 08 1 500 01
+6052 w 6b 08 00 500 ok
+6053 w 6b 0b 0f 500 ok
+6054 w 6b 0c 00 500 ok
+6055 w 6b 0d 28 500 ok
+6056 w 6b 0e 00 500 ok
+6057 w 6b 0f c8 500 ok
+6058 w 6b 10 00 500 ok
+6059 w 6b 12 01 500 ok
+6060 w 6b 0a 0c 500 ok
+6061 r 6b 2d 1 500 00
+6063 r 6b 2d 1 500 80
+6064 w 6b 0a 00 500 ok
+6065 r 6b 2d 1 500 80
+6067 r 6b 2d 1 500 00
+6068 w 6b 0b 08 500 ok
+6069 w 6b 0c 20 500 ok
+6070 w 6b 0d 58 500 ok
+6071 w 6b 0e 02 500 ok
+6072 w 6b 0f f9 500 ok
+6073 w 6b 10 00 500 ok
+6074 w 6b 12 02 500 ok
+6075 w 6b 0a 0c 500 ok
+6076 r 6b 2d 1 500 00
+6078 r 6b 2d 1 500 80
+6079 w 6b 0a 00 500 ok
+6080 r 6b 2d 1 500 80
+6082 r 6b 2d 1 500 00
+6083 r 6b 08 1 500 00
+6084 w 6b 08 02 500 ok
+6085 r 6b 08 1 500 02
+6086 w 6b 08 03 500 ok
+6087 r 6b 02 1 500 60
+6088 w 6b 02 68 500 ok
+6089 r 6b 09 1 500 80
+6090 w 6b 09 c0 500 ok
+6091 r 6b 09 1 500 c0
+6092 w 6b 09 c1 500 ok
+log I (6092) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (6092) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+6092 result 0
+6093 r 6b 2f 1 500 00
+6094 r 6b 35 6 500 0f
+6095 r 6b 3b 6 500 54
+6095 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 0 1 1
+6096 r 6b 2f 1 500 02
+6097 r 6b 59 1 500 01
+6098 r 6b 35 6 500 4d
+6099 r 6b 3b 6 500 4a
+6099 data c07d6600 4005d000 3f02b800 c3bd6c00 43e56200 4306f000 2 1 1
+6100 r 6b 2f 1 500 02
+6101 r 6b 59 1 500 02
+6102 r 6b 35 6 500 db
+6103 r 6b 3b 6 500 d0
+6103 data c04a4a00 bfcd0800 bfc2ac00 c3a26000 43953e00 c1f1c000 3 1 1
+6104 r 6b 2f 1 500 02
+6105 r 6b 59 1 500 03
+6106 r 6b 35 6 500 39
+6107 r 6b 3b 6 500 66
+6107 data bf931c00 3f712000 c078ba00 c1f34000 42d2e800 c2e24000 0 1 1
+6108 r 6b 2f 1 500 04
+6109 r 6b 35 6 500 e7
+6110 r 6b 3b 6 500 8c
+6110 data bf30c800 bf7b3000 40218200 c398e800 43c2d600 41a1c000 1 1 1
+6111 r 6b 2f 1 500 06
+6112 r 6b 59 1 500 82
+6113 r 6b 35 6 500 65
+6114 r 6b 3b 6 500 c2
+6114 data c07b3600 c07cc000 3ee2f000 c1c7c000 c24b7000 c3fc1800 3 1 1
+log I (6114) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+6115 w 6b 0b 08 500 ok
+6116 w 6b 0a 11 500 ok
+6117 r 6b 2d 1 500 00
+6119 r 6b 2d 1 500 80
+6120 w 6b 0a 00 500 ok
+6121 r 6b 2d 1 500 80
+6123 r 6b 2d 1 500 00
+6124 r 6b 08 1 500 03
+6125 w 6b 08 02 500 ok
+6126 r 6b 08 1 500 02
+6127 w 6b 08 00 500 ok
+6128 r 6b 02 1 500 68
+6129 w 6b 02 69 500 ok
+log I (6129) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+6129 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6129) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6130 r 6b 02 1 500 69
+6131 w 6b 02 68 500 ok
+6132 w 6b 60 b0 500 ok
+6135 r 6b 4d 1 500 00
+6146 r 6b 4d 1 500 80
+6147 r 6b 02 1 500 20
+6148 w 6b 02 60 500 ok
+6149 r 6b 00 1 500 05
+6150 w 6b 09 80 500 ok
+6151 w 6b 0a 10 500 ok
+6152 r 6b 2d 1 500 00
+6154 r 6b 2d 1 500 80
+6155 w 6b 0a 00 500 ok
+6156 r 6b 2d 1 500 80
+6158 r 6b 2d 1 500 00
+6159 r 6b 49 3 500 00
+6160 r 6b 51 6 500 00
+6161 r 6b 00 1 500 05
+log I (6161) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6162 w 6b 03 15 500 ok
+6163 r 6b 06 1 500 00
+6164 w 6b 06 00 500 ok
+6165 r 6b 06 1 500 00
+6166 w 6b 06 01 500 ok
+6167 r 6b 08 1 500 00
+6168 w 6b 08 01 500 ok
+log I (6168) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6169 w 6b 04 55 500 ok
+6170 r 6b 06 1 500 01
+6171 w 6b 06 01 500 ok
+6172 r 6b 06 1 500 01
+6173 w 6b 06 11 500 ok
+6174 r 6b 08 1 500 01
+6175 w 6b 08 03 500 ok
+log I (6175) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6175) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6176 r 6b 08 1 500 03
+6177 w 6b 08 03 500 ok
+6178 r 6b 08 1 500 03
+6179 w 6b 08 01 500 ok
+6180 r 6b 08 1 500 01
+6181 w 6b 08 00 500 ok
+6182 w 6b 0b 0f 500 ok
+6183 w 6b 0c 00 500 ok
+6184 w 6b 0d 28 500 ok
+6185 w 6b 0e 00 500 ok
+6186 w 6b 0f c8 500 ok
+6187 w 6b 10 00 500 ok
+6188 w 6b 12 01 500 ok
+6189 w 6b 0a 0c 500 ok
+6190 r 6b 2d 1 500 00
+6192 r 6b 2d 1 500 80
+6193 w 6b 0a 00 500 ok
+6194 r 6b 2d 1 500 80
+6196 r 6b 2d 1 500 00
+6197 w 6b 0b 08 500 ok
+6198 w 6b 0c 20 500 ok
+6199 w 6b 0d 58 500 ok
+6200 w 6b 0e 02 500 ok
+6201 w 6b 0f f9 500 ok
+6202 w 6b 10 00 500 ok
+6203 w 6b 12 02 500 ok
+6204 w 6b 0a 0c 500 ok
+6205 r 6b 2d 1 500 00
+6207 r 6b 2d 1 500 80
+6208 w 6b 0a 00 500 ok
+6209 r 6b 2d 1 500 80
+6211 r 6b 2d 1 500 00
+6212 r 6b 08 1 500 00
+6213 w 6b 08 02 500 ok
+6214 r 6b 08 1 500 02
+6215 w 6b 08 03 500 ok
+6216 r 6b 02 1 500 60
+6217 w 6b 02 68 500 ok
+6218 r 6b 09 1 500 80
+6219 w 6b 09 c0 500 ok
+6220 r 6b 09 1 500 c0
+6221 w 6b 09 c1 500 ok
+log I (6221) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (6221) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+6221 result 0
+6221 active 1
+6222 r 6b 2f 1 500 02
+6223 r 6b 59 1 500 02
+6224 r 6b 35 6 500 0f
+6225 r 6b 3b 6 500 54
+6225 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 3 1 1
+log I (6225) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+6226 w 6b 0b 08 500 ok
+6227 w 6b 0a 11 500 ok
+6228 r 6b 2d 1 500 00
+6230 r 6b 2d 1 500 80
+6231 w 6b 0a 00 500 ok
+6232 r 6b 2d 1 500 80
+6234 r 6b 2d 1 500 00
+6235 r 6b 08 1 500 03
+6236 w 6b 08 02 500 ok
+6237 r 6b 08 1 500 02
+6238 w 6b 08 00 500 ok
+6239 r 6b 02 1 500 68
+6240 w 6b 02 69 500 ok
+log I (6240) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+log I (6240) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit
+fault qmi 0 1 123 5e62e368ab026f53
+fault qmi 1 1 124 7b150dd3b2ff51f8
+fault qmi 2 1 172 16786e260c730327
+fault qmi 3 1 235 61608c24e35f0082
+fault qmi 4 1 235 7e9f7688f816943a
+fault qmi 5 1 233 aa18819201ce8e95
+fault qmi 6 1 234 5a177c0b452a90d9
+fault qmi 7 1 131 deb42d34fb20ffa8
+fault qmi 8 1 234 5f5d4b3f9b260830
+fault qmi 9 1 133 2bab6294f26300f0
+fault qmi 10 1 234 a7f4e5f480dc9feb
+fault qmi 11 1 235 50a06025207bbf64
+fault qmi 12 1 136 35f6260104e606ea
+fault qmi 13 1 234 72690f794a1b2d1d
+fault qmi 14 1 235 25a80306bb529e96
+fault qmi 15 1 234 61a7c1f1aeefa94d
+fault qmi 16 1 140 2d20822521be013d
+fault qmi 17 1 234 5ce4696988a45dbd
+fault qmi 18 1 140 cba67abd5e8f87bb
+fault qmi 19 1 233 2848da25588c02b2
+fault qmi 20 1 234 0b96a0c2fb1b465b
+fault qmi 21 1 233 c2904d4f1cd1ae57
+fault qmi 22 1 234 12df95d734937835
+fault qmi 23 1 145 24966a58ed39c0ff
+fault qmi 24 1 146 8905ed5e056681ec
+fault qmi 25 1 152 dc0f97f056b87997
+fault qmi 26 1 233 2e80a5c749f8b7f9
+fault qmi 27 1 234 5dbe26ccc17d584b
+fault qmi 28 1 233 b76d440959d2ec2e
+fault qmi 29 1 234 ac1b1859e1f44d61
+fault qmi 30 1 157 c8b7656d684e7140
+fault qmi 31 1 158 f0d3729b3963c490
+fault qmi 32 1 233 3346935fc835b175
+fault qmi 33 1 234 4c570b0e24fad307
+fault qmi 34 1 233 5e2a500706be8bdd
+fault qmi 35 1 234 fa4c7afea876dd67
+fault qmi 36 1 233 fe474e97481e8643
+fault qmi 37 1 234 37ec5d8cd152bf5c
+fault qmi 38 1 234 06863242083eb071
+fault qmi 39 1 234 a9a83b78adcca2bb
+fault qmi 40 1 234 5cc39705b3b6fad1
+fault qmi 41 1 234 c2bd4398d64a1bd3
+fault qmi 42 1 234 ecd12be5a8a5686d
+fault qmi 43 1 234 f413d1d206b65897
+fault qmi 44 1 234 c986796cc3ffa4d9
+fault qmi 45 1 229 925157585641667c
+fault qmi 46 1 234 74ec533159a7f379
+fault qmi 47 1 235 a9fe7c9ad78b2cb6
+fault qmi 48 1 231 acc64b00fd51e885
+fault qmi 49 1 234 204dd7404e3fc52f
+fault qmi 50 1 235 af4684ce9878e5a8
+fault qmi 51 1 234 e26e27dcdaa9eeef
+fault qmi 52 1 234 ee2cfea9f4626795
+fault qmi 53 1 234 7b94509d0d33475f
+fault qmi 54 1 234 b6f328167c0529ad
+fault qmi 55 1 234 6b8cb420a0582c3b
+fault qmi 56 1 234 c49c028e4eacbeed
+fault qmi 57 1 234 8d6fe39e738bd087
+fault qmi 58 1 229 4bff1a869065060c
+fault qmi 59 1 234 4d555c729793a207
+fault qmi 60 1 235 ae231a0d930b2b6a
+fault qmi 61 1 231 0c65493e86a242f3
+fault qmi 62 1 234 c5336eaabda5433d
+fault qmi 63 1 235 2fae421f7ba7b7dd
+fault qmi 64 1 227 54456611dd53c923
+fault qmi 65 1 228 f654c87e9c4445ca
+fault qmi 66 1 221 01bec715d0af63c0
+fault qmi 67 1 222 abdc029da8879d9a
+fault qmi 68 1 233 57bb6316d277ca85
+fault qmi 69 1 234 b7c4b896f6261e31
+fault qmi 70 1 233 d8423bd458fb8947
+fault qmi 71 1 234 6e06e223f7d2fd13
+fault qmi 72 1 233 81c2483c97cf5f4d
+fault qmi 73 1 234 fbb393cabf2464a7
+fault qmi 74 1 235 607a2846e7af325b
+fault qmi 75 1 234 58526be892b72b86
+fault qmi 76 1 234 2ac5bd2cbb8dd977
+fault qmi 77 1 234 51343d076b1748e3
+fault qmi 78 1 234 f5dce70d624a4b1e
+fault qmi 79 1 234 5c1ad2be27668293
+fault qmi 80 1 234 d7fd5ae627aa970b
+fault qmi 81 1 234 18b39f1da422b32f
+fault qmi 82 1 234 e35c00dea5fc1f54
+fault qmi 83 1 234 080042738ea617d7
+fault qmi 84 1 234 650a667c749289b5
+fault qmi 85 1 234 793327a8a27e8ed3
+fault qmi 86 1 234 0d129a07c8fa7be2
+fault qmi 87 1 234 6ad5665e02d71160
+fault qmi 88 1 234 2cf3718d418507b8
+fault qmi 89 1 235 3eabc1991acde81b
+fault qmi 90 1 234 f55f39eab315de10
+fault qmi 91 1 234 5607c7f4514e2c58
+fault qmi 92 1 234 5c0817a8e5b9b287
+fault qmi 93 1 234 d90756f79d3e0b28
+fault qmi 94 1 234 c82c1ffe3421c90b
+fault qmi 95 1 234 f33ef758e7f9db30
+fault qmi 96 1 229 68c464dbe6eb0f80
+fault qmi 97 1 230 2c23ede3f68fb0fd
+fault qmi 98 1 234 0d9cc1ea8f7683ab
+fault qmi 99 1 235 1843ac00014f84e0
+fault qmi 100 1 233 5cea1f98315fab56
+fault qmi 101 1 234 71416d853afe600d
+fault qmi 102 1 235 cf03b35136f9f1d4
+fault qmi 103 1 237 a5ccaff3fcd5445c
+fault qmi 104 1 238 481da610c2b39af0
+fault qmi 105 1 237 84ff456a6a180d34
+fault qmi 106 1 238 14c5aa6341e9463b
+fault qmi 107 1 234 686c6ece4b174109
+fault qmi 108 1 235 3ba64cf9b4f0ab96
+fault qmi 109 1 141 55d97d02bd4cff40
+fault qmi 110 1 142 54a942c1986c78d1
+fault qmi 111 1 233 65a011c2d27813ea
+fault qmi 112 1 235 1b3bc723f5c84e32
+fault qmi 113 1 235 2bf9e9dd52d7775e
+fault qmi 114 1 233 de17b6ca75014fcc
+fault qmi 115 1 234 df4f9d43e2522c49
+fault qmi 116 1 149 1082a82c6c49483c
+fault qmi 117 1 234 bf7faaaedacb9c28
+fault qmi 118 1 151 73736c8f8dad8b3f
+fault qmi 119 1 234 0fd7c5fc61770a43
+fault qmi 120 1 235 b6e6cd48c9784645
+fault qmi 121 1 154 6101837fe0912313
+fault qmi 122 1 234 b6b191b74afceed9
+fault qmi 123 1 235 eb554897ec1f5bad
+fault qmi 124 1 234 3a92ee98fdaf43dd
+fault qmi 125 1 158 c5d6020f83d0744a
+fault qmi 126 1 234 874dc3b419a3a6d1
+fault qmi 127 1 158 2e6849e8fe1c2ec4
+fault qmi 128 1 233 0be89b18ea7ec7e9
+fault qmi 129 1 234 ab754e92fd74617f
+fault qmi 130 1 233 9245113b0b1645ce
+fault qmi 131 1 234 3ab86d9f0c26697d
+fault qmi 132 1 163 e5ced263e842db5f
+fault qmi 133 1 164 b7e63906c18f131a
+fault qmi 134 1 166 9ddc2f0930f8c945
+fault qmi 135 1 233 38b5fd3bfa78648c
+fault qmi 136 1 234 dedbe0d2f885f257
+fault qmi 137 1 233 0344402f0633d259
+fault qmi 138 1 234 f6c9424f3a7e6d69
+fault qmi 139 1 171 09ebcb444f8e4447
+fault qmi 140 1 172 82f024cbfa784603
+fault qmi 141 1 233 16b200e5bd3b5e84
+fault qmi 142 1 234 d70f5b7d798553b7
+fault qmi 143 1 233 6902cb33b27a0976
+fault qmi 144 1 234 a74523ad306ab79b
+fault qmi 145 1 233 61ffa3476d4c5b22
+fault qmi 146 1 234 654eaacb58e60954
+fault qmi 147 1 234 fd143deded9f417d
+fault qmi 148 1 234 824b868000c7ffd7
+fault qmi 149 1 234 55a4d0f7dbf8eb71
+fault qmi 150 1 234 a896db7af432e187
+fault qmi 151 1 234 92c43d15423a7411
+fault qmi 152 1 234 5093ea049865b6db
+fault qmi 153 1 234 1265283b24ef4619
+fault qmi 154 1 229 611d848fc348f12b
+fault qmi 155 1 234 69794185b979ba89
+fault qmi 156 1 235 deb9fdc76c99d3c4
+fault qmi 157 1 231 915acf7c9c104dd9
+fault qmi 158 1 234 d8374e3089cb829b
+fault qmi 159 1 235 ee066f0552e28c80
+fault qmi 160 1 234 51b5dab38705ce5b
+fault qmi 161 1 234 d11b746f2dcf9dbd
+fault qmi 162 1 234 53ae884f3ecf301b
+fault qmi 163 1 234 6b8a66b98d6e8e81
+fault qmi 164 1 234 f0504e0caa658d07
+fault qmi 165 1 234 8a7925d820fec585
+fault qmi 166 1 234 6622e42f6623b35b
+fault qmi 167 1 229 6dca85056ea19c8f
+fault qmi 168 1 234 a984169029ee9393
+fault qmi 169 1 235 86dc6594d833a1e5
+fault qmi 170 1 231 89612fbea5dce781
+fault qmi 171 1 234 8254f33c1c8b8811
+fault qmi 172 1 235 3f7fc37f872cf042
+fault qmi 173 1 232 0a4d68aea7571a93
+fault qmi 174 1 233 f21ea91bd60955b9
+fault qmi 175 1 226 46ccc6c9bdd492e9
+fault qmi 176 1 227 98a753a45e1de470
+fault qmi 177 1 233 2620c54d66639881
+fault qmi 178 1 234 fa5d045fc94f4f79
+fault qmi 179 1 233 8bca631d7eba628f
+fault qmi 180 1 234 f26213e1773450bf
+fault qmi 181 1 233 1faade6452f86989
+fault qmi 182 1 234 39d7b1b0861b3da7
+fault qmi 183 1 234 bac3745f0edcc667
+fault qmi 184 1 234 b3fbc9f249385404
+fault qmi 185 1 234 2341d758e4121c42
+fault qmi 186 1 234 b1b423c5dde5f62f
+fault qmi 187 1 229 82c820f339b13e9a
+fault qmi 188 1 230 560d2f207592b596
+fault qmi 189 1 234 1f40e7eb68e4ba8f
+fault qmi 190 1 235 e715f4dbdb43f4be
+fault qmi 191 1 233 67a94ed1b5f3bdc9
+fault qmi 192 1 234 867354ad9f11c89d
+fault qmi 193 1 235 1e0cfa91c561182c
+fault qmi 194 1 233 b026d62fbc0b3762
+fault qmi 195 1 234 14abf1c7acbe11fd
+fault qmi 196 1 233 7a0e4a0383e4fca5
+fault qmi 197 1 234 829c68f6f09d25f3
+fault qmi 198 1 234 52305631f98591ac
+fault qmi 199 1 235 097cf32842b984c3
+fault qmi 0 2 123 5e62e368ab026f53
+fault qmi 1 2 124 7b150dd3b2ff51f8
+fault qmi 2 2 172 f2a21a1598c07934
+fault qmi 3 2 236 58ad935409574c91
+fault qmi 4 2 236 9d17bb5df66ca75d
+fault qmi 5 2 130 aab39a41aa80b22b
+fault qmi 6 2 131 5794554b10025333
+fault qmi 7 2 131 deb42d34fb20ffa8
+fault qmi 8 2 133 a60291fca0e2edd3
+fault qmi 9 2 133 2bab6294f26300f0
+fault qmi 10 2 235 ec0b16ac537e699b
+fault qmi 11 2 236 2ffe953785afb25f
+fault qmi 12 2 136 35f6260104e606ea
+fault qmi 13 2 235 1724a1e870cd24bf
+fault qmi 14 2 236 99a534ded537e656
+fault qmi 15 2 140 86e8cc309087b84a
+fault qmi 16 2 140 2d20822521be013d
+fault qmi 17 2 140 294a1197d23ecac2
+fault qmi 18 2 47 d520461f4be431f9
+fault qmi 19 2 232 9f0b786b1773c332
+fault qmi 20 2 233 3001159f145154c6
+fault qmi 21 2 144 59a4545898dfd103
+fault qmi 22 2 145 395d16579563c09c
+fault qmi 23 2 52 f983fe5160fb8b20
+fault qmi 24 2 53 0a4d2aacf74e9e47
+fault qmi 25 2 55 d29c4098a94b065e
+fault qmi 26 2 232 6448dca0a21f0a98
+fault qmi 27 2 233 71e6a0fee271944f
+fault qmi 28 2 156 bbcb2adfba14c5b0
+fault qmi 29 2 157 9617c0595d1128e7
+fault qmi 30 2 60 df178e5bd2646da3
+fault qmi 31 2 61 666207333b520709
+fault qmi 32 2 232 636bf6ecd90338d3
+fault qmi 33 2 233 eb4b77218736eafc
+fault qmi 34 2 232 e54d50a66d28d1fb
+fault qmi 35 2 233 e3a333cd80a39866
+fault qmi 36 2 233 373f751a420000d2
+fault qmi 37 2 234 bc0262d1d4acf2a9
+fault qmi 38 2 234 8e0b5060ca14588e
+fault qmi 39 2 234 529b47ad7dff14fa
+fault qmi 40 2 234 53be8715f016acb6
+fault qmi 41 2 234 faea4f2d9d286e66
+fault qmi 42 2 234 146fdd63f46ab5c6
+fault qmi 43 2 234 586b04a5e826da0e
+fault qmi 44 2 229 39be533e10f9abcb
+fault qmi 45 2 229 1e8d728f7f0a3783
+fault qmi 46 2 235 c310f3747f094c63
+fault qmi 47 2 236 5971dea7de86c6e3
+fault qmi 48 2 231 dbc932bda79b73ca
+fault qmi 49 2 235 71e267b32a2da16f
+fault qmi 50 2 236 7a5e946cbc4eed9f
+fault qmi 51 2 234 1f2ae2e632f38272
+fault qmi 52 2 234 d0a5853c88a2f73e
+fault qmi 53 2 234 eec5607f6cde73b2
+fault qmi 54 2 234 1869aa8faeac4b9a
+fault qmi 55 2 234 a8377f8d6cfa9706
+fault qmi 56 2 234 5e16d73e45363bfe
+fault qmi 57 2 229 500ba568b2f36da5
+fault qmi 58 2 222 9ff6763d29ec1d4c
+fault qmi 59 2 235 2fa74678340d2aa1
+fault qmi 60 2 236 8bdd13c0744eead0
+fault qmi 61 2 224 25539a9174c56e29
+fault qmi 62 2 235 eac2a1ef40b6d05c
+fault qmi 63 2 236 0c9777cb7fa55a7b
+fault qmi 64 2 214 bad8ae58c1705b43
+fault qmi 65 2 215 3da46fb54cdd4a57
+fault qmi 66 2 222 e7013ab6694f9b1b
+fault qmi 67 2 223 580ec8c0bd85ce89
+fault qmi 68 2 232 120d28d638e0e2e4
+fault qmi 69 2 233 4d390c40fbd119a8
+fault qmi 70 2 232 7442aeb440556826
+fault qmi 71 2 233 e307ffbed800c150
+fault qmi 72 2 234 4ef681cbb8072609
+fault qmi 73 2 235 fbd751c250ead5ec
+fault qmi 74 2 235 f6ce36d8b80ffb36
+fault qmi 75 2 234 b788a6e9aed2fba3
+fault qmi 76 2 234 624f628a38d1347c
+fault qmi 77 2 234 3f3228a219c29895
+fault qmi 78 2 234 c96ce599eb88d6c1
+fault qmi 79 2 234 cb80217b71d6b853
+fault qmi 80 2 234 e580441269008aec
+fault qmi 81 2 234 20be17b2dbad2793
+fault qmi 82 2 234 0347cfd87247b1f7
+fault qmi 83 2 234 5103d9ad54a702e7
+fault qmi 84 2 234 b9321a15452b9b8e
+fault qmi 85 2 234 163eb0e8e31fdc09
+fault qmi 86 2 234 76cc99dbc556d476
+fault qmi 87 2 234 b19fadf4fcd86a23
+fault qmi 88 2 235 6915de59cf8cfd07
+fault qmi 89 2 235 c301e9cb7714a53b
+fault qmi 90 2 234 dfb41d79c219244b
+fault qmi 91 2 234 60a0953407877f87
+fault qmi 92 2 234 95a8b75ea2885be7
+fault qmi 93 2 234 d340c2087a12869f
+fault qmi 94 2 234 6795650c818626a3
+fault qmi 95 2 229 3cf2be8319de3868
+fault qmi 96 2 232 77a9b908cb29661e
+fault qmi 97 2 233 df9728df832cd2c5
+fault qmi 98 2 235 864e8d4872b3494b
+fault qmi 99 2 236 95fdc15ff7362cbd
+fault qmi 100 2 236 1215ac2e8ca94079
+fault qmi 101 2 235 ccb3b5361e24997d
+fault qmi 102 2 236 9532005f9f943bad
+fault qmi 103 2 240 c8eeb0166b22376c
+fault qmi 104 2 241 e13892f571cd93aa
+fault qmi 105 2 237 2ed409e5dc1ab147
+fault qmi 106 2 238 9812a13229f2bd3c
+fault qmi 107 2 141 e06aaa1cd4c7dff8
+fault qmi 108 2 142 e38ef53e841b279d
+fault qmi 109 2 141 55d97d02bd4cff40
+fault qmi 110 2 142 54a942c1986c78d1
+fault qmi 111 2 234 f994b4fb34754fa2
+fault qmi 112 2 236 d73a76b00a547b7a
+fault qmi 113 2 236 47b866360c9051d2
+fault qmi 114 2 148 b9d9781fc0f7fbc3
+fault qmi 115 2 149 fe79efcab75105cb
+fault qmi 116 2 149 1082a82c6c49483c
+fault qmi 117 2 151 3de700ab1db84b78
+fault qmi 118 2 151 73736c8f8dad8b3f
+fault qmi 119 2 235 a13de46f60cb3bd2
+fault qmi 120 2 236 38e403ad8a98403a
+fault qmi 121 2 154 6101837fe0912313
+fault qmi 122 2 235 73ae0ea7cf476878
+fault qmi 123 2 236 0b4ed7ff695109d2
+fault qmi 124 2 158 4caac84d9da5cbbd
+fault qmi 125 2 158 c5d6020f83d0744a
+fault qmi 126 2 158 c3b76df2b37f4ca9
+fault qmi 127 2 158 2e6849e8fe1c2ec4
+fault qmi 128 2 232 f3f222b6da593993
+fault qmi 129 2 233 432034670bbb56df
+fault qmi 130 2 162 95caac0f95b75578
+fault qmi 131 2 163 1ef1103600af7a0c
+fault qmi 132 2 163 e5ced263e842db5f
+fault qmi 133 2 164 b7e63906c18f131a
+fault qmi 134 2 166 9ddc2f0930f8c945
+fault qmi 135 2 232 d310bad6e6c32c7f
+fault qmi 136 2 233 ae61899a3adb5644
+fault qmi 137 2 170 7d8ca3a59b26e74c
+fault qmi 138 2 171 2c282b2106c4f114
+fault qmi 139 2 171 09ebcb444f8e4447
+fault qmi 140 2 172 82f024cbfa784603
+fault qmi 141 2 232 b7911ce1c243d0ec
+fault qmi 142 2 233 e0e1298ca04dfb63
+fault qmi 143 2 232 f1b29266aff9327e
+fault qmi 144 2 233 64778a42e6a6e6fb
+fault qmi 145 2 233 3b3f122269b1a52f
+fault qmi 146 2 234 17f06564a434993d
+fault qmi 147 2 234 7d5ca4a3bcd55eb6
+fault qmi 148 2 234 be7cf5319feaa316
+fault qmi 149 2 234 a72468f961445eda
+fault qmi 150 2 234 f86f11a63b839f9e
+fault qmi 151 2 234 553121cbaf439cb6
+fault qmi 152 2 234 b71f696bc4192b72
+fault qmi 153 2 229 7d358ab5a3a63f34
+fault qmi 154 2 229 40d0463b3a8305ac
+fault qmi 155 2 235 cad9019dbfb2ae75
+fault qmi 156 2 236 ee5f56c366e99a82
+fault qmi 157 2 231 558fdd69c25e5df6
+fault qmi 158 2 235 c6febd150286728f
+fault qmi 159 2 236 b3dfb4c4ca0467ee
+fault qmi 160 2 234 dae674f795ed8df6
+fault qmi 161 2 234 17bc382978675022
+fault qmi 162 2 234 2a688e6b9a64f4c2
+fault qmi 163 2 234 bc168018e98a63aa
+fault qmi 164 2 234 e695ebb4ac572b5a
+fault qmi 165 2 234 4975ebd06d4b3fa2
+fault qmi 166 2 229 6a1630ca7db77112
+fault qmi 167 2 227 9aee21d71da320b3
+fault qmi 168 2 235 295a7e5f839bd752
+fault qmi 169 2 236 64b7ec084f2a67ea
+fault qmi 170 2 229 eef4e939c819476b
+fault qmi 171 2 235 6a535cab06fd25e7
+fault qmi 172 2 236 bbedac60d0730415
+fault qmi 173 2 224 b72e545dd5480d3a
+fault qmi 174 2 225 94333b3d205d8061
+fault qmi 175 2 226 b453236d8ef3f2a6
+fault qmi 176 2 227 48bddff1fc4e1a9f
+fault qmi 177 2 232 66bef0da07635cec
+fault qmi 178 2 233 dc4ae2ad02be45d8
+fault qmi 179 2 232 b35157c2a5dba210
+fault qmi 180 2 233 f1c399168ca01c60
+fault qmi 181 2 233 f2fcfc74574b24c2
+fault qmi 182 2 234 74af21c454155e28
+fault qmi 183 2 234 c6abc7b9ef866693
+fault qmi 184 2 234 dd111228f1f43496
+fault qmi 185 2 234 a8bb951af396766b
+fault qmi 186 2 229 428816d0ed8fb581
+fault qmi 187 2 228 47847ba525873a31
+fault qmi 188 2 229 43d866cf5276ba6e
+fault qmi 189 2 235 47b1fe7c3845ad4d
+fault qmi 190 2 236 9e12163136b7f54e
+fault qmi 191 2 232 82070ea40a334f4b
+fault qmi 192 2 235 8ecba2353cf9e635
+fault qmi 193 2 236 bb27633395fb2142
+fault qmi 194 2 232 1bd521693b622a4d
+fault qmi 195 2 233 c099b72126c4c6be
+fault qmi 196 2 233 c78ba94406df8e8c
+fault qmi 197 2 234 4c2e21c80e64c0e9
+fault qmi 198 2 234 52305631f98591ac
+fault qmi 199 2 235 097cf32842b984c3
+fault qmi 0 5 30 52a9174177febb51
+fault qmi 1 5 31 8bce17e7b99f57c7
+fault qmi 2 5 172 81a38535ca7dd823
+fault qmi 3 5 239 462a9166717f6e51
+fault qmi 4 5 239 35cf7035cf6c183d
+fault qmi 5 5 37 90e02c2399d48da8
+fault qmi 6 5 38 bab2ce3c22f69c45
+fault qmi 7 5 38 d9e694941ceee9d0
+fault qmi 8 5 40 705422fbee01669e
+fault qmi 9 5 40 a605d910ca473147
+fault qmi 10 5 238 091967346a4811b6
+fault qmi 11 5 239 4b84188a0d5ba131
+fault qmi 12 5 43 d9dbec212fc573fc
+fault qmi 13 5 238 b43f6bb5eb13e16d
+fault qmi 14 5 239 24faab8bc49ba6f4
+fault qmi 15 5 47 e5b61e65c6ca1da7
+fault qmi 16 5 47 c91f1c7b516f16fe
+fault qmi 17 5 47 e8579f888c1736ce
+fault qmi 18 5 47 d520461f4be431f9
+fault qmi 19 5 50 05b54b7308d7f0cc
+fault qmi 20 5 51 b7a3e1857cfac4f6
+fault qmi 21 5 51 f765cde482e0d9e3
+fault qmi 22 5 52 a6c6872930ac3f5d
+fault qmi 23 5 52 f983fe5160fb8b20
+fault qmi 24 5 53 0a4d2aacf74e9e47
+fault qmi 25 5 55 d29c4098a94b065e
+fault qmi 26 5 58 917b31560aa3e2db
+fault qmi 27 5 59 4f13fcc492276d41
+fault qmi 28 5 59 fa087cfc29296d44
+fault qmi 29 5 60 d7c717e2b8313382
+fault qmi 30 5 60 df178e5bd2646da3
+fault qmi 31 5 61 666207333b520709
+fault qmi 32 5 231 2bcdae9a77f8dc32
+fault qmi 33 5 232 2ae2ce88e5c562fe
+fault qmi 34 5 232 b8fd179f0e03ffe4
+fault qmi 35 5 233 e65762f04b636481
+fault qmi 36 5 233 875e4a1063b54a83
+fault qmi 37 5 234 5dd88187e9d6f558
+fault qmi 38 5 234 4f2c78a2cf9a2161
+fault qmi 39 5 234 230ef87caab0a1ff
+fault qmi 40 5 234 1197bf7647120305
+fault qmi 41 5 229 e474cde5803a87d0
+fault qmi 42 5 229 1d2f93fbfd1cda26
+fault qmi 43 5 229 c3f40ceb2d5dbb30
+fault qmi 44 5 229 7df75bd5e62e8faa
+fault qmi 45 5 229 eb07f0d35ffd3d34
+fault qmi 46 5 238 8bedb3ac09b9c673
+fault qmi 47 5 239 267d9298ecd6ae54
+fault qmi 48 5 231 56ef7fd55b3887f5
+fault qmi 49 5 238 9bc053c85506e8f4
+fault qmi 50 5 239 4b8270869de9676d
+fault qmi 51 5 234 0bfe7182a3b2e337
+fault qmi 52 5 234 783e6fc6a26215dd
+fault qmi 53 5 234 3616943ed6e395e7
+fault qmi 54 5 229 bdc798168da22afc
+fault qmi 55 5 222 15515f03f8aa3da5
+fault qmi 56 5 209 c91b53a9c11f1d46
+fault qmi 57 5 210 4b90e8f942e3dbcb
+fault qmi 58 5 210 8358882eacb8a89d
+fault qmi 59 5 238 53da54a108b29123
+fault qmi 60 5 239 9cc13adcbda0893a
+fault qmi 61 5 212 7d012d8f2858754d
+fault qmi 62 5 238 754cb4bc90cc9e62
+fault qmi 63 5 239 36b43f161ee8004d
+fault qmi 64 5 215 97f61022d885a58d
+fault qmi 65 5 216 1ccffc59e77250aa
+fault qmi 66 5 222 3474d9574c6fff65
+fault qmi 67 5 223 3daf7ed0d9ca41ef
+fault qmi 68 5 232 5ee1610354da9091
+fault qmi 69 5 233 c9496c68db2ef42e
+fault qmi 70 5 233 7d34e72c66cd8e39
+fault qmi 71 5 234 296c01a6aad776c3
+fault qmi 72 5 234 c1b916408e1cc48b
+fault qmi 73 5 235 6a5c315000e0a022
+fault qmi 74 5 235 093a0c7b9370d922
+fault qmi 75 5 234 e46ce63ce5a7ffa9
+fault qmi 76 5 234 82cc0b642652a2cc
+fault qmi 77 5 234 87fefb286db1f6dd
+fault qmi 78 5 234 0d7ebc2bcfd5bf8a
+fault qmi 79 5 234 d1daca582edc5b6e
+fault qmi 80 5 234 7b403d9884aa29a2
+fault qmi 81 5 234 e92d347fb2f086bb
+fault qmi 82 5 234 58c73b4d0c63ad1a
+fault qmi 83 5 234 cf6942d75ae58f8c
+fault qmi 84 5 234 4be683c6a895e73e
+fault qmi 85 5 235 305e0ffc73ba193d
+fault qmi 86 5 235 26048c028a3e2622
+fault qmi 87 5 235 075e3112e42052c1
+fault qmi 88 5 235 f41a3c9ea725c355
+fault qmi 89 5 235 d352f253562a8443
+fault qmi 90 5 234 58e9d65a3d1bb4d9
+fault qmi 91 5 234 346d64ef89beb8d1
+fault qmi 92 5 229 bdda6b105e796ddc
+fault qmi 93 5 232 b1a27905093db9fb
+fault qmi 94 5 235 0d852c675c2a0dae
+fault qmi 95 5 235 07f49e63dde76fc1
+fault qmi 96 5 134 04077eef7852d10b
+fault qmi 97 5 135 7b6130899d6c9278
+fault qmi 98 5 238 e4c7010a7cbae56b
+fault qmi 99 5 239 c86169f7909a7768
+fault qmi 100 5 138 776ceb3788b61862
+fault qmi 101 5 238 01b48a1e1adc37d1
+fault qmi 102 5 239 4f19ffa6fa409f0d
+fault qmi 103 5 139 255d6fc466683c7c
+fault qmi 104 5 140 737e8a231b6bf90d
+fault qmi 105 5 140 e026819ba2303096
+fault qmi 106 5 141 93370690bd9d6237
+fault qmi 107 5 141 e06aaa1cd4c7dff8
+fault qmi 108 5 142 e38ef53e841b279d
+fault qmi 109 5 141 55d97d02bd4cff40
+fault qmi 110 5 142 54a942c1986c78d1
+fault qmi 111 5 237 be56f241a50929d3
+fault qmi 112 5 239 ec3023216172b16d
+fault qmi 113 5 239 f115e25f437f391d
+fault qmi 114 5 148 b9d9781fc0f7fbc3
+fault qmi 115 5 149 fe79efcab75105cb
+fault qmi 116 5 149 1082a82c6c49483c
+fault qmi 117 5 151 3de700ab1db84b78
+fault qmi 118 5 151 73736c8f8dad8b3f
+fault qmi 119 5 238 78401e7b81215419
+fault qmi 120 5 239 eae41c5b2079c073
+fault qmi 121 5 154 6101837fe0912313
+fault qmi 122 5 238 b5312f052b9abaa4
+fault qmi 123 5 239 15cfb89a8acd373a
+fault qmi 124 5 158 4caac84d9da5cbbd
+fault qmi 125 5 158 c5d6020f83d0744a
+fault qmi 126 5 158 c3b76df2b37f4ca9
+fault qmi 127 5 158 2e6849e8fe1c2ec4
+fault qmi 128 5 161 661aa25c39e14db7
+fault qmi 129 5 162 af29b0c045ac27d3
+fault qmi 130 5 162 95caac0f95b75578
+fault qmi 131 5 163 1ef1103600af7a0c
+fault qmi 132 5 163 e5ced263e842db5f
+fault qmi 133 5 164 b7e63906c18f131a
+fault qmi 134 5 166 9ddc2f0930f8c945
+fault qmi 135 5 169 938a2d37fc4e0413
+fault qmi 136 5 170 6f16eedf40f0afa3
+fault qmi 137 5 170 7d8ca3a59b26e74c
+fault qmi 138 5 171 2c282b2106c4f114
+fault qmi 139 5 171 09ebcb444f8e4447
+fault qmi 140 5 172 82f024cbfa784603
+fault qmi 141 5 231 e1ab0d5157f2bb00
+fault qmi 142 5 232 e387f95c54a1094b
+fault qmi 143 5 232 9ec19d187daa84f5
+fault qmi 144 5 233 310738a5f45078f8
+fault qmi 145 5 233 1dc624893a3659e6
+fault qmi 146 5 234 323c7c9f4c809a24
+fault qmi 147 5 234 8dfe77d8134d82e9
+fault qmi 148 5 234 aef0016b0f6deb77
+fault qmi 149 5 234 a01c4fbc9fd72439
+fault qmi 150 5 229 3e018e6b2e581c7b
+fault qmi 151 5 229 9a96ed372cbf44cd
+fault qmi 152 5 229 2debd101c883eb53
+fault qmi 153 5 229 3994af8640d484e9
+fault qmi 154 5 229 8f0bcec78a0b6427
+fault qmi 155 5 238 dab3ef3bc62e0bc8
+fault qmi 156 5 239 27ba3df01ce46006
+fault qmi 157 5 231 38879d09739f3b8d
+fault qmi 158 5 238 02986867ec955968
+fault qmi 159 5 239 62d181b25a1098f8
+fault qmi 160 5 234 90e8d1e15b720a0f
+fault qmi 161 5 234 d84b1b593d5ff5f9
+fault qmi 162 5 234 10276521a09ba58f
+fault qmi 163 5 229 941c797253e0c823
+fault qmi 164 5 227 851983eb0eadf51e
+fault qmi 165 5 219 1ca651f73c3733e4
+fault qmi 166 5 219 0c8a948c27f7dca6
+fault qmi 167 5 219 a680e011ec5ddcf9
+fault qmi 168 5 238 572d2a702a2d14a4
+fault qmi 169 5 239 c224330f226471f0
+fault qmi 170 5 221 6e999a42ad1251fe
+fault qmi 171 5 238 af52af23a897873d
+fault qmi 172 5 239 1ef0d13b5b20f05b
+fault qmi 173 5 219 12d5cfc741cd10c4
+fault qmi 174 5 220 d8acac07325e5660
+fault qmi 175 5 221 d63b07096ec979df
+fault qmi 176 5 222 9e83b44ec4c0f024
+fault qmi 177 5 231 dd269a1e2872ce77
+fault qmi 178 5 232 4256524cdf7028fa
+fault qmi 179 5 232 84939639a6aebdad
+fault qmi 180 5 233 522c4af9f9e430b5
+fault qmi 181 5 233 3ed6419846c566d9
+fault qmi 182 5 234 f09f653ab665434b
+fault qmi 183 5 229 e255a4cb6179bd1a
+fault qmi 184 5 228 de3274980ff25ec8
+fault qmi 185 5 227 cf52930b3cfc8e9b
+fault qmi 186 5 227 da96628bdc8cb6a5
+fault qmi 187 5 227 994c87220118fb88
+fault qmi 188 5 228 4306613f75047d4b
+fault qmi 189 5 238 e3e019afaa327cce
+fault qmi 190 5 239 f634acf56c5896aa
+fault qmi 191 5 231 1073a44e78b4aeba
+fault qmi 192 5 238 4a0cb255c598dfa4
+fault qmi 193 5 239 2cad6c87d2090795
+fault qmi 194 5 232 3a38998f433af638
+fault qmi 195 5 233 9a795e68e565aac9
+fault qmi 196 5 233 c78ba94406df8e8c
+fault qmi 197 5 234 4c2e21c80e64c0e9
+fault qmi 198 5 234 52305631f98591ac
+fault qmi 199 5 235 097cf32842b984c3
+fault qmi 0 100 30 52a9174177febb51
+fault qmi 1 100 31 8bce17e7b99f57c7
+fault qmi 2 100 79 e2068c6421a0669f
+fault qmi 3 100 79 31e0752aa4a72ca4
+fault qmi 4 100 79 5781b8214bec6099
+fault qmi 5 100 37 90e02c2399d48da8
+fault qmi 6 100 38 bab2ce3c22f69c45
+fault qmi 7 100 38 d9e694941ceee9d0
+fault qmi 8 100 40 705422fbee01669e
+fault qmi 9 100 40 a605d910ca473147
+fault qmi 10 100 91 28f434b87ffc53a6
+fault qmi 11 100 91 e6f7bccf1a207575
+fault qmi 12 100 43 d9dbec212fc573fc
+fault qmi 13 100 93 c15c6aa9a369ac64
+fault qmi 14 100 93 913f85b4eb9750cd
+fault qmi 15 100 47 e5b61e65c6ca1da7
+fault qmi 16 100 47 c91f1c7b516f16fe
+fault qmi 17 100 47 e8579f888c1736ce
+fault qmi 18 100 47 d520461f4be431f9
+fault qmi 19 100 50 05b54b7308d7f0cc
+fault qmi 20 100 51 b7a3e1857cfac4f6
+fault qmi 21 100 51 f765cde482e0d9e3
+fault qmi 22 100 52 a6c6872930ac3f5d
+fault qmi 23 100 52 f983fe5160fb8b20
+fault qmi 24 100 53 0a4d2aacf74e9e47
+fault qmi 25 100 55 d29c4098a94b065e
+fault qmi 26 100 58 917b31560aa3e2db
+fault qmi 27 100 59 4f13fcc492276d41
+fault qmi 28 100 59 fa087cfc29296d44
+fault qmi 29 100 60 d7c717e2b8313382
+fault qmi 30 100 60 df178e5bd2646da3
+fault qmi 31 100 61 666207333b520709
+fault qmi 32 100 118 efd84ad536ad31bf
+fault qmi 33 100 119 99aa4bbc74dea79a
+fault qmi 34 100 119 e505d8acfed2214f
+fault qmi 35 100 120 1de3bf9884e8e1ba
+fault qmi 36 100 114 89ea4a66b0e80f3b
+fault qmi 37 100 115 b90cad69e3f48d8f
+fault qmi 38 100 106 2ec558cc69d34d89
+fault qmi 39 100 106 e2b912fc126e81b2
+fault qmi 40 100 106 7729d174dc297eab
+fault qmi 41 100 106 e0f9c0b16650911c
+fault qmi 42 100 106 b6b11d18add101bd
+fault qmi 43 100 106 2d22c05d0e6c4b9a
+fault qmi 44 100 106 31ab9654303d2b37
+fault qmi 45 100 106 051af5dd4bbbea70
+fault qmi 46 100 333 399e3978f699b0a5
+fault qmi 47 100 334 76bb1b05be7a4902
+fault qmi 48 100 109 9630d1b038c26792
+fault qmi 49 100 333 76658c4cf1b46c2f
+fault qmi 50 100 334 039cf40c53278550
+fault qmi 51 100 111 c71cdc6b6c4b4381
+fault qmi 52 100 111 f9a03cb4bbe3da5e
+fault qmi 53 100 111 67a66b0cdaddadef
+fault qmi 54 100 111 5e56ebd02ace84f4
+fault qmi 55 100 111 23f0d446bbb75d0d
+fault qmi 56 100 111 b55350b2cf0e99ae
+fault qmi 57 100 111 2f1f1d9ed1dd4bcf
+fault qmi 58 100 111 9fd9d075d6698824
+fault qmi 59 100 333 4a6b70dbd8fa834d
+fault qmi 60 100 334 52636ca8da92d75c
+fault qmi 61 100 114 8a51ce94dd56a084
+fault qmi 62 100 333 0ab09215dcb20fe3
+fault qmi 63 100 334 5e5e3055e875d02e
+fault qmi 64 100 116 d2321567659c1115
+fault qmi 65 100 117 dae91821fef88010
+fault qmi 66 100 123 2a8967190933240a
+fault qmi 67 100 124 cefdcb6ec3edee4b
+fault qmi 68 100 133 bab49cce540f3239
+fault qmi 69 100 134 ee64abdf973501b2
+fault qmi 70 100 134 a8636d38ff35a69f
+fault qmi 71 100 135 23332e854c157bff
+fault qmi 72 100 135 2cd81dbb6acbc21e
+fault qmi 73 100 136 ed4a48eb1e0fc406
+fault qmi 74 100 136 0cd97e4abaadd8f5
+fault qmi 75 100 135 f52a9fef0977da76
+fault qmi 76 100 135 05cddb145d39deb2
+fault qmi 77 100 135 226ca51dc5ed2e4d
+fault qmi 78 100 135 6b1e78b8f447461a
+fault qmi 79 100 135 da76d1c1f072559c
+fault qmi 80 100 135 d18290fb524a958c
+fault qmi 81 100 135 eaff8c40fae499f8
+fault qmi 82 100 135 f258391ae02df53f
+fault qmi 83 100 135 64d840465c881387
+fault qmi 84 100 135 ebc8fffc4634c786
+fault qmi 85 100 135 d04f566f81bd3efe
+fault qmi 86 100 135 a18e6470ddc9d031
+fault qmi 87 100 135 e101f2fd5b7be687
+fault qmi 88 100 135 9e70219d8e6eaecf
+fault qmi 89 100 135 ebe79967fdd61f55
+fault qmi 90 100 134 e6e54630eaea9f9f
+fault qmi 91 100 134 d5db6be8f531677e
+fault qmi 92 100 134 fec3aa6a48b5705f
+fault qmi 93 100 134 4e4e4c6127088a0c
+fault qmi 94 100 134 c959c670f7e5d020
+fault qmi 95 100 134 fde04cd2e3299413
+fault qmi 96 100 134 04077eef7852d10b
+fault qmi 97 100 135 7b6130899d6c9278
+fault qmi 98 100 161 8568a0b824bc1493
+fault qmi 99 100 161 a8afd08027aeca80
+fault qmi 100 100 138 776ceb3788b61862
+fault qmi 101 100 163 65c5b088c1d2b3e0
+fault qmi 102 100 163 c3e5a0f7b5be3425
+fault qmi 103 100 139 255d6fc466683c7c
+fault qmi 104 100 140 737e8a231b6bf90d
+fault qmi 105 100 140 e026819ba2303096
+fault qmi 106 100 141 93370690bd9d6237
+fault qmi 107 100 141 e06aaa1cd4c7dff8
+fault qmi 108 100 142 e38ef53e841b279d
+fault qmi 109 100 141 55d97d02bd4cff40
+fault qmi 110 100 142 54a942c1986c78d1
+fault qmi 111 100 190 1c68d72a4cb0f53b
+fault qmi 112 100 190 2d7679136a82d852
+fault qmi 113 100 190 6eabb9b7dba25bb9
+fault qmi 114 100 148 b9d9781fc0f7fbc3
+fault qmi 115 100 149 fe79efcab75105cb
+fault qmi 116 100 149 1082a82c6c49483c
+fault qmi 117 100 151 3de700ab1db84b78
+fault qmi 118 100 151 73736c8f8dad8b3f
+fault qmi 119 100 202 3f98e38ec35b87fc
+fault qmi 120 100 202 c74c582661f56349
+fault qmi 121 100 154 6101837fe0912313
+fault qmi 122 100 204 d32c14380c119dc9
+fault qmi 123 100 204 65d81ff80a83016e
+fault qmi 124 100 158 4caac84d9da5cbbd
+fault qmi 125 100 158 c5d6020f83d0744a
+fault qmi 126 100 158 c3b76df2b37f4ca9
+fault qmi 127 100 158 2e6849e8fe1c2ec4
+fault qmi 128 100 161 661aa25c39e14db7
+fault qmi 129 100 162 af29b0c045ac27d3
+fault qmi 130 100 162 95caac0f95b75578
+fault qmi 131 100 163 1ef1103600af7a0c
+fault qmi 132 100 163 e5ced263e842db5f
+fault qmi 133 100 164 b7e63906c18f131a
+fault qmi 134 100 166 9ddc2f0930f8c945
+fault qmi 135 100 169 938a2d37fc4e0413
+fault qmi 136 100 170 6f16eedf40f0afa3
+fault qmi 137 100 170 7d8ca3a59b26e74c
+fault qmi 138 100 171 2c282b2106c4f114
+fault qmi 139 100 171 09ebcb444f8e4447
+fault qmi 140 100 172 82f024cbfa784603
+fault qmi 141 100 209 897bf559aba319ae
+fault qmi 142 100 210 3f758a0ac7854bc8
+fault qmi 143 100 210 ce80f55e14beb713
+fault qmi 144 100 211 befdca69e00d9e34
+fault qmi 145 100 210 19ebe0fb829727ff
+fault qmi 146 100 211 d15348b34e631397
+fault qmi 147 100 207 d4863f502acb2f5d
+fault qmi 148 100 207 33909efa071af578
+fault qmi 149 100 207 af0c7247f1a85687
+fault qmi 150 100 207 eca1dcb7e3083da6
+fault qmi 151 100 207 c26814c858cdb805
+fault qmi 152 100 207 acb231a9bcef7724
+fault qmi 153 100 207 2b17ef2e8c95fe67
+fault qmi 154 100 207 64dbca0b5ea22216
+fault qmi 155 100 333 87b9d5e5c87d3afe
+fault qmi 156 100 334 25a6cde956c693a0
+fault qmi 157 100 210 96814266107d14aa
+fault qmi 158 100 333 759a00d96b816ec6
+fault qmi 159 100 334 67c63b6223668112
+fault qmi 160 100 212 3c39279171a04231
+fault qmi 161 100 212 cdcba7234f38c714
+fault qmi 162 100 212 5dac6bda773bb0ab
+fault qmi 163 100 212 5e716acf5013fe1e
+fault qmi 164 100 212 5a38a60daaf27a39
+fault qmi 165 100 212 c7ca45b8cc739d88
+fault qmi 166 100 212 9a8ab91f6dd2bc6f
+fault qmi 167 100 212 17c630cf0b61d1aa
+fault qmi 168 100 333 b3ab53e6e75788c1
+fault qmi 169 100 334 f643c13ac24e7abc
+fault qmi 170 100 215 0c523aa6e13e2818
+fault qmi 171 100 333 467a0f01bc02713b
+fault qmi 172 100 334 ddb4f0d5bdffe5d2
+fault qmi 173 100 217 5ff50b59ce5b6353
+fault qmi 174 100 218 47b619202bd35186
+fault qmi 175 100 219 23c8bf78f26e2433
+fault qmi 176 100 220 5b8bb24b8478a7c8
+fault qmi 177 100 224 7d835fd9c9ee66ad
+fault qmi 178 100 225 ec176c5a5e2d4976
+fault qmi 179 100 225 9e71f03adb91a459
+fault qmi 180 100 226 2dd23545342fff59
+fault qmi 181 100 226 cc576a24ed03f0f6
+fault qmi 182 100 227 48dc7995151c5451
+fault qmi 183 100 227 db5d52a5b7895f08
+fault qmi 184 100 227 929960f0798b96b1
+fault qmi 185 100 227 e01f93f41a5b5531
+fault qmi 186 100 227 da96628bdc8cb6a5
+fault qmi 187 100 227 994c87220118fb88
+fault qmi 188 100 228 4306613f75047d4b
+fault qmi 189 100 254 9e1ffc039c7ba95f
+fault qmi 190 100 254 f39c76d686ff3e86
+fault qmi 191 100 231 1073a44e78b4aeba
+fault qmi 192 100 256 3d5dc55f99f1e55b
+fault qmi 193 100 256 31b14c96f0c92cc8
+fault qmi 194 100 232 3a38998f433af638
+fault qmi 195 100 233 9a795e68e565aac9
+fault qmi 196 100 233 c78ba94406df8e8c
+fault qmi 197 100 234 4c2e21c80e64c0e9
+fault qmi 198 100 234 52305631f98591ac
+fault qmi 199 100 235 097cf32842b984c3
+case qmi fallback address
+0 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log W (6000) PUBREMOTE-IMU_DRIVER_QMI8658: IMU not initialized
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6000) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6001 r 6b 02 1 500 nack
+log W (6001) PUBREMOTE-IMU_DRIVER_QMI8658: Failed to initialize QMI8658 at 0x6B, trying fallback at 0x6A...
+6002 r 6a 02 1 500 00
+6003 w 6a 02 00 500 ok
+6004 w 6a 60 b0 500 ok
+6007 r 6a 4d 1 500 00
+6018 r 6a 4d 1 500 80
+6019 r 6a 02 1 500 20
+6020 w 6a 02 60 500 ok
+6021 r 6a 00 1 500 05
+6022 w 6a 09 80 500 ok
+6023 w 6a 0a 10 500 ok
+6024 r 6a 2d 1 500 00
+6026 r 6a 2d 1 500 80
+6027 w 6a 0a 00 500 ok
+6028 r 6a 2d 1 500 80
+6030 r 6a 2d 1 500 00
+6031 r 6a 49 3 500 00
+6032 r 6a 51 6 500 00
+6033 r 6a 00 1 500 05
+log I (6033) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6034 w 6a 03 15 500 ok
+6035 r 6a 06 1 500 00
+6036 w 6a 06 00 500 ok
+6037 r 6a 06 1 500 00
+6038 w 6a 06 01 500 ok
+6039 r 6a 08 1 500 00
+6040 w 6a 08 01 500 ok
+log I (6040) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6041 w 6a 04 55 500 ok
+6042 r 6a 06 1 500 01
+6043 w 6a 06 01 500 ok
+6044 r 6a 06 1 500 01
+6045 w 6a 06 11 500 ok
+6046 r 6a 08 1 500 01
+6047 w 6a 08 03 500 ok
+log I (6047) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6047) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6048 r 6a 08 1 500 03
+6049 w 6a 08 03 500 ok
+6050 r 6a 08 1 500 03
+6051 w 6a 08 01 500 ok
+6052 r 6a 08 1 500 01
+6053 w 6a 08 00 500 ok
+6054 w 6a 0b 0f 500 ok
+6055 w 6a 0c 00 500 ok
+6056 w 6a 0d 28 500 ok
+6057 w 6a 0e 00 500 ok
+6058 w 6a 0f c8 500 ok
+6059 w 6a 10 00 500 ok
+6060 w 6a 12 01 500 ok
+6061 w 6a 0a 0c 500 ok
+6062 r 6a 2d 1 500 00
+6064 r 6a 2d 1 500 80
+6065 w 6a 0a 00 500 ok
+6066 r 6a 2d 1 500 80
+6068 r 6a 2d 1 500 00
+6069 w 6a 0b 08 500 ok
+6070 w 6a 0c 20 500 ok
+6071 w 6a 0d 58 500 ok
+6072 w 6a 0e 02 500 ok
+6073 w 6a 0f f9 500 ok
+6074 w 6a 10 00 500 ok
+6075 w 6a 12 02 500 ok
+6076 w 6a 0a 0c 500 ok
+6077 r 6a 2d 1 500 00
+6079 r 6a 2d 1 500 80
+6080 w 6a 0a 00 500 ok
+6081 r 6a 2d 1 500 80
+6083 r 6a 2d 1 500 00
+6084 r 6a 08 1 500 00
+6085 w 6a 08 02 500 ok
+6086 r 6a 08 1 500 02
+6087 w 6a 08 03 500 ok
+6088 r 6a 02 1 500 60
+6089 w 6a 02 68 500 ok
+6090 r 6a 09 1 500 80
+6091 w 6a 09 c0 500 ok
+6092 r 6a 09 1 500 c0
+6093 w 6a 09 c1 500 ok
+log I (6093) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (6093) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+6093 result 0
+6094 r 6a 2f 1 500 00
+6095 r 6a 35 6 500 0f
+6096 r 6a 3b 6 500 54
+6096 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 0 1 1
+6097 r 6a 2f 1 500 02
+6098 r 6a 59 1 500 01
+6099 r 6a 35 6 500 4d
+6100 r 6a 3b 6 500 4a
+6100 data c07d6600 4005d000 3f02b800 c3bd6c00 43e56200 4306f000 2 1 1
+6101 r 6a 2f 1 500 02
+6102 r 6a 59 1 500 02
+6103 r 6a 35 6 500 db
+6104 r 6a 3b 6 500 d0
+6104 data c04a4a00 bfcd0800 bfc2ac00 c3a26000 43953e00 c1f1c000 3 1 1
+6105 r 6a 2f 1 500 02
+6106 r 6a 59 1 500 03
+6107 r 6a 35 6 500 39
+6108 r 6a 3b 6 500 66
+6108 data bf931c00 3f712000 c078ba00 c1f34000 42d2e800 c2e24000 0 1 1
+6109 r 6a 2f 1 500 04
+6110 r 6a 35 6 500 e7
+6111 r 6a 3b 6 500 8c
+6111 data bf30c800 bf7b3000 40218200 c398e800 43c2d600 41a1c000 1 1 1
+6112 r 6a 2f 1 500 06
+6113 r 6a 59 1 500 82
+6114 r 6a 35 6 500 65
+6115 r 6a 3b 6 500 c2
+6115 data c07b3600 c07cc000 3ee2f000 c1c7c000 c24b7000 c3fc1800 3 1 1
+log I (6115) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+6116 w 6a 0b 08 500 ok
+6117 w 6a 0a 11 500 ok
+6118 r 6a 2d 1 500 00
+6120 r 6a 2d 1 500 80
+6121 w 6a 0a 00 500 ok
+6122 r 6a 2d 1 500 80
+6124 r 6a 2d 1 500 00
+6125 r 6a 08 1 500 03
+6126 w 6a 08 02 500 ok
+6127 r 6a 08 1 500 02
+6128 w 6a 08 00 500 ok
+6129 r 6a 02 1 500 68
+6130 w 6a 02 69 500 ok
+log I (6130) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+6130 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6130) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6131 r 6b 02 1 500 nack
+log W (6131) PUBREMOTE-IMU_DRIVER_QMI8658: Failed to initialize QMI8658 at 0x6B, trying fallback at 0x6A...
+6132 r 6a 02 1 500 69
+6133 w 6a 02 68 500 ok
+6134 w 6a 60 b0 500 ok
+6137 r 6a 4d 1 500 00
+6148 r 6a 4d 1 500 80
+6149 r 6a 02 1 500 20
+6150 w 6a 02 60 500 ok
+6151 r 6a 00 1 500 05
+6152 w 6a 09 80 500 ok
+6153 w 6a 0a 10 500 ok
+6154 r 6a 2d 1 500 00
+6156 r 6a 2d 1 500 80
+6157 w 6a 0a 00 500 ok
+6158 r 6a 2d 1 500 80
+6160 r 6a 2d 1 500 00
+6161 r 6a 49 3 500 00
+6162 r 6a 51 6 500 00
+6163 r 6a 00 1 500 05
+log I (6163) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6164 w 6a 03 15 500 ok
+6165 r 6a 06 1 500 00
+6166 w 6a 06 00 500 ok
+6167 r 6a 06 1 500 00
+6168 w 6a 06 01 500 ok
+6169 r 6a 08 1 500 00
+6170 w 6a 08 01 500 ok
+log I (6170) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6171 w 6a 04 55 500 ok
+6172 r 6a 06 1 500 01
+6173 w 6a 06 01 500 ok
+6174 r 6a 06 1 500 01
+6175 w 6a 06 11 500 ok
+6176 r 6a 08 1 500 01
+6177 w 6a 08 03 500 ok
+log I (6177) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6177) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6178 r 6a 08 1 500 03
+6179 w 6a 08 03 500 ok
+6180 r 6a 08 1 500 03
+6181 w 6a 08 01 500 ok
+6182 r 6a 08 1 500 01
+6183 w 6a 08 00 500 ok
+6184 w 6a 0b 0f 500 ok
+6185 w 6a 0c 00 500 ok
+6186 w 6a 0d 28 500 ok
+6187 w 6a 0e 00 500 ok
+6188 w 6a 0f c8 500 ok
+6189 w 6a 10 00 500 ok
+6190 w 6a 12 01 500 ok
+6191 w 6a 0a 0c 500 ok
+6192 r 6a 2d 1 500 00
+6194 r 6a 2d 1 500 80
+6195 w 6a 0a 00 500 ok
+6196 r 6a 2d 1 500 80
+6198 r 6a 2d 1 500 00
+6199 w 6a 0b 08 500 ok
+6200 w 6a 0c 20 500 ok
+6201 w 6a 0d 58 500 ok
+6202 w 6a 0e 02 500 ok
+6203 w 6a 0f f9 500 ok
+6204 w 6a 10 00 500 ok
+6205 w 6a 12 02 500 ok
+6206 w 6a 0a 0c 500 ok
+6207 r 6a 2d 1 500 00
+6209 r 6a 2d 1 500 80
+6210 w 6a 0a 00 500 ok
+6211 r 6a 2d 1 500 80
+6213 r 6a 2d 1 500 00
+6214 r 6a 08 1 500 00
+6215 w 6a 08 02 500 ok
+6216 r 6a 08 1 500 02
+6217 w 6a 08 03 500 ok
+6218 r 6a 02 1 500 60
+6219 w 6a 02 68 500 ok
+6220 r 6a 09 1 500 80
+6221 w 6a 09 c0 500 ok
+6222 r 6a 09 1 500 c0
+6223 w 6a 09 c1 500 ok
+log I (6223) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (6223) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+6223 result 0
+6223 active 1
+6224 r 6a 2f 1 500 02
+6225 r 6a 59 1 500 02
+6226 r 6a 35 6 500 0f
+6227 r 6a 3b 6 500 54
+6227 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 3 1 1
+log I (6227) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+6228 w 6a 0b 08 500 ok
+6229 w 6a 0a 11 500 ok
+6230 r 6a 2d 1 500 00
+6232 r 6a 2d 1 500 80
+6233 w 6a 0a 00 500 ok
+6234 r 6a 2d 1 500 80
+6236 r 6a 2d 1 500 00
+6237 r 6a 08 1 500 03
+6238 w 6a 08 02 500 ok
+6239 r 6a 08 1 500 02
+6240 w 6a 08 00 500 ok
+6241 r 6a 02 1 500 68
+6242 w 6a 02 69 500 ok
+log I (6242) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+log I (6242) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit
+case qmi instant
+0 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log W (6000) PUBREMOTE-IMU_DRIVER_QMI8658: IMU not initialized
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6000) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6001 r 6b 02 1 500 00
+6002 w 6b 02 00 500 ok
+6003 w 6b 60 b0 500 ok
+6006 r 6b 4d 1 500 80
+6007 r 6b 02 1 500 20
+6008 w 6b 02 60 500 ok
+6009 r 6b 00 1 500 05
+6010 w 6b 09 80 500 ok
+6011 w 6b 0a 10 500 ok
+6012 r 6b 2d 1 500 80
+6013 w 6b 0a 00 500 ok
+6014 r 6b 2d 1 500 00
+6015 r 6b 49 3 500 00
+6016 r 6b 51 6 500 00
+6017 r 6b 00 1 500 05
+log I (6017) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6018 w 6b 03 15 500 ok
+6019 r 6b 06 1 500 00
+6020 w 6b 06 00 500 ok
+6021 r 6b 06 1 500 00
+6022 w 6b 06 01 500 ok
+6023 r 6b 08 1 500 00
+6024 w 6b 08 01 500 ok
+log I (6024) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6025 w 6b 04 55 500 ok
+6026 r 6b 06 1 500 01
+6027 w 6b 06 01 500 ok
+6028 r 6b 06 1 500 01
+6029 w 6b 06 11 500 ok
+6030 r 6b 08 1 500 01
+6031 w 6b 08 03 500 ok
+log I (6031) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6031) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6032 r 6b 08 1 500 03
+6033 w 6b 08 03 500 ok
+6034 r 6b 08 1 500 03
+6035 w 6b 08 01 500 ok
+6036 r 6b 08 1 500 01
+6037 w 6b 08 00 500 ok
+6038 w 6b 0b 0f 500 ok
+6039 w 6b 0c 00 500 ok
+6040 w 6b 0d 28 500 ok
+6041 w 6b 0e 00 500 ok
+6042 w 6b 0f c8 500 ok
+6043 w 6b 10 00 500 ok
+6044 w 6b 12 01 500 ok
+6045 w 6b 0a 0c 500 ok
+6046 r 6b 2d 1 500 80
+6047 w 6b 0a 00 500 ok
+6048 r 6b 2d 1 500 00
+6049 w 6b 0b 08 500 ok
+6050 w 6b 0c 20 500 ok
+6051 w 6b 0d 58 500 ok
+6052 w 6b 0e 02 500 ok
+6053 w 6b 0f f9 500 ok
+6054 w 6b 10 00 500 ok
+6055 w 6b 12 02 500 ok
+6056 w 6b 0a 0c 500 ok
+6057 r 6b 2d 1 500 80
+6058 w 6b 0a 00 500 ok
+6059 r 6b 2d 1 500 00
+6060 r 6b 08 1 500 00
+6061 w 6b 08 02 500 ok
+6062 r 6b 08 1 500 02
+6063 w 6b 08 03 500 ok
+6064 r 6b 02 1 500 60
+6065 w 6b 02 68 500 ok
+6066 r 6b 09 1 500 80
+6067 w 6b 09 c0 500 ok
+6068 r 6b 09 1 500 c0
+6069 w 6b 09 c1 500 ok
+log I (6069) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (6069) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+6069 result 0
+6070 r 6b 2f 1 500 00
+6071 r 6b 35 6 500 0f
+6072 r 6b 3b 6 500 54
+6072 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 0 1 1
+6073 r 6b 2f 1 500 02
+6074 r 6b 59 1 500 01
+6075 r 6b 35 6 500 4d
+6076 r 6b 3b 6 500 4a
+6076 data c07d6600 4005d000 3f02b800 c3bd6c00 43e56200 4306f000 2 1 1
+6077 r 6b 2f 1 500 02
+6078 r 6b 59 1 500 02
+6079 r 6b 35 6 500 db
+6080 r 6b 3b 6 500 d0
+6080 data c04a4a00 bfcd0800 bfc2ac00 c3a26000 43953e00 c1f1c000 3 1 1
+6081 r 6b 2f 1 500 02
+6082 r 6b 59 1 500 03
+6083 r 6b 35 6 500 39
+6084 r 6b 3b 6 500 66
+6084 data bf931c00 3f712000 c078ba00 c1f34000 42d2e800 c2e24000 0 1 1
+6085 r 6b 2f 1 500 04
+6086 r 6b 35 6 500 e7
+6087 r 6b 3b 6 500 8c
+6087 data bf30c800 bf7b3000 40218200 c398e800 43c2d600 41a1c000 1 1 1
+6088 r 6b 2f 1 500 06
+6089 r 6b 59 1 500 82
+6090 r 6b 35 6 500 65
+6091 r 6b 3b 6 500 c2
+6091 data c07b3600 c07cc000 3ee2f000 c1c7c000 c24b7000 c3fc1800 3 1 1
+log I (6091) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+6092 w 6b 0b 08 500 ok
+6093 w 6b 0a 11 500 ok
+6094 r 6b 2d 1 500 80
+6095 w 6b 0a 00 500 ok
+6096 r 6b 2d 1 500 00
+6097 r 6b 08 1 500 03
+6098 w 6b 08 02 500 ok
+6099 r 6b 08 1 500 02
+6100 w 6b 08 00 500 ok
+6101 r 6b 02 1 500 68
+6102 w 6b 02 69 500 ok
+log I (6102) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+6102 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6102) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6103 r 6b 02 1 500 69
+6104 w 6b 02 68 500 ok
+6105 w 6b 60 b0 500 ok
+6108 r 6b 4d 1 500 80
+6109 r 6b 02 1 500 20
+6110 w 6b 02 60 500 ok
+6111 r 6b 00 1 500 05
+6112 w 6b 09 80 500 ok
+6113 w 6b 0a 10 500 ok
+6114 r 6b 2d 1 500 80
+6115 w 6b 0a 00 500 ok
+6116 r 6b 2d 1 500 00
+6117 r 6b 49 3 500 00
+6118 r 6b 51 6 500 00
+6119 r 6b 00 1 500 05
+log I (6119) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6120 w 6b 03 15 500 ok
+6121 r 6b 06 1 500 00
+6122 w 6b 06 00 500 ok
+6123 r 6b 06 1 500 00
+6124 w 6b 06 01 500 ok
+6125 r 6b 08 1 500 00
+6126 w 6b 08 01 500 ok
+log I (6126) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6127 w 6b 04 55 500 ok
+6128 r 6b 06 1 500 01
+6129 w 6b 06 01 500 ok
+6130 r 6b 06 1 500 01
+6131 w 6b 06 11 500 ok
+6132 r 6b 08 1 500 01
+6133 w 6b 08 03 500 ok
+log I (6133) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6133) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6134 r 6b 08 1 500 03
+6135 w 6b 08 03 500 ok
+6136 r 6b 08 1 500 03
+6137 w 6b 08 01 500 ok
+6138 r 6b 08 1 500 01
+6139 w 6b 08 00 500 ok
+6140 w 6b 0b 0f 500 ok
+6141 w 6b 0c 00 500 ok
+6142 w 6b 0d 28 500 ok
+6143 w 6b 0e 00 500 ok
+6144 w 6b 0f c8 500 ok
+6145 w 6b 10 00 500 ok
+6146 w 6b 12 01 500 ok
+6147 w 6b 0a 0c 500 ok
+6148 r 6b 2d 1 500 80
+6149 w 6b 0a 00 500 ok
+6150 r 6b 2d 1 500 00
+6151 w 6b 0b 08 500 ok
+6152 w 6b 0c 20 500 ok
+6153 w 6b 0d 58 500 ok
+6154 w 6b 0e 02 500 ok
+6155 w 6b 0f f9 500 ok
+6156 w 6b 10 00 500 ok
+6157 w 6b 12 02 500 ok
+6158 w 6b 0a 0c 500 ok
+6159 r 6b 2d 1 500 80
+6160 w 6b 0a 00 500 ok
+6161 r 6b 2d 1 500 00
+6162 r 6b 08 1 500 00
+6163 w 6b 08 02 500 ok
+6164 r 6b 08 1 500 02
+6165 w 6b 08 03 500 ok
+6166 r 6b 02 1 500 60
+6167 w 6b 02 68 500 ok
+6168 r 6b 09 1 500 80
+6169 w 6b 09 c0 500 ok
+6170 r 6b 09 1 500 c0
+6171 w 6b 09 c1 500 ok
+log I (6171) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (6171) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+6171 result 0
+6171 active 1
+6172 r 6b 2f 1 500 02
+6173 r 6b 59 1 500 02
+6174 r 6b 35 6 500 0f
+6175 r 6b 3b 6 500 54
+6175 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 3 1 1
+log I (6175) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+6176 w 6b 0b 08 500 ok
+6177 w 6b 0a 11 500 ok
+6178 r 6b 2d 1 500 80
+6179 w 6b 0a 00 500 ok
+6180 r 6b 2d 1 500 00
+6181 r 6b 08 1 500 03
+6182 w 6b 08 02 500 ok
+6183 r 6b 08 1 500 02
+6184 w 6b 08 00 500 ok
+6185 r 6b 02 1 500 68
+6186 w 6b 02 69 500 ok
+log I (6186) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+log I (6186) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit
+case qmi no command done
+0 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log W (6000) PUBREMOTE-IMU_DRIVER_QMI8658: IMU not initialized
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6000) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6001 r 6b 02 1 500 00
+6002 w 6b 02 00 500 ok
+6003 w 6b 60 b0 500 ok
+6006 r 6b 4d 1 500 00
+6017 r 6b 4d 1 500 80
+6018 r 6b 02 1 500 20
+6019 w 6b 02 60 500 ok
+6020 r 6b 00 1 500 05
+6021 w 6b 09 80 500 ok
+6022 w 6b 0a 10 500 ok
+6023 r 6b 2d 1 500 00
+6025 r 6b 2d 1 500 00
+6027 r 6b 2d 1 500 00
+6029 r 6b 2d 1 500 00
+6031 r 6b 2d 1 500 00
+6033 r 6b 2d 1 500 00
+6035 r 6b 2d 1 500 00
+6037 r 6b 2d 1 500 00
+6039 r 6b 2d 1 500 00
+6041 r 6b 2d 1 500 00
+6043 r 6b 2d 1 500 00
+6045 r 6b 2d 1 500 00
+6047 r 6b 2d 1 500 00
+6049 r 6b 2d 1 500 00
+6051 r 6b 2d 1 500 00
+6053 r 6b 2d 1 500 00
+6055 r 6b 2d 1 500 00
+6057 r 6b 2d 1 500 00
+6059 r 6b 2d 1 500 00
+6061 r 6b 2d 1 500 00
+6063 r 6b 2d 1 500 00
+6065 r 6b 2d 1 500 00
+6067 r 6b 2d 1 500 00
+6069 r 6b 2d 1 500 00
+6071 r 6b 2d 1 500 00
+6073 r 6b 2d 1 500 00
+6075 r 6b 2d 1 500 00
+6077 r 6b 2d 1 500 00
+6079 r 6b 2d 1 500 00
+6081 r 6b 2d 1 500 00
+6083 r 6b 2d 1 500 00
+6085 r 6b 2d 1 500 00
+6087 r 6b 2d 1 500 00
+6089 r 6b 2d 1 500 00
+6091 r 6b 2d 1 500 00
+6093 r 6b 2d 1 500 00
+6095 r 6b 2d 1 500 00
+6097 r 6b 2d 1 500 00
+6099 r 6b 2d 1 500 00
+6101 r 6b 2d 1 500 00
+6103 r 6b 2d 1 500 00
+6105 r 6b 2d 1 500 00
+6107 r 6b 2d 1 500 00
+6109 r 6b 2d 1 500 00
+6111 r 6b 2d 1 500 00
+6113 r 6b 2d 1 500 00
+6115 r 6b 2d 1 500 00
+6117 r 6b 2d 1 500 00
+6119 r 6b 2d 1 500 00
+6121 r 6b 2d 1 500 00
+6123 w 6b 0a 00 500 ok
+6124 r 6b 2d 1 500 00
+6125 r 6b 49 3 500 00
+6126 r 6b 51 6 500 00
+6127 r 6b 00 1 500 05
+log I (6127) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+6128 w 6b 03 15 500 ok
+6129 r 6b 06 1 500 00
+6130 w 6b 06 00 500 ok
+6131 r 6b 06 1 500 00
+6132 w 6b 06 01 500 ok
+6133 r 6b 08 1 500 00
+6134 w 6b 08 01 500 ok
+log I (6134) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+6135 w 6b 04 55 500 ok
+6136 r 6b 06 1 500 01
+6137 w 6b 06 01 500 ok
+6138 r 6b 06 1 500 01
+6139 w 6b 06 11 500 ok
+6140 r 6b 08 1 500 01
+6141 w 6b 08 03 500 ok
+log I (6141) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (6141) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+6142 r 6b 08 1 500 03
+6143 w 6b 08 03 500 ok
+6144 r 6b 08 1 500 03
+6145 w 6b 08 01 500 ok
+6146 r 6b 08 1 500 01
+6147 w 6b 08 00 500 ok
+6148 w 6b 0b 0f 500 ok
+6149 w 6b 0c 00 500 ok
+6150 w 6b 0d 28 500 ok
+6151 w 6b 0e 00 500 ok
+6152 w 6b 0f c8 500 ok
+6153 w 6b 10 00 500 ok
+6154 w 6b 12 01 500 ok
+6155 w 6b 0a 0c 500 ok
+6156 r 6b 2d 1 500 00
+6158 r 6b 2d 1 500 00
+6160 r 6b 2d 1 500 00
+6162 r 6b 2d 1 500 00
+6164 r 6b 2d 1 500 00
+6166 r 6b 2d 1 500 00
+6168 r 6b 2d 1 500 00
+6170 r 6b 2d 1 500 00
+6172 r 6b 2d 1 500 00
+6174 r 6b 2d 1 500 00
+6176 r 6b 2d 1 500 00
+6178 r 6b 2d 1 500 00
+6180 r 6b 2d 1 500 00
+6182 r 6b 2d 1 500 00
+6184 r 6b 2d 1 500 00
+6186 r 6b 2d 1 500 00
+6188 r 6b 2d 1 500 00
+6190 r 6b 2d 1 500 00
+6192 r 6b 2d 1 500 00
+6194 r 6b 2d 1 500 00
+6196 r 6b 2d 1 500 00
+6198 r 6b 2d 1 500 00
+6200 r 6b 2d 1 500 00
+6202 r 6b 2d 1 500 00
+6204 r 6b 2d 1 500 00
+6206 r 6b 2d 1 500 00
+6208 r 6b 2d 1 500 00
+6210 r 6b 2d 1 500 00
+6212 r 6b 2d 1 500 00
+6214 r 6b 2d 1 500 00
+6216 r 6b 2d 1 500 00
+6218 r 6b 2d 1 500 00
+6220 r 6b 2d 1 500 00
+6222 r 6b 2d 1 500 00
+6224 r 6b 2d 1 500 00
+6226 r 6b 2d 1 500 00
+6228 r 6b 2d 1 500 00
+6230 r 6b 2d 1 500 00
+6232 r 6b 2d 1 500 00
+6234 r 6b 2d 1 500 00
+6236 r 6b 2d 1 500 00
+6238 r 6b 2d 1 500 00
+6240 r 6b 2d 1 500 00
+6242 r 6b 2d 1 500 00
+6244 r 6b 2d 1 500 00
+6246 r 6b 2d 1 500 00
+6248 r 6b 2d 1 500 00
+6250 r 6b 2d 1 500 00
+6252 r 6b 2d 1 500 00
+6254 r 6b 2d 1 500 00
+6256 r 6b 2d 1 500 00
+6258 r 6b 2d 1 500 00
+6260 r 6b 2d 1 500 00
+6262 r 6b 2d 1 500 00
+6264 r 6b 2d 1 500 00
+6266 r 6b 2d 1 500 00
+6268 r 6b 2d 1 500 00
+6270 r 6b 2d 1 500 00
+6272 r 6b 2d 1 500 00
+6274 r 6b 2d 1 500 00
+6276 r 6b 2d 1 500 00
+6278 r 6b 2d 1 500 00
+6280 r 6b 2d 1 500 00
+6282 r 6b 2d 1 500 00
+6284 r 6b 2d 1 500 00
+6286 r 6b 2d 1 500 00
+6288 r 6b 2d 1 500 00
+6290 r 6b 2d 1 500 00
+6292 r 6b 2d 1 500 00
+6294 r 6b 2d 1 500 00
+6296 r 6b 2d 1 500 00
+6298 r 6b 2d 1 500 00
+6300 r 6b 2d 1 500 00
+6302 r 6b 2d 1 500 00
+6304 r 6b 2d 1 500 00
+6306 r 6b 2d 1 500 00
+6308 r 6b 2d 1 500 00
+6310 r 6b 2d 1 500 00
+6312 r 6b 2d 1 500 00
+6314 r 6b 2d 1 500 00
+6316 r 6b 2d 1 500 00
+6318 r 6b 2d 1 500 00
+6320 r 6b 2d 1 500 00
+6322 r 6b 2d 1 500 00
+6324 r 6b 2d 1 500 00
+6326 r 6b 2d 1 500 00
+6328 r 6b 2d 1 500 00
+6330 r 6b 2d 1 500 00
+6332 r 6b 2d 1 500 00
+6334 r 6b 2d 1 500 00
+6336 r 6b 2d 1 500 00
+6338 r 6b 2d 1 500 00
+6340 r 6b 2d 1 500 00
+6342 r 6b 2d 1 500 00
+6344 r 6b 2d 1 500 00
+6346 r 6b 2d 1 500 00
+6348 r 6b 2d 1 500 00
+6350 r 6b 2d 1 500 00
+6352 r 6b 2d 1 500 00
+6354 r 6b 2d 1 500 00
+6356 r 6b 2d 1 500 00
+6358 r 6b 2d 1 500 00
+6360 r 6b 2d 1 500 00
+6362 r 6b 2d 1 500 00
+6364 r 6b 2d 1 500 00
+6366 r 6b 2d 1 500 00
+6368 r 6b 2d 1 500 00
+6370 r 6b 2d 1 500 00
+6372 r 6b 2d 1 500 00
+6374 r 6b 2d 1 500 00
+6376 r 6b 2d 1 500 00
+6378 r 6b 2d 1 500 00
+6380 r 6b 2d 1 500 00
+6382 r 6b 2d 1 500 00
+6384 r 6b 2d 1 500 00
+6386 r 6b 2d 1 500 00
+6388 r 6b 2d 1 500 00
+6390 r 6b 2d 1 500 00
+6392 r 6b 2d 1 500 00
+6394 r 6b 2d 1 500 00
+6396 r 6b 2d 1 500 00
+6398 r 6b 2d 1 500 00
+6400 r 6b 2d 1 500 00
+6402 r 6b 2d 1 500 00
+6404 r 6b 2d 1 500 00
+6406 r 6b 2d 1 500 00
+6408 r 6b 2d 1 500 00
+6410 r 6b 2d 1 500 00
+6412 r 6b 2d 1 500 00
+6414 r 6b 2d 1 500 00
+6416 r 6b 2d 1 500 00
+6418 r 6b 2d 1 500 00
+6420 r 6b 2d 1 500 00
+6422 r 6b 2d 1 500 00
+6424 r 6b 2d 1 500 00
+6426 r 6b 2d 1 500 00
+6428 r 6b 2d 1 500 00
+6430 r 6b 2d 1 500 00
+6432 r 6b 2d 1 500 00
+6434 r 6b 2d 1 500 00
+6436 r 6b 2d 1 500 00
+6438 r 6b 2d 1 500 00
+6440 r 6b 2d 1 500 00
+6442 r 6b 2d 1 500 00
+6444 r 6b 2d 1 500 00
+6446 r 6b 2d 1 500 00
+6448 r 6b 2d 1 500 00
+6450 r 6b 2d 1 500 00
+6452 r 6b 2d 1 500 00
+6454 r 6b 2d 1 500 00
+6456 r 6b 2d 1 500 00
+6458 r 6b 2d 1 500 00
+6460 r 6b 2d 1 500 00
+6462 r 6b 2d 1 500 00
+6464 r 6b 2d 1 500 00
+6466 r 6b 2d 1 500 00
+6468 r 6b 2d 1 500 00
+6470 r 6b 2d 1 500 00
+6472 r 6b 2d 1 500 00
+6474 r 6b 2d 1 500 00
+6476 r 6b 2d 1 500 00
+6478 r 6b 2d 1 500 00
+6480 r 6b 2d 1 500 00
+6482 r 6b 2d 1 500 00
+6484 r 6b 2d 1 500 00
+6486 r 6b 2d 1 500 00
+6488 r 6b 2d 1 500 00
+6490 r 6b 2d 1 500 00
+6492 r 6b 2d 1 500 00
+6494 r 6b 2d 1 500 00
+6496 r 6b 2d 1 500 00
+6498 r 6b 2d 1 500 00
+6500 r 6b 2d 1 500 00
+6502 r 6b 2d 1 500 00
+6504 r 6b 2d 1 500 00
+6506 r 6b 2d 1 500 00
+6508 r 6b 2d 1 500 00
+6510 r 6b 2d 1 500 00
+6512 r 6b 2d 1 500 00
+6514 r 6b 2d 1 500 00
+6516 r 6b 2d 1 500 00
+6518 r 6b 2d 1 500 00
+6520 r 6b 2d 1 500 00
+6522 r 6b 2d 1 500 00
+6524 r 6b 2d 1 500 00
+6526 r 6b 2d 1 500 00
+6528 r 6b 2d 1 500 00
+6530 r 6b 2d 1 500 00
+6532 r 6b 2d 1 500 00
+6534 r 6b 2d 1 500 00
+6536 r 6b 2d 1 500 00
+6538 r 6b 2d 1 500 00
+6540 r 6b 2d 1 500 00
+6542 r 6b 2d 1 500 00
+6544 r 6b 2d 1 500 00
+6546 r 6b 2d 1 500 00
+6548 r 6b 2d 1 500 00
+6550 r 6b 2d 1 500 00
+6552 r 6b 2d 1 500 00
+6554 r 6b 2d 1 500 00
+6556 r 6b 2d 1 500 00
+6558 r 6b 2d 1 500 00
+6560 r 6b 2d 1 500 00
+6562 r 6b 2d 1 500 00
+6564 r 6b 2d 1 500 00
+6566 r 6b 2d 1 500 00
+6568 r 6b 2d 1 500 00
+6570 r 6b 2d 1 500 00
+6572 r 6b 2d 1 500 00
+6574 r 6b 2d 1 500 00
+6576 r 6b 2d 1 500 00
+6578 r 6b 2d 1 500 00
+6580 r 6b 2d 1 500 00
+6582 r 6b 2d 1 500 00
+6584 r 6b 2d 1 500 00
+6586 r 6b 2d 1 500 00
+6588 r 6b 2d 1 500 00
+6590 r 6b 2d 1 500 00
+6592 r 6b 2d 1 500 00
+6594 r 6b 2d 1 500 00
+6596 r 6b 2d 1 500 00
+6598 r 6b 2d 1 500 00
+6600 r 6b 2d 1 500 00
+6602 r 6b 2d 1 500 00
+6604 r 6b 2d 1 500 00
+6606 r 6b 2d 1 500 00
+6608 r 6b 2d 1 500 00
+6610 r 6b 2d 1 500 00
+6612 r 6b 2d 1 500 00
+6614 r 6b 2d 1 500 00
+6616 r 6b 2d 1 500 00
+6618 r 6b 2d 1 500 00
+6620 r 6b 2d 1 500 00
+6622 r 6b 2d 1 500 00
+6624 r 6b 2d 1 500 00
+6626 r 6b 2d 1 500 00
+6628 r 6b 2d 1 500 00
+6630 r 6b 2d 1 500 00
+6632 r 6b 2d 1 500 00
+6634 r 6b 2d 1 500 00
+6636 r 6b 2d 1 500 00
+6638 r 6b 2d 1 500 00
+6640 r 6b 2d 1 500 00
+6642 r 6b 2d 1 500 00
+6644 r 6b 2d 1 500 00
+6646 r 6b 2d 1 500 00
+6648 r 6b 2d 1 500 00
+6650 r 6b 2d 1 500 00
+6652 r 6b 2d 1 500 00
+6654 r 6b 2d 1 500 00
+6656 r 6b 2d 1 500 00
+6658 r 6b 2d 1 500 00
+6660 r 6b 2d 1 500 00
+6662 r 6b 2d 1 500 00
+6664 r 6b 2d 1 500 00
+6666 r 6b 2d 1 500 00
+6668 r 6b 2d 1 500 00
+6670 r 6b 2d 1 500 00
+6672 r 6b 2d 1 500 00
+6674 r 6b 2d 1 500 00
+6676 r 6b 2d 1 500 00
+6678 r 6b 2d 1 500 00
+6680 r 6b 2d 1 500 00
+6682 r 6b 2d 1 500 00
+6684 r 6b 2d 1 500 00
+6686 r 6b 2d 1 500 00
+6688 r 6b 2d 1 500 00
+6690 r 6b 2d 1 500 00
+6692 r 6b 2d 1 500 00
+6694 r 6b 2d 1 500 00
+6696 r 6b 2d 1 500 00
+6698 r 6b 2d 1 500 00
+6700 r 6b 2d 1 500 00
+6702 r 6b 2d 1 500 00
+6704 r 6b 2d 1 500 00
+6706 r 6b 2d 1 500 00
+6708 r 6b 2d 1 500 00
+6710 r 6b 2d 1 500 00
+6712 r 6b 2d 1 500 00
+6714 r 6b 2d 1 500 00
+6716 r 6b 2d 1 500 00
+6718 r 6b 2d 1 500 00
+6720 r 6b 2d 1 500 00
+6722 r 6b 2d 1 500 00
+6724 r 6b 2d 1 500 00
+6726 r 6b 2d 1 500 00
+6728 r 6b 2d 1 500 00
+6730 r 6b 2d 1 500 00
+6732 r 6b 2d 1 500 00
+6734 r 6b 2d 1 500 00
+6736 r 6b 2d 1 500 00
+6738 r 6b 2d 1 500 00
+6740 r 6b 2d 1 500 00
+6742 r 6b 2d 1 500 00
+6744 r 6b 2d 1 500 00
+6746 r 6b 2d 1 500 00
+6748 r 6b 2d 1 500 00
+6750 r 6b 2d 1 500 00
+6752 r 6b 2d 1 500 00
+6754 r 6b 2d 1 500 00
+6756 r 6b 2d 1 500 00
+6758 r 6b 2d 1 500 00
+6760 r 6b 2d 1 500 00
+6762 r 6b 2d 1 500 00
+6764 r 6b 2d 1 500 00
+6766 r 6b 2d 1 500 00
+6768 r 6b 2d 1 500 00
+6770 r 6b 2d 1 500 00
+6772 r 6b 2d 1 500 00
+6774 r 6b 2d 1 500 00
+6776 r 6b 2d 1 500 00
+6778 r 6b 2d 1 500 00
+6780 r 6b 2d 1 500 00
+6782 r 6b 2d 1 500 00
+6784 r 6b 2d 1 500 00
+6786 r 6b 2d 1 500 00
+6788 r 6b 2d 1 500 00
+6790 r 6b 2d 1 500 00
+6792 r 6b 2d 1 500 00
+6794 r 6b 2d 1 500 00
+6796 r 6b 2d 1 500 00
+6798 r 6b 2d 1 500 00
+6800 r 6b 2d 1 500 00
+6802 r 6b 2d 1 500 00
+6804 r 6b 2d 1 500 00
+6806 r 6b 2d 1 500 00
+6808 r 6b 2d 1 500 00
+6810 r 6b 2d 1 500 00
+6812 r 6b 2d 1 500 00
+6814 r 6b 2d 1 500 00
+6816 r 6b 2d 1 500 00
+6818 r 6b 2d 1 500 00
+6820 r 6b 2d 1 500 00
+6822 r 6b 2d 1 500 00
+6824 r 6b 2d 1 500 00
+6826 r 6b 2d 1 500 00
+6828 r 6b 2d 1 500 00
+6830 r 6b 2d 1 500 00
+6832 r 6b 2d 1 500 00
+6834 r 6b 2d 1 500 00
+6836 r 6b 2d 1 500 00
+6838 r 6b 2d 1 500 00
+6840 r 6b 2d 1 500 00
+6842 r 6b 2d 1 500 00
+6844 r 6b 2d 1 500 00
+6846 r 6b 2d 1 500 00
+6848 r 6b 2d 1 500 00
+6850 r 6b 2d 1 500 00
+6852 r 6b 2d 1 500 00
+6854 r 6b 2d 1 500 00
+6856 r 6b 2d 1 500 00
+6858 r 6b 2d 1 500 00
+6860 r 6b 2d 1 500 00
+6862 r 6b 2d 1 500 00
+6864 r 6b 2d 1 500 00
+6866 r 6b 2d 1 500 00
+6868 r 6b 2d 1 500 00
+6870 r 6b 2d 1 500 00
+6872 r 6b 2d 1 500 00
+6874 r 6b 2d 1 500 00
+6876 r 6b 2d 1 500 00
+6878 r 6b 2d 1 500 00
+6880 r 6b 2d 1 500 00
+6882 r 6b 2d 1 500 00
+6884 r 6b 2d 1 500 00
+6886 r 6b 2d 1 500 00
+6888 r 6b 2d 1 500 00
+6890 r 6b 2d 1 500 00
+6892 r 6b 2d 1 500 00
+6894 r 6b 2d 1 500 00
+6896 r 6b 2d 1 500 00
+6898 r 6b 2d 1 500 00
+6900 r 6b 2d 1 500 00
+6902 r 6b 2d 1 500 00
+6904 r 6b 2d 1 500 00
+6906 r 6b 2d 1 500 00
+6908 r 6b 2d 1 500 00
+6910 r 6b 2d 1 500 00
+6912 r 6b 2d 1 500 00
+6914 r 6b 2d 1 500 00
+6916 r 6b 2d 1 500 00
+6918 r 6b 2d 1 500 00
+6920 r 6b 2d 1 500 00
+6922 r 6b 2d 1 500 00
+6924 r 6b 2d 1 500 00
+6926 r 6b 2d 1 500 00
+6928 r 6b 2d 1 500 00
+6930 r 6b 2d 1 500 00
+6932 r 6b 2d 1 500 00
+6934 r 6b 2d 1 500 00
+6936 r 6b 2d 1 500 00
+6938 r 6b 2d 1 500 00
+6940 r 6b 2d 1 500 00
+6942 r 6b 2d 1 500 00
+6944 r 6b 2d 1 500 00
+6946 r 6b 2d 1 500 00
+6948 r 6b 2d 1 500 00
+6950 r 6b 2d 1 500 00
+6952 r 6b 2d 1 500 00
+6954 r 6b 2d 1 500 00
+6956 r 6b 2d 1 500 00
+6958 r 6b 2d 1 500 00
+6960 r 6b 2d 1 500 00
+6962 r 6b 2d 1 500 00
+6964 r 6b 2d 1 500 00
+6966 r 6b 2d 1 500 00
+6968 r 6b 2d 1 500 00
+6970 r 6b 2d 1 500 00
+6972 r 6b 2d 1 500 00
+6974 r 6b 2d 1 500 00
+6976 r 6b 2d 1 500 00
+6978 r 6b 2d 1 500 00
+6980 r 6b 2d 1 500 00
+6982 r 6b 2d 1 500 00
+6984 r 6b 2d 1 500 00
+6986 r 6b 2d 1 500 00
+6988 r 6b 2d 1 500 00
+6990 r 6b 2d 1 500 00
+6992 r 6b 2d 1 500 00
+6994 r 6b 2d 1 500 00
+6996 r 6b 2d 1 500 00
+6998 r 6b 2d 1 500 00
+7000 r 6b 2d 1 500 00
+7002 r 6b 2d 1 500 00
+7004 r 6b 2d 1 500 00
+7006 r 6b 2d 1 500 00
+7008 r 6b 2d 1 500 00
+7010 r 6b 2d 1 500 00
+7012 r 6b 2d 1 500 00
+7014 r 6b 2d 1 500 00
+7016 r 6b 2d 1 500 00
+7018 r 6b 2d 1 500 00
+7020 r 6b 2d 1 500 00
+7022 r 6b 2d 1 500 00
+7024 r 6b 2d 1 500 00
+7026 r 6b 2d 1 500 00
+7028 r 6b 2d 1 500 00
+7030 r 6b 2d 1 500 00
+7032 r 6b 2d 1 500 00
+7034 r 6b 2d 1 500 00
+7036 r 6b 2d 1 500 00
+7038 r 6b 2d 1 500 00
+7040 r 6b 2d 1 500 00
+7042 r 6b 2d 1 500 00
+7044 r 6b 2d 1 500 00
+7046 r 6b 2d 1 500 00
+7048 r 6b 2d 1 500 00
+7050 r 6b 2d 1 500 00
+7052 r 6b 2d 1 500 00
+7054 r 6b 2d 1 500 00
+7056 r 6b 2d 1 500 00
+7058 r 6b 2d 1 500 00
+7060 r 6b 2d 1 500 00
+7062 r 6b 2d 1 500 00
+7064 r 6b 2d 1 500 00
+7066 r 6b 2d 1 500 00
+7068 r 6b 2d 1 500 00
+7070 r 6b 2d 1 500 00
+7072 r 6b 2d 1 500 00
+7074 r 6b 2d 1 500 00
+7076 r 6b 2d 1 500 00
+7078 r 6b 2d 1 500 00
+7080 r 6b 2d 1 500 00
+7082 r 6b 2d 1 500 00
+7084 r 6b 2d 1 500 00
+7086 r 6b 2d 1 500 00
+7088 r 6b 2d 1 500 00
+7090 r 6b 2d 1 500 00
+7092 r 6b 2d 1 500 00
+7094 r 6b 2d 1 500 00
+7096 r 6b 2d 1 500 00
+7098 r 6b 2d 1 500 00
+7100 r 6b 2d 1 500 00
+7102 r 6b 2d 1 500 00
+7104 r 6b 2d 1 500 00
+7106 r 6b 2d 1 500 00
+7108 r 6b 2d 1 500 00
+7110 r 6b 2d 1 500 00
+7112 r 6b 2d 1 500 00
+7114 r 6b 2d 1 500 00
+7116 r 6b 2d 1 500 00
+7118 r 6b 2d 1 500 00
+7120 r 6b 2d 1 500 00
+7122 r 6b 2d 1 500 00
+7124 r 6b 2d 1 500 00
+7126 r 6b 2d 1 500 00
+7128 r 6b 2d 1 500 00
+7130 r 6b 2d 1 500 00
+7132 r 6b 2d 1 500 00
+7134 r 6b 2d 1 500 00
+7136 r 6b 2d 1 500 00
+7138 r 6b 2d 1 500 00
+7140 r 6b 2d 1 500 00
+7142 r 6b 2d 1 500 00
+7144 r 6b 2d 1 500 00
+7146 r 6b 2d 1 500 00
+7148 r 6b 2d 1 500 00
+7150 r 6b 2d 1 500 00
+7152 r 6b 2d 1 500 00
+7154 r 6b 2d 1 500 00
+7156 w 6b 0a 00 500 ok
+7157 r 6b 2d 1 500 00
+7158 w 6b 0b 08 500 ok
+7159 w 6b 0c 20 500 ok
+7160 w 6b 0d 58 500 ok
+7161 w 6b 0e 02 500 ok
+7162 w 6b 0f f9 500 ok
+7163 w 6b 10 00 500 ok
+7164 w 6b 12 02 500 ok
+7165 w 6b 0a 0c 500 ok
+7166 r 6b 2d 1 500 00
+7168 r 6b 2d 1 500 00
+7170 r 6b 2d 1 500 00
+7172 r 6b 2d 1 500 00
+7174 r 6b 2d 1 500 00
+7176 r 6b 2d 1 500 00
+7178 r 6b 2d 1 500 00
+7180 r 6b 2d 1 500 00
+7182 r 6b 2d 1 500 00
+7184 r 6b 2d 1 500 00
+7186 r 6b 2d 1 500 00
+7188 r 6b 2d 1 500 00
+7190 r 6b 2d 1 500 00
+7192 r 6b 2d 1 500 00
+7194 r 6b 2d 1 500 00
+7196 r 6b 2d 1 500 00
+7198 r 6b 2d 1 500 00
+7200 r 6b 2d 1 500 00
+7202 r 6b 2d 1 500 00
+7204 r 6b 2d 1 500 00
+7206 r 6b 2d 1 500 00
+7208 r 6b 2d 1 500 00
+7210 r 6b 2d 1 500 00
+7212 r 6b 2d 1 500 00
+7214 r 6b 2d 1 500 00
+7216 r 6b 2d 1 500 00
+7218 r 6b 2d 1 500 00
+7220 r 6b 2d 1 500 00
+7222 r 6b 2d 1 500 00
+7224 r 6b 2d 1 500 00
+7226 r 6b 2d 1 500 00
+7228 r 6b 2d 1 500 00
+7230 r 6b 2d 1 500 00
+7232 r 6b 2d 1 500 00
+7234 r 6b 2d 1 500 00
+7236 r 6b 2d 1 500 00
+7238 r 6b 2d 1 500 00
+7240 r 6b 2d 1 500 00
+7242 r 6b 2d 1 500 00
+7244 r 6b 2d 1 500 00
+7246 r 6b 2d 1 500 00
+7248 r 6b 2d 1 500 00
+7250 r 6b 2d 1 500 00
+7252 r 6b 2d 1 500 00
+7254 r 6b 2d 1 500 00
+7256 r 6b 2d 1 500 00
+7258 r 6b 2d 1 500 00
+7260 r 6b 2d 1 500 00
+7262 r 6b 2d 1 500 00
+7264 r 6b 2d 1 500 00
+7266 r 6b 2d 1 500 00
+7268 r 6b 2d 1 500 00
+7270 r 6b 2d 1 500 00
+7272 r 6b 2d 1 500 00
+7274 r 6b 2d 1 500 00
+7276 r 6b 2d 1 500 00
+7278 r 6b 2d 1 500 00
+7280 r 6b 2d 1 500 00
+7282 r 6b 2d 1 500 00
+7284 r 6b 2d 1 500 00
+7286 r 6b 2d 1 500 00
+7288 r 6b 2d 1 500 00
+7290 r 6b 2d 1 500 00
+7292 r 6b 2d 1 500 00
+7294 r 6b 2d 1 500 00
+7296 r 6b 2d 1 500 00
+7298 r 6b 2d 1 500 00
+7300 r 6b 2d 1 500 00
+7302 r 6b 2d 1 500 00
+7304 r 6b 2d 1 500 00
+7306 r 6b 2d 1 500 00
+7308 r 6b 2d 1 500 00
+7310 r 6b 2d 1 500 00
+7312 r 6b 2d 1 500 00
+7314 r 6b 2d 1 500 00
+7316 r 6b 2d 1 500 00
+7318 r 6b 2d 1 500 00
+7320 r 6b 2d 1 500 00
+7322 r 6b 2d 1 500 00
+7324 r 6b 2d 1 500 00
+7326 r 6b 2d 1 500 00
+7328 r 6b 2d 1 500 00
+7330 r 6b 2d 1 500 00
+7332 r 6b 2d 1 500 00
+7334 r 6b 2d 1 500 00
+7336 r 6b 2d 1 500 00
+7338 r 6b 2d 1 500 00
+7340 r 6b 2d 1 500 00
+7342 r 6b 2d 1 500 00
+7344 r 6b 2d 1 500 00
+7346 r 6b 2d 1 500 00
+7348 r 6b 2d 1 500 00
+7350 r 6b 2d 1 500 00
+7352 r 6b 2d 1 500 00
+7354 r 6b 2d 1 500 00
+7356 r 6b 2d 1 500 00
+7358 r 6b 2d 1 500 00
+7360 r 6b 2d 1 500 00
+7362 r 6b 2d 1 500 00
+7364 r 6b 2d 1 500 00
+7366 r 6b 2d 1 500 00
+7368 r 6b 2d 1 500 00
+7370 r 6b 2d 1 500 00
+7372 r 6b 2d 1 500 00
+7374 r 6b 2d 1 500 00
+7376 r 6b 2d 1 500 00
+7378 r 6b 2d 1 500 00
+7380 r 6b 2d 1 500 00
+7382 r 6b 2d 1 500 00
+7384 r 6b 2d 1 500 00
+7386 r 6b 2d 1 500 00
+7388 r 6b 2d 1 500 00
+7390 r 6b 2d 1 500 00
+7392 r 6b 2d 1 500 00
+7394 r 6b 2d 1 500 00
+7396 r 6b 2d 1 500 00
+7398 r 6b 2d 1 500 00
+7400 r 6b 2d 1 500 00
+7402 r 6b 2d 1 500 00
+7404 r 6b 2d 1 500 00
+7406 r 6b 2d 1 500 00
+7408 r 6b 2d 1 500 00
+7410 r 6b 2d 1 500 00
+7412 r 6b 2d 1 500 00
+7414 r 6b 2d 1 500 00
+7416 r 6b 2d 1 500 00
+7418 r 6b 2d 1 500 00
+7420 r 6b 2d 1 500 00
+7422 r 6b 2d 1 500 00
+7424 r 6b 2d 1 500 00
+7426 r 6b 2d 1 500 00
+7428 r 6b 2d 1 500 00
+7430 r 6b 2d 1 500 00
+7432 r 6b 2d 1 500 00
+7434 r 6b 2d 1 500 00
+7436 r 6b 2d 1 500 00
+7438 r 6b 2d 1 500 00
+7440 r 6b 2d 1 500 00
+7442 r 6b 2d 1 500 00
+7444 r 6b 2d 1 500 00
+7446 r 6b 2d 1 500 00
+7448 r 6b 2d 1 500 00
+7450 r 6b 2d 1 500 00
+7452 r 6b 2d 1 500 00
+7454 r 6b 2d 1 500 00
+7456 r 6b 2d 1 500 00
+7458 r 6b 2d 1 500 00
+7460 r 6b 2d 1 500 00
+7462 r 6b 2d 1 500 00
+7464 r 6b 2d 1 500 00
+7466 r 6b 2d 1 500 00
+7468 r 6b 2d 1 500 00
+7470 r 6b 2d 1 500 00
+7472 r 6b 2d 1 500 00
+7474 r 6b 2d 1 500 00
+7476 r 6b 2d 1 500 00
+7478 r 6b 2d 1 500 00
+7480 r 6b 2d 1 500 00
+7482 r 6b 2d 1 500 00
+7484 r 6b 2d 1 500 00
+7486 r 6b 2d 1 500 00
+7488 r 6b 2d 1 500 00
+7490 r 6b 2d 1 500 00
+7492 r 6b 2d 1 500 00
+7494 r 6b 2d 1 500 00
+7496 r 6b 2d 1 500 00
+7498 r 6b 2d 1 500 00
+7500 r 6b 2d 1 500 00
+7502 r 6b 2d 1 500 00
+7504 r 6b 2d 1 500 00
+7506 r 6b 2d 1 500 00
+7508 r 6b 2d 1 500 00
+7510 r 6b 2d 1 500 00
+7512 r 6b 2d 1 500 00
+7514 r 6b 2d 1 500 00
+7516 r 6b 2d 1 500 00
+7518 r 6b 2d 1 500 00
+7520 r 6b 2d 1 500 00
+7522 r 6b 2d 1 500 00
+7524 r 6b 2d 1 500 00
+7526 r 6b 2d 1 500 00
+7528 r 6b 2d 1 500 00
+7530 r 6b 2d 1 500 00
+7532 r 6b 2d 1 500 00
+7534 r 6b 2d 1 500 00
+7536 r 6b 2d 1 500 00
+7538 r 6b 2d 1 500 00
+7540 r 6b 2d 1 500 00
+7542 r 6b 2d 1 500 00
+7544 r 6b 2d 1 500 00
+7546 r 6b 2d 1 500 00
+7548 r 6b 2d 1 500 00
+7550 r 6b 2d 1 500 00
+7552 r 6b 2d 1 500 00
+7554 r 6b 2d 1 500 00
+7556 r 6b 2d 1 500 00
+7558 r 6b 2d 1 500 00
+7560 r 6b 2d 1 500 00
+7562 r 6b 2d 1 500 00
+7564 r 6b 2d 1 500 00
+7566 r 6b 2d 1 500 00
+7568 r 6b 2d 1 500 00
+7570 r 6b 2d 1 500 00
+7572 r 6b 2d 1 500 00
+7574 r 6b 2d 1 500 00
+7576 r 6b 2d 1 500 00
+7578 r 6b 2d 1 500 00
+7580 r 6b 2d 1 500 00
+7582 r 6b 2d 1 500 00
+7584 r 6b 2d 1 500 00
+7586 r 6b 2d 1 500 00
+7588 r 6b 2d 1 500 00
+7590 r 6b 2d 1 500 00
+7592 r 6b 2d 1 500 00
+7594 r 6b 2d 1 500 00
+7596 r 6b 2d 1 500 00
+7598 r 6b 2d 1 500 00
+7600 r 6b 2d 1 500 00
+7602 r 6b 2d 1 500 00
+7604 r 6b 2d 1 500 00
+7606 r 6b 2d 1 500 00
+7608 r 6b 2d 1 500 00
+7610 r 6b 2d 1 500 00
+7612 r 6b 2d 1 500 00
+7614 r 6b 2d 1 500 00
+7616 r 6b 2d 1 500 00
+7618 r 6b 2d 1 500 00
+7620 r 6b 2d 1 500 00
+7622 r 6b 2d 1 500 00
+7624 r 6b 2d 1 500 00
+7626 r 6b 2d 1 500 00
+7628 r 6b 2d 1 500 00
+7630 r 6b 2d 1 500 00
+7632 r 6b 2d 1 500 00
+7634 r 6b 2d 1 500 00
+7636 r 6b 2d 1 500 00
+7638 r 6b 2d 1 500 00
+7640 r 6b 2d 1 500 00
+7642 r 6b 2d 1 500 00
+7644 r 6b 2d 1 500 00
+7646 r 6b 2d 1 500 00
+7648 r 6b 2d 1 500 00
+7650 r 6b 2d 1 500 00
+7652 r 6b 2d 1 500 00
+7654 r 6b 2d 1 500 00
+7656 r 6b 2d 1 500 00
+7658 r 6b 2d 1 500 00
+7660 r 6b 2d 1 500 00
+7662 r 6b 2d 1 500 00
+7664 r 6b 2d 1 500 00
+7666 r 6b 2d 1 500 00
+7668 r 6b 2d 1 500 00
+7670 r 6b 2d 1 500 00
+7672 r 6b 2d 1 500 00
+7674 r 6b 2d 1 500 00
+7676 r 6b 2d 1 500 00
+7678 r 6b 2d 1 500 00
+7680 r 6b 2d 1 500 00
+7682 r 6b 2d 1 500 00
+7684 r 6b 2d 1 500 00
+7686 r 6b 2d 1 500 00
+7688 r 6b 2d 1 500 00
+7690 r 6b 2d 1 500 00
+7692 r 6b 2d 1 500 00
+7694 r 6b 2d 1 500 00
+7696 r 6b 2d 1 500 00
+7698 r 6b 2d 1 500 00
+7700 r 6b 2d 1 500 00
+7702 r 6b 2d 1 500 00
+7704 r 6b 2d 1 500 00
+7706 r 6b 2d 1 500 00
+7708 r 6b 2d 1 500 00
+7710 r 6b 2d 1 500 00
+7712 r 6b 2d 1 500 00
+7714 r 6b 2d 1 500 00
+7716 r 6b 2d 1 500 00
+7718 r 6b 2d 1 500 00
+7720 r 6b 2d 1 500 00
+7722 r 6b 2d 1 500 00
+7724 r 6b 2d 1 500 00
+7726 r 6b 2d 1 500 00
+7728 r 6b 2d 1 500 00
+7730 r 6b 2d 1 500 00
+7732 r 6b 2d 1 500 00
+7734 r 6b 2d 1 500 00
+7736 r 6b 2d 1 500 00
+7738 r 6b 2d 1 500 00
+7740 r 6b 2d 1 500 00
+7742 r 6b 2d 1 500 00
+7744 r 6b 2d 1 500 00
+7746 r 6b 2d 1 500 00
+7748 r 6b 2d 1 500 00
+7750 r 6b 2d 1 500 00
+7752 r 6b 2d 1 500 00
+7754 r 6b 2d 1 500 00
+7756 r 6b 2d 1 500 00
+7758 r 6b 2d 1 500 00
+7760 r 6b 2d 1 500 00
+7762 r 6b 2d 1 500 00
+7764 r 6b 2d 1 500 00
+7766 r 6b 2d 1 500 00
+7768 r 6b 2d 1 500 00
+7770 r 6b 2d 1 500 00
+7772 r 6b 2d 1 500 00
+7774 r 6b 2d 1 500 00
+7776 r 6b 2d 1 500 00
+7778 r 6b 2d 1 500 00
+7780 r 6b 2d 1 500 00
+7782 r 6b 2d 1 500 00
+7784 r 6b 2d 1 500 00
+7786 r 6b 2d 1 500 00
+7788 r 6b 2d 1 500 00
+7790 r 6b 2d 1 500 00
+7792 r 6b 2d 1 500 00
+7794 r 6b 2d 1 500 00
+7796 r 6b 2d 1 500 00
+7798 r 6b 2d 1 500 00
+7800 r 6b 2d 1 500 00
+7802 r 6b 2d 1 500 00
+7804 r 6b 2d 1 500 00
+7806 r 6b 2d 1 500 00
+7808 r 6b 2d 1 500 00
+7810 r 6b 2d 1 500 00
+7812 r 6b 2d 1 500 00
+7814 r 6b 2d 1 500 00
+7816 r 6b 2d 1 500 00
+7818 r 6b 2d 1 500 00
+7820 r 6b 2d 1 500 00
+7822 r 6b 2d 1 500 00
+7824 r 6b 2d 1 500 00
+7826 r 6b 2d 1 500 00
+7828 r 6b 2d 1 500 00
+7830 r 6b 2d 1 500 00
+7832 r 6b 2d 1 500 00
+7834 r 6b 2d 1 500 00
+7836 r 6b 2d 1 500 00
+7838 r 6b 2d 1 500 00
+7840 r 6b 2d 1 500 00
+7842 r 6b 2d 1 500 00
+7844 r 6b 2d 1 500 00
+7846 r 6b 2d 1 500 00
+7848 r 6b 2d 1 500 00
+7850 r 6b 2d 1 500 00
+7852 r 6b 2d 1 500 00
+7854 r 6b 2d 1 500 00
+7856 r 6b 2d 1 500 00
+7858 r 6b 2d 1 500 00
+7860 r 6b 2d 1 500 00
+7862 r 6b 2d 1 500 00
+7864 r 6b 2d 1 500 00
+7866 r 6b 2d 1 500 00
+7868 r 6b 2d 1 500 00
+7870 r 6b 2d 1 500 00
+7872 r 6b 2d 1 500 00
+7874 r 6b 2d 1 500 00
+7876 r 6b 2d 1 500 00
+7878 r 6b 2d 1 500 00
+7880 r 6b 2d 1 500 00
+7882 r 6b 2d 1 500 00
+7884 r 6b 2d 1 500 00
+7886 r 6b 2d 1 500 00
+7888 r 6b 2d 1 500 00
+7890 r 6b 2d 1 500 00
+7892 r 6b 2d 1 500 00
+7894 r 6b 2d 1 500 00
+7896 r 6b 2d 1 500 00
+7898 r 6b 2d 1 500 00
+7900 r 6b 2d 1 500 00
+7902 r 6b 2d 1 500 00
+7904 r 6b 2d 1 500 00
+7906 r 6b 2d 1 500 00
+7908 r 6b 2d 1 500 00
+7910 r 6b 2d 1 500 00
+7912 r 6b 2d 1 500 00
+7914 r 6b 2d 1 500 00
+7916 r 6b 2d 1 500 00
+7918 r 6b 2d 1 500 00
+7920 r 6b 2d 1 500 00
+7922 r 6b 2d 1 500 00
+7924 r 6b 2d 1 500 00
+7926 r 6b 2d 1 500 00
+7928 r 6b 2d 1 500 00
+7930 r 6b 2d 1 500 00
+7932 r 6b 2d 1 500 00
+7934 r 6b 2d 1 500 00
+7936 r 6b 2d 1 500 00
+7938 r 6b 2d 1 500 00
+7940 r 6b 2d 1 500 00
+7942 r 6b 2d 1 500 00
+7944 r 6b 2d 1 500 00
+7946 r 6b 2d 1 500 00
+7948 r 6b 2d 1 500 00
+7950 r 6b 2d 1 500 00
+7952 r 6b 2d 1 500 00
+7954 r 6b 2d 1 500 00
+7956 r 6b 2d 1 500 00
+7958 r 6b 2d 1 500 00
+7960 r 6b 2d 1 500 00
+7962 r 6b 2d 1 500 00
+7964 r 6b 2d 1 500 00
+7966 r 6b 2d 1 500 00
+7968 r 6b 2d 1 500 00
+7970 r 6b 2d 1 500 00
+7972 r 6b 2d 1 500 00
+7974 r 6b 2d 1 500 00
+7976 r 6b 2d 1 500 00
+7978 r 6b 2d 1 500 00
+7980 r 6b 2d 1 500 00
+7982 r 6b 2d 1 500 00
+7984 r 6b 2d 1 500 00
+7986 r 6b 2d 1 500 00
+7988 r 6b 2d 1 500 00
+7990 r 6b 2d 1 500 00
+7992 r 6b 2d 1 500 00
+7994 r 6b 2d 1 500 00
+7996 r 6b 2d 1 500 00
+7998 r 6b 2d 1 500 00
+8000 r 6b 2d 1 500 00
+8002 r 6b 2d 1 500 00
+8004 r 6b 2d 1 500 00
+8006 r 6b 2d 1 500 00
+8008 r 6b 2d 1 500 00
+8010 r 6b 2d 1 500 00
+8012 r 6b 2d 1 500 00
+8014 r 6b 2d 1 500 00
+8016 r 6b 2d 1 500 00
+8018 r 6b 2d 1 500 00
+8020 r 6b 2d 1 500 00
+8022 r 6b 2d 1 500 00
+8024 r 6b 2d 1 500 00
+8026 r 6b 2d 1 500 00
+8028 r 6b 2d 1 500 00
+8030 r 6b 2d 1 500 00
+8032 r 6b 2d 1 500 00
+8034 r 6b 2d 1 500 00
+8036 r 6b 2d 1 500 00
+8038 r 6b 2d 1 500 00
+8040 r 6b 2d 1 500 00
+8042 r 6b 2d 1 500 00
+8044 r 6b 2d 1 500 00
+8046 r 6b 2d 1 500 00
+8048 r 6b 2d 1 500 00
+8050 r 6b 2d 1 500 00
+8052 r 6b 2d 1 500 00
+8054 r 6b 2d 1 500 00
+8056 r 6b 2d 1 500 00
+8058 r 6b 2d 1 500 00
+8060 r 6b 2d 1 500 00
+8062 r 6b 2d 1 500 00
+8064 r 6b 2d 1 500 00
+8066 r 6b 2d 1 500 00
+8068 r 6b 2d 1 500 00
+8070 r 6b 2d 1 500 00
+8072 r 6b 2d 1 500 00
+8074 r 6b 2d 1 500 00
+8076 r 6b 2d 1 500 00
+8078 r 6b 2d 1 500 00
+8080 r 6b 2d 1 500 00
+8082 r 6b 2d 1 500 00
+8084 r 6b 2d 1 500 00
+8086 r 6b 2d 1 500 00
+8088 r 6b 2d 1 500 00
+8090 r 6b 2d 1 500 00
+8092 r 6b 2d 1 500 00
+8094 r 6b 2d 1 500 00
+8096 r 6b 2d 1 500 00
+8098 r 6b 2d 1 500 00
+8100 r 6b 2d 1 500 00
+8102 r 6b 2d 1 500 00
+8104 r 6b 2d 1 500 00
+8106 r 6b 2d 1 500 00
+8108 r 6b 2d 1 500 00
+8110 r 6b 2d 1 500 00
+8112 r 6b 2d 1 500 00
+8114 r 6b 2d 1 500 00
+8116 r 6b 2d 1 500 00
+8118 r 6b 2d 1 500 00
+8120 r 6b 2d 1 500 00
+8122 r 6b 2d 1 500 00
+8124 r 6b 2d 1 500 00
+8126 r 6b 2d 1 500 00
+8128 r 6b 2d 1 500 00
+8130 r 6b 2d 1 500 00
+8132 r 6b 2d 1 500 00
+8134 r 6b 2d 1 500 00
+8136 r 6b 2d 1 500 00
+8138 r 6b 2d 1 500 00
+8140 r 6b 2d 1 500 00
+8142 r 6b 2d 1 500 00
+8144 r 6b 2d 1 500 00
+8146 r 6b 2d 1 500 00
+8148 r 6b 2d 1 500 00
+8150 r 6b 2d 1 500 00
+8152 r 6b 2d 1 500 00
+8154 r 6b 2d 1 500 00
+8156 r 6b 2d 1 500 00
+8158 r 6b 2d 1 500 00
+8160 r 6b 2d 1 500 00
+8162 r 6b 2d 1 500 00
+8164 r 6b 2d 1 500 00
+8166 w 6b 0a 00 500 ok
+8167 r 6b 2d 1 500 00
+8168 r 6b 08 1 500 00
+8169 w 6b 08 02 500 ok
+8170 r 6b 08 1 500 02
+8171 w 6b 08 03 500 ok
+8172 r 6b 02 1 500 60
+8173 w 6b 02 68 500 ok
+8174 r 6b 09 1 500 80
+8175 w 6b 09 c0 500 ok
+8176 r 6b 09 1 500 c0
+8177 w 6b 09 c1 500 ok
+log I (8177) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (8177) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+8177 result 0
+8178 r 6b 2f 1 500 00
+8179 r 6b 35 6 500 0f
+8180 r 6b 3b 6 500 54
+8180 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 0 1 1
+8181 r 6b 2f 1 500 02
+8182 r 6b 59 1 500 01
+8183 r 6b 35 6 500 4d
+8184 r 6b 3b 6 500 4a
+8184 data c07d6600 4005d000 3f02b800 c3bd6c00 43e56200 4306f000 2 1 1
+8185 r 6b 2f 1 500 02
+8186 r 6b 59 1 500 02
+8187 r 6b 35 6 500 db
+8188 r 6b 3b 6 500 d0
+8188 data c04a4a00 bfcd0800 bfc2ac00 c3a26000 43953e00 c1f1c000 3 1 1
+8189 r 6b 2f 1 500 02
+8190 r 6b 59 1 500 03
+8191 r 6b 35 6 500 39
+8192 r 6b 3b 6 500 66
+8192 data bf931c00 3f712000 c078ba00 c1f34000 42d2e800 c2e24000 0 1 1
+8193 r 6b 2f 1 500 04
+8194 r 6b 35 6 500 e7
+8195 r 6b 3b 6 500 8c
+8195 data bf30c800 bf7b3000 40218200 c398e800 43c2d600 41a1c000 1 1 1
+8196 r 6b 2f 1 500 06
+8197 r 6b 59 1 500 82
+8198 r 6b 35 6 500 65
+8199 r 6b 3b 6 500 c2
+8199 data c07b3600 c07cc000 3ee2f000 c1c7c000 c24b7000 c3fc1800 3 1 1
+log I (8199) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+8200 w 6b 0b 08 500 ok
+8201 w 6b 0a 11 500 ok
+8202 r 6b 2d 1 500 00
+8204 r 6b 2d 1 500 00
+8206 r 6b 2d 1 500 00
+8208 r 6b 2d 1 500 00
+8210 r 6b 2d 1 500 00
+8212 r 6b 2d 1 500 00
+8214 r 6b 2d 1 500 00
+8216 r 6b 2d 1 500 00
+8218 r 6b 2d 1 500 00
+8220 r 6b 2d 1 500 00
+8222 r 6b 2d 1 500 00
+8224 r 6b 2d 1 500 00
+8226 r 6b 2d 1 500 00
+8228 r 6b 2d 1 500 00
+8230 r 6b 2d 1 500 00
+8232 r 6b 2d 1 500 00
+8234 r 6b 2d 1 500 00
+8236 r 6b 2d 1 500 00
+8238 r 6b 2d 1 500 00
+8240 r 6b 2d 1 500 00
+8242 r 6b 2d 1 500 00
+8244 r 6b 2d 1 500 00
+8246 r 6b 2d 1 500 00
+8248 r 6b 2d 1 500 00
+8250 r 6b 2d 1 500 00
+8252 w 6b 0a 00 500 ok
+8253 r 6b 2d 1 500 00
+8254 r 6b 08 1 500 03
+8255 w 6b 08 02 500 ok
+8256 r 6b 08 1 500 02
+8257 w 6b 08 00 500 ok
+8258 r 6b 02 1 500 68
+8259 w 6b 02 69 500 ok
+log I (8259) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+8259 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (8259) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+8260 r 6b 02 1 500 69
+8261 w 6b 02 68 500 ok
+8262 w 6b 60 b0 500 ok
+8265 r 6b 4d 1 500 00
+8276 r 6b 4d 1 500 80
+8277 r 6b 02 1 500 20
+8278 w 6b 02 60 500 ok
+8279 r 6b 00 1 500 05
+8280 w 6b 09 80 500 ok
+8281 w 6b 0a 10 500 ok
+8282 r 6b 2d 1 500 00
+8284 r 6b 2d 1 500 00
+8286 r 6b 2d 1 500 00
+8288 r 6b 2d 1 500 00
+8290 r 6b 2d 1 500 00
+8292 r 6b 2d 1 500 00
+8294 r 6b 2d 1 500 00
+8296 r 6b 2d 1 500 00
+8298 r 6b 2d 1 500 00
+8300 r 6b 2d 1 500 00
+8302 r 6b 2d 1 500 00
+8304 r 6b 2d 1 500 00
+8306 r 6b 2d 1 500 00
+8308 r 6b 2d 1 500 00
+8310 r 6b 2d 1 500 00
+8312 r 6b 2d 1 500 00
+8314 r 6b 2d 1 500 00
+8316 r 6b 2d 1 500 00
+8318 r 6b 2d 1 500 00
+8320 r 6b 2d 1 500 00
+8322 r 6b 2d 1 500 00
+8324 r 6b 2d 1 500 00
+8326 r 6b 2d 1 500 00
+8328 r 6b 2d 1 500 00
+8330 r 6b 2d 1 500 00
+8332 r 6b 2d 1 500 00
+8334 r 6b 2d 1 500 00
+8336 r 6b 2d 1 500 00
+8338 r 6b 2d 1 500 00
+8340 r 6b 2d 1 500 00
+8342 r 6b 2d 1 500 00
+8344 r 6b 2d 1 500 00
+8346 r 6b 2d 1 500 00
+8348 r 6b 2d 1 500 00
+8350 r 6b 2d 1 500 00
+8352 r 6b 2d 1 500 00
+8354 r 6b 2d 1 500 00
+8356 r 6b 2d 1 500 00
+8358 r 6b 2d 1 500 00
+8360 r 6b 2d 1 500 00
+8362 r 6b 2d 1 500 00
+8364 r 6b 2d 1 500 00
+8366 r 6b 2d 1 500 00
+8368 r 6b 2d 1 500 00
+8370 r 6b 2d 1 500 00
+8372 r 6b 2d 1 500 00
+8374 r 6b 2d 1 500 00
+8376 r 6b 2d 1 500 00
+8378 r 6b 2d 1 500 00
+8380 r 6b 2d 1 500 00
+8382 w 6b 0a 00 500 ok
+8383 r 6b 2d 1 500 00
+8384 r 6b 49 3 500 00
+8385 r 6b 51 6 500 00
+8386 r 6b 00 1 500 05
+log I (8386) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 I2C communication established. Device ID: 0x05
+8387 w 6b 03 15 500 ok
+8388 r 6b 06 1 500 00
+8389 w 6b 06 00 500 ok
+8390 r 6b 06 1 500 00
+8391 w 6b 06 01 500 ok
+8392 r 6b 08 1 500 00
+8393 w 6b 08 01 500 ok
+log I (8393) PUBREMOTE-IMU_DRIVER_QMI8658: Accelerometer configured and enabled
+8394 w 6b 04 55 500 ok
+8395 r 6b 06 1 500 01
+8396 w 6b 06 01 500 ok
+8397 r 6b 06 1 500 01
+8398 w 6b 06 11 500 ok
+8399 r 6b 08 1 500 01
+8400 w 6b 08 03 500 ok
+log I (8400) PUBREMOTE-IMU_DRIVER_QMI8658: Gyroscope configured and enabled
+log W (8400) PUBREMOTE-IMU_DRIVER_QMI8658: Skipping QMI8658 Wake-On-Motion configuration to prevent reset timeout bugs
+8401 r 6b 08 1 500 03
+8402 w 6b 08 03 500 ok
+8403 r 6b 08 1 500 03
+8404 w 6b 08 01 500 ok
+8405 r 6b 08 1 500 01
+8406 w 6b 08 00 500 ok
+8407 w 6b 0b 0f 500 ok
+8408 w 6b 0c 00 500 ok
+8409 w 6b 0d 28 500 ok
+8410 w 6b 0e 00 500 ok
+8411 w 6b 0f c8 500 ok
+8412 w 6b 10 00 500 ok
+8413 w 6b 12 01 500 ok
+8414 w 6b 0a 0c 500 ok
+8415 r 6b 2d 1 500 00
+8417 r 6b 2d 1 500 00
+8419 r 6b 2d 1 500 00
+8421 r 6b 2d 1 500 00
+8423 r 6b 2d 1 500 00
+8425 r 6b 2d 1 500 00
+8427 r 6b 2d 1 500 00
+8429 r 6b 2d 1 500 00
+8431 r 6b 2d 1 500 00
+8433 r 6b 2d 1 500 00
+8435 r 6b 2d 1 500 00
+8437 r 6b 2d 1 500 00
+8439 r 6b 2d 1 500 00
+8441 r 6b 2d 1 500 00
+8443 r 6b 2d 1 500 00
+8445 r 6b 2d 1 500 00
+8447 r 6b 2d 1 500 00
+8449 r 6b 2d 1 500 00
+8451 r 6b 2d 1 500 00
+8453 r 6b 2d 1 500 00
+8455 r 6b 2d 1 500 00
+8457 r 6b 2d 1 500 00
+8459 r 6b 2d 1 500 00
+8461 r 6b 2d 1 500 00
+8463 r 6b 2d 1 500 00
+8465 r 6b 2d 1 500 00
+8467 r 6b 2d 1 500 00
+8469 r 6b 2d 1 500 00
+8471 r 6b 2d 1 500 00
+8473 r 6b 2d 1 500 00
+8475 r 6b 2d 1 500 00
+8477 r 6b 2d 1 500 00
+8479 r 6b 2d 1 500 00
+8481 r 6b 2d 1 500 00
+8483 r 6b 2d 1 500 00
+8485 r 6b 2d 1 500 00
+8487 r 6b 2d 1 500 00
+8489 r 6b 2d 1 500 00
+8491 r 6b 2d 1 500 00
+8493 r 6b 2d 1 500 00
+8495 r 6b 2d 1 500 00
+8497 r 6b 2d 1 500 00
+8499 r 6b 2d 1 500 00
+8501 r 6b 2d 1 500 00
+8503 r 6b 2d 1 500 00
+8505 r 6b 2d 1 500 00
+8507 r 6b 2d 1 500 00
+8509 r 6b 2d 1 500 00
+8511 r 6b 2d 1 500 00
+8513 r 6b 2d 1 500 00
+8515 r 6b 2d 1 500 00
+8517 r 6b 2d 1 500 00
+8519 r 6b 2d 1 500 00
+8521 r 6b 2d 1 500 00
+8523 r 6b 2d 1 500 00
+8525 r 6b 2d 1 500 00
+8527 r 6b 2d 1 500 00
+8529 r 6b 2d 1 500 00
+8531 r 6b 2d 1 500 00
+8533 r 6b 2d 1 500 00
+8535 r 6b 2d 1 500 00
+8537 r 6b 2d 1 500 00
+8539 r 6b 2d 1 500 00
+8541 r 6b 2d 1 500 00
+8543 r 6b 2d 1 500 00
+8545 r 6b 2d 1 500 00
+8547 r 6b 2d 1 500 00
+8549 r 6b 2d 1 500 00
+8551 r 6b 2d 1 500 00
+8553 r 6b 2d 1 500 00
+8555 r 6b 2d 1 500 00
+8557 r 6b 2d 1 500 00
+8559 r 6b 2d 1 500 00
+8561 r 6b 2d 1 500 00
+8563 r 6b 2d 1 500 00
+8565 r 6b 2d 1 500 00
+8567 r 6b 2d 1 500 00
+8569 r 6b 2d 1 500 00
+8571 r 6b 2d 1 500 00
+8573 r 6b 2d 1 500 00
+8575 r 6b 2d 1 500 00
+8577 r 6b 2d 1 500 00
+8579 r 6b 2d 1 500 00
+8581 r 6b 2d 1 500 00
+8583 r 6b 2d 1 500 00
+8585 r 6b 2d 1 500 00
+8587 r 6b 2d 1 500 00
+8589 r 6b 2d 1 500 00
+8591 r 6b 2d 1 500 00
+8593 r 6b 2d 1 500 00
+8595 r 6b 2d 1 500 00
+8597 r 6b 2d 1 500 00
+8599 r 6b 2d 1 500 00
+8601 r 6b 2d 1 500 00
+8603 r 6b 2d 1 500 00
+8605 r 6b 2d 1 500 00
+8607 r 6b 2d 1 500 00
+8609 r 6b 2d 1 500 00
+8611 r 6b 2d 1 500 00
+8613 r 6b 2d 1 500 00
+8615 r 6b 2d 1 500 00
+8617 r 6b 2d 1 500 00
+8619 r 6b 2d 1 500 00
+8621 r 6b 2d 1 500 00
+8623 r 6b 2d 1 500 00
+8625 r 6b 2d 1 500 00
+8627 r 6b 2d 1 500 00
+8629 r 6b 2d 1 500 00
+8631 r 6b 2d 1 500 00
+8633 r 6b 2d 1 500 00
+8635 r 6b 2d 1 500 00
+8637 r 6b 2d 1 500 00
+8639 r 6b 2d 1 500 00
+8641 r 6b 2d 1 500 00
+8643 r 6b 2d 1 500 00
+8645 r 6b 2d 1 500 00
+8647 r 6b 2d 1 500 00
+8649 r 6b 2d 1 500 00
+8651 r 6b 2d 1 500 00
+8653 r 6b 2d 1 500 00
+8655 r 6b 2d 1 500 00
+8657 r 6b 2d 1 500 00
+8659 r 6b 2d 1 500 00
+8661 r 6b 2d 1 500 00
+8663 r 6b 2d 1 500 00
+8665 r 6b 2d 1 500 00
+8667 r 6b 2d 1 500 00
+8669 r 6b 2d 1 500 00
+8671 r 6b 2d 1 500 00
+8673 r 6b 2d 1 500 00
+8675 r 6b 2d 1 500 00
+8677 r 6b 2d 1 500 00
+8679 r 6b 2d 1 500 00
+8681 r 6b 2d 1 500 00
+8683 r 6b 2d 1 500 00
+8685 r 6b 2d 1 500 00
+8687 r 6b 2d 1 500 00
+8689 r 6b 2d 1 500 00
+8691 r 6b 2d 1 500 00
+8693 r 6b 2d 1 500 00
+8695 r 6b 2d 1 500 00
+8697 r 6b 2d 1 500 00
+8699 r 6b 2d 1 500 00
+8701 r 6b 2d 1 500 00
+8703 r 6b 2d 1 500 00
+8705 r 6b 2d 1 500 00
+8707 r 6b 2d 1 500 00
+8709 r 6b 2d 1 500 00
+8711 r 6b 2d 1 500 00
+8713 r 6b 2d 1 500 00
+8715 r 6b 2d 1 500 00
+8717 r 6b 2d 1 500 00
+8719 r 6b 2d 1 500 00
+8721 r 6b 2d 1 500 00
+8723 r 6b 2d 1 500 00
+8725 r 6b 2d 1 500 00
+8727 r 6b 2d 1 500 00
+8729 r 6b 2d 1 500 00
+8731 r 6b 2d 1 500 00
+8733 r 6b 2d 1 500 00
+8735 r 6b 2d 1 500 00
+8737 r 6b 2d 1 500 00
+8739 r 6b 2d 1 500 00
+8741 r 6b 2d 1 500 00
+8743 r 6b 2d 1 500 00
+8745 r 6b 2d 1 500 00
+8747 r 6b 2d 1 500 00
+8749 r 6b 2d 1 500 00
+8751 r 6b 2d 1 500 00
+8753 r 6b 2d 1 500 00
+8755 r 6b 2d 1 500 00
+8757 r 6b 2d 1 500 00
+8759 r 6b 2d 1 500 00
+8761 r 6b 2d 1 500 00
+8763 r 6b 2d 1 500 00
+8765 r 6b 2d 1 500 00
+8767 r 6b 2d 1 500 00
+8769 r 6b 2d 1 500 00
+8771 r 6b 2d 1 500 00
+8773 r 6b 2d 1 500 00
+8775 r 6b 2d 1 500 00
+8777 r 6b 2d 1 500 00
+8779 r 6b 2d 1 500 00
+8781 r 6b 2d 1 500 00
+8783 r 6b 2d 1 500 00
+8785 r 6b 2d 1 500 00
+8787 r 6b 2d 1 500 00
+8789 r 6b 2d 1 500 00
+8791 r 6b 2d 1 500 00
+8793 r 6b 2d 1 500 00
+8795 r 6b 2d 1 500 00
+8797 r 6b 2d 1 500 00
+8799 r 6b 2d 1 500 00
+8801 r 6b 2d 1 500 00
+8803 r 6b 2d 1 500 00
+8805 r 6b 2d 1 500 00
+8807 r 6b 2d 1 500 00
+8809 r 6b 2d 1 500 00
+8811 r 6b 2d 1 500 00
+8813 r 6b 2d 1 500 00
+8815 r 6b 2d 1 500 00
+8817 r 6b 2d 1 500 00
+8819 r 6b 2d 1 500 00
+8821 r 6b 2d 1 500 00
+8823 r 6b 2d 1 500 00
+8825 r 6b 2d 1 500 00
+8827 r 6b 2d 1 500 00
+8829 r 6b 2d 1 500 00
+8831 r 6b 2d 1 500 00
+8833 r 6b 2d 1 500 00
+8835 r 6b 2d 1 500 00
+8837 r 6b 2d 1 500 00
+8839 r 6b 2d 1 500 00
+8841 r 6b 2d 1 500 00
+8843 r 6b 2d 1 500 00
+8845 r 6b 2d 1 500 00
+8847 r 6b 2d 1 500 00
+8849 r 6b 2d 1 500 00
+8851 r 6b 2d 1 500 00
+8853 r 6b 2d 1 500 00
+8855 r 6b 2d 1 500 00
+8857 r 6b 2d 1 500 00
+8859 r 6b 2d 1 500 00
+8861 r 6b 2d 1 500 00
+8863 r 6b 2d 1 500 00
+8865 r 6b 2d 1 500 00
+8867 r 6b 2d 1 500 00
+8869 r 6b 2d 1 500 00
+8871 r 6b 2d 1 500 00
+8873 r 6b 2d 1 500 00
+8875 r 6b 2d 1 500 00
+8877 r 6b 2d 1 500 00
+8879 r 6b 2d 1 500 00
+8881 r 6b 2d 1 500 00
+8883 r 6b 2d 1 500 00
+8885 r 6b 2d 1 500 00
+8887 r 6b 2d 1 500 00
+8889 r 6b 2d 1 500 00
+8891 r 6b 2d 1 500 00
+8893 r 6b 2d 1 500 00
+8895 r 6b 2d 1 500 00
+8897 r 6b 2d 1 500 00
+8899 r 6b 2d 1 500 00
+8901 r 6b 2d 1 500 00
+8903 r 6b 2d 1 500 00
+8905 r 6b 2d 1 500 00
+8907 r 6b 2d 1 500 00
+8909 r 6b 2d 1 500 00
+8911 r 6b 2d 1 500 00
+8913 r 6b 2d 1 500 00
+8915 r 6b 2d 1 500 00
+8917 r 6b 2d 1 500 00
+8919 r 6b 2d 1 500 00
+8921 r 6b 2d 1 500 00
+8923 r 6b 2d 1 500 00
+8925 r 6b 2d 1 500 00
+8927 r 6b 2d 1 500 00
+8929 r 6b 2d 1 500 00
+8931 r 6b 2d 1 500 00
+8933 r 6b 2d 1 500 00
+8935 r 6b 2d 1 500 00
+8937 r 6b 2d 1 500 00
+8939 r 6b 2d 1 500 00
+8941 r 6b 2d 1 500 00
+8943 r 6b 2d 1 500 00
+8945 r 6b 2d 1 500 00
+8947 r 6b 2d 1 500 00
+8949 r 6b 2d 1 500 00
+8951 r 6b 2d 1 500 00
+8953 r 6b 2d 1 500 00
+8955 r 6b 2d 1 500 00
+8957 r 6b 2d 1 500 00
+8959 r 6b 2d 1 500 00
+8961 r 6b 2d 1 500 00
+8963 r 6b 2d 1 500 00
+8965 r 6b 2d 1 500 00
+8967 r 6b 2d 1 500 00
+8969 r 6b 2d 1 500 00
+8971 r 6b 2d 1 500 00
+8973 r 6b 2d 1 500 00
+8975 r 6b 2d 1 500 00
+8977 r 6b 2d 1 500 00
+8979 r 6b 2d 1 500 00
+8981 r 6b 2d 1 500 00
+8983 r 6b 2d 1 500 00
+8985 r 6b 2d 1 500 00
+8987 r 6b 2d 1 500 00
+8989 r 6b 2d 1 500 00
+8991 r 6b 2d 1 500 00
+8993 r 6b 2d 1 500 00
+8995 r 6b 2d 1 500 00
+8997 r 6b 2d 1 500 00
+8999 r 6b 2d 1 500 00
+9001 r 6b 2d 1 500 00
+9003 r 6b 2d 1 500 00
+9005 r 6b 2d 1 500 00
+9007 r 6b 2d 1 500 00
+9009 r 6b 2d 1 500 00
+9011 r 6b 2d 1 500 00
+9013 r 6b 2d 1 500 00
+9015 r 6b 2d 1 500 00
+9017 r 6b 2d 1 500 00
+9019 r 6b 2d 1 500 00
+9021 r 6b 2d 1 500 00
+9023 r 6b 2d 1 500 00
+9025 r 6b 2d 1 500 00
+9027 r 6b 2d 1 500 00
+9029 r 6b 2d 1 500 00
+9031 r 6b 2d 1 500 00
+9033 r 6b 2d 1 500 00
+9035 r 6b 2d 1 500 00
+9037 r 6b 2d 1 500 00
+9039 r 6b 2d 1 500 00
+9041 r 6b 2d 1 500 00
+9043 r 6b 2d 1 500 00
+9045 r 6b 2d 1 500 00
+9047 r 6b 2d 1 500 00
+9049 r 6b 2d 1 500 00
+9051 r 6b 2d 1 500 00
+9053 r 6b 2d 1 500 00
+9055 r 6b 2d 1 500 00
+9057 r 6b 2d 1 500 00
+9059 r 6b 2d 1 500 00
+9061 r 6b 2d 1 500 00
+9063 r 6b 2d 1 500 00
+9065 r 6b 2d 1 500 00
+9067 r 6b 2d 1 500 00
+9069 r 6b 2d 1 500 00
+9071 r 6b 2d 1 500 00
+9073 r 6b 2d 1 500 00
+9075 r 6b 2d 1 500 00
+9077 r 6b 2d 1 500 00
+9079 r 6b 2d 1 500 00
+9081 r 6b 2d 1 500 00
+9083 r 6b 2d 1 500 00
+9085 r 6b 2d 1 500 00
+9087 r 6b 2d 1 500 00
+9089 r 6b 2d 1 500 00
+9091 r 6b 2d 1 500 00
+9093 r 6b 2d 1 500 00
+9095 r 6b 2d 1 500 00
+9097 r 6b 2d 1 500 00
+9099 r 6b 2d 1 500 00
+9101 r 6b 2d 1 500 00
+9103 r 6b 2d 1 500 00
+9105 r 6b 2d 1 500 00
+9107 r 6b 2d 1 500 00
+9109 r 6b 2d 1 500 00
+9111 r 6b 2d 1 500 00
+9113 r 6b 2d 1 500 00
+9115 r 6b 2d 1 500 00
+9117 r 6b 2d 1 500 00
+9119 r 6b 2d 1 500 00
+9121 r 6b 2d 1 500 00
+9123 r 6b 2d 1 500 00
+9125 r 6b 2d 1 500 00
+9127 r 6b 2d 1 500 00
+9129 r 6b 2d 1 500 00
+9131 r 6b 2d 1 500 00
+9133 r 6b 2d 1 500 00
+9135 r 6b 2d 1 500 00
+9137 r 6b 2d 1 500 00
+9139 r 6b 2d 1 500 00
+9141 r 6b 2d 1 500 00
+9143 r 6b 2d 1 500 00
+9145 r 6b 2d 1 500 00
+9147 r 6b 2d 1 500 00
+9149 r 6b 2d 1 500 00
+9151 r 6b 2d 1 500 00
+9153 r 6b 2d 1 500 00
+9155 r 6b 2d 1 500 00
+9157 r 6b 2d 1 500 00
+9159 r 6b 2d 1 500 00
+9161 r 6b 2d 1 500 00
+9163 r 6b 2d 1 500 00
+9165 r 6b 2d 1 500 00
+9167 r 6b 2d 1 500 00
+9169 r 6b 2d 1 500 00
+9171 r 6b 2d 1 500 00
+9173 r 6b 2d 1 500 00
+9175 r 6b 2d 1 500 00
+9177 r 6b 2d 1 500 00
+9179 r 6b 2d 1 500 00
+9181 r 6b 2d 1 500 00
+9183 r 6b 2d 1 500 00
+9185 r 6b 2d 1 500 00
+9187 r 6b 2d 1 500 00
+9189 r 6b 2d 1 500 00
+9191 r 6b 2d 1 500 00
+9193 r 6b 2d 1 500 00
+9195 r 6b 2d 1 500 00
+9197 r 6b 2d 1 500 00
+9199 r 6b 2d 1 500 00
+9201 r 6b 2d 1 500 00
+9203 r 6b 2d 1 500 00
+9205 r 6b 2d 1 500 00
+9207 r 6b 2d 1 500 00
+9209 r 6b 2d 1 500 00
+9211 r 6b 2d 1 500 00
+9213 r 6b 2d 1 500 00
+9215 r 6b 2d 1 500 00
+9217 r 6b 2d 1 500 00
+9219 r 6b 2d 1 500 00
+9221 r 6b 2d 1 500 00
+9223 r 6b 2d 1 500 00
+9225 r 6b 2d 1 500 00
+9227 r 6b 2d 1 500 00
+9229 r 6b 2d 1 500 00
+9231 r 6b 2d 1 500 00
+9233 r 6b 2d 1 500 00
+9235 r 6b 2d 1 500 00
+9237 r 6b 2d 1 500 00
+9239 r 6b 2d 1 500 00
+9241 r 6b 2d 1 500 00
+9243 r 6b 2d 1 500 00
+9245 r 6b 2d 1 500 00
+9247 r 6b 2d 1 500 00
+9249 r 6b 2d 1 500 00
+9251 r 6b 2d 1 500 00
+9253 r 6b 2d 1 500 00
+9255 r 6b 2d 1 500 00
+9257 r 6b 2d 1 500 00
+9259 r 6b 2d 1 500 00
+9261 r 6b 2d 1 500 00
+9263 r 6b 2d 1 500 00
+9265 r 6b 2d 1 500 00
+9267 r 6b 2d 1 500 00
+9269 r 6b 2d 1 500 00
+9271 r 6b 2d 1 500 00
+9273 r 6b 2d 1 500 00
+9275 r 6b 2d 1 500 00
+9277 r 6b 2d 1 500 00
+9279 r 6b 2d 1 500 00
+9281 r 6b 2d 1 500 00
+9283 r 6b 2d 1 500 00
+9285 r 6b 2d 1 500 00
+9287 r 6b 2d 1 500 00
+9289 r 6b 2d 1 500 00
+9291 r 6b 2d 1 500 00
+9293 r 6b 2d 1 500 00
+9295 r 6b 2d 1 500 00
+9297 r 6b 2d 1 500 00
+9299 r 6b 2d 1 500 00
+9301 r 6b 2d 1 500 00
+9303 r 6b 2d 1 500 00
+9305 r 6b 2d 1 500 00
+9307 r 6b 2d 1 500 00
+9309 r 6b 2d 1 500 00
+9311 r 6b 2d 1 500 00
+9313 r 6b 2d 1 500 00
+9315 r 6b 2d 1 500 00
+9317 r 6b 2d 1 500 00
+9319 r 6b 2d 1 500 00
+9321 r 6b 2d 1 500 00
+9323 r 6b 2d 1 500 00
+9325 r 6b 2d 1 500 00
+9327 r 6b 2d 1 500 00
+9329 r 6b 2d 1 500 00
+9331 r 6b 2d 1 500 00
+9333 r 6b 2d 1 500 00
+9335 r 6b 2d 1 500 00
+9337 r 6b 2d 1 500 00
+9339 r 6b 2d 1 500 00
+9341 r 6b 2d 1 500 00
+9343 r 6b 2d 1 500 00
+9345 r 6b 2d 1 500 00
+9347 r 6b 2d 1 500 00
+9349 r 6b 2d 1 500 00
+9351 r 6b 2d 1 500 00
+9353 r 6b 2d 1 500 00
+9355 r 6b 2d 1 500 00
+9357 r 6b 2d 1 500 00
+9359 r 6b 2d 1 500 00
+9361 r 6b 2d 1 500 00
+9363 r 6b 2d 1 500 00
+9365 r 6b 2d 1 500 00
+9367 r 6b 2d 1 500 00
+9369 r 6b 2d 1 500 00
+9371 r 6b 2d 1 500 00
+9373 r 6b 2d 1 500 00
+9375 r 6b 2d 1 500 00
+9377 r 6b 2d 1 500 00
+9379 r 6b 2d 1 500 00
+9381 r 6b 2d 1 500 00
+9383 r 6b 2d 1 500 00
+9385 r 6b 2d 1 500 00
+9387 r 6b 2d 1 500 00
+9389 r 6b 2d 1 500 00
+9391 r 6b 2d 1 500 00
+9393 r 6b 2d 1 500 00
+9395 r 6b 2d 1 500 00
+9397 r 6b 2d 1 500 00
+9399 r 6b 2d 1 500 00
+9401 r 6b 2d 1 500 00
+9403 r 6b 2d 1 500 00
+9405 r 6b 2d 1 500 00
+9407 r 6b 2d 1 500 00
+9409 r 6b 2d 1 500 00
+9411 r 6b 2d 1 500 00
+9413 r 6b 2d 1 500 00
+9415 w 6b 0a 00 500 ok
+9416 r 6b 2d 1 500 00
+9417 w 6b 0b 08 500 ok
+9418 w 6b 0c 20 500 ok
+9419 w 6b 0d 58 500 ok
+9420 w 6b 0e 02 500 ok
+9421 w 6b 0f f9 500 ok
+9422 w 6b 10 00 500 ok
+9423 w 6b 12 02 500 ok
+9424 w 6b 0a 0c 500 ok
+9425 r 6b 2d 1 500 00
+9427 r 6b 2d 1 500 00
+9429 r 6b 2d 1 500 00
+9431 r 6b 2d 1 500 00
+9433 r 6b 2d 1 500 00
+9435 r 6b 2d 1 500 00
+9437 r 6b 2d 1 500 00
+9439 r 6b 2d 1 500 00
+9441 r 6b 2d 1 500 00
+9443 r 6b 2d 1 500 00
+9445 r 6b 2d 1 500 00
+9447 r 6b 2d 1 500 00
+9449 r 6b 2d 1 500 00
+9451 r 6b 2d 1 500 00
+9453 r 6b 2d 1 500 00
+9455 r 6b 2d 1 500 00
+9457 r 6b 2d 1 500 00
+9459 r 6b 2d 1 500 00
+9461 r 6b 2d 1 500 00
+9463 r 6b 2d 1 500 00
+9465 r 6b 2d 1 500 00
+9467 r 6b 2d 1 500 00
+9469 r 6b 2d 1 500 00
+9471 r 6b 2d 1 500 00
+9473 r 6b 2d 1 500 00
+9475 r 6b 2d 1 500 00
+9477 r 6b 2d 1 500 00
+9479 r 6b 2d 1 500 00
+9481 r 6b 2d 1 500 00
+9483 r 6b 2d 1 500 00
+9485 r 6b 2d 1 500 00
+9487 r 6b 2d 1 500 00
+9489 r 6b 2d 1 500 00
+9491 r 6b 2d 1 500 00
+9493 r 6b 2d 1 500 00
+9495 r 6b 2d 1 500 00
+9497 r 6b 2d 1 500 00
+9499 r 6b 2d 1 500 00
+9501 r 6b 2d 1 500 00
+9503 r 6b 2d 1 500 00
+9505 r 6b 2d 1 500 00
+9507 r 6b 2d 1 500 00
+9509 r 6b 2d 1 500 00
+9511 r 6b 2d 1 500 00
+9513 r 6b 2d 1 500 00
+9515 r 6b 2d 1 500 00
+9517 r 6b 2d 1 500 00
+9519 r 6b 2d 1 500 00
+9521 r 6b 2d 1 500 00
+9523 r 6b 2d 1 500 00
+9525 r 6b 2d 1 500 00
+9527 r 6b 2d 1 500 00
+9529 r 6b 2d 1 500 00
+9531 r 6b 2d 1 500 00
+9533 r 6b 2d 1 500 00
+9535 r 6b 2d 1 500 00
+9537 r 6b 2d 1 500 00
+9539 r 6b 2d 1 500 00
+9541 r 6b 2d 1 500 00
+9543 r 6b 2d 1 500 00
+9545 r 6b 2d 1 500 00
+9547 r 6b 2d 1 500 00
+9549 r 6b 2d 1 500 00
+9551 r 6b 2d 1 500 00
+9553 r 6b 2d 1 500 00
+9555 r 6b 2d 1 500 00
+9557 r 6b 2d 1 500 00
+9559 r 6b 2d 1 500 00
+9561 r 6b 2d 1 500 00
+9563 r 6b 2d 1 500 00
+9565 r 6b 2d 1 500 00
+9567 r 6b 2d 1 500 00
+9569 r 6b 2d 1 500 00
+9571 r 6b 2d 1 500 00
+9573 r 6b 2d 1 500 00
+9575 r 6b 2d 1 500 00
+9577 r 6b 2d 1 500 00
+9579 r 6b 2d 1 500 00
+9581 r 6b 2d 1 500 00
+9583 r 6b 2d 1 500 00
+9585 r 6b 2d 1 500 00
+9587 r 6b 2d 1 500 00
+9589 r 6b 2d 1 500 00
+9591 r 6b 2d 1 500 00
+9593 r 6b 2d 1 500 00
+9595 r 6b 2d 1 500 00
+9597 r 6b 2d 1 500 00
+9599 r 6b 2d 1 500 00
+9601 r 6b 2d 1 500 00
+9603 r 6b 2d 1 500 00
+9605 r 6b 2d 1 500 00
+9607 r 6b 2d 1 500 00
+9609 r 6b 2d 1 500 00
+9611 r 6b 2d 1 500 00
+9613 r 6b 2d 1 500 00
+9615 r 6b 2d 1 500 00
+9617 r 6b 2d 1 500 00
+9619 r 6b 2d 1 500 00
+9621 r 6b 2d 1 500 00
+9623 r 6b 2d 1 500 00
+9625 r 6b 2d 1 500 00
+9627 r 6b 2d 1 500 00
+9629 r 6b 2d 1 500 00
+9631 r 6b 2d 1 500 00
+9633 r 6b 2d 1 500 00
+9635 r 6b 2d 1 500 00
+9637 r 6b 2d 1 500 00
+9639 r 6b 2d 1 500 00
+9641 r 6b 2d 1 500 00
+9643 r 6b 2d 1 500 00
+9645 r 6b 2d 1 500 00
+9647 r 6b 2d 1 500 00
+9649 r 6b 2d 1 500 00
+9651 r 6b 2d 1 500 00
+9653 r 6b 2d 1 500 00
+9655 r 6b 2d 1 500 00
+9657 r 6b 2d 1 500 00
+9659 r 6b 2d 1 500 00
+9661 r 6b 2d 1 500 00
+9663 r 6b 2d 1 500 00
+9665 r 6b 2d 1 500 00
+9667 r 6b 2d 1 500 00
+9669 r 6b 2d 1 500 00
+9671 r 6b 2d 1 500 00
+9673 r 6b 2d 1 500 00
+9675 r 6b 2d 1 500 00
+9677 r 6b 2d 1 500 00
+9679 r 6b 2d 1 500 00
+9681 r 6b 2d 1 500 00
+9683 r 6b 2d 1 500 00
+9685 r 6b 2d 1 500 00
+9687 r 6b 2d 1 500 00
+9689 r 6b 2d 1 500 00
+9691 r 6b 2d 1 500 00
+9693 r 6b 2d 1 500 00
+9695 r 6b 2d 1 500 00
+9697 r 6b 2d 1 500 00
+9699 r 6b 2d 1 500 00
+9701 r 6b 2d 1 500 00
+9703 r 6b 2d 1 500 00
+9705 r 6b 2d 1 500 00
+9707 r 6b 2d 1 500 00
+9709 r 6b 2d 1 500 00
+9711 r 6b 2d 1 500 00
+9713 r 6b 2d 1 500 00
+9715 r 6b 2d 1 500 00
+9717 r 6b 2d 1 500 00
+9719 r 6b 2d 1 500 00
+9721 r 6b 2d 1 500 00
+9723 r 6b 2d 1 500 00
+9725 r 6b 2d 1 500 00
+9727 r 6b 2d 1 500 00
+9729 r 6b 2d 1 500 00
+9731 r 6b 2d 1 500 00
+9733 r 6b 2d 1 500 00
+9735 r 6b 2d 1 500 00
+9737 r 6b 2d 1 500 00
+9739 r 6b 2d 1 500 00
+9741 r 6b 2d 1 500 00
+9743 r 6b 2d 1 500 00
+9745 r 6b 2d 1 500 00
+9747 r 6b 2d 1 500 00
+9749 r 6b 2d 1 500 00
+9751 r 6b 2d 1 500 00
+9753 r 6b 2d 1 500 00
+9755 r 6b 2d 1 500 00
+9757 r 6b 2d 1 500 00
+9759 r 6b 2d 1 500 00
+9761 r 6b 2d 1 500 00
+9763 r 6b 2d 1 500 00
+9765 r 6b 2d 1 500 00
+9767 r 6b 2d 1 500 00
+9769 r 6b 2d 1 500 00
+9771 r 6b 2d 1 500 00
+9773 r 6b 2d 1 500 00
+9775 r 6b 2d 1 500 00
+9777 r 6b 2d 1 500 00
+9779 r 6b 2d 1 500 00
+9781 r 6b 2d 1 500 00
+9783 r 6b 2d 1 500 00
+9785 r 6b 2d 1 500 00
+9787 r 6b 2d 1 500 00
+9789 r 6b 2d 1 500 00
+9791 r 6b 2d 1 500 00
+9793 r 6b 2d 1 500 00
+9795 r 6b 2d 1 500 00
+9797 r 6b 2d 1 500 00
+9799 r 6b 2d 1 500 00
+9801 r 6b 2d 1 500 00
+9803 r 6b 2d 1 500 00
+9805 r 6b 2d 1 500 00
+9807 r 6b 2d 1 500 00
+9809 r 6b 2d 1 500 00
+9811 r 6b 2d 1 500 00
+9813 r 6b 2d 1 500 00
+9815 r 6b 2d 1 500 00
+9817 r 6b 2d 1 500 00
+9819 r 6b 2d 1 500 00
+9821 r 6b 2d 1 500 00
+9823 r 6b 2d 1 500 00
+9825 r 6b 2d 1 500 00
+9827 r 6b 2d 1 500 00
+9829 r 6b 2d 1 500 00
+9831 r 6b 2d 1 500 00
+9833 r 6b 2d 1 500 00
+9835 r 6b 2d 1 500 00
+9837 r 6b 2d 1 500 00
+9839 r 6b 2d 1 500 00
+9841 r 6b 2d 1 500 00
+9843 r 6b 2d 1 500 00
+9845 r 6b 2d 1 500 00
+9847 r 6b 2d 1 500 00
+9849 r 6b 2d 1 500 00
+9851 r 6b 2d 1 500 00
+9853 r 6b 2d 1 500 00
+9855 r 6b 2d 1 500 00
+9857 r 6b 2d 1 500 00
+9859 r 6b 2d 1 500 00
+9861 r 6b 2d 1 500 00
+9863 r 6b 2d 1 500 00
+9865 r 6b 2d 1 500 00
+9867 r 6b 2d 1 500 00
+9869 r 6b 2d 1 500 00
+9871 r 6b 2d 1 500 00
+9873 r 6b 2d 1 500 00
+9875 r 6b 2d 1 500 00
+9877 r 6b 2d 1 500 00
+9879 r 6b 2d 1 500 00
+9881 r 6b 2d 1 500 00
+9883 r 6b 2d 1 500 00
+9885 r 6b 2d 1 500 00
+9887 r 6b 2d 1 500 00
+9889 r 6b 2d 1 500 00
+9891 r 6b 2d 1 500 00
+9893 r 6b 2d 1 500 00
+9895 r 6b 2d 1 500 00
+9897 r 6b 2d 1 500 00
+9899 r 6b 2d 1 500 00
+9901 r 6b 2d 1 500 00
+9903 r 6b 2d 1 500 00
+9905 r 6b 2d 1 500 00
+9907 r 6b 2d 1 500 00
+9909 r 6b 2d 1 500 00
+9911 r 6b 2d 1 500 00
+9913 r 6b 2d 1 500 00
+9915 r 6b 2d 1 500 00
+9917 r 6b 2d 1 500 00
+9919 r 6b 2d 1 500 00
+9921 r 6b 2d 1 500 00
+9923 r 6b 2d 1 500 00
+9925 r 6b 2d 1 500 00
+9927 r 6b 2d 1 500 00
+9929 r 6b 2d 1 500 00
+9931 r 6b 2d 1 500 00
+9933 r 6b 2d 1 500 00
+9935 r 6b 2d 1 500 00
+9937 r 6b 2d 1 500 00
+9939 r 6b 2d 1 500 00
+9941 r 6b 2d 1 500 00
+9943 r 6b 2d 1 500 00
+9945 r 6b 2d 1 500 00
+9947 r 6b 2d 1 500 00
+9949 r 6b 2d 1 500 00
+9951 r 6b 2d 1 500 00
+9953 r 6b 2d 1 500 00
+9955 r 6b 2d 1 500 00
+9957 r 6b 2d 1 500 00
+9959 r 6b 2d 1 500 00
+9961 r 6b 2d 1 500 00
+9963 r 6b 2d 1 500 00
+9965 r 6b 2d 1 500 00
+9967 r 6b 2d 1 500 00
+9969 r 6b 2d 1 500 00
+9971 r 6b 2d 1 500 00
+9973 r 6b 2d 1 500 00
+9975 r 6b 2d 1 500 00
+9977 r 6b 2d 1 500 00
+9979 r 6b 2d 1 500 00
+9981 r 6b 2d 1 500 00
+9983 r 6b 2d 1 500 00
+9985 r 6b 2d 1 500 00
+9987 r 6b 2d 1 500 00
+9989 r 6b 2d 1 500 00
+9991 r 6b 2d 1 500 00
+9993 r 6b 2d 1 500 00
+9995 r 6b 2d 1 500 00
+9997 r 6b 2d 1 500 00
+9999 r 6b 2d 1 500 00
+10001 r 6b 2d 1 500 00
+10003 r 6b 2d 1 500 00
+10005 r 6b 2d 1 500 00
+10007 r 6b 2d 1 500 00
+10009 r 6b 2d 1 500 00
+10011 r 6b 2d 1 500 00
+10013 r 6b 2d 1 500 00
+10015 r 6b 2d 1 500 00
+10017 r 6b 2d 1 500 00
+10019 r 6b 2d 1 500 00
+10021 r 6b 2d 1 500 00
+10023 r 6b 2d 1 500 00
+10025 r 6b 2d 1 500 00
+10027 r 6b 2d 1 500 00
+10029 r 6b 2d 1 500 00
+10031 r 6b 2d 1 500 00
+10033 r 6b 2d 1 500 00
+10035 r 6b 2d 1 500 00
+10037 r 6b 2d 1 500 00
+10039 r 6b 2d 1 500 00
+10041 r 6b 2d 1 500 00
+10043 r 6b 2d 1 500 00
+10045 r 6b 2d 1 500 00
+10047 r 6b 2d 1 500 00
+10049 r 6b 2d 1 500 00
+10051 r 6b 2d 1 500 00
+10053 r 6b 2d 1 500 00
+10055 r 6b 2d 1 500 00
+10057 r 6b 2d 1 500 00
+10059 r 6b 2d 1 500 00
+10061 r 6b 2d 1 500 00
+10063 r 6b 2d 1 500 00
+10065 r 6b 2d 1 500 00
+10067 r 6b 2d 1 500 00
+10069 r 6b 2d 1 500 00
+10071 r 6b 2d 1 500 00
+10073 r 6b 2d 1 500 00
+10075 r 6b 2d 1 500 00
+10077 r 6b 2d 1 500 00
+10079 r 6b 2d 1 500 00
+10081 r 6b 2d 1 500 00
+10083 r 6b 2d 1 500 00
+10085 r 6b 2d 1 500 00
+10087 r 6b 2d 1 500 00
+10089 r 6b 2d 1 500 00
+10091 r 6b 2d 1 500 00
+10093 r 6b 2d 1 500 00
+10095 r 6b 2d 1 500 00
+10097 r 6b 2d 1 500 00
+10099 r 6b 2d 1 500 00
+10101 r 6b 2d 1 500 00
+10103 r 6b 2d 1 500 00
+10105 r 6b 2d 1 500 00
+10107 r 6b 2d 1 500 00
+10109 r 6b 2d 1 500 00
+10111 r 6b 2d 1 500 00
+10113 r 6b 2d 1 500 00
+10115 r 6b 2d 1 500 00
+10117 r 6b 2d 1 500 00
+10119 r 6b 2d 1 500 00
+10121 r 6b 2d 1 500 00
+10123 r 6b 2d 1 500 00
+10125 r 6b 2d 1 500 00
+10127 r 6b 2d 1 500 00
+10129 r 6b 2d 1 500 00
+10131 r 6b 2d 1 500 00
+10133 r 6b 2d 1 500 00
+10135 r 6b 2d 1 500 00
+10137 r 6b 2d 1 500 00
+10139 r 6b 2d 1 500 00
+10141 r 6b 2d 1 500 00
+10143 r 6b 2d 1 500 00
+10145 r 6b 2d 1 500 00
+10147 r 6b 2d 1 500 00
+10149 r 6b 2d 1 500 00
+10151 r 6b 2d 1 500 00
+10153 r 6b 2d 1 500 00
+10155 r 6b 2d 1 500 00
+10157 r 6b 2d 1 500 00
+10159 r 6b 2d 1 500 00
+10161 r 6b 2d 1 500 00
+10163 r 6b 2d 1 500 00
+10165 r 6b 2d 1 500 00
+10167 r 6b 2d 1 500 00
+10169 r 6b 2d 1 500 00
+10171 r 6b 2d 1 500 00
+10173 r 6b 2d 1 500 00
+10175 r 6b 2d 1 500 00
+10177 r 6b 2d 1 500 00
+10179 r 6b 2d 1 500 00
+10181 r 6b 2d 1 500 00
+10183 r 6b 2d 1 500 00
+10185 r 6b 2d 1 500 00
+10187 r 6b 2d 1 500 00
+10189 r 6b 2d 1 500 00
+10191 r 6b 2d 1 500 00
+10193 r 6b 2d 1 500 00
+10195 r 6b 2d 1 500 00
+10197 r 6b 2d 1 500 00
+10199 r 6b 2d 1 500 00
+10201 r 6b 2d 1 500 00
+10203 r 6b 2d 1 500 00
+10205 r 6b 2d 1 500 00
+10207 r 6b 2d 1 500 00
+10209 r 6b 2d 1 500 00
+10211 r 6b 2d 1 500 00
+10213 r 6b 2d 1 500 00
+10215 r 6b 2d 1 500 00
+10217 r 6b 2d 1 500 00
+10219 r 6b 2d 1 500 00
+10221 r 6b 2d 1 500 00
+10223 r 6b 2d 1 500 00
+10225 r 6b 2d 1 500 00
+10227 r 6b 2d 1 500 00
+10229 r 6b 2d 1 500 00
+10231 r 6b 2d 1 500 00
+10233 r 6b 2d 1 500 00
+10235 r 6b 2d 1 500 00
+10237 r 6b 2d 1 500 00
+10239 r 6b 2d 1 500 00
+10241 r 6b 2d 1 500 00
+10243 r 6b 2d 1 500 00
+10245 r 6b 2d 1 500 00
+10247 r 6b 2d 1 500 00
+10249 r 6b 2d 1 500 00
+10251 r 6b 2d 1 500 00
+10253 r 6b 2d 1 500 00
+10255 r 6b 2d 1 500 00
+10257 r 6b 2d 1 500 00
+10259 r 6b 2d 1 500 00
+10261 r 6b 2d 1 500 00
+10263 r 6b 2d 1 500 00
+10265 r 6b 2d 1 500 00
+10267 r 6b 2d 1 500 00
+10269 r 6b 2d 1 500 00
+10271 r 6b 2d 1 500 00
+10273 r 6b 2d 1 500 00
+10275 r 6b 2d 1 500 00
+10277 r 6b 2d 1 500 00
+10279 r 6b 2d 1 500 00
+10281 r 6b 2d 1 500 00
+10283 r 6b 2d 1 500 00
+10285 r 6b 2d 1 500 00
+10287 r 6b 2d 1 500 00
+10289 r 6b 2d 1 500 00
+10291 r 6b 2d 1 500 00
+10293 r 6b 2d 1 500 00
+10295 r 6b 2d 1 500 00
+10297 r 6b 2d 1 500 00
+10299 r 6b 2d 1 500 00
+10301 r 6b 2d 1 500 00
+10303 r 6b 2d 1 500 00
+10305 r 6b 2d 1 500 00
+10307 r 6b 2d 1 500 00
+10309 r 6b 2d 1 500 00
+10311 r 6b 2d 1 500 00
+10313 r 6b 2d 1 500 00
+10315 r 6b 2d 1 500 00
+10317 r 6b 2d 1 500 00
+10319 r 6b 2d 1 500 00
+10321 r 6b 2d 1 500 00
+10323 r 6b 2d 1 500 00
+10325 r 6b 2d 1 500 00
+10327 r 6b 2d 1 500 00
+10329 r 6b 2d 1 500 00
+10331 r 6b 2d 1 500 00
+10333 r 6b 2d 1 500 00
+10335 r 6b 2d 1 500 00
+10337 r 6b 2d 1 500 00
+10339 r 6b 2d 1 500 00
+10341 r 6b 2d 1 500 00
+10343 r 6b 2d 1 500 00
+10345 r 6b 2d 1 500 00
+10347 r 6b 2d 1 500 00
+10349 r 6b 2d 1 500 00
+10351 r 6b 2d 1 500 00
+10353 r 6b 2d 1 500 00
+10355 r 6b 2d 1 500 00
+10357 r 6b 2d 1 500 00
+10359 r 6b 2d 1 500 00
+10361 r 6b 2d 1 500 00
+10363 r 6b 2d 1 500 00
+10365 r 6b 2d 1 500 00
+10367 r 6b 2d 1 500 00
+10369 r 6b 2d 1 500 00
+10371 r 6b 2d 1 500 00
+10373 r 6b 2d 1 500 00
+10375 r 6b 2d 1 500 00
+10377 r 6b 2d 1 500 00
+10379 r 6b 2d 1 500 00
+10381 r 6b 2d 1 500 00
+10383 r 6b 2d 1 500 00
+10385 r 6b 2d 1 500 00
+10387 r 6b 2d 1 500 00
+10389 r 6b 2d 1 500 00
+10391 r 6b 2d 1 500 00
+10393 r 6b 2d 1 500 00
+10395 r 6b 2d 1 500 00
+10397 r 6b 2d 1 500 00
+10399 r 6b 2d 1 500 00
+10401 r 6b 2d 1 500 00
+10403 r 6b 2d 1 500 00
+10405 r 6b 2d 1 500 00
+10407 r 6b 2d 1 500 00
+10409 r 6b 2d 1 500 00
+10411 r 6b 2d 1 500 00
+10413 r 6b 2d 1 500 00
+10415 r 6b 2d 1 500 00
+10417 r 6b 2d 1 500 00
+10419 r 6b 2d 1 500 00
+10421 r 6b 2d 1 500 00
+10423 r 6b 2d 1 500 00
+10425 w 6b 0a 00 500 ok
+10426 r 6b 2d 1 500 00
+10427 r 6b 08 1 500 00
+10428 w 6b 08 02 500 ok
+10429 r 6b 08 1 500 02
+10430 w 6b 08 03 500 ok
+10431 r 6b 02 1 500 60
+10432 w 6b 02 68 500 ok
+10433 r 6b 09 1 500 80
+10434 w 6b 09 c0 500 ok
+10435 r 6b 09 1 500 c0
+10436 w 6b 09 c1 500 ok
+log I (10436) PUBREMOTE-IMU_DRIVER_QMI8658: Tap detection configured and enabled on INT1
+log I (10436) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver initialized successfully
+10436 result 0
+10436 active 1
+10437 r 6b 2f 1 500 02
+10438 r 6b 59 1 500 02
+10439 r 6b 35 6 500 0f
+10440 r 6b 3b 6 500 54
+10440 data 3f587800 3fec8800 be8d7000 42f2a000 c3f1da00 c2ef5000 3 1 1
+log I (10440) PUBREMOTE-IMU_DRIVER_QMI8658: Deinitializing QMI8658 IMU driver
+10441 w 6b 0b 08 500 ok
+10442 w 6b 0a 11 500 ok
+10443 r 6b 2d 1 500 00
+10445 r 6b 2d 1 500 00
+10447 r 6b 2d 1 500 00
+10449 r 6b 2d 1 500 00
+10451 r 6b 2d 1 500 00
+10453 r 6b 2d 1 500 00
+10455 r 6b 2d 1 500 00
+10457 r 6b 2d 1 500 00
+10459 r 6b 2d 1 500 00
+10461 r 6b 2d 1 500 00
+10463 r 6b 2d 1 500 00
+10465 r 6b 2d 1 500 00
+10467 r 6b 2d 1 500 00
+10469 r 6b 2d 1 500 00
+10471 r 6b 2d 1 500 00
+10473 r 6b 2d 1 500 00
+10475 r 6b 2d 1 500 00
+10477 r 6b 2d 1 500 00
+10479 r 6b 2d 1 500 00
+10481 r 6b 2d 1 500 00
+10483 r 6b 2d 1 500 00
+10485 r 6b 2d 1 500 00
+10487 r 6b 2d 1 500 00
+10489 r 6b 2d 1 500 00
+10491 r 6b 2d 1 500 00
+10493 w 6b 0a 00 500 ok
+10494 r 6b 2d 1 500 00
+10495 r 6b 08 1 500 03
+10496 w 6b 08 02 500 ok
+10497 r 6b 08 1 500 02
+10498 w 6b 08 00 500 ok
+10499 r 6b 02 1 500 68
+10500 w 6b 02 69 500 ok
+log I (10500) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver deinitialized
+log I (10500) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit
+case qmi no reset
+0 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log W (6000) PUBREMOTE-IMU_DRIVER_QMI8658: IMU not initialized
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6000 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6000) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6001 r 6b 02 1 500 00
+6002 w 6b 02 00 500 ok
+6003 w 6b 60 b0 500 ok
+6006 r 6b 4d 1 500 00
+6017 r 6b 4d 1 500 00
+6028 r 6b 4d 1 500 00
+6039 r 6b 4d 1 500 00
+6050 r 6b 4d 1 500 00
+6061 r 6b 4d 1 500 00
+6072 r 6b 4d 1 500 00
+6083 r 6b 4d 1 500 00
+6094 r 6b 4d 1 500 00
+6105 r 6b 4d 1 500 00
+6116 r 6b 4d 1 500 00
+6127 r 6b 4d 1 500 00
+6138 r 6b 4d 1 500 00
+6149 r 6b 4d 1 500 00
+6160 r 6b 4d 1 500 00
+6171 r 6b 4d 1 500 00
+6182 r 6b 4d 1 500 00
+6193 r 6b 4d 1 500 00
+6204 r 6b 4d 1 500 00
+6215 r 6b 4d 1 500 00
+6226 r 6b 4d 1 500 00
+6237 r 6b 4d 1 500 00
+6248 r 6b 4d 1 500 00
+6259 r 6b 4d 1 500 00
+6270 r 6b 4d 1 500 00
+6281 r 6b 4d 1 500 00
+6292 r 6b 4d 1 500 00
+6303 r 6b 4d 1 500 00
+6314 r 6b 4d 1 500 00
+6325 r 6b 4d 1 500 00
+6336 r 6b 4d 1 500 00
+6347 r 6b 4d 1 500 00
+6358 r 6b 4d 1 500 00
+6369 r 6b 4d 1 500 00
+6380 r 6b 4d 1 500 00
+6391 r 6b 4d 1 500 00
+6402 r 6b 4d 1 500 00
+6413 r 6b 4d 1 500 00
+6424 r 6b 4d 1 500 00
+6435 r 6b 4d 1 500 00
+6446 r 6b 4d 1 500 00
+6457 r 6b 4d 1 500 00
+6468 r 6b 4d 1 500 00
+6479 r 6b 4d 1 500 00
+6490 r 6b 4d 1 500 00
+6501 r 6b 4d 1 500 00
+log E (6511) SensorLib: QMI8658 reset timeout
+log W (6511) PUBREMOTE-IMU_DRIVER_QMI8658: Failed to initialize QMI8658 at 0x6B, trying fallback at 0x6A...
+6512 r 6a 02 1 500 nack
+log E (6512) PUBREMOTE-IMU_DRIVER_QMI8658: Failed to initialize QMI8658 sensor at both addresses (0x6A/0x6B)
+log E (6512) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 initialization failed
+6512 result -1
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6512) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit
+6512 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (6512) PUBREMOTE-IMU_DRIVER_QMI8658: Initializing QMI8658 IMU driver
+6513 r 6b 02 1 500 20
+6514 w 6b 02 20 500 ok
+6515 w 6b 60 b0 500 ok
+6518 r 6b 4d 1 500 00
+6529 r 6b 4d 1 500 00
+6540 r 6b 4d 1 500 00
+6551 r 6b 4d 1 500 00
+6562 r 6b 4d 1 500 00
+6573 r 6b 4d 1 500 00
+6584 r 6b 4d 1 500 00
+6595 r 6b 4d 1 500 00
+6606 r 6b 4d 1 500 00
+6617 r 6b 4d 1 500 00
+6628 r 6b 4d 1 500 00
+6639 r 6b 4d 1 500 00
+6650 r 6b 4d 1 500 00
+6661 r 6b 4d 1 500 00
+6672 r 6b 4d 1 500 00
+6683 r 6b 4d 1 500 00
+6694 r 6b 4d 1 500 00
+6705 r 6b 4d 1 500 00
+6716 r 6b 4d 1 500 00
+6727 r 6b 4d 1 500 00
+6738 r 6b 4d 1 500 00
+6749 r 6b 4d 1 500 00
+6760 r 6b 4d 1 500 00
+6771 r 6b 4d 1 500 00
+6782 r 6b 4d 1 500 00
+6793 r 6b 4d 1 500 00
+6804 r 6b 4d 1 500 00
+6815 r 6b 4d 1 500 00
+6826 r 6b 4d 1 500 00
+6837 r 6b 4d 1 500 00
+6848 r 6b 4d 1 500 00
+6859 r 6b 4d 1 500 00
+6870 r 6b 4d 1 500 00
+6881 r 6b 4d 1 500 00
+6892 r 6b 4d 1 500 00
+6903 r 6b 4d 1 500 00
+6914 r 6b 4d 1 500 00
+6925 r 6b 4d 1 500 00
+6936 r 6b 4d 1 500 00
+6947 r 6b 4d 1 500 00
+6958 r 6b 4d 1 500 00
+6969 r 6b 4d 1 500 00
+6980 r 6b 4d 1 500 00
+6991 r 6b 4d 1 500 00
+7002 r 6b 4d 1 500 00
+7013 r 6b 4d 1 500 00
+log E (7023) SensorLib: QMI8658 reset timeout
+log W (7023) PUBREMOTE-IMU_DRIVER_QMI8658: Failed to initialize QMI8658 at 0x6B, trying fallback at 0x6A...
+7024 r 6a 02 1 500 nack
+log E (7024) PUBREMOTE-IMU_DRIVER_QMI8658: Failed to initialize QMI8658 sensor at both addresses (0x6A/0x6B)
+log E (7024) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 initialization failed
+7024 result -1
+7024 active 0
+7024 data 00000000 00000000 00000000 00000000 00000000 00000000 0 0 0
+log I (7024) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit
+log I (7024) PUBREMOTE-IMU_DRIVER_QMI8658: QMI8658 IMU driver not initialized, skipping deinit

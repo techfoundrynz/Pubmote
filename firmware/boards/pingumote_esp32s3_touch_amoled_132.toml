@@ -1,0 +1,13 @@
+extends = "cowesp_esp32s3"
+description = "Pingumote, round 1.32 inch AMOLED"
+release = true
+
+[display]
+driver = "co5300"
+shape = "round"
+width = 466
+height = 466
+x_gap = 8
+
+[touch]
+driver = "ft3168"

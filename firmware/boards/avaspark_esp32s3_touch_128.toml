@@ -1,0 +1,49 @@
+description = "Avaspark with the Waveshare 1.28 inch round LCD"
+release = true
+
+[module]
+flash = "dio"
+psram = "quad"
+code_in_psram = false
+console = "uart"
+
+[i2c]
+sda = 6
+scl = 7
+
+[display]
+driver = "gc9a01"
+shape = "round"
+width = 240
+height = 240
+clock = 10
+select = 9
+reset = 14
+mosi = 11
+dc = 8
+backlight = 2
+
+[touch]
+driver = "cst816s"
+interrupt = 5
+reset = 13
+
+[power]
+driver = "adc"
+battery = 1
+battery_divider = 3
+
+[input]
+button = 15
+joystick_x = 17
+joystick_y = 16
+
+[buzzer]
+pin = 21
+on_level = 0
+
+[leds]
+pin = 18
+
+[acc1]
+pin = 33

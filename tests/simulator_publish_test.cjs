@@ -11,9 +11,9 @@ async function fixture(metadata, task) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'simulator-publisher-test-'));
   try {
     process.chdir(root);
-    fs.mkdirSync('.pio/incoming-preview/report', {recursive: true});
-    fs.writeFileSync('.pio/incoming-preview/build.json', JSON.stringify(metadata));
-    fs.writeFileSync('.pio/incoming-preview/report/summary.json', JSON.stringify({total: 51, counts: {changed: 2, identical: 49}}));
+    fs.mkdirSync('build/incoming-preview/report', {recursive: true});
+    fs.writeFileSync('build/incoming-preview/build.json', JSON.stringify(metadata));
+    fs.writeFileSync('build/incoming-preview/report/summary.json', JSON.stringify({total: 51, counts: {changed: 2, identical: 49}}));
     await task();
   } finally {
     process.chdir(original);

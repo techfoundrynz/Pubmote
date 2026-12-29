@@ -9,10 +9,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    dist = ROOT / ".pio/simulator/web-dist"
-    report = ROOT / ".pio/visual-report/report"
+    dist = ROOT / "build/simulator/web-dist"
+    report = ROOT / "build/visual-report/report"
     shutil.copytree(report, dist / "report", dirs_exist_ok=True)
-    shutil.copy2(ROOT / ".pio/simulator/browser-tests/results.json", dist / "browser-tests.json")
+    shutil.copy2(ROOT / "build/simulator/browser-tests/results.json", dist / "browser-tests.json")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     tag = os.environ.get("SIMULATOR_TAG", "")

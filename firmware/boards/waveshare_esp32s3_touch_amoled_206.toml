@@ -1,0 +1,43 @@
+description = "Waveshare 2.06 inch rectangular AMOLED"
+release = false
+
+[module]
+flash = "dio"
+psram = "octal"
+code_in_psram = true
+console = "usb"
+
+[i2c]
+sda = 15
+scl = 14
+
+[display]
+driver = "co5300"
+shape = "square"
+width = 410
+height = 502
+x_gap = 22
+clock = 11
+select = 12
+reset = 8
+data = [4, 5, 6, 7]
+backlight = 13 # Enables the panel
+
+[touch]
+driver = "ft3168"
+interrupt = 38
+reset = 9
+
+[power]
+driver = "axp2101"
+
+[input]
+button = 0
+
+[imu]
+driver = "qmi8658"
+interrupt = 21
+swap_xy = true
+invert_x = true
+invert_y = true
+invert_z = true

@@ -1,123 +1,97 @@
 # Installable games
 
-Tetris, Flappy Penguin, and Whack-a-Baguette now live in `fs/games/*.lua`.
-The old per-game C++ handlers and Slint screens have been removed. Firmware
-provides one Lua host and a generic Slint drawing surface; installed packages
-supply gameplay and visuals. The Games menu discovers files in `/games` inside LittleFS (`/littlefs/games` in firmware).
+The games on the remote are Lua files in `fs/games`: Tetris, Flappy Penguin and Whack-a-Baguette. You can write your
+own and install it without building the firmware. On the remote, they are under **Menu > About**, five taps on the
+version, **Arcade**.
 
-## Develop on a PC
+- [Play and develop on a computer](#play-and-develop-on-a-computer)
+- [Install](#install)
+- [Writing a game](#writing-a-game)
+- [Functions](#functions)
+- [Limits](#limits)
+- [In the code](#in-the-code)
 
-Install Python 3.11 or newer with Tk support (included with the standard Windows
-Python installer), then run from the repository root:
+## Play and develop on a computer
+
+You need Python 3.11 or later with Tk, which comes with the installer for Windows.
 
 ```sh
 python -m pip install -r fs/games/requirements-dev.txt
 python scripts/play_game.py whack
-python scripts/play_game.py tetris
-python scripts/play_game.py flappy
 ```
 
-You can also pass a Lua file path and `--size 600`. Saving the file automatically
-reloads it. The preview shows Lua memory and drawing-command counts. R restarts,
-P pauses, and Escape closes the window. High scores survive reloads within that
-window but are not persisted to disk.
+The name is `tetris`, `flappy`, `whack`, or the path of your file. `--size 600` makes the window larger. The game
+starts again when you save the file. Below it you see the memory of Lua and the number of drawing commands.
 
-- Enter or Space sends the action button; arrows send joystick direction events.
-- Click or drag on the game to simulate touch down/up and swipes.
-- In Tetris, arrows move/rotate/soft drop. Swipe down in the middle to hard drop,
-  swipe up to hold, or tap the middle to rotate.
-- In Whack, enable the analog stick checkbox, use the slider to select a hole,
-  then press Space to swing, matching the original stick/button controls.
-- Flappy uses an action press, direction press, or touch to flap.
+| Key | Does |
+| --- | --- |
+| Enter, Space | The button |
+| Arrows | The stick |
+| Mouse | Touch and swipe |
+| R, P, Escape | Start again, pause, close |
 
-The desktop renderer uses Pillow, the original fonts, and packaged scenery; it is not
-an ESP32 emulator or a pixel-perfect display simulator. Sound and haptics appear
-as status text. The desktop Lua 5.4 runtime uses wider numeric types than the
-firmware's Lua 5.5 component (32-bit mode). Hardware timing, frame rate, touch,
-flash writes, and memory outside Lua still require device testing. Use trusted
-local packages; this preview is not a security boundary for downloaded code.
+- **Tetris**: swipe down in the middle to drop, up to hold, tap to turn.
+- **Whack**: turn on the analog stick, choose a hole with the slider, and hit with Space.
+- **Flappy**: button, stick or touch.
 
-Run the automated behavior and preview-host tests without a GUI:
+This preview is not the remote. It uses Lua 5.4 with larger numbers, draws a little differently, and shows sound and
+vibration as text. The [simulator](simulator.md) runs games with the Lua of the firmware. Speed only shows on a
+remote.
+
+Only run games that you trust: the preview does not lock them in safely.
+
+Tests: `python -m unittest discover -s tests -p "test_games.py"`, and `cargo test -p pm-lua` in `firmware`.
+
+## Install
+
+### With the web tool or a build
+
+The `.zip` of each version has `littlefs.bin` with all games of `fs/games`. The web tool writes it with the
+firmware. **This replaces all files on the remote's file system, also your own games.** High scores and settings
+stay, unless you choose "Erase flash".
+
+An [update over the air](ota.md) only changes the firmware, not the games.
+
+To make this file yourself, get [mklittlefs](development.md#tools), then:
 
 ```sh
-python -m unittest discover -s tests -p "test_games.py"
+python scripts/install_game.py --build-fs build/littlefs.bin fs/games/tetris.lua mygame.lua
+python -m esptool --chip esp32s3 --port <port> write-flash 0xDF0000 build/littlefs.bin
 ```
 
-The Game tests workflow runs these checks for relevant PRs and master changes.
+`0xDF0000` is the place of `littlefs` in `firmware/partitions.csv`. It has 2 MiB.
 
-### Package artwork
+### One game over USB
 
-Whack's original SVG scenery is packaged as losslessly compressed native-size
-texture patches for each supported display. Regenerate them after artwork edits
-with `python scripts/pack_game_assets.py` using Slint viewer **1.18.1** (`SLINT_VIEWER` points to the executable).
-The SVGs are development assets; scenery geometry comes from pinned Git commit
-`b6074accb7b432f6a82711d7bfc8f5389e855d76` and is generated under `.pio/` during export. Only the standalone
-Lua package needs installing.
+> [!NOTE]
+> This is experimental. It failed with older firmware, and has not been tried on a remote with this one. If it fails, the installed games
+> stay as they are.
 
-## Install on the remote
-
-For initial installs and distribution, build one image containing the games:
+Close other programs that use the port, then:
 
 ```sh
-python scripts/install_game.py --build-fs .pio/littlefs.bin fs/games/tetris.lua fs/games/flappy.lua fs/games/whack.lua
+python scripts/install_game.py --port <port> mygame.lua
+python scripts/install_game.py --port <port> --remove mygame
 ```
 
-This uses PlatformIO's `mklittlefs`, or a tool supplied with `--mklittlefs PATH`.
-The image matches `firmware/partitions_16MB.csv`: 2 MiB at offset `0xDF0000`.
-Flash it with esptool after installing compatible game-host firmware:
+Open the Arcade again to see the change. A game that runs changes at its next start. A high score stays when you
+remove a game.
 
-```sh
-python -m pip install esptool==4.9.0
-python -m esptool --chip esp32s3 --port COM5 write_flash 0xDF0000 .pio/littlefs.bin
-```
+If the file system was never used, add `--format`. **It deletes everything on it.** The remote never does that by
+itself.
 
-Writing this image replaces the entire LittleFS partition. Back up existing
-content first; firmware, pairing/settings and OTA partitions are separate.
-Build outputs belong under the ignored `.pio/` directory, not in commits.
+The game goes over in small parts, with its size and a SHA-256 checksum. The remote writes it to another file and
+only replaces the old game when all of it is right. The checksum finds errors. It does not tell who wrote the game.
 
-### Experimental per-game USB updates
+## Writing a game
 
-The console uploader currently has an unresolved chunk-transfer failure on the
-device. Use the filesystem-image route above for releases until that is fixed.
-
-Flash firmware that includes the game host once. Subsequent game updates do not
-need a firmware rebuild. Close any serial monitor before running the installer:
-
-```sh
-python scripts/install_game.py --port COM5 fs/games/tetris.lua fs/games/flappy.lua fs/games/whack.lua
-```
-
-A previously unused LittleFS partition needs explicit formatting. `--format`
-**erases the entire LittleFS partition**, including any non-game files:
-
-```sh
-python scripts/install_game.py --port COM5 --format fs/games/tetris.lua fs/games/flappy.lua fs/games/whack.lua
-python scripts/install_game.py --port COM5 --remove whack
-```
-
-Reopen the Games menu after installation to refresh the list. Firmware never
-formats automatically on mount failure. The existing 16 MiB partition layout
-reserves 2 MiB for LittleFS, separate from both OTA application slots.
-
-Uploads use bounded chunks, sequential offsets, a declared size, and SHA-256.
-The installer stages a file, checks its hash and metadata, then renames it over
-the installed version. Incomplete uploads do not replace the installed game.
-A running game has already loaded its source, so updates take effect on its next
-launch. Removal retains the device's saved high score. Packages are currently
-installed over USB; an Internet catalog, download UI, and package signatures
-are not implemented. The hash checks upload integrity, not publisher identity.
-
-## Package API version 1
-
-A package is a UTF-8 Lua source file, at most 128 KiB, with this first line:
+A game is one Lua file in UTF-8. Its first line describes it:
 
 ```lua
 -- pubmote-game {"api":1,"id":"example","title":"Example","version":"1.0.0"}
 ```
 
-IDs contain 1–23 lowercase letters, digits, underscores, or hyphens. The title
-and version allow at most 47 and 23 UTF-8 bytes. The menu displays up to 12 games.
-Packages implement these global functions:
+It must have these four functions:
 
 ```lua
 function init(best_score) end
@@ -126,67 +100,82 @@ function event(kind, x, y) end
 function draw() end
 ```
 
-`update` and `event` may return `false` when nothing visible changed, allowing
-the host to skip drawing. Returning nothing preserves the default redraw behaviour.
-The host collects startup garbage after `init`; packages can release temporary
-asset data there after loading textures.
+- **`init`** runs once. Load textures here.
+- **`update`** runs about 30 times per second. `dt` is the time since the last call in seconds. After a gap of more
+  than 0.25 seconds it is 0.033.
+- **`event`** gets input: 0 button, 1 up, 2 down, 3 left, 4 right, 5 finger down, 6 finger up, 7 finger moved. `x`
+  and `y` are the place of the finger.
+- **`draw`** draws the whole picture. It runs after `update` and `event`, unless they return `false`. Do that when
+  nothing has changed: it saves a lot of time.
 
-Events are action=0, up=1, down=2, left=3, right=4, touch-down=5, touch-up=6,
-touch-move=7.
-Touch positions and drawings use coordinates 0–100 across the whole display.
-Packages position a firmware-owned Exit button with `game.exit`. Update runs
-about 30 times per second. Elapsed time is integer milliseconds; negative gaps
-or gaps over 250 ms use 33 ms, as in the original handlers.
+Places and sizes go from 0 to 100 across the display, for both directions. Panels can be round, so keep the corners
+empty. Use ASCII for texts: other characters may be missing in the font. Put the Exit button where it fits with
+`game.exit`.
 
-Host functions:
+The button acts at once, not after a wait for a second press. To leave a game: press once, then press and hold for
+0.4 seconds.
 
-```lua
-game.rect(x, y, width, height, rgb, radius, border_width, border_rgb, alpha)
-game.text(x, y, width, text, rgb, font_size, height, monospace, bold)
-game.tone(hertz, milliseconds)
-game.sequence({{hertz, milliseconds}, ...}, repeat_sequence)
-game.haptic(pattern)
-game.save_score(best_score)
-game.repeat_input(delay_ms, interval_ms) -- configure in init; 0 interval disables repeat
-game.random(limit) -- integer 0..limit-1
-game.screen() -- width, height, square, joystick_supported, button_supported
-game.texture(id, width, height, base64_zlib_rgba)
-game.sprite(id, x, y, width, height, optional_tint)
-game.column(x, y, width, height, spacing, bottom_padding, rows)
-game.exit(x, y, width, height)
-```
+## Functions
 
-Optional rectangle arguments default to zero, except alpha (255). Text defaults
-to an 8-unit-high centered box; height zero uses intrinsic height and width zero
-uses intrinsic width with left alignment. Font size uses a 240-pixel base display.
-Column rows are `{text, font, rgb, mono, bold, height, cells, cell_size, wrap}`;
-optional cells form a 4×4 colour grid for previews. Columns allow 16 rows.
-Sequences allow 128 notes. Input repeat applies to down/left/right; up remains
-one event per press.
+| Function | |
+| --- | --- |
+| `game.rect(x, y, width, height, rgb, radius, border_width, border_rgb, alpha)` | A rectangle. All after `rgb` can be left out. `alpha` is 0 to 255 |
+| `game.text(x, y, width, text, rgb, font_size, height, monospace, bold)` | Centred text. `height` is 8 if left out, 0 for the height of the text. With `width` 0, it starts at `x`. `font_size` is for a panel of 240 pixels |
+| `game.texture(id, width, height, data)` | Loads a picture: RGBA, compressed with zlib, in Base64. Only outside of `draw` |
+| `game.sprite(id, x, y, width, height, tint)` | Draws a texture. `tint` colours it and can be left out |
+| `game.column(x, y, width, height, spacing, bottom_padding, rows)` | Rows of text, one below the other. A row is `{text, font, rgb, mono, bold, height, cells, cell_size, wrap}`. `cells` is a grid of 4x4 colours |
+| `game.exit(x, y, width, height)` | The Exit button |
+| `game.tone(hertz, milliseconds)` | A tone |
+| `game.sequence({{hertz, milliseconds}, ...}, repeat)` | Music |
+| `game.haptic(pattern)` | Vibration: 0 single, 1 double, 2 triple click, 3 soft bump, 4 soft buzz, 5 strong buzz |
+| `game.save_score(score)` | Keeps the best score. It is saved when the game ends |
+| `game.repeat_input(delay_ms, interval_ms)` | In `init`: repeats down, left and right while the stick is held. Up never repeats. An interval of 0 turns it off |
+| `game.random(limit)` | A number from 0 to `limit - 1` |
+| `game.screen()` | Width, height, square or not, has a stick, has a button |
 
-Drawing is bounded to 512 commands per frame. Firmware limits Lua allocations
-to 256 KiB of PSRAM and decoded texture storage to a separate 256 KiB (16 slots,
-maximum 256×256 each). Slint models and renderer allocations are additional.
-Each callback is limited to 200,000 instructions and 20 ms; initialization gets
-250 ms to decode bounded textures. Only selected base, math, string and table functionality is exposed;
-there is no filesystem, networking, module loading, or device-control API.
-Scores are written on game exit, rather than during the frame loop.
+`rect`, `text`, `sprite`, `column` and `exit` only work in `draw`. There is no sound if the start-up sound is turned
+off in the settings.
 
-The packages reproduce the original gameplay, artwork, layouts, music and
-feedback through the shared host API. Automated comparisons guard the tested
-states; final hardware gameplay and performance validation remains necessary.
+Of Lua there are the base functions, `math`, `string` and `table`. There are no files, no network, no `require`, and
+no `load`, `pcall`, `setmetatable`, `print` or `collectgarbage`. Numbers have 32 bits.
 
-## Web installation and updates
+## Limits
 
-`pio run -t package` builds a shared filesystem image, `littlefs.bin`, and includes
-it in each firmware ZIP. It currently packages `fs/games/*.lua` under `/games`;
-the filesystem can also hold other content. Nightly, release, and requested PR build bundles include it.
-The web tool automatically flashes this image whenever it is present in a ZIP
-or selected under Individual Files. It replaces the entire LittleFS filesystem,
-including custom files and games. Packages without it leave LittleFS unchanged unless
-Erase flash is selected. Filesystem-only uploads use the device's partition table.
+| | At most |
+| --- | --- |
+| File | 128 KiB, without NUL |
+| First line | 254 bytes |
+| `id` | 23 small letters, digits, `_` or `-` |
+| `title`, `version` | 47 and 23 bytes |
+| Games in the menu | 12 |
+| Memory of Lua | 256 KiB |
+| Textures | 16, together 256 KiB, each 256x256 and 32 KiB of Base64 |
+| Drawing commands for each picture | 512 |
+| Text | 96 bytes, size 8 to 28 |
+| Rows of a column | 16 |
+| Time | 20 ms for each call, 250 ms for `init`, and always 200,000 steps of Lua |
+| Coordinates | -200 to 300 |
+| Tone | 4000 Hz, 1 second |
+| Music | 128 notes |
+| `game.random` | 1,000,000 |
+| Score | 1,000,000,000 |
+| Nested calls | They stop with `C stack overflow` when the stack is nearly full. 20 nested functions always work |
+| Parts of a search pattern | 100 |
+| Repeat of the stick | delay up to 1 second, interval 30 ms to 1 second |
 
-High scores are stored in NVS and saved when exiting a game. Normal firmware OTA
-and LittleFS replacement preserve saved high scores and settings. Erase flash
-clears them. Firmware OTA currently updates only the application; use the web tool
-to install an updated filesystem image.
+A game that breaks a limit stops with a message. The firmware goes on.
+
+## In the code
+
+| Part | File in `firmware` |
+| --- | --- |
+| Functions for games | `crates/screens/src/screens/game_api.rs` |
+| Start, input, end | `crates/screens/src/screens/game_screen.rs` |
+| Drawing | `slint/ui/game.slint` |
+| Lua and its limits | `crates/lua` |
+| Files, installing | `crates/storage/src/game_store.rs`, `crates/services/src/game_store.rs` |
+
+The background of Whack is packed into the game as textures. After a change of the pictures in `fs/games/assets`,
+run `python scripts/pack_game_assets.py`. It needs
+[Slint viewer](https://github.com/slint-ui/slint/releases/tag/v1.18.1) 1.18.1, in PATH or with its path in
+`SLINT_VIEWER`.

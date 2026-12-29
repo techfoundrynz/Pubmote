@@ -1,0 +1,27 @@
+[build]
+target = "xtensa-esp32s3-none-elf"
+
+[target.xtensa-esp32s3-none-elf]
+linker = "xtensa-esp32s3-elf-gcc"
+rustflags = ["-C", "link-arg=-nostartfiles"]
+
+[unstable]
+build-std = ["core", "alloc"]
+
+# Settings of the chip crates.
+[env]
+ESP_HAL_CONFIG_INSTRUCTION_CACHE_SIZE = "32KB"
+ESP_HAL_CONFIG_DATA_CACHE_SIZE = "32KB"
+ESP_HAL_CONFIG_DATA_CACHE_LINE_SIZE = "64B"
+ESP_RTOS_CONFIG_TICK_RATE_HZ = "1000"
+# Of the Wi-Fi driver. With the default of 2 a burst can push out the event that the station waits for.
+ESP_RADIO_CONFIG_EVENT_CHANNEL_CAPACITY = "8"
+# The user interface and Lua keep thousands of small blocks, and the default algorithm walks
+# a list of the free ones with interrupts off.
+ESP_ALLOC_CONFIG_HEAP_ALGORITHM = "TLSF"
+ESP_ALLOC_CONFIG_TLSF_MAX_ALLOCATION = "8388608"
+# The rest of the cache RAM, the main RAM and PSRAM. Each costs 2.6 KB of internal RAM.
+ESP_ALLOC_CONFIG_MAX_REGIONS = "3"
+# Calibrate the radio partly, with the stored data, and not at all after deep sleep.
+ESP_PHY_CONFIG_PHY_FULL_CALIBRATION = "false"
+ESP_PHY_CONFIG_PHY_SKIP_CALIBRATION_AFTER_DEEP_SLEEP = "true"

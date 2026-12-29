@@ -10,16 +10,17 @@ Requirements: Python 3.x; `bench_check.py` additionally needs
 ## comms_sim.py — ESP-NOW scenario simulation
 
 Software-in-the-loop simulation of both endpoints' state machines, mirroring
-the logic and timing constants of `connection.c` (state machine,
-auto-reconnect + backoff), `transmitter.c` (send cadence: hunting vs settled
-dedupe), `receiver.c` (channel-hop sweep, grace period, hop cursor) and the
-board's `pubmote.lisp` loop (20Hz telemetry push, 1s activity window).
+the logic and timing constants of `connection.rs` (state machine),
+`transmitter.rs` (send cadence: hunting vs settled dedupe) and `receiver.rs`
+(channel-hop sweep, grace period) in `firmware/crates/core/src/control`, and
+the board's `vesc_express/pubmote.lisp` loop (telemetry push, here at 20Hz, and
+1s activity window).
 
 ```
 python firmware/tools/comms_sim.py
 ```
 
-Runs 12 scenarios with asserted recovery bounds: boot connect (right and
+Runs 13 checks with asserted recovery bounds: boot connect (right and
 wrong channel), sub-second RF gaps, short/long board outages, a mid-session
 board channel move (WiFi joins an AP), sustained 30%/60% packet loss, manual
 disconnect (must never auto-reconnect) and wake with a stale saved channel.
@@ -30,23 +31,23 @@ behavior and assert that it fails, proving the corresponding fix matters.
 
 Same connection-layer model with a BLE link model instead of channels:
 dial latency, service-discovery flow, zombie-link recovery, supervision
-timeout, the reconnect-timer arming rules of `comms_ble.c`, and the BLE send
-pacing of `transmitter.c`.
+timeout, the reconnect-timer rules of `firmware/crates/control/src/comms_ble.rs`,
+and the BLE send pacing of `transmitter.rs`.
 
 ```
 python firmware/tools/comms_sim_ble.py
 ```
 
-13 scenarios: boot connect, range loss/recovery, discovery failures
-(zombie-link recovery), long absence with auto-reconnect, repeated drops,
+14 checks: boot connect, range loss/recovery, discovery failures
+(zombie-link recovery), long absence (must never auto-reconnect), repeated drops,
 manual disconnect, host/controller reset, busy-stack retry failures, and
 packet-loss flicker tests — including compatibility with boards running the
 older (reply-only) package.
 
 **Keep the constants in sync.** Both sims hand-copy timing constants from the
 firmware sources (each constant is annotated with its origin). If you tune
-`TX_RATE_MS`, any `connection.c`/`receiver.c` timing, or the transmitter
-cadence rules, update the sims and re-run them — a green sim with stale
+`TX_RATE_MS`, any `connection.rs`/`receiver.rs`/`comms_ble.rs` timing, or the
+transmitter cadence rules, update the sims and re-run them — a green sim with stale
 constants validates nothing.
 
 ## bench_check.py — guided on-air validation
@@ -54,11 +55,11 @@ constants validates nothing.
 Interactive checker for a real remote over USB serial. It watches the
 firmware's `Connection state: X -> Y` log lines and walks you through six
 on-air scenarios (boot connect, board power-cycle, range recovery, channel
-move, pairing cancel/restore, manual disconnect), timing each recovery
-against the bounds established by the sims.
+move, pairing cancel/restore, manual disconnect), timing each recovery.
+
+Build and flash the firmware first, see [development](../../docs/development.md#flash).
 
 ```
-pio run -e <your_env> -t upload
 python firmware/tools/bench_check.py COM4        # your serial port
 python firmware/tools/bench_check.py COM4 --baud 115200
 ```

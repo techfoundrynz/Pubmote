@@ -1,0 +1,22 @@
+[package]
+name = "pm-simulator-window"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A program of its own: the firmware's UI and a desktop window cannot share a process, because Slint
+# has one event loop per process, and Cargo would give the firmware's Slint the features of the window's.
+[workspace]
+
+[dependencies]
+slint = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+pm-simulator-link = { path = "../link" }
+
+[build-dependencies]
+slint-build = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["compat-1-18"] }
+
+[profile.dev]
+debug = 1
+[profile.dev.package."*"]
+opt-level = 1
+debug = false

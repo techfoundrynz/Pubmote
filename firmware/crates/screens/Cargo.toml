@@ -1,0 +1,35 @@
+[package]
+name = "pm-screens"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pm-board.workspace = true
+pm-core.workspace = true
+pm-hal.workspace = true
+pm-drivers.workspace = true
+pm-settings.workspace = true
+pm-control.workspace = true
+pm-net.workspace = true
+pm-services.workspace = true
+pm-lua.workspace = true
+pm-ui.workspace = true
+embassy-futures.workspace = true
+embassy-sync.workspace = true
+embassy-time.workspace = true
+libm.workspace = true
+miniz_oxide.workspace = true
+sha2.workspace = true
+bytemuck = { version = "1", default-features = false }
+
+[dev-dependencies]
+# The test network of the Wi-Fi and update screens, shared with the tests of pm-net.
+embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
+embassy-net-driver = "0.2"
+rcgen = "0.14"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+miniz_oxide = { workspace = true, features = ["with-alloc"] } # To pack test pictures.
+
+[lints]
+workspace = true

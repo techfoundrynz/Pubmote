@@ -1,11 +1,12 @@
 """Regenerate Whack's lossless package textures from the original SVGs.
 
 Development-only dependencies: Slint viewer 1.18.1 and Pillow.
-Set SLINT_VIEWER to override the viewer executable path.
+SLINT_VIEWER is the path of the viewer, if `slint-viewer` is not in PATH.
 No SVG decoder is needed on the remote.
 """
 import base64
 from pathlib import Path
+import shutil
 import zlib
 import subprocess
 import os
@@ -25,8 +26,10 @@ def main():
                (23,19,3.5,3),(76,78,3.5,3),(6,64,3.5,3),(9,64,4,5),
                (20,80,4,5),(65,86,4,5),(81,80,4,5))
     display_heights = {240:240,280:456,410:502,466:466}
-    viewer = Path(os.environ.get('SLINT_VIEWER', ROOT/'.pio/game-test-tools/slint-viewer/slint-viewer.exe'))
-    work = ROOT/'.pio/game-assets';work.mkdir(parents=True,exist_ok=True)
+    viewer = os.environ.get('SLINT_VIEWER') or shutil.which('slint-viewer')
+    if not viewer:
+        raise SystemExit('Install slint-viewer 1.18.1 and put it into PATH, or set SLINT_VIEWER to its path')
+    work = ROOT/'build/game-assets';work.mkdir(parents=True,exist_ok=True)
     # Original scenery geometry remains in Git, not in the firmware source tree.
     revision = 'b6074accb7b432f6a82711d7bfc8f5389e855d76'
     result = subprocess.run(['git', 'show', f'{revision}:firmware/src/slint/ui/whack.slint'],

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 
-const payload = '.pio/incoming-preview';
+const payload = 'build/incoming-preview';
 const read = name => JSON.parse(fs.readFileSync(`${payload}/${name}`, 'utf8'));
 
 async function locate({github, context, core}) {

@@ -1,0 +1,56 @@
+// The remote as a window. The controls window is the one of the UI-only simulator.
+import { SimulatorControls } from "../controls.slint";
+export { SimulatorControls }
+
+export component RemoteWindow inherits Window {
+    in property <image> panel;
+    in property <length> panel-width;
+    in property <length> panel-height;
+    in property <string> status;
+    callback touch(float, float);
+    callback release();
+    // 0 up, 1 down, 2 press, 3 double click, 4 left, 5 right, almost as in the controls window;
+    // 6 stick back to the middle, 7 button up, 8 one step on, 9 one step back
+    callback input(int);
+    title: "PubRemote";
+    width: panel-width;
+    height: panel-height;
+    background: #202020;
+    forward-focus: keys;
+    Image { source: panel; width: 100%; height: 100%; }
+    Text { text: status; color: white; y: parent.height * 0.47; width: 100%; horizontal-alignment: center; }
+    area := TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                keys.focus();
+                root.touch(self.mouse-x / root.width, self.mouse-y / root.height);
+            } else if (event.kind != PointerEventKind.move) {
+                root.release();
+            }
+        }
+        moved => { root.touch(self.mouse-x / root.width, self.mouse-y / root.height); }
+    }
+    keys := FocusScope {
+        width: 0;
+        key-pressed(event) => {
+            if (event.repeat) { return accept; }
+            if (event.text == Key.UpArrow) { root.input(0); return accept; }
+            if (event.text == Key.DownArrow) { root.input(1); return accept; }
+            if (event.text == Key.LeftArrow) { root.input(4); return accept; }
+            if (event.text == Key.RightArrow) { root.input(5); return accept; }
+            if (event.text == Key.Return) { root.input(2); return accept; }
+            if (event.text == Key.Escape) { root.input(3); return accept; }
+            if (event.text == Key.Tab) { root.input(8); return accept; }
+            if (event.text == Key.Backtab) { root.input(9); return accept; }
+            reject
+        }
+        key-released(event) => {
+            if (event.text == Key.Return) { root.input(7); return accept; }
+            if (event.text == Key.UpArrow || event.text == Key.DownArrow || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                root.input(6);
+                return accept;
+            }
+            reject
+        }
+    }
+}

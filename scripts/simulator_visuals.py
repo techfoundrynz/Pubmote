@@ -19,7 +19,7 @@ PANELS = [("round-466", 466, 466, False), ("round-240", 240, 240, False),
 
 def render(ui_root, output, log, baseline=False):
     for name, width, height, square in PANELS:
-        command = [sys.executable, str(ROOT / "scripts/simulator.py"), "capture",
+        command = [sys.executable, str(ROOT / "firmware/simulator/browser/browser.py"), "capture",
                    "--ui-root", str(ui_root), "--snapshot-dir", str(output / name),
                    "--width", str(width), "--height", str(height)]
         if square:
@@ -114,7 +114,7 @@ def build_report(baseline, current, output, label="Visual comparison", pixel_thr
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-root", type=Path, help="Base checkout; omit for a first-release gallery")
-    parser.add_argument("--output", type=Path, default=ROOT / ".pio/visual-report")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/visual-report")
     parser.add_argument("--baseline", type=Path, help="Existing baseline screenshots; skips rendering")
     parser.add_argument("--current", type=Path, help="Existing current screenshots; skips rendering")
     parser.add_argument("--label", default="Simulator visual comparison")
@@ -138,7 +138,9 @@ def main():
                 shutil.rmtree(resolved)
         with (args.output / "render.log").open("w", encoding="utf-8") as log:
             render(ROOT, current, log)
-            if args.base_root and (args.base_root / "firmware/src/slint/app-window.slint").exists():
+            # Up to 0.12 the pages were in firmware/src/slint.
+            pages = [f"firmware/{folder}/app-window.slint" for folder in ("slint", "src/slint")]
+            if args.base_root and any((args.base_root / page).exists() for page in pages):
                 render(args.base_root.resolve(), baseline, log, baseline=True)
     summary = build_report(baseline, current, args.output / "report", args.label, args.pixel_threshold)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
