@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node", "w3c-web-serial"]
   },
-  "include": ["tests/**/*.ts", "src/services/settingsProtocol.ts"]
+  "include": ["tests/**/*.ts", "src/vite-env.d.ts", "src/services/settingsProtocol.ts"]
 }
