@@ -59,64 +59,72 @@ Suggestions for additional hardware targets are welcomed. For new projects, we r
 
 ## For Developers
 
-- VS Code or other code editor
-- PlatformIO
+The firmware is written in Rust and runs on the ESP32-S3 without an operating system below it
+([esp-hal](https://github.com/esp-rs/esp-hal) and [Embassy](https://embassy.dev)). The pages are made with
+[Slint](https://slint.dev).
 
-No Rust toolchain is required. Slint is consumed as a prebuilt release pinned by
-`SLINT_PREBUILT_TAG` in `platformio.ini`, so `pio run` needs nothing but Python and PlatformIO.
+### Try it without a remote
 
-For fast development builds, select one board with `pio run -e <environment>`.
-Use `pio run -e <environment> -t package` for release ZIP/BIN/ELF artifacts.
-See [firmware builds](docs/firmware-builds.md) for caching, generated-code debugging,
-and benchmark commands.
-See [device diagnostics](docs/device-diagnostics.md) for exporting recent radio/OTA logs and memory metrics.
-See [firmware architecture and ownership](docs/firmware-architecture.md) for component
-boundaries, task contracts, and module review/validation responsibilities.
-
-For desktop development, run `pio run -e simulator -t simulate` on Windows or macOS.
-This opens the real Slint UI with simulated device services and a telemetry control
-window. The simulator requires Rust and a desktop linker; see
-[desktop simulator](docs/simulator.md) for setup, panel sizes, and simulation limits.
-UI PRs also get a browser simulator and a visual comparison report at
-`https://pubmote.com/simulator/pr-<number>/`. Tags/releases get permanent previews
-at `https://pubmote.com/simulator/releases/<tag>/`.
-
-See [Wi-Fi menu and keyboard](docs/wifi-menu.md) for on-device network setup and text entry.
-See [joystick navigation](docs/joystick-navigation.md) for using the UI with up/down and one button.
-
-### Slint live preview
-
-The UI uses arc properties that only exist in our Slint fork, so the language server bundled
-with the VS Code Slint extension rejects them with `Unknown property arc-center-x` and no
-preview opens. The **Sync Slint LSP** task in `.vscode/tasks.json` points it at the fork's
-language server on every folder open (trusted folders only). By hand:
+The simulator runs the whole firmware in a window on your computer, with a simulated board, charger, sensors and Wi-Fi.
+It needs [Rust](https://rustup.rs) 1.98.1, Python 3.11 or later and a C compiler:
 
 ```sh
-python scripts/sync_slint_lsp.py     # --help for --local, --print-setting, --restore
+rustup toolchain install 1.98.1
+python firmware/simulator/simulator.py run
 ```
 
-It fetches the `slint-lsp` matching the pinned tag - so the preview and the firmware can never
-be on different versions of Slint - caches it in the gitignored `.slint/`, and writes
-`slint.lspBinaryPath` into `.vscode/settings.json`. Reload the window afterwards.
+[Simulator](docs/simulator.md) lists its options and what it cannot do. It also describes a second simulator, which shows
+only the pages, in a browser. A pull request that changes the pages gets that one at
+`https://pubmote.com/simulator/pr-<number>/`, with a comparison of all pages before and after. A release gets it at
+`https://pubmote.com/simulator/releases/<tag>/`.
 
-> [!IMPORTANT]
-> `.vscode/settings.json` is generated and gitignored - every run rewrites it from the tracked
-> `.vscode/settings.shared.json`. Project-wide settings go in that file; personal ones go in
-> your VS Code user settings.
+### Build the firmware
 
-The preview draws arcs through the `MoveTo`/`ArcTo` fallback rather than the MCU fast path, so
-it is good for shape and layout and tells you nothing about how the panel will rasterise them.
-
-### Changing Slint itself
-
-Renderer and language changes live in the fork at
-[techfoundrynz/slint](https://github.com/techfoundrynz/slint), not here. Going through a release
-to try one is about ten minutes a turn, so build the library locally instead:
+Install the [tools](docs/development.md#tools), then build one board:
 
 ```sh
-python scripts/use_local_slint.py
+python firmware/tools/build.py pingumote_esp32s3_touch_amoled_132
 ```
 
-This needs the Xtensa Rust toolchain ([espup](https://github.com/esp-rs/espup)) and a checkout
-of the fork. It stages only the library, so cut a real release once the C++ API or the `.slint`
-language changes - the script's docstring has the rest of the caveats.
+The results are in `firmware/dist`. [Development](docs/development.md#flash) tells how to write them to a remote without
+losing its settings.
+
+### Folders
+
+| Folder | Content |
+| --- | --- |
+| [`firmware`](firmware/README.md) | The firmware: code, board files, pages, simulator, build tools, tests |
+| `fs/games` | The games. They are Lua files that can be installed one by one |
+| `firmware_tool` | The web tool at [pubmote.com](https://pubmote.com): flashing, settings, console |
+| `api` | The server that tells remotes and the web tool about new releases |
+| `vesc_express` | The part of Pubmote that runs on the VESC Express |
+| `scripts`, `tests` | Tools for games, live preview and previews on the website, and their tests |
+| `docs` | The documents below |
+
+### Documents
+
+| Start here | |
+| --- | --- |
+| [Development](docs/development.md) | Tools, build, flash, log, crashes, checks, live preview of the pages |
+| [Architecture](docs/architecture.md) | Crates, tasks, and the rules for new code |
+| [Design choices](docs/design-choices.md) | Why it is built this way |
+| [Known issues](docs/known-issues.md) | What does not work, and what to look out for |
+| [Adding a board](docs/adding-a-board.md) | Board file, drivers, tests |
+
+| Tests and releases | |
+| --- | --- |
+| [Testing](docs/testing.md) | Kinds of tests, recorded data, emulator |
+| [Hardware tests](docs/hardware-tests.md) | Test plan for a new firmware on a real remote |
+| [Releases](docs/releases.md) | Version, nightly builds, names of the files |
+| [Simulator](docs/simulator.md) | The firmware on a computer, the pages in a browser |
+
+| Parts of the firmware | |
+| --- | --- |
+| [Slint](docs/slint.md), [render performance](docs/render-performance.md) | Drawing, page changes, measurements |
+| [Charging](docs/charging.md) | Charge screen, wake by the charger, shipping mode |
+| [Updates over the air](docs/ota.md) | Release list, download, server |
+| [Wi-Fi menu](docs/wifi-menu.md) | Network setup and text entry on the remote |
+| [Joystick navigation](docs/joystick-navigation.md) | Using the pages with a stick and one button |
+| [Raise to high brightness](docs/raise-to-hbm.md) | Motion sensor and brightness |
+| [Settings console](docs/settings-console.md) | Settings over USB |
+| [Installable games](docs/installable-games.md) | Writing and installing games |

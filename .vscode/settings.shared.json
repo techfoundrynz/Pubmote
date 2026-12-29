@@ -1,39 +1,35 @@
 {
-    "C_Cpp.intelliSenseEngine": "default",
+    // Each of these has a Cargo.lock of its own. `firmware/crates/firmware` is missing, because it only
+    // compiles with the toolchain for the chip.
+    "rust-analyzer.linkedProjects": [
+      "firmware/Cargo.toml",
+      "firmware/simulator/Cargo.toml",
+      "firmware/simulator/window/Cargo.toml",
+      "firmware/simulator/browser/Cargo.toml"
+    ],
+    // The version of docs/development.md. The default of the computer may be another one.
+    "rust-analyzer.cargo.extraEnv": {
+      "RUSTUP_TOOLCHAIN": "1.98.1"
+    },
+    "rust-analyzer.check.command": "clippy",
     "files.associations": {
-      "*.ejs": "ejs",
-      "*.lisp": "lisp",
-      "*.h": "c",
-      "*.c": "c",
-      "array": "c",
-      "string": "c",
-      "string_view": "c",
-      "cstdint": "c",
-      "*.cpp": "cpp",
-      "*.hpp": "cpp",
-      "*.tpp": "cpp"
+      "*.lisp": "lisp"
+    },
+    "files.watcherExclude": {
+      "**/target/**": true
     },
     "editor.tabSize": 2,
     "files.eol": "\n",
-    "[c]": {
-      "editor.autoIndent": "full",
-      "editor.wordBasedSuggestions": "off",
-      "editor.suggest.insertMode": "replace",
-      "editor.semanticHighlighting.enabled": true,
-      "editor.foldingStrategy": "auto",
-      "editor.formatOnSaveMode": "file",
+    "[rust]": {
+      "editor.defaultFormatter": "rust-lang.rust-analyzer",
       "editor.formatOnSave": true,
-      "editor.wrappingStrategy": "advanced",
-      "editor.formatOnPaste": false
+      "editor.tabSize": 4
     },
     "[javascript][javascriptreact][typescript][typescriptreact][css][html]": {
       "editor.defaultFormatter": "oxc.oxc-vscode",
       "editor.formatOnSave": true
     },
-    "C_Cpp.clang_format_style": "file",
-    "cmake.configureOnOpen": false,
     "files.exclude": {
-      "*.dev.zip": true,
-      "sdkconfig.*.old": true
+      "*.dev.zip": true
     }
 }

@@ -3,12 +3,10 @@
     // for the documentation about the extensions.json format
     "recommendations": [
         "oxc.oxc-vscode",
-        "platformio.platformio-ide",
+        "rust-lang.rust-analyzer",
         "slint.slint"
     ],
     "unwantedRecommendations": [
-        "dbaeumer.vscode-eslint",
-        "ms-vscode.cpptools-extension-pack",
-        "pioarduino.pioarduino-ide"
+        "dbaeumer.vscode-eslint"
     ]
 }
