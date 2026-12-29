@@ -173,6 +173,9 @@ impl UiLoop {
     }
 
     fn apply_rotation(&mut self, rotation: RenderingRotation) {
+        if rotation == self.rotation {
+            return;
+        }
         if self.touch_down && !self.touch_ignored {
             // Leaving the window ends a press or a drag without a click.
             self.window.window().dispatch_event(WindowEvent::PointerExited);

@@ -60,6 +60,23 @@ fn sliders_preview_without_saving() {
 }
 
 #[test]
+fn a_picked_rotation_shows_at_once() {
+    let _g = fake::start();
+    let mut app = app();
+    app.draw();
+    use RenderingRotation::*;
+    for (index, expected) in [(2, Rotate180), (1, Rotate90), (3, Rotate270), (99, Rotate270), (0, NoRotation)] {
+        app.state().set_rotation_index(index); // As the stick or a tap on the list does.
+        app.draw(); // Notices the change,
+        app.draw(); // and turns.
+        assert_eq!(app.ui.rotation(), expected);
+        assert!(fake::lcd::panel().pixels == app.ui.render_native());
+        app.assert_screen(Screen::Settings);
+    }
+    assert_eq!(settings_get_device().screen_rotation as i32, 0);
+}
+
+#[test]
 fn saving_stores_every_field_and_returns_to_the_menu() {
     let _g = fake::start();
     let mut app = app();

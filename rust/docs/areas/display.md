@@ -41,7 +41,7 @@
 
 ## Screen rotation
 
-A new rotation applies at once, from the settings page, the console or Bluetooth. `UiLoop::apply_rotation` does it between two frames:
+A new rotation applies at once, from the settings page (as soon as it is picked, before saving), the console or Bluetooth. `UiLoop::apply_rotation` does it between two frames:
 
 - The page snapshots of the old rotation are thrown away, also in the middle of a page change. The rest of that change is drawn with
   new ones.

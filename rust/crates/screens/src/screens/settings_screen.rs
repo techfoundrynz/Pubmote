@@ -75,7 +75,7 @@ pub fn setup_settings_properties() {
     });
 }
 
-/// Live preview while the user moves a slider.
+/// Live preview while the user moves a slider or picks a rotation.
 pub fn handle_settings_changed() {
     let Some(ui) = get_slint_window() else { return };
     let state = ui.global::<UiState>();
@@ -84,6 +84,10 @@ pub fn handle_settings_changed() {
     let current_bl = state.get_brightness() as u8;
     if LAST_BL.swap(current_bl, SeqCst) != current_bl {
         display_set_bl_level(current_bl);
+    }
+
+    if let Some(rotation) = ScreenRotation::from_raw(state.get_rotation_index()) {
+        display_set_rotation(rotation);
     }
 
     static LAST_RGB: AtomicU32 = AtomicU32::new(0xFFFF_FFFF);
