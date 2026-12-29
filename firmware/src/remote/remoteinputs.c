@@ -115,12 +115,13 @@ float convert_adc_to_axis(int adc_value, int min_val, int mid_val, int max_val, 
   }
 
   // Apply across adjusted mid vals so we get smooth ramping outside of deadband
-  if (adc_value > mid_val) {
-    axis = (float)(adc_value - mid_val_upper) / (max_val - mid_val_upper);
+  const bool upper = adc_value > mid_val;
+  const int range = upper ? max_val - mid_val_upper : mid_val_lower - min_val;
+  if (range <= 0) {
+    // The calibration leaves no travel on this side: stay neutral rather than divide by zero
+    return 0;
   }
-  else {
-    axis = (float)(adc_value - mid_val_lower) / (mid_val_lower - min_val);
-  }
+  axis = (float)(adc_value - (upper ? mid_val_upper : mid_val_lower)) / range;
 
   // Apply expo
   if (expo > 1) {
