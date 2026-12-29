@@ -5,7 +5,7 @@ finds the big problems first, with nothing connected that can move. Pingumote co
 
 | Stage | Vehicle | Finds |
 | --- | --- | --- |
-| [0](#0-before-the-first-flash) | off | Nothing yet. Makes the way back safe |
+| [0](#0-before-the-first-flash) | off | Nothing yet. Prepares the comparison and the way back |
 | [1](#1-first-start-self-test-image) | off | No start, memory errors, broken drivers |
 | [2](#2-normal-firmware-without-a-vehicle) | off | Lost settings, UI, console, crash reports |
 | [3](#3-power-and-sleep) | off | Remote stays on, does not wake, charges wrongly |
@@ -26,14 +26,16 @@ wrong or frozen, or a vehicle that does not notice a lost remote. Write down the
 
 `COMx` is the port of the remote. All commands run in the folder of the repository. They need `pip install esptool==5.7.0`.
 
-1. **Save the whole flash.** This is the way back, with all settings, pairings and games.
+1. **Recommended, not required: save the whole flash.** It brings back every setting, pairing and game as they are today. Without it you can
+   still go back to C++, see [Back to the C++ firmware](#back-to-the-c-firmware). The backup helps if the Rust firmware damages the settings.
 
        python -m esptool --chip esp32s3 -p COMx read-flash 0 0x1000000 cpp-backup.bin
 
    Expected: `Read 16777216 bytes`, and a file of exactly that size. Make it twice and compare the two with `fc /b` or `cmp`. NVS can
    change between two reads, because the remote starts in between, so differences from 0x9000 to 0xDFFF are fine. **Keep the file
    private: it contains the Wi-Fi password and the pairing codes.**
-2. **Try the way back now**, while the C++ firmware is still on the remote. See [Back to the C++ firmware](#back-to-the-c-firmware).
+2. **Have the way back ready:** download the `.zip` of the C++ release for your board and unpack it. If you like, run the commands of
+   [Back to the C++ firmware](#back-to-the-c-firmware) once now, while the C++ firmware is still on the remote.
 3. **Note how the C++ firmware behaves**, to compare later. Open the console:
 
        pio device monitor -p COMx -b 115200 -f log2file
@@ -56,13 +58,20 @@ The results are in `rust/dist`. `<version>` below is the version of the firmware
 
 The bootloader in the ROM of the chip cannot be erased, so the remote can always be flashed again.
 
-- **Everything as before**, also the settings:
+- **Without a backup.** Take `firmware.bin` from the `.zip` of the C++ release for the board:
+
+      python -m esptool --chip esp32s3 -p COMx erase-region 0xE000 0x2000
+      python -m esptool --chip esp32s3 -p COMx write-flash 0x10000 firmware.bin
+
+  Expected: `Hash of data verified.`, then the C++ firmware starts. Settings, pairings, Wi-Fi details and games stay: the Rust firmware
+  writes them in the same formats. The first command matters after an update over the air, because the remote would otherwise start the
+  other slot. The web tool, without "erase", works in place of the second command. It also writes bootloader, partition table and
+  the games of the release, so games that you installed yourself are gone.
+- **If the settings are damaged** and you have no backup: write the C++ release as above, then also run `erase-region 0x9000 0x5000`. The
+  remote starts with the defaults. Pair, calibrate and join Wi-Fi again, or restore the settings backup of the web tool.
+- **With a backup**, everything as on the day it was made:
 
       python -m esptool --chip esp32s3 -p COMx write-flash 0 cpp-backup.bin
-
-  Expected: `Hash of data verified.`, then the C++ firmware starts and all settings are as on the day of the backup.
-- **Only the firmware**, and keep what changed since: install a release with the web tool, without "erase". Rust writes settings in the
-  same format. Also run `erase-region 0xE000 0x2000` as in stage 1: after an update over the air the remote would otherwise start the other slot.
 - **The computer does not see the remote.** In deep sleep the USB port is off: hold the power button for a second, or unplug and connect
   USB again, and start the command at that moment. If the firmware crashes too early, connect GPIO 0 to ground (the BOOT button, if the
   board has one) while you connect USB. Then the chip waits for `esptool`.

@@ -115,6 +115,23 @@ The second-stage bootloader stays the one of ESP-IDF 6.1.1. An update over the a
 firmware must start from it anyway. `rust/bootloader` holds the three variants that the five boards need: flash mode
 QIO or DIO, and messages on USB or UART.
 
+**No remote needs a new bootloader for the Rust firmware.** In QEMU, the avaspark image starts from the bootloaders of the
+C++ releases 0.9.0 (ESP-IDF 5.5.0), 0.11.0 (6.1.0) and 0.12.0 (6.1.1) as from our own. The partition table is the same in all of them. Not
+tried on a remote.
+
+Nothing in the port is a workaround for an old bootloader, and speed, memory and start time would hardly change with a new one: clocks,
+PSRAM and the code copy belong to the application. A new one would allow these, for C++ as well:
+
+- **Going back by itself after a bad update** (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). Today a new image counts as good at once. If it cannot
+  start, only USB helps. This is the one clear gain. The firmware would then confirm itself after a good start.
+- Signed images or encrypted flash, which nobody asked for.
+- A bootloader in Rust. It would remove one C part, but gives the user nothing.
+
+The price: an update over Wi-Fi writes only the application. A new bootloader needs USB, or an application that overwrites address 0
+itself. If the power fails in that second, the remote only starts again after flashing over USB. The web tool writes the bootloader with
+every full install. Today's C++ firmware would also start from a bootloader with rollback, but it never confirms itself. So when the Rust firmware
+installs a C++ version over Wi-Fi, it would have to mark that image as good at once, as today. Going back over USB stays the same.
+
 They are built from the unchanged ESP-IDF source with `sdkconfig.<board>`. Build them again after a change of the
 ESP-IDF version or of the boot settings; `tools/build.py` stops if the settings no longer fit:
 
