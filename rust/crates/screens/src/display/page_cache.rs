@@ -11,7 +11,7 @@ use pm_hal::{Pool, heap::Buffer, time::now_us};
 use pm_ui::slint::{
     Rgb8Pixel,
     platform::{
-        software_renderer::{DirtyRegionAlignment, LineBufferProvider, RenderingRotation},
+        software_renderer::{LineBufferProvider, RenderingRotation},
         update_timers_and_animations,
     },
 };
@@ -186,7 +186,7 @@ impl PageCache {
         self.select(page);
         let width = self.width;
         window.renderer.render_by_line(Capture { line: buffers.scratch(), image: self.image_mut(image), width });
-        window.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+        window.renderer.set_dirty_region_alignment(2, 2);
     }
     /// Prepares the snapshots. True when this frame is composed from them; `state` is then current.
     /// Call it while no transfer is in progress.

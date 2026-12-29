@@ -12,7 +12,7 @@ use pm_ui::slint::{
     EventLoopError, PhysicalSize, PlatformError, Window,
     platform::{
         self, EventLoopProxy, Platform, Renderer, WindowAdapter,
-        software_renderer::{DirtyRegionAlignment, RepaintBufferType, SoftwareRenderer},
+        software_renderer::{RepaintBufferType, SoftwareRenderer},
     },
 };
 
@@ -86,8 +86,7 @@ impl UiWindowAdapter {
     }
     /// Grows every dirty region to the whole panel.
     pub fn set_full_alignment(&self) {
-        let alignment = DirtyRegionAlignment::new(self.size.width as u16, self.size.height as u16);
-        self.renderer.set_dirty_region_alignment(alignment);
+        self.renderer.set_dirty_region_alignment(self.size.width as u16, self.size.height as u16);
     }
     /// The next frame repaints the whole panel, also if nothing in the UI changed.
     pub fn forget_panel(&self) {
@@ -97,7 +96,7 @@ impl UiWindowAdapter {
     /// After a full repaint: draws only changes again.
     pub fn repaint_done(&self) {
         self.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
-        self.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+        self.renderer.set_dirty_region_alignment(2, 2);
         self.full_repaint_pending.set(false);
     }
     /// Repaints the whole panel with the next change.

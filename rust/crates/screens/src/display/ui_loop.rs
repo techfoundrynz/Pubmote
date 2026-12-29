@@ -24,7 +24,7 @@ use pm_ui::slint::{
     LogicalPosition,
     platform::{
         PointerEventButton, WindowAdapter, WindowEvent, duration_until_next_timer_update,
-        software_renderer::{DirtyRegionAlignment, LineBufferProvider, RenderingRotation},
+        software_renderer::{LineBufferProvider, RenderingRotation},
         update_timers_and_animations,
     },
 };
@@ -106,7 +106,7 @@ impl UiLoop {
         config: LoopConfig,
     ) -> UiLoop {
         window.renderer.set_rendering_rotation(config.rotation);
-        window.renderer.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+        window.renderer.set_dirty_region_alignment(2, 2);
         let _ = panel.disp_on_off(true);
         pm_hal::logi!(
             TAG,
