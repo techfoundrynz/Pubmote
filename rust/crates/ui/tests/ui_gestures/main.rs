@@ -1,3 +1,5 @@
+// Slint 1.20 warns about `slint!` without an edition. The firmware's `.slint` files have none either, and must behave the same here.
+#![allow(deprecated)]
 use slint::ComponentHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{PlatformError, PointerEventButton, WindowAdapter, WindowEvent};
