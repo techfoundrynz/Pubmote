@@ -7,6 +7,12 @@ on:
       - created
       - edited
 
+# Anyone can comment, so the token gets only what the reaction and the reply need
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
 # Concurrency limit: Only one workflow run per user at a time
 concurrency:
   group: pr-build-${{ github.event.comment.user.login }}
