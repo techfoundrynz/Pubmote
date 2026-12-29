@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["crates/firmware", "simulator"]
 
 [workspace.package]
-version = "0.0.0" # The firmware version comes from platformio.ini.
+version = "0.0.0" # The firmware version is in firmware/VERSION.
 edition = "2024"
 publish = false
 
@@ -26,6 +26,8 @@ pm-hal = { path = "crates/hal" }
 pm-ui = { path = "crates/ui" }
 pm-lua = { path = "crates/lua" }
 miniz_oxide = { version = "0.9.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 sha2 = { version = "0.11", default-features = false }
 pm-app = { path = "crates/app" }
 pm-settings = { path = "crates/settings" }
@@ -43,7 +45,7 @@ embedded-hal = "1.0"
 embedded-hal-async = "1.0"
 libm = "0.2"
 embassy-executor = "0.10"
-# The user's Slint fork, same tag as platformio.ini. Do not move to another tag.
+# Our fork of Slint with its renderer for microcontrollers. Every Cargo.toml must name the same tag.
 slint = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false }
 slint-build = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false }
 

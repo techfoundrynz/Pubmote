@@ -10,7 +10,7 @@ use crate::display::{
 use alloc::rc::Rc;
 use core::{ops::Range, sync::atomic::Ordering::SeqCst};
 use embassy_futures::select::{Either, select};
-use pm_board::{HOR_RES, SLINT_PERF_LOG, TARGET_FPS, VER_RES};
+use pm_board::{HOR_RES, PERF_LOG, TARGET_FPS, VER_RES};
 use pm_drivers::{
     panel::LcdPanel,
     touch::{Contacts, MAX_POINTS},
@@ -234,7 +234,7 @@ impl UiLoop {
             event_loop::wake();
         }
         perf::publish(&frame);
-        if SLINT_PERF_LOG {
+        if PERF_LOG {
             self.perf_log.add(&frame);
         }
         if self.window.needs_redraw.get() || self.pages.composing {

@@ -21,12 +21,16 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-# One board for each panel. The others have the same sizes.
-BOARDS = {
-    (240, 240): "avaspark_esp32s3_touch_128",
-    (466, 466): "pingumote_esp32s3_touch_amoled_132",
-    (410, 502): "waveshare_esp32s3_touch_amoled_206",
-}
+sys.path.insert(0, str(ROOT / "firmware/tools"))
+from boards import BOARDS  # noqa: E402
+
+DEFAULT = "pingumote_esp32s3_touch_amoled_132"
+
+
+def board_for(width, height):
+    """The default board if it has this panel, else the first one that has it."""
+    names = sorted(BOARDS, key=lambda name: name != DEFAULT)
+    return next((n for n in names if (BOARDS[n]["display"]["width"], BOARDS[n]["display"]["height"]) == (width, height)), None)
 
 
 def main():
@@ -36,7 +40,7 @@ def main():
     parser.add_argument("--width", type=int, default=466)
     parser.add_argument("--height", type=int, default=466)
     parser.add_argument("--square", action="store_true", help="Ignored: the board's panel decides it")
-    parser.add_argument("--board", help="PlatformIO environment, in place of the panel size")
+    parser.add_argument("--board", choices=BOARDS, metavar="BOARD", help="name of a file in firmware/boards, in place of the panel size")
     parser.add_argument("--snapshot-dir", type=Path, help="Capture output directory")
     parser.add_argument("--state", type=Path, help="Keep the remote's settings here. Default: until the simulator closes")
     parser.add_argument("--new", action="store_true",
@@ -50,9 +54,9 @@ def main():
     if args.command.startswith("web-"):
         old = [sys.executable, str(ROOT / "scripts/simulator.py"), args.command, "--port", str(args.port)]
         return subprocess.call(old, cwd=ROOT)
-    board = args.board or BOARDS.get((args.width, args.height))
+    board = args.board or board_for(args.width, args.height)
     if not board:
-        sizes = ", ".join(f"{w}x{h}" for w, h in BOARDS)
+        sizes = ", ".join(sorted({f"{b['display']['width']}x{b['display']['height']}" for b in BOARDS.values()}))
         parser.error(f"no board has a panel of {args.width}x{args.height}. Known: {sizes}")
     # The version that the crates need, see firmware/README.md. The default of the computer may be older.
     environ = {"RUSTUP_TOOLCHAIN": "1.98.1", **os.environ, "PUBMOTE_BOARD": board}

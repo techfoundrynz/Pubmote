@@ -1,4 +1,4 @@
-"""The package tools against what ESP-IDF and the C++ firmware write."""
+"""The package tools against what ESP-IDF writes."""
 import hashlib
 from pathlib import Path
 import struct
@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "firmware/tools"))
 import build  # noqa: E402
-import build_bootloader  # noqa: E402
+import boards  # noqa: E402
 
 GOLDEN = ROOT / "firmware/tests/golden/base"
 
@@ -24,20 +24,22 @@ def segments(image):
 class BuildTest(unittest.TestCase):
     def test_partition_table(self):
         rows = build.partitions(build.PARTITIONS.read_text(encoding="utf-8"))
-        # Written by gen_esp32part.py of ESP-IDF 6.1.1 in a build of the C++ firmware.
+        # Written by gen_esp32part.py of ESP-IDF 6.1.1.
         self.assertEqual(build.partition_table(rows), (GOLDEN / "partitions.bin").read_bytes())
 
     def test_boards(self):
-        envs = [path.name.removeprefix("sdkconfig.") for path in ROOT.glob("sdkconfig.*_*")]
-        self.assertEqual(sorted(envs), sorted(build.BOARDS))
-        version, default = build.platformio()
-        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
-        self.assertLessEqual(set(default), set(build.BOARDS))
+        self.assertRegex(boards.VERSION, r"^\d+\.\d+\.\d+$")
+        self.assertTrue(boards.RELEASE)
+        # The web tool and the API find a file by the start of its name.
+        for one in boards.BOARDS:
+            self.assertFalse([other for other in boards.BOARDS if other.startswith(one + "-")])
 
     def test_bootloaders(self):
-        for board in build.BOARDS:
-            with self.subTest(board):
-                image = build_bootloader.bootloader_for(board).read_bytes()  # Also checks the settings.
+        self.assertEqual({path.name for path in (ROOT / "firmware/bootloader").glob("*.bin")},
+                         {f"{flash}-{console}.bin" for flash in ("dio", "qio") for console in ("uart", "usb")})
+        for path in [boards.bootloader(board) for board in boards.BOARDS] + [ROOT / "firmware/bootloader/qio-uart.bin"]:
+            with self.subTest(path.name):
+                image = path.read_bytes()
                 # Chip ESP32-S3; started from flash in DIO mode with 80 MHz and 16 MB.
                 self.assertEqual((image[0], image[2], image[3], image[12]), (0xE9, 2, 0x4F, 9))
                 self.assertLessEqual(len(image), build.PARTITION_TABLE_AT)

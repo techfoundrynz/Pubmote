@@ -1,0 +1,26 @@
+"""The boards in `firmware/boards` and the version in `firmware/VERSION`, for the build tools.
+
+    python firmware/tools/boards.py              the boards of a release as JSON, for the workflows
+    python firmware/tools/boards.py --all        every board
+    python firmware/tools/boards.py --version    the firmware version
+
+`crates/board/board_file.rs` checks the content of the files.
+"""
+import json
+from pathlib import Path
+import sys
+import tomllib
+
+FIRMWARE = Path(__file__).resolve().parents[1]
+BOARDS = {path.stem: tomllib.loads(path.read_text(encoding="utf-8")) for path in sorted((FIRMWARE / "boards").glob("*.toml"))}
+RELEASE = [name for name, board in BOARDS.items() if board["release"]]
+VERSION = (FIRMWARE / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def bootloader(board):
+    module = BOARDS[board]["module"]
+    return FIRMWARE / "bootloader" / f"{module['flash']}-{module['console']}.bin"
+
+
+if __name__ == "__main__":
+    print(VERSION if "--version" in sys.argv else json.dumps(list(BOARDS) if "--all" in sys.argv else RELEASE))

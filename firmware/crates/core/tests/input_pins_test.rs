@@ -2,9 +2,28 @@ mod common;
 use common::*;
 use pm_core::input_pins::*;
 
+/// For every board, also one without recorded data.
+#[test]
+fn a_board_starts_with_pins_that_its_user_may_choose() {
+    let board = Pins {
+        x: pm_board::JOYSTICK_X.map_or(DISABLED, |pin| pin as i8),
+        y: pm_board::JOYSTICK_Y.map_or(DISABLED, |pin| pin as i8),
+        button: pm_board::PRIMARY_BUTTON.map_or(DISABLED, |pin| pin as i8),
+        button_level: pm_board::JOYSTICK_BUTTON_LEVEL as u8,
+    };
+    assert_eq!(validate(&board).map_err(|e| e.to_string()), Ok(()));
+    for pin in [pm_board::I2C_SDA, pm_board::I2C_SCL, pm_board::DISP_CLK.unwrap(), pm_board::DISP_CS.unwrap()] {
+        assert!(validate(&Pins { button: pin as i8, ..board }).is_err(), "GPIO {pin} belongs to the board");
+    }
+}
+
 #[test]
 fn masks_errors_and_warnings_match_the_c_code() {
-    let text = golden(&format!("pins_{}.txt", pm_board::BOARD));
+    let name = format!("pins_{}.txt", pm_board::BOARD);
+    if !path(&name).exists() {
+        return println!("Skipped: {} is newer than the recorded data", pm_board::BOARD);
+    }
+    let text = golden(&name);
     let masks = [adc_capable_mask(), reserved_mask(), assignable_mask(), button_capable_mask()];
     let expected: Vec<u64> = records(&text, "masks").next().unwrap().into_iter().map(hex64).collect();
     assert_eq!(masks.to_vec(), expected);

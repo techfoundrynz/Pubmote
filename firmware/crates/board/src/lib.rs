@@ -1,4 +1,5 @@
-//! Compile-time board configuration, generated from `platformio.ini`.
+//! Compile-time board configuration, generated from
+//! `firmware/boards/<board>.toml`. `docs/adding-a-board.md` explains it.
 //!
 //! Pick the board with the `PUBMOTE_BOARD` environment variable. A pin that the
 //! board does not have is `None`; feature checks are plain `const` booleans, so
@@ -6,8 +7,12 @@
 #![no_std]
 include!(concat!(env!("OUT_DIR"), "/board.rs"));
 
+/// Shows made-up telemetry, for work on the UI without a board.
 pub const TEST_MODE: bool = false;
-pub const DEBUG_MEMORY: bool = false;
+/// Time between two control packets, and between two readings of the stick.
+pub const TX_RATE_MS: i32 = 20;
+pub const INPUT_RATE_MS: i32 = 10;
+pub const TARGET_FPS: i32 = 60;
 /// Wake-only hold; the normal long press (power off) is separate.
 pub const POWER_ON_HOLD_MS: u32 = 500;
 /// Oldest receiver API the remote accepts.

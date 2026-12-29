@@ -56,7 +56,7 @@ pub fn publish(frame: &Frame) {
     SLINT_ESP_DIRTY_PX.store(frame.dirty_px, Relaxed);
 }
 
-/// Averages over 60 frames for the log (`SLINT_PERF_LOG`).
+/// Averages over 60 frames for the log (`PUBMOTE_PERF_LOG=1`).
 #[derive(Default)]
 pub struct PerfLog {
     render: i64,

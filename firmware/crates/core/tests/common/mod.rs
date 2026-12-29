@@ -2,8 +2,11 @@
 #![allow(dead_code)]
 use std::{fs, path::PathBuf};
 
+pub fn path(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/input").join(name)
+}
 pub fn golden(name: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/input").join(name);
+    let path = path(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 /// The fields of all lines that start with `kind`, without it.

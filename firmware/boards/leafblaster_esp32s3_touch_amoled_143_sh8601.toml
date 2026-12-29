@@ -1,0 +1,44 @@
+description = "Leafblaster with the Waveshare 1.43 inch round AMOLED, SH8601 panel"
+release = true
+
+[module]
+flash = "dio"
+psram = "octal"
+code_in_psram = true
+console = "usb"
+
+[i2c]
+sda = 47
+scl = 48
+
+[display]
+driver = "sh8601"
+shape = "round"
+width = 466
+height = 466
+clock = 10
+select = 9
+reset = 21
+data = [11, 12, 13, 14]
+backlight = 42 # Enables the panel
+
+[touch]
+driver = "ft3168"
+
+[power]
+driver = "adc"
+battery = 4
+battery_divider = 3
+
+[input]
+button = 16
+joystick_y = 2
+
+[imu]
+driver = "qmi8658"
+interrupt = 8
+invert_x = true
+invert_z = true
+
+[buzzer]
+pin = 45

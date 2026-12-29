@@ -27,8 +27,8 @@ pub fn adc_capable_mask() -> u64 {
 /// Pins that belong to the board.
 pub fn reserved_mask() -> u64 {
     let mut mask = MEMORY;
-    // USB D- and D+, which carry the console. This board has it on the UART.
-    if board::BOARD != "avaspark_esp32s3_touch_128" {
+    // USB D- and D+, which carry the console.
+    if !board::CONSOLE_UART {
         mask |= 1 << 19 | 1 << 20;
     }
     let battery = board::BAT_ADC.filter(|channel| (0..10).contains(channel)).map(|channel| channel + 1);

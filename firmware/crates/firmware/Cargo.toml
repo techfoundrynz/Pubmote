@@ -1,6 +1,6 @@
 [package]
 name = "pubmote"
-version = "0.0.0" # The firmware version comes from platformio.ini.
+version = "0.0.0" # The firmware version is in firmware/VERSION.
 edition = "2024"
 publish = false
 
