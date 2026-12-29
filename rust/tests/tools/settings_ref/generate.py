@@ -11,6 +11,7 @@ then reads past its tables or uses memory it never set. Records with other than 
 `PairedDevice`: the C code keeps them, the Rust code writes zeros.
 """
 import random, subprocess, sys
+from pathlib import Path
 
 exe, fixed, out = sys.argv[1:4]
 seed, count, length = [int(a) for a in (sys.argv[4:] + ['1', '12', '25'][len(sys.argv) - 4:])]
@@ -110,6 +111,7 @@ for kind, lines in scripts:
         differ += 1
 lines = [line for _, script_lines in scripts for line in script_lines]
 answers = run(fixed, lines)
+Path('nvs_line.tmp').unlink(missing_ok=True)  # settings_ref leaves it
 last = ''
 with open(out, 'w', newline='\n') as f:
     for line, answer in zip(lines, answers):

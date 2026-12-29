@@ -7,8 +7,8 @@ same protocols.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, tasks, rules
 - [docs/CHOICES.md](docs/CHOICES.md): why it is built this way
 - [docs/FEATURES.md](docs/FEATURES.md), [docs/TESTS.md](docs/TESTS.md): every feature and test of the C++ firmware
-- [docs/CPP_BUGS.md](docs/CPP_BUGS.md): bugs found in the C++ firmware. Some need a decision
-- [docs/HARDWARE_TESTS.md](docs/HARDWARE_TESTS.md): how to try it on a remote, step by step. **It has not run on one yet**
+- [docs/CPP_BUGS.md](docs/CPP_BUGS.md): bugs found in the C++ firmware. Four are fixed here, one needs a decision
+- [docs/HARDWARE_TESTS.md](docs/HARDWARE_TESTS.md): how to try it on a remote, step by step. Only the self-test image has run on one yet
 - [docs/areas](docs/areas): details of each part
 
 All commands start in the main folder of the repository, unless a `cd` says otherwise.
@@ -71,6 +71,9 @@ To replace only the application and keep bootloader, settings and games:
 
 The first command makes the remote start the first of its two application slots. The `.zip` also works with the web tool.
 
+**A remote with a C++ release can also update over the air**, from its Update page. Settings, paired boards and games stay. See
+[docs/areas/store.md](docs/areas/store.md#going-from-c-to-rust-over-the-air).
+
 ## Self-test
 
     python rust/tools/build.py --selftest pingumote_esp32s3_touch_amoled_132
@@ -107,6 +110,7 @@ The window has controls for the stick, the button and the board. More options:
 - `tests/tools/check_coredump.py` lets Espressif's `esp-coredump` and GDB read a core dump of this firmware.
 - `tests/tools/boot_qemu.py` boots a packed avaspark image in Espressif's QEMU and prints the console. Read its header for what
   QEMU cannot do.
+- `tests/tools/ota_from_cpp.py` checks the update from a C++ release to a Rust image, with the settings and games of the C++ firmware.
 - `tools/size_report.py` compares two builds, also with the C++ firmware.
 - `tools/stack_check.py` checks that the deepest calls of every task fit into its stack. `tools/build.py` runs it for each image.
 

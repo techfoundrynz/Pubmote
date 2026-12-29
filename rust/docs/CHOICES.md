@@ -104,14 +104,16 @@ What each area does differently, and why, is in `docs/areas/`.
 ## What differs from the C++ firmware
 
 Every difference that is on purpose. Everything else is meant to be the same, and [FEATURES.md](FEATURES.md) lists it.
-The bugs of the C++ firmware have [their own page](CPP_BUGS.md). None of the rows changes the stick, the packets to the board or the
-time after which the remote sees a lost connection.
+The bugs of the C++ firmware have [their own page](CPP_BUGS.md). Only the row about the stick changes what the board receives, and only for a
+calibration of no use. None changes the format of the packets or the time after which the remote sees a lost connection.
 
 ### You can notice it
 
 | Difference | Reason |
 | --- | --- |
 | **A Wi-Fi network that allows only WPA3, or an open one with encryption ("Enhanced Open"), cannot be used.** Networks with WPA2, or with WPA2 and WPA3, can. The board link does not use Wi-Fi networks, so only updates are affected | Espressif built the Wi-Fi libraries for Rust without them. [areas/net.md](areas/net.md) has a way out |
+| **A new screen rotation shows at once**, not after a restart. On the 410 x 502 board, 90° and 270° fit the panel | Bug in C++, fixed as decided. [areas/display.md](areas/display.md#screen-rotation) |
+| **An empty battery turns off the boards without the SY6970** after 5 s, but not during a ride | Bug in C++, fixed as decided. [areas/power.md](areas/power.md#an-empty-battery) |
 | The Update and Wi-Fi pages, "Cancel" and switching off react at once, not after up to 200 ms | Tasks wait for an event and do not look at a flag again and again |
 | Deleting or choosing a board does not wait until it is saved | The save runs in the background. Sleep and restart wait for it |
 | After new paired boards from the web tool, the answer comes before the remote has connected again | The radio is switched by one task only, so that this cannot collide with Wi-Fi |
@@ -129,6 +131,8 @@ time after which the remote sees a lost connection.
 
 | Difference | Reason |
 | --- | --- |
+| **A side of the stick without a range after a bad calibration gives neutral.** C++ sends "not a number", full speed or the wrong direction | Bug in C++, fixed as decided. [areas/input.md](areas/input.md#a-calibration-without-a-range) |
+| **A power loss during a save never loses paired boards or the calibration** | Bug in ESP-IDF, fixed as decided. [areas/store.md](areas/store.md#power-loss-during-a-save) |
 | **A task that hangs is ended by a restart** after 5 s at most. C++ ended the stick task and the task of the motion sensor after 1 s while switching off | An async task cannot be ended from outside |
 | **If one of the small tasks hangs, holding the power button for 10 s does not switch the remote off.** The watchdog restarts it after 5 s | Power management shares its executor with these tasks |
 | **Interrupts blocked for 300 ms** give a warning, and a second time in a row a restart. After 3 s the hardware restarts the remote. C++ restarts after 300 ms (FEATURES 30.4) | A slow erase of the flash blocks interrupts for up to 400 ms |

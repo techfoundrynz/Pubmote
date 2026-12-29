@@ -6,16 +6,30 @@ Found while the C++ code was read and compared for the port, at firmware 0.11.7.
 "Kept" means that the Rust firmware does the same. That is the rule of the port, above all for everything between the stick
 and the board. "Avoided" means that the Rust firmware does not have the bug.
 
+## Fixed in the port, as decided
+
+The user approved these four fixes on 2026-12-29. The first column is about the C++ code of `3bb5dd87`.
+
+| Bug in C++ | Where | Effect | Now in Rust |
+| --- | --- | --- | --- |
+| **Empty battery without the SY6970 charger chip** | `src/remote/powermanagement.c:571`, `src/charge/charge_driver.c:159` | Below 3.0 V the remote plays the error sound again and again, but does not turn off. The function that should do it is empty for these boards | Still the sound at once. After 5 s with only low readings, at least five, it turns off as with the power button: it saves first and the button wakes it. One good reading or USB power starts the time again. A failed reading does not count. [Details](areas/power.md#an-empty-battery) |
+| **A stick value can become "not a number"** | `src/remote/remoteinputs.c:119`, `:122` | If the dead zone reaches the end of the calibrated range, the end of the stick gives 0 divided by 0. That value goes to the board, and the remote no longer turns off by itself. If the dead zone goes past the end, that side gives full speed or the wrong direction. Only a calibration with a stick that hardly moves can lead there | A side without a range gives neutral. All other calibrations give the same bits as before. [Details](areas/input.md#a-calibration-without-a-range) |
+| **A new screen rotation needs a restart** | `components/slint/src/slint-esp.cpp:1023` | The function only knows two pixel formats, and the firmware uses a third one since #352. The setting is saved, but the picture does not turn | Picture and touch turn at once. [Details](areas/display.md#screen-rotation) |
+| **Paired boards or the stick calibration can get lost** | ESP-IDF, `nvs_flash/src/nvs_page.cpp:819` | If the battery fails in one short moment of a save, the next start deletes both the old and the new record. Seen on a PC with the original library | The old or the new record stays. The format is the same, in both directions. [Details](areas/store.md#power-loss-during-a-save) |
+
+Two more findings:
+
+- **The 410 x 502 board (waveshare) cannot show 90° and 270° in C++**, not even after a restart: the picture is wider than the panel,
+  and a part of the panel is never drawn. In Rust the window turns with the panel, so the pages have 502 x 410 pixels.
+- **An unlucky power loss is only safe if the Rust firmware starts next.** If the power fails while Rust saves, and the C++ firmware is flashed
+  before Rust has started once, C++ still deletes both records. The same fix in C++ would close that gap.
+
 ## Please decide
 
 These are kept, or kept in part. A fix changes what the remote does, so it is your decision.
 
 | Bug | Where | Effect | In the port |
 | --- | --- | --- | --- |
-| **A stick value can become "not a number"** | `src/remote/remoteinputs.c:119`, `:122` | If the dead zone reaches exactly to the end of the calibrated range, the end of the stick gives 0 divided by 0. That value goes to the board, and the remote no longer turns off by itself. Only a calibration with a stick that hardly moves can lead there | Kept |
-| **Empty battery without the SY6970 charger chip** | `src/remote/powermanagement.c:571`, `src/charge/charge_driver.c:159` | Below 3.0 V the remote plays the error sound again and again, but does not turn off. The function that should do it is empty for these boards | Kept |
-| **Paired boards or the stick calibration can get lost** | ESP-IDF, `nvs_flash` | If the battery fails in one short moment of a save, the next start deletes both the old and the new record. Seen on a PC with the original library. It can be repaired without a change of the format | Kept |
-| **A new screen rotation needs a restart** | `components/slint/src/slint-esp.cpp:1023` | The function only knows two pixel formats, and the firmware uses a third one since #352. The setting is saved, but the picture does not turn | Kept. `LIVE_ROTATION` in `crates/screens/src/display/slint_display.rs` switches the repair on |
 | **A Bluetooth board that offers no way to write looks connected** | `modules/transport/src/comms_ble.c:198` | The telemetry works, but the board never gets the stick. Only a board with a damaged Bluetooth service does that | Kept |
 
 ## Fixed in C++ since then

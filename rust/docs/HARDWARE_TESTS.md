@@ -196,15 +196,17 @@ The Rust code writes the registers of the SY6970. A wrong value could charge the
 4. **Web tool.** Connect with the browser: device information, download diagnostics, read and save settings, save and restore a backup, change an
    input pin and change it back.
 5. **Console.** Paste a long line, press Tab, use `help`. Pull the cable while `help` prints, connect again: the prompt comes back.
-6. **Screens.** Open every page. Look for torn pictures while a page slides, wrong fonts, and text outside the round screen. Compare with C++.
+6. **Rotation.** Set 90°, 180°, 270° and 0° on the settings page. The menu turns at once, without a restart. Each time: tap buttons near the edges, swipe between
+   two pages, and look for old parts of the picture. On the waveshare the pages are wide at 90° and 270°.
+7. **Screens.** Open every page. Look for torn pictures while a page slides, wrong fonts, and text outside the round screen. Compare with C++.
    Then swipe between Menu and Settings for a minute.
-7. **Inputs.** Navigate with the stick, the button, a double press and a long press. Calibrate the stick once.
-8. **Motion.** Double tap, raise to wake, lower to dim. Try `Pocket mode`.
-9. **Sound, light, vibration.** All sounds of the settings page, all LED modes, all vibration patterns. LED and tone at the same time while Wi-Fi
+8. **Inputs.** Navigate with the stick, the button, a double press and a long press. Calibrate the stick once.
+9. **Motion.** Double tap, raise to wake, lower to dim. Try `Pocket mode`.
+10. **Sound, light, vibration.** All sounds of the settings page, all LED modes, all vibration patterns. LED and tone at the same time while Wi-Fi
    is on: no flicker.
-10. **Crash report.** Type `crash`. The remote prints a backtrace and restarts, and the splash screen shows a notice. `coredump_info` prints
+11. **Crash report.** Type `crash`. The remote prints a backtrace and restarts, and the splash screen shows a notice. `coredump_info` prints
     `coredump: found`. Read it with the web tool, and with `esp-coredump` (see `rust/tests/tools/check_coredump.py`).
-11. **Memory.** `diagnostics` with the menu open, after ten minutes, and after each big action. `internal_min` should stay above 1,000, as in C++.
+12. **Memory.** `diagnostics` with the menu open, after ten minutes, and after each big action. `internal_min` should stay above 1,000, as in C++.
     `psram_free` must not go down each time you open and close the same page.
 
 ## 3. Power and sleep
@@ -221,11 +223,13 @@ USB off, unless the step says otherwise. The vehicle is still off.
 7. Auto off: set the shortest time and wait. Move the stick in between once: the time starts again.
 8. Hold the power button for a second with a menu, a game and the Wi-Fi page open: it turns off each time.
 9. Turn it off directly after you changed a setting. After the start the change is there.
-10. Pull the battery, or use a bench supply, while settings are saved, five times. Settings are the old or the new ones, never the defaults. (One
-    known weakness is in ESP-IDF's format itself, see `areas/store.md`.)
+10. Pull the battery, or use a bench supply, while settings are saved, five times. Settings are the old or the new ones, never the defaults.
 11. Shipping mode from Extras: cancel once, then confirm. The remote only starts with USB. Try to enter it with USB connected: it refuses.
 12. Lower the supply voltage slowly until it resets. The next start reports a brownout.
-13. Leave it off overnight. Battery voltage, or the current, as with C++. A higher current means that a memory or the second core stays on.
+13. **Empty battery, boards without the SY6970** (avaspark, leafblaster, waveshare). Use a bench supply in place of the battery. 2.9 V for one second:
+    it beeps and stays on. 2.9 V for ten seconds: it beeps, vibrates and turns off after 5 to 8 s. At 3.7 V the button starts it, and a setting changed
+    just before is still there.
+14. Leave it off overnight. Battery voltage, or the current, as with C++. A higher current means that a memory or the second core stays on.
 
 ## 4. The link, on the bench
 
@@ -276,8 +280,12 @@ stop.
 2. Wrong password: a clear message, and the next try works.
 3. Leave the Wi-Fi page during a scan and during a join. The board connects again each time.
 4. Update check, then a download. Leave the page once in the middle. The log shows `Updater stack minimum free: ... bytes`: at least 2,000.
-5. An update from Rust to the released C++ version, and a Rust image over the updater of C++. Settings survive. Look which slot runs with
-   `selftest partitions`, or in the log of the bootloader.
+5. **From C++ to Rust over the air**, as every user will do it. It needs a release on the update server with the Rust `.bin` for the board, for example as a
+   prerelease, and a remote with a C++ release that has settings, two paired boards and a game of your own.
+   - Note `settings before2` on C++. Update from the Update page. The bootloader prints `Loaded app from partition at offset 0x700000` (or `0x10000`, if
+     the remote had an update before).
+   - `settings after2`: only the `id` differs. Boards, stick calibration, Wi-Fi and the game are there. The remote connects to the board.
+   - Update from Rust back to the C++ release, and check again.
 6. During the download, the UI stays usable, and `diagnostics` shows enough internal memory.
 7. Play each game for five minutes: speed, sound, vibration, high score. Start and leave each game ten times, then compare `diagnostics`.
 

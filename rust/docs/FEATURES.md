@@ -389,7 +389,7 @@ Stick handling is control path: same numbers, same order.
 | [x] | 13.2 | 10 s hold always sleeps, even when the UI hangs | `src/remote/powermanagement.c:498` | `crates/services/src/powermanagement.rs` |
 | [x] | 13.3 | Auto-off timer: rearmed by input, movement, packets; 0 disables; a queued expiry is ignored after a change | `src/remote/sleep_timer.c:53` | `crates/services/src/sleep_timer.rs` |
 | [x] | 13.4 | Auto-off starts the normal shutdown; board packets keep a connected remote awake | `src/remote/powermanagement.c:490` | `crates/services/src/powermanagement.rs` |
-| [x] | 13.5 | Battery below 3000 mV without power: error tone, 500 ms, protection sleep | `src/remote/powermanagement.c:571` | `crates/services/src/powermanagement.rs` |
+| [x] | 13.5 | Battery below 3000 mV without power: error tone, 500 ms, protection sleep. New: boards without the SY6970 turn off after 5 s | `src/remote/powermanagement.c:571` | `crates/services/src/powermanagement.rs` |
 | [x] | 13.6 | Protection mode of the charger driver | `src/charge/charge_driver.c:159` | `crates/services/src/charge/charge_driver.rs` |
 | [x] | 13.7 | Shutdown order: disconnect, haptic pulse, panel off, LED off, wait for release, IMU, haptic, LED, buzzer, charger, rails, holds | `src/remote/powermanagement.c:425` | `crates/services/src/powermanagement.rs` |
 | [x] | 13.8 | Shutdown feedback: 750 ms haptic and up to 1 s wait | `src/remote/powermanagement.c:448` | `crates/services/src/powermanagement.rs` |

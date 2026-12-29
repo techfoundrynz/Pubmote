@@ -56,6 +56,52 @@ command.
 ESP-IDF 6.1.1 changes 6 files of `nvs_flash` against 6.1: comments, a check for a null handle, open handles when a partition is closed, and
 encryption. Nothing in the format, and nothing we use.
 
+## Power loss during a save
+
+NVS keeps a larger record, such as the paired boards, in two parts: data and index. A save writes the new data, then the new index, and then
+erases the old index and the old data. The two versions have different chunk numbers.
+
+If the power fails between new data and new index, ESP-IDF loses both. At the next start `Page::mLoadEntryTable` looks for an older copy of the last
+entry of the page, because an unfinished write of a number leaves two entries. It searches without the chunk number (`nvs_page.cpp:819`), takes the data of the old
+version for such a copy, and erases it. The old index now has no data and is erased, and the new data has no index and is erased too. Numbers and strings are safe.
+
+**The fix is one condition:** the search also compares the chunk number, as the same search over several pages already does. Then the old
+version stays complete, and only the unfinished new data goes away. The order of writes and the format do not change. So:
+
+- ESP-IDF reads what Rust writes, and the other way round.
+- If the power fails while the C++ firmware saves and Rust starts next, the record survives as well.
+- If the power fails while Rust saves and the C++ firmware starts next, before Rust has started once, C++ still loses the record.
+
+How it is tested:
+
+- The power fails at every flash operation of an update, with the update at each of the 126 places of a page, for numbers, strings, and blobs on one
+  or two pages. The next start always has the old or the new value and all other keys. The same with a second power failure at every
+  operation of the repair.
+- `nvs_ref/generate.py` runs random scripts with the original library and with one that has the same single change. They answer differently only in
+  scripts that cut the power. After every restart of those scripts, the original library reads the partition with the same values and does not change a
+  byte. The Rust code leaves the same bytes as the changed library after every command. The recorded file has 14,876 commands; seven more runs had
+  1.1 million commands and read 30,902 partitions.
+
+## Going from C++ to Rust over the air
+
+**A remote with a C++ release updates to Rust like to any other release.** The updater writes the image into the free slot and selects it. It does not touch the
+bootloader, the partition table, NVS or the games.
+
+`rust/tests/tools/ota_from_cpp.py` checks that with an avaspark image and Espressif's QEMU:
+
+- The original image check of ESP-IDF, which the C++ updater runs before it selects the slot, accepts the image.
+- The flash is as after the update: bootloader, partition table, first slot and games of the C++ release, settings written by the original C++
+  code, Rust in the second slot. The bootloaders of 0.9.0, 0.9.18, 0.11.0 and 0.12.0 start Rust from there, and Rust reads the settings. The same with
+  those of the Pingumote, also of 0.12.1.
+- Afterwards the original C++ code reads the same settings, and games and first slot have the same bytes. So the way back works too.
+
+One gap: the Pingumote bootloaders from 0.12.0 on switch the flash to quad mode, and QEMU gives wrong data to a program that reads in this mode. There
+Rust starts, but cannot find its settings. The real Pingumote does not have this problem: the self-test image started with such a bootloader
+more than 90 times and read partitions and settings, though from the first slot.
+
+Not covered: the download itself by a C++ remote. It needs an image on the update server. `docs/HARDWARE_TESTS.md` has the steps. Today a new image counts as
+good at once, so if it does not start, only USB helps.
+
 ## Why our own LittleFS
 
 `littlefs-rust` 0.1.0 (`littlefs-rust-core`) failed the comparison with the C library. We found by test or reading:
@@ -92,10 +138,7 @@ without `unsafe`. Its licence is `storage/src/littlefs/LICENSE.md` (BSD).
 
 All of them are ported as they are, unless noted.
 
-- **ESP-IDF can lose a blob when the power fails.** If it fails after the index of the new blob is complete and before the old index is erased, the
-  next start erases both. That is one short moment of each save, between two writes. The paired boards, or the pins and stick calibration,
-  are then back to their defaults. Shown with the original library, also in 6.1.1. Numbers and strings are safe. A repair is possible
-  without a change of the format: keep the newer of the two at the start. `esp-nvs` does it that way.
+- ESP-IDF can lose a blob when the power fails. Fixed, see "Power loss during a save".
 - After a downgrade, one unknown choice makes every save of the preferences fail (`ESP_ERR_INVALID_ARG`). Not so in Rust, because the
   unknown value is replaced when it is read.
 - `mklittlefs` of PlatformIO writes disk version 2.0. After the first write by either firmware, it cannot read the partition any more. The C++
@@ -119,5 +162,6 @@ All of them are ported as they are, unless noted.
    disconnects. This erases many sectors, with interrupts off on both cores.
 4. Measure the longest gap between two control packets during that, and compare it with the C++ firmware.
 5. Pair a board, and turn the remote off at once. The board must still be there afterwards.
-6. Pull the battery while settings are saved, several times.
+6. Pull the battery while settings are saved, several times. The old or the new values must be there, never the defaults.
 7. Measure the free stack of `Worker` after a game was installed.
+8. Update a C++ remote over Wi-Fi to the Rust firmware, and check all settings, boards and games.

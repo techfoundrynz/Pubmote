@@ -106,9 +106,22 @@ static void bootloader_sha256_finish(bootloader_sha256_handle_t h, uint8_t *dige
 static void bootloader_debug_buffer(const void *b, size_t n, const char *t) {}
 #include "image_functions.inc"
 
-int main(void) {
+// With the name of a firmware file: checks this one, in a slot of 0x6F0000 bytes on a chip of revision 0.2.
+int main(int argc, char **argv) {
   static char hex[1 << 20];
   unsigned size;
+  if (argc == 2) {
+    FILE *f = fopen(argv[1], "rb");
+    memset(flash, 0xff, sizeof(flash));
+    if (!f || !fread(flash + BASE, 1, 0x6F0000, f) || fgetc(f) != EOF)
+      return 1;
+    chip_rev = 2, block_rev = 103;
+    esp_partition_pos_t part = {BASE, 0x6F0000};
+    esp_image_metadata_t data;
+    esp_err_t err = esp_image_verify(ESP_IMAGE_VERIFY, &part, &data);
+    printf("%d %u\n", err, data.image_len);
+    return err != ESP_OK;
+  }
   while (scanf("%u %u %u %u %1048575s", &size, &chip_rev, &block_rev, &flags, hex) == 5) {
     memset(flash, 0xff, sizeof(flash));
     for (size_t i = 0; hex[i]; i += 2) {

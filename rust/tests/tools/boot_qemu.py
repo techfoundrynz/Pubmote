@@ -43,21 +43,22 @@ ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 BOOTLOADER = re.compile(r"(SPIWP|mode:|load:|entry|Build:|I \(\d+\) (boot|esp_image|boot\.esp32s3):)")
 
 
-def segments(image):
-    at = APP + 24
-    for _ in range(image[APP + 1]):
+def segments(image, app):
+    at = app + 24
+    for _ in range(image[app + 1]):
         address, size = struct.unpack_from("<II", image, at)
         yield address, at + 8, size
         at += 8 + size
 
 
-def patch(image):
-    app, count = PLL_WAIT.subn(lambda found: found[1] + b"\xf0\x20\x00" + found[2], bytes(image[APP:APP + APP_SIZE]))
+def patch(image, start=APP):
+    """Changes the application that starts at this address of the flash."""
+    app, count = PLL_WAIT.subn(lambda found: found[1] + b"\xf0\x20\x00" + found[2], bytes(image[start:start + APP_SIZE]))
     if count != 1:
         sys.exit(f"found the PLL wait loop {count} times instead of once; has esp-hal changed?")
-    image[APP:APP + APP_SIZE] = app
+    image[start:start + APP_SIZE] = app
     patched = 0
-    for address, at, size in segments(image):
+    for address, at, size in segments(image, start):
         if not 0x40370000 <= address < 0x403E0000:
             continue
         if address <= CONSTANTS < address + size:
@@ -73,13 +74,13 @@ def patch(image):
     if patched != len(STATUS_REGISTERS):
         sys.exit(f"patched {patched} of {len(STATUS_REGISTERS)} interrupt status registers")
     checksum, end = 0xEF, 0
-    for _, at, size in segments(image):
+    for _, at, size in segments(image, start):
         for byte in image[at:at + size]:
             checksum ^= byte
         end = at + size
-    end = APP + (end - APP) // 16 * 16 + 15
+    end = start + (end - start) // 16 * 16 + 15
     image[end] = checksum
-    image[end + 1:end + 33] = hashlib.sha256(image[APP:end + 1]).digest()
+    image[end + 1:end + 33] = hashlib.sha256(image[start:end + 1]).digest()
 
 
 def boot(image, qemu, seconds, work, port, commands):
