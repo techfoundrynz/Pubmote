@@ -45,10 +45,20 @@
   A new start of a failed sensor runs in `imu_task`, and the page shows "enabled" as soon as it works.
 - The loops of both calibration pages are Slint timers, with the same 30 and 50 ms, not tasks.
 
+## A calibration without a range
+
+`convert_adc_to_axis` divides by the way from the edge of the dead zone to the end of the stick. A calibration can leave no way there: the dead
+zone reaches the end (`max <= mid + deadband`, or `min >= mid - deadband`), or minimum, centre and maximum are the same or in the wrong order. C++ then divides
+by zero or by a negative number. The result is NaN, full speed, or the wrong direction. NaN also never equals the old value, so the sleep timer
+starts again every 10 ms.
+
+Now such a side gives neutral, for every reading. The other side still works. The test compares with the C formula: the same bits for every
+reading of the 1,260 recorded calibrations where the side has a range, and for 300,000 random ones.
+
+**The user sees** a stick that does nothing in one direction, and has to calibrate it again.
+
 ## Bugs in the C++ firmware, ported as they are
 
-- **Control path:** if `max == mid + deadband` (or the same at the lower end) the axis becomes NaN at the end of the range. NaN never equals the old value, so
-  the sleep timer is also reset every 10 ms. The calibration page can produce this only with a stick that hardly moves.
 - A failed read of the QMI8658 status gives 0xFF, which looks like a tap.
 - A failed DRV2605 calibration still reports success.
 - Tones below 77 Hz fail if ACC2 dimming already uses another LEDC clock.
