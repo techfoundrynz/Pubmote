@@ -14,13 +14,13 @@ corner of exactly 90 degrees. There the last bit of a coordinate decides whether
 probably because the old simulator interprets the `.slint` files and the firmware compiles them. This no longer shows with 1.20.1; why was
 not looked into.
 
-With the firmware's own bitmap fonts (`--device-fonts`), 0.5 to 17 % of the pixels differ from the old simulator:
+With the firmware's own bitmap fonts (`--device-fonts`), 1.1 to 13.8 % of the pixels differ from the old simulator, in every picture. The largest
+values are 13.7 % (`wifi`) at 240x240, 8.4 % (`wifi`) at 466x466 and 7.2 % (`keyboard-focus`) at 410x502:
 
 - Letters have whole-pixel widths and other soft edges. Texts, and controls that take their size from a text, move by one or two
   pixels.
-- `wifi` differs most. The example text there has a bullet (U+2022), and `stats` has a degree sign. The bitmap fonts do not have these
-  characters and show a gap, which is wider than the bullet in the old picture, so the list grows. The firmware
-  never writes these two characters: only the old simulator's example data does.
+- `stats` has a degree sign in its example text. The bitmap fonts do not have it and show a gap. The firmware never writes one: only
+  the old simulator's example data does. The bullet (U+2022) in `wifi` was missing too with Slint 1.19.6, but 1.20.1 puts it into the fonts.
 - The C++ firmware has the same bitmap fonts: `test_fonts.py` compares the lists of sizes and characters, and both use the same `.slint` files and
   the same Slint version. So the device should look like the Rust pictures. Nobody has compared photos or a screen dump of a device.
 

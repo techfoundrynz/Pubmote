@@ -12,7 +12,7 @@ These are kept, or kept in part. A fix changes what the remote does, so it is yo
 
 | Bug | Where | Effect | In the port |
 | --- | --- | --- | --- |
-| **A stick value can become "not a number"** | `src/remote/remoteinputs.c:118`, `:121` | If the dead zone reaches exactly to the end of the calibrated range, the end of the stick gives 0 divided by 0. That value goes to the board, and the remote no longer turns off by itself. Only a calibration with a stick that hardly moves can lead there | Kept |
+| **A stick value can become "not a number"** | `src/remote/remoteinputs.c:119`, `:122` | If the dead zone reaches exactly to the end of the calibrated range, the end of the stick gives 0 divided by 0. That value goes to the board, and the remote no longer turns off by itself. Only a calibration with a stick that hardly moves can lead there | Kept |
 | **Empty battery without the SY6970 charger chip** | `src/remote/powermanagement.c:571`, `src/charge/charge_driver.c:159` | Below 3.0 V the remote plays the error sound again and again, but does not turn off. The function that should do it is empty for these boards | Kept |
 | **Paired boards or the stick calibration can get lost** | ESP-IDF, `nvs_flash` | If the battery fails in one short moment of a save, the next start deletes both the old and the new record. Seen on a PC with the original library. It can be repaired without a change of the format | Kept |
 | **A new screen rotation needs a restart** | `components/slint/src/slint-esp.cpp:1023` | The function only knows two pixel formats, and the firmware uses a third one since #352. The setting is saved, but the picture does not turn | Kept. `LIVE_ROTATION` in `crates/screens/src/display/slint_display.rs` switches the repair on |
@@ -40,7 +40,7 @@ No decision is needed.
 | A failed calibration of the vibration chip counts as success | `src/haptic/drv2605/haptic_driver_drv2605.cpp:202` | Vibration stays off, and the only sign is a line in the log |
 | A pairing code above 2,147,483,647 shows as a negative number | `src/ui/pairing_feedback.cpp:8` | The number differs from the one that the board shows |
 | The message "Receiver API version too low" cuts the version to 8 bits | `src/remote/pairing.c:71` | Version 257 would be logged as 1. The check itself is right |
-| The list of pins that a user can choose leaves out 33 to 37 on every board | `src/remote/remoteinputs.c:513` | Boards with the smaller PSRAM could use them |
+| The list of pins that a user can choose leaves out 33 to 37 on every board | `src/remote/remoteinputs.c:524` | Boards with the smaller PSRAM could use them |
 | A failed reading of the motion sensor looks like a tap | `src/imu/qmi8658/imu_driver_qmi8658.cpp:222` | A read error gives 255, in which the bit for "tap" is set. Only a double tap has an effect, it restarts the auto-off time |
 | The IMU page has no name for a double tap | `src/screens/imu_calibration_screen.cpp:53` | It shows "Unknown" |
 | The Wi-Fi page uses a long dash that its font does not have | `src/screens/wifi_screen.cpp:365` | "8–63 password bytes" shows a gap |

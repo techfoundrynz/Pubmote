@@ -71,7 +71,7 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.9 | `connection_task` | `src/remote/connection.c:246` | `vTaskDelay(20)` | prio 20, core 0, 3072. Watchdog | `connection_start`. `connection_deinit` sets a flag and waits up to 200 x 5 ms; after that `ESP_ERR_TIMEOUT`, never killed | `Control` | `crates/control/src/connection.rs` |
 | [x] | 1.10 | `transmitter_task` | `src/remote/transmitter.c:260` | 20 ms from loop start to loop start: `vTaskDelay(20 - elapsed)`, else 1 tick. 5 ms after a failed ESP-NOW send while connected | prio 20, core 0, 4096. Watchdog | `transmitter_start`. `transmitter_deinit`: flag, up to 200 x 5 ms, never killed; then the send callback is removed | `Control` | `crates/control/src/transmitter.rs` |
 | [x] | 1.11 | `receiver_task` | `src/remote/receiver.c:315` | `vTaskDelay(5)` after every turn, also after a packet: at most one packet per 5 ms | prio 20, core 0, 4096. Watchdog | `receiver_start`. `receiver_deinit`: receive callback off, flag, up to 200 x 5 ms, never killed; then the queue is emptied and deleted | `Control` | `crates/control/src/receiver.rs` |
-| [x] | 1.12 | `thumbstick_task` | `src/remote/remoteinputs.c:260` | 10 ms from loop start to loop start: `vTaskDelay(10 - elapsed)`, else 1 tick | prio 20, core 0, 3072. Watchdog | `thumbstick_init`, only with a stick axis. `thumbstick_stop` (new input pins): flag, up to 100 x 10 ms, then killed; both axes become 0 | `Control` | `crates/control/src/remoteinputs.rs` |
+| [x] | 1.12 | `thumbstick_task` | `src/remote/remoteinputs.c:271` | 10 ms from loop start to loop start: `vTaskDelay(10 - elapsed)`, else 1 tick | prio 20, core 0, 3072. Watchdog | `thumbstick_init`, only with a stick axis. `thumbstick_stop` (new input pins): flag, up to 100 x 10 ms, then killed; both axes become 0 | `Control` | `crates/control/src/remoteinputs.rs` |
 | [x] | 1.13 | `led_task` | `src/remote/led.c:440` | `vTaskDelay(10)` | prio 2, any core, 2048 PSRAM | `led_init`. `led_deinit` kills it, switches the LEDs off, waits 10 ms, frees the RMT channel | `System` | `crates/services/src/led.rs` |
 | [x] | 1.14 | `buzzer_task` | `src/remote/buzzer.c:334` | `vTaskDelay(50)`, or 10 while a sequence plays | prio 2, any core, 1024 PSRAM | `buzzer_init`. `buzzer_deinit` stops the tone, kills it, stops the tone again | `System` | `crates/services/src/buzzer.rs` |
 | [x] | 1.15 | `monitor_task` | `src/remote/vehicle_state.c:129` | `vTaskDelay(100)`; no wait in the turn that changes the alert level | prio 5, any core, 4096 PSRAM | `vehicle_monitor_init`. Never ends (`vehicle_monitor_deinit` has no caller) | `System` | `crates/services/src/vehicle_state.rs` |
@@ -87,7 +87,7 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.25 | Background operations (saves, scans, game loading) | `src/utilities/ui_operation.cpp:47` | one at a time, in order | on the `radio-session` task | Started by the UI | `Worker` | `crates/screens/src/ui_operation.rs` |
 | [x] | 1.26 | PSRAM stacks fall back to an internal stack when PSRAM is short | `modules/support/include/utilities/psram_task.h:26` |  |  |  | not needed: async tasks have no stack of their own | `crates/hal/src/esp/task.rs`. Not needed |
 | [x] | 1.27 | Button driver timer (`esp_timer`) | `components/button/iot_button.c:699` | 5 ms, periodic; debounce 2 turns, short press 180 ms, long press 1000 ms, hold repeat 20 ms | `esp_timer` task: prio 22, core 0 | `buttons_init`; stopped by `buttons_deinit` when no button is left | `System` | `crates/core/src/button.rs` |
-| [x] | 1.28 | `double_hold` (`esp_timer`) | `src/remote/remoteinputs.c:348` | 400 ms, once | `esp_timer` task | Armed on a press within 180 ms after a release; the release disarms it | part of the button task | `crates/control/src/remoteinputs.rs` |
+| [x] | 1.28 | `double_hold` (`esp_timer`) | `src/remote/remoteinputs.c:359` | 400 ms, once | `esp_timer` task | Armed on a press within 180 ms after a release; the release disarms it | part of the button task | `crates/control/src/remoteinputs.rs` |
 | [x] | 1.29 | `led_startup_off` (`esp_timer`) | `src/remote/led.c:287` | 3000 ms, once | `esp_timer` task | Startup callback; deletes itself | part of the LED task | `crates/services/src/led.rs` |
 | [x] | 1.30 | DRV2605 calibration (`esp_timer`) | `src/haptic/drv2605/haptic_driver_drv2605.cpp:142` | 100 ms, once. `haptic_driver_init` polls the result every 20 ms, 300 ms at most | `esp_timer` task | `drv2605_init` | part of the haptic start | `crates/drivers/src/drv2605.rs` |
 | [x] | 1.31 | `SleepTimer` (`esp_timer`) | `src/remote/sleep_timer.c:53` | auto-off time, once; 0 means off | `esp_timer` task | Every `reset_sleep_timer` arms it again. It only sets the shutdown flag; the power task acts on it | `System` | `crates/services/src/sleep_timer.rs` |
@@ -114,7 +114,7 @@ subscribed to the task watchdog. `vTaskDelay(n)` ends at the n-th tick after the
 | [x] | 1.47 | Transport change (`connection_switch_comms_mode`) | `src/remote/connection.c:198` | 1. `connection_deinit`. 2. state DISCONNECTED. 3. `transmitter_deinit`. 4. `receiver_deinit`. 5. `comms_select_driver`. 6. `comms_init`, once more after a cleanup. 7. receiver, transmitter, connection start. | `crates/control/src/connection.rs` |
 | [x] | 1.48 | BLE off (`ble_driver_deinit`) | `modules/transport/src/comms_ble.c:686` | 1. shutdown flag, new session number, no target. 2. reconnect timer stopped. 3. wait for the host queue lock, 1000 ms at most. 4. wait for the send lock, 1000 ms at most. 5. RSSI poll ends. 6. link terminated, 100 ms. 7. connection attempt and scan cancelled. 8. host stopped, 3 tries 100 ms apart. 9. controller freed. 10. timer deleted. | `crates/control/src/comms_ble.rs` |
 | [x] | 1.49 | Factory reset (`radio_session_reset_settings`) | `src/remote/radio_session.c:45` | 1. `stop_workers`. 2. charge profile saves off. 3. settings erased. 4. on an error: saves on, 20 ms, `start_workers`. 5. restart. | `crates/services/src/radio_session.rs` |
-| [x] | 1.50 | New input pins | `src/remote/remoteinputs.c:785` | 1. `thumbstick_stop`. 2. `buttons_deinit`. 3. pins that are no longer used are released. 4. calibration of a moved axis reset, new values published. 5. `buttons_init`. 6. `thumbstick_start`. | `crates/control/src/remoteinputs.rs` |
+| [x] | 1.50 | New input pins | `src/remote/remoteinputs.c:796` | 1. `thumbstick_stop`. 2. `buttons_deinit`. 3. pins that are no longer used are released. 4. calibration of a moved axis reset, new values published. 5. `buttons_init`. 6. `thumbstick_start`. | `crates/control/src/remoteinputs.rs` |
 
 ### Where the C code blocks a control task
 
@@ -124,7 +124,7 @@ These places need care, because the new `Control` executor must not wait for fla
 - `receiver_task` calls it for a new vehicle type and at the end of pairing (`src/remote/receiver.c:145`, `src/remote/pairing.c:66`).
 - `connection_task`, `receiver_task` and `transmitter_task` wait for the channel lock, 1000 ms at most
   (`src/remote/receiver.c:200`). When it stays busy the C code goes on without the lock or skips the step.
-- `thumbstick_task` calls `reset_sleep_timer()`, which takes a lock (`src/remote/remoteinputs.c:224`).
+- `thumbstick_task` calls `reset_sleep_timer()`, which takes a lock (`src/remote/remoteinputs.c:235`).
 
 Decisions: the pairing saves change the values in RAM first and write them on `Worker` later, in the same
 order. Navigation with the stick runs on `Control`, because it opens the gate to the board.
@@ -362,15 +362,15 @@ Stick handling is control path: same numbers, same order.
 
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
-| [x] | 12.1 | Stick read every INPUT_RATE_MS (10 ms), 12-bit ADC | `src/remote/remoteinputs.c:143` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.2 | Raw value to axis: mid, deadband, min/max, expo, inversion, two decimals | `src/remote/remoteinputs.c:105` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.3 | A failed ADC read keeps the last value for 200 ms, then the axis is neutral until a read succeeds | `src/remote/remoteinputs.c:186` | `crates/control/src/remoteinputs.rs`, `crates/hal/src/esp/adc.rs`. A stuck converter restarts the remote, as the interrupt watchdog does in C++ |
-| [x] | 12.4 | An unused axis has no ADC channel and reads zero | `src/remote/remoteinputs.c:81` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.5 | Any stick movement or press resets the sleep timer | `src/remote/remoteinputs.c:224` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.6 | Button events: press, single, double, hold after a click (400 ms), long press | `src/remote/remoteinputs.c:307` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.7 | Return goes out on the press edge unless a screen claimed double press | `src/remote/remoteinputs.c:328` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.8 | Pin masks per board, every validation text and warning | `src/remote/remoteinputs.c:627` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.9 | Live pin change: stop, reconfigure, restart; calibration reset is stored with it | `src/remote/remoteinputs.c:762` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.1 | Stick read every INPUT_RATE_MS (10 ms), 12-bit ADC | `src/remote/remoteinputs.c:144` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.2 | Raw value to axis: mid, deadband, min/max, expo, inversion, two decimals | `src/remote/remoteinputs.c:106` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.3 | A failed ADC read keeps the last value for 200 ms, then the axis is neutral until a read succeeds | `src/remote/remoteinputs.c:190` | `crates/control/src/remoteinputs.rs`, `crates/hal/src/esp/adc.rs`. A stuck converter restarts the remote, as the interrupt watchdog does in C++ |
+| [x] | 12.4 | An unused axis has no ADC channel and reads zero | `src/remote/remoteinputs.c:82` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.5 | Any stick movement or press resets the sleep timer | `src/remote/remoteinputs.c:235` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.6 | Button events: press, single, double, hold after a click (400 ms), long press | `src/remote/remoteinputs.c:318` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.7 | Return goes out on the press edge unless a screen claimed double press | `src/remote/remoteinputs.c:339` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.8 | Pin masks per board, every validation text and warning | `src/remote/remoteinputs.c:638` | `crates/control/src/remoteinputs.rs` |
+| [x] | 12.9 | Live pin change: stop, reconfigure, restart; calibration reset is stored with it | `src/remote/remoteinputs.c:773` | `crates/control/src/remoteinputs.rs` |
 | [x] | 12.10 | Router: a screen claims actions; claims end when the screen changes | `src/remote/input_router.c:37` | `crates/control/src/input_router.rs` |
 | [x] | 12.11 | Router: engage 0.45, release 0.2 | `src/remote/input_router.c:7` | `crates/control/src/input_router.rs` |
 | [x] | 12.12 | Router: first repeat 750 ms, then 500 ms | `src/ui/navigation.cpp:191` | `crates/screens/src/ui/navigation.rs` |
@@ -433,7 +433,7 @@ Stick handling is control path: same numbers, same order.
 | [x] | 15.2 | DRV2605 auto-calibration, checked after 100 ms by a timer | `src/haptic/drv2605/haptic_driver_drv2605.cpp:142` | `crates/drivers/src/drv2605.rs` |
 | [x] | 15.3 | Patterns: click, double, triple, bump, soft buzz, strong buzz, 750 ms, 1000 ms | `src/haptic/haptic_patterns.h:4` | `crates/core/src/haptic.rs` |
 | [x] | 15.4 | A pattern waits up to 300 ms for the driver | `src/haptic/drv2605/haptic_driver_drv2605.cpp:197` | `crates/drivers/src/drv2605.rs` |
-| [x] | 15.5 | Haptic feedback on button press and after a hold | `src/remote/remoteinputs.c:314` | `crates/control/src/remoteinputs.rs` |
+| [x] | 15.5 | Haptic feedback on button press and after a hold | `src/remote/remoteinputs.c:325` | `crates/control/src/remoteinputs.rs` |
 | [x] | 15.6 | QMI8658 at 0x6A or 0x6B with fallback, 4 g, 512 dps, tap detection | `src/imu/qmi8658/imu_driver_qmi8658.cpp:143` | `crates/drivers/src/qmi8658.rs` |
 | [x] | 15.7 | Axis swap, inversion and offsets | `src/imu/imu_driver.c:59` | `crates/services/src/imu.rs` |
 | [x] | 15.8 | Double tap resets the sleep timer | `src/remote/imu.c:87` | `crates/services/src/imu.rs` |
@@ -577,9 +577,9 @@ The .slint files are shared; the rows are the logic and the behaviour users noti
 
 | Done | ID | Feature | C++ | Rust location / status |
 | --- | --- | --- | --- | --- |
-| [x] | 23.1 | Boards list with Connect and Delete, delete asks first | `src/screens/boards_screen.cpp:109` | `crates/screens/src/screens/boards_screen.rs` |
-| [x] | 23.2 | Deleting the connected board disconnects; the default index follows | `src/screens/boards_screen.cpp:37` | `crates/screens/src/screens/boards_screen.rs` |
-| [x] | 23.3 | Pair new: ESP-NOW or BLE dialog | `src/screens/boards_screen.cpp:133` | `crates/screens/src/screens/boards_screen.rs` |
+| [x] | 23.1 | Boards list with Connect and Delete, delete asks first | `src/screens/boards_screen.cpp:100` | `crates/screens/src/screens/boards_screen.rs` |
+| [x] | 23.2 | Deleting the connected board disconnects; the default index follows | `src/screens/boards_screen.cpp:85` | `crates/screens/src/screens/boards_screen.rs` |
+| [x] | 23.3 | Pair new: ESP-NOW or BLE dialog | `src/screens/boards_screen.cpp:124` | `crates/screens/src/screens/boards_screen.rs` |
 | [x] | 23.4 | Pairing code shown as a signed decimal number | `src/ui/pairing_feedback.cpp:8` | `crates/screens/src/ui/pairing_feedback.rs` |
 | [x] | 23.5 | ESP-NOW pairing status texts | `src/screens/pairing_screen.cpp:78` | `crates/screens/src/screens/pairing_screen.rs` |
 | [x] | 23.6 | BLE scan list, retry, errors | `src/screens/pairing_screen.cpp:84` | `crates/screens/src/screens/pairing_screen.rs` |
@@ -827,8 +827,8 @@ Collected by script from the first-party sources. SH8601 command names and bit m
 | [x] | 32.122 | `RSSI_POOR` = `-95` | `src/remote/receiver.h:14` | `crates/control/src/receiver.rs` |
 | [x] | 32.123 | `RSSI_FAIR` = `-85` | `src/remote/receiver.h:15` | `crates/control/src/receiver.rs` |
 | [x] | 32.124 | `RSSI_GOOD` = `-75` | `src/remote/receiver.h:16` | `crates/control/src/receiver.rs` |
-| [x] | 32.125 | `DOUBLE_HOLD_MS` = `400` | `src/remote/remoteinputs.c:307` | `crates/control/src/remoteinputs.rs` |
-| [x] | 32.126 | `btn_pin` = `(gpio_num_t)btn1_gpio_cfg.gpio_num` | `src/remote/remoteinputs.c:430` | `crates/control/src/remoteinputs.rs`. A local variable in C++ |
+| [x] | 32.125 | `DOUBLE_HOLD_MS` = `400` | `src/remote/remoteinputs.c:318` | `crates/control/src/remoteinputs.rs` |
+| [x] | 32.126 | `btn_pin` = `(gpio_num_t)btn1_gpio_cfg.gpio_num` | `src/remote/remoteinputs.c:441` | `crates/control/src/remoteinputs.rs`. A local variable in C++ |
 | [x] | 32.127 | `BL_LEVEL_DEFAULT` = `200` | `src/remote/settings.c:38` | `crates/settings/src/records.rs` |
 | [x] | 32.128 | `DEFAULT_AUTO_OFF_TIME` = `AUTO_OFF_5_MINUTES` | `src/remote/settings.c:42` | `crates/settings/src/records.rs` |
 | [x] | 32.129 | `COMMAND_TIMEOUT` = `1000` | `src/remote/transmitter.c:26` | `crates/control/src/transmitter.rs`. Not used in C++ |
@@ -1005,8 +1005,8 @@ Collected by script. The text is the source line.
 | [x] | 33.34 | `if (xSemaphoreTake(queue_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)` | `src/remote/receiver.c:303` | `crates/control/src/receiver.rs` |
 | [x] | 33.35 | `vTaskDelay(pdMS_TO_TICKS(5))` | `src/remote/receiver.c:341` | `crates/control/src/receiver.rs` |
 | [x] | 33.36 | `if (xSemaphoreTake(queue_mutex, pdMS_TO_TICKS(1000)) != pdTRUE)` | `src/remote/receiver.c:350` | `crates/control/src/receiver.rs` |
-| [x] | 33.37 | `vTaskDelay(pdMS_TO_TICKS(10))` | `src/remote/remoteinputs.c:279` | `crates/control/src/remoteinputs.rs` |
-| [x] | 33.38 | `esp_timer_start_once(double_hold_timer, DOUBLE_HOLD_MS * 1000)` | `src/remote/remoteinputs.c:348` | `crates/control/src/remoteinputs.rs` |
+| [x] | 33.37 | `vTaskDelay(pdMS_TO_TICKS(10))` | `src/remote/remoteinputs.c:290` | `crates/control/src/remoteinputs.rs` |
+| [x] | 33.38 | `esp_timer_start_once(double_hold_timer, DOUBLE_HOLD_MS * 1000)` | `src/remote/remoteinputs.c:359` | `crates/control/src/remoteinputs.rs` |
 | [x] | 33.39 | `if (xSemaphoreTake(timer_mutex, portMAX_DELAY) == pdTRUE) {` | `src/remote/sleep_timer.c:17` | `crates/services/src/sleep_timer.rs`. Not needed |
 | [x] | 33.40 | `if (!timer_mutex \|\| xSemaphoreTake(timer_mutex, portMAX_DELAY) != pdTRUE) {` | `src/remote/sleep_timer.c:34` | `crates/services/src/sleep_timer.rs`. Not needed |
 | [x] | 33.41 | `ESP_ERROR_CHECK(esp_timer_start_once(sleep_timer, duration_ms * 1000))` | `src/remote/sleep_timer.c:53` | `crates/services/src/sleep_timer.rs` |
@@ -1112,7 +1112,7 @@ Tags must stay the same, also on the console.
 | [x] | 35.26 | `PUBREMOTE-POWERMANAGEMENT` | `src/remote/powermanagement.c:38` | `crates/services/src/powermanagement.rs` |
 | [x] | 35.27 | `PUBREMOTE-RADIO_SESSION` | `src/remote/radio_session.c:23` | `crates/services/src/radio_session.rs` |
 | [x] | 35.28 | `PUBREMOTE-RECEIVER` | `src/remote/receiver.c:27` | `crates/control/src/receiver.rs` |
-| [x] | 35.29 | `PUBREMOTE-REMOTEINPUTS` | `src/remote/remoteinputs.c:35` | `crates/control/src/remoteinputs.rs` |
+| [x] | 35.29 | `PUBREMOTE-REMOTEINPUTS` | `src/remote/remoteinputs.c:36` | `crates/control/src/remoteinputs.rs` |
 | [x] | 35.30 | `PUBREMOTE-SETTINGS` | `src/remote/settings.c:25` | `crates/control/src/boards.rs`, `crates/settings/src/records.rs` |
 | [x] | 35.31 | `PUBREMOTE-SLEEP_TIMER` | `src/remote/sleep_timer.c:9` | `crates/services/src/sleep_timer.rs` |
 | [x] | 35.32 | `PUBREMOTE-STARTUP` | `src/remote/startup.c:4` | C++ never prints with it |
