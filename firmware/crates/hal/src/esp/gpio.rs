@@ -6,7 +6,7 @@ use alloc::boxed::Box;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use esp_hal::{
     interrupt::{self, InterruptHandler, Priority},
-    peripherals::{GPIO, IO_MUX, Interrupt, LPWR, RTC_IO},
+    peripherals::{GPIO, IO_MUX, Interrupt, LPWR, RTC_IO, USB_DEVICE},
 };
 
 /// The GPIO matrix output that follows the GPIO output register.
@@ -57,6 +57,11 @@ fn rtc_deinit(pin: usize) {
     };
 }
 fn select_gpio(pin: usize) {
+    // After every reset the USB transceiver drives these two pads, with a pull-up on D+. Boards with a UART console
+    // leave them to the user, and without this they do not work as an axis or a button.
+    if let 19 | 20 = pin {
+        USB_DEVICE::regs().conf0().modify(|_, w| w.usb_pad_enable().clear_bit());
+    }
     rtc_deinit(pin);
     // SAFETY: function 1 is GPIO for every pad.
     IO_MUX::regs().gpio(pin).modify(|_, w| unsafe { w.mcu_sel().bits(FUNCTION_GPIO) });

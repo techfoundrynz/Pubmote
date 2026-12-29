@@ -17,7 +17,7 @@ use embassy_sync::{
 use embassy_time::{Duration, Timer, with_timeout};
 use esp_hal::{
     Async,
-    peripherals::{GPIO19, GPIO20, GPIO43, GPIO44, UART0, USB_DEVICE},
+    peripherals::{GPIO19, GPIO20, GPIO43, GPIO44, LPWR, UART0, USB_DEVICE},
     uart::{self, Uart, UartRx, UartTx},
     usb::usb_serial_jtag::{self, UsbSerialJtag, UsbSerialJtagRx, UsbSerialJtagTx},
 };
@@ -119,6 +119,8 @@ async fn start(tx: &mut Option<Tx>) -> &mut Tx {
         } else {
             // SAFETY: as above.
             let (usb, dp, dm) = unsafe { (USB_DEVICE::steal(), GPIO20::steal(), GPIO19::steal()) };
+            // The internal PHY, as ESP-IDF selects it. The choice survives a reset, and `new` fails with the other one.
+            LPWR::regs().usb_conf().modify(|_, w| w.sw_hw_usb_phy_sel().set_bit().sw_usb_phy_sel().clear_bit());
             let usb = UsbSerialJtag::new(usb, dp, dm, usb_serial_jtag::Config::default()).unwrap();
             let (rx, tx) = usb.into_async().split();
             (Tx::Usb(tx), Rx::Usb(rx))
