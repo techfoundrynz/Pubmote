@@ -631,6 +631,7 @@ export component AppWindow inherits Window {
         led-mode-label: UiState.led-mode-label;
         led-mode-supported: UiState.led-mode-supported;
         scroll-offset-y <=> UiState.scroll-offset-y;
+        reset-scroll: UiState.screen == Screen.stats;
         imu-supported: UiState.imu-supported;
         joystick-supported: UiState.joystick-supported;
         back => { UiState.menu-back(); }
