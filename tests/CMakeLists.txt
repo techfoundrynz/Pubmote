@@ -133,6 +133,16 @@ else()
 endif()
 add_test(NAME early_wake COMMAND early_wake_test)
 
+add_executable(settings_store_test settings_store_test.c ../firmware/modules/settings_store/src/settings_store.c)
+target_include_directories(settings_store_test PRIVATE settings_store_fakes ../firmware/modules/settings_store/include)
+set_target_properties(settings_store_test PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
+if(MSVC)
+  target_compile_options(settings_store_test PRIVATE /UNDEBUG)
+else()
+  target_compile_options(settings_store_test PRIVATE -UNDEBUG -Wall -Wextra)
+endif()
+add_test(NAME settings_store COMMAND settings_store_test)
+
 # Charger start-up through the real dispatcher, chip drivers and I2C handle cache.
 set(FIRMWARE_CHARGE "${CMAKE_SOURCE_DIR}/../firmware/src/charge")
 stage_production_fragment("${FIRMWARE_REMOTE}/i2c.c"
