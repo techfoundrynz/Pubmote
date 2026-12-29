@@ -161,7 +161,9 @@ time. The image has 4.56 MB and leaves 37 % of its slot free.
 - **A filter sits between the Bluetooth controller and `trouble-host` 0.8** (`hal/src/ble.rs`). Without it a peer
   can crash the remote: an empty packet or a request that is too short reads past the end. The filter drops such
   packets. It also stops endless questions after impossible answers, keeps the packet size (MTU) that boards are
-  used to, and reports why a connection failed.
+  used to, and reports why a connection failed. When a board asks for other connection parameters, as a VESC Express
+  does, the controller answers our reply with a connection handle that would also crash the stack. The filter removes
+  it.
 - **Bluetooth scans only when the old link has ended**, and sends only when the whole service of the board is found.
 - **A flash write also holds back the radio interrupts.** It masks the interrupts of both cores, 45 ms for an erase
   as a rule, 400 ms at most. Received packets wait in the DMA buffers of the radio. `esp-hal` has no interrupts that

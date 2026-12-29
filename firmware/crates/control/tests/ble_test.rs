@@ -327,6 +327,29 @@ fn answers_requests_of_the_board_about_the_link() {
     assert!(ble_is_connected());
     comms_send(&BOARD, &[1]).unwrap();
 }
+/// The same request as a link layer packet, as a VESC Express sends it. The controller answers the replies with the
+/// handle of the connection.
+#[test]
+fn answers_link_layer_requests_of_the_board_about_the_link() {
+    let _guard = setup();
+    connect();
+    let count = |command| sim().count(command);
+    assert_eq!((count(ACCEPT_PARAMS), count(REFUSE_PARAMS)), (0, 0));
+    // 20 to 40 ms, latency 1, 5 s: accepted.
+    for times in 1..=3 {
+        sim().request_params([16, 32, 1, 500]);
+        run_until_idle();
+        assert_eq!((count(ACCEPT_PARAMS), count(REFUSE_PARAMS)), (times, 0));
+    }
+    let reply = sim().commands.iter().rfind(|c| c.0 == ACCEPT_PARAMS).unwrap().1.clone();
+    assert_eq!(reply[..10], [HANDLE as u8, 0, 16, 0, 32, 0, 1, 0, 0xf4, 1]);
+    // The shortest interval is above the longest: refused.
+    sim().request_params([32, 16, 1, 500]);
+    run_until_idle();
+    assert_eq!((count(ACCEPT_PARAMS), count(REFUSE_PARAMS)), (3, 1));
+    assert!(ble_is_connected());
+    comms_send(&BOARD, &[1]).unwrap();
+}
 #[test]
 fn reconnects_after_500_ms_and_then_every_2_s() {
     let _guard = setup();

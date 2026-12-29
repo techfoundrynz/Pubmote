@@ -9,9 +9,10 @@ use esp_hal::peripherals::BT;
 use esp_radio::ble::{Config, TxPower, controller::BleConnector};
 
 const TAG: &CStr = c"BLE_INIT";
-/// `esp-radio` stops the firmware when the controller cannot get its memory. Its
-/// largest block is smaller than this.
-const MIN_BLOCK: usize = 16 * 1024;
+/// `esp-radio` stops the firmware when the controller cannot get its memory. Measured: 28 KB, with a largest block of
+/// 9.2 KB. Do not ask for much more, because the menu can leave a largest block of just under 16 KB.
+const MIN_BLOCK: usize = 12 * 1024;
+const MIN_FREE: usize = 40 * 1024;
 
 /// Dropping it stops the controller.
 pub struct Port {
@@ -34,13 +35,13 @@ impl Drop for Tracking {
 
 /// Only one can be open. `comms_ble` sees to it.
 pub fn open() -> EspResult<Port> {
-    if heap::largest_block(Pool::Internal) < MIN_BLOCK {
+    if heap::free_size(Pool::Internal) < MIN_FREE || heap::largest_block(Pool::Internal) < MIN_BLOCK {
         return Err(EspErr::NO_MEM);
     }
-    // Only what differs from the defaults.
+    // Only what differs from the defaults. Leave `max_connections` at 6: for this chip it is the number of activities,
+    // and a scan or a connection attempt counts as one. With 1 the controller refuses every connection.
     let config = Config::default()
         .with_default_tx_power(TxPower::P9)
-        .with_max_connections(1)
         .with_scan_duplicate_list_count(100)
         .with_channel_assessment(true)
         .with_ping(true);

@@ -23,6 +23,7 @@ If you fix one, remove it here. For everything between the stick and the board, 
 | If the user changes the board while a Bluetooth link starts, the link to the old board is accepted | `control/src/comms_ble.rs`, `on_connected` | The gap is short |
 | A Bluetooth connection right after a disconnection can wait 2 s | `control/src/comms_ble.rs`, `on_connect_failed` | A delay |
 | After a failed change between ESP-NOW and Bluetooth, the new link stays selected | `control/src/comms.rs`, `comms_select_driver` | The next try does not change back first |
+| With a remote connected over Bluetooth, the Float Accessories page can change between "Connected" and "Connecting" | firmware of the VESC Express | The control of the board is not affected. The VESC Express sends its answers to the link that spoke last, which is mostly the remote. [vesc_express#142](https://github.com/vedderb/vesc_express/pull/142) solves it |
 | Bluetooth keeps 10 KB of internal RAM after its first use | `control/src/comms_ble.rs`, `start_executor` | Until the next restart |
 
 ## Charger, sound, vibration, sensors

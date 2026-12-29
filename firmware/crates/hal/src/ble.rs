@@ -271,6 +271,15 @@ impl Filter {
     }
 }
 
+/// The controller answers the two replies to a request for other connection parameters with the handle of the
+/// connection. The stack does not expect any data there and would panic, so it gets the answer without the handle.
+fn without_handle(event: &[u8]) -> Option<[u8; 6]> {
+    match *event {
+        [0x0e, _, packets, op @ (0x20 | 0x21), 0x20, status, _, ..] => Some([0x0e, 4, packets, op, 0x20, status]),
+        _ => None,
+    }
+}
+
 /// A packet as bytes, without its kind.
 struct Raw<'a> {
     kind: PacketKind,
@@ -427,6 +436,9 @@ impl Transport for &Controller {
                 Either::Second(Err(_)) => continue,
             };
             if self.accepts(&packet) {
+                if let (PacketKind::Event, Some(event)) = (packet.kind, without_handle(packet.data)) {
+                    return Ok(P::read_hci(PacketKind::Event, &mut &event[..], rx)?);
+                }
                 return Ok(P::read_hci(packet.kind, &mut &*packet.data, rx)?);
             }
         }

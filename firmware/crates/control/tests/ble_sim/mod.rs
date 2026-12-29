@@ -23,6 +23,9 @@ pub const CONNECT: u16 = 0x200d;
 pub const CANCEL: u16 = 0x200e;
 pub const UPDATE: u16 = 0x2013;
 pub const FEATURES: u16 = 0x2016;
+/// The replies to a request of the board for other connection parameters.
+pub const ACCEPT_PARAMS: u16 = 0x2020;
+pub const REFUSE_PARAMS: u16 = 0x2021;
 pub const DATA_LENGTH: u16 = 0x2022;
 pub const VERSION: u16 = 0x041d;
 pub const RSSI: u16 = 0x1405;
@@ -129,6 +132,13 @@ impl Sim {
         data.extend([40, 0, 0, 0, 0, 1, 0]); // 50 ms, latency 0, 2560 ms
         event(0x3e, &data);
     }
+    /// The board asks for other connection parameters: shortest and longest interval, latency and timeout. A board
+    /// that supports the link layer request uses it instead of a signalling packet.
+    pub fn request_params(&mut self, params: [u16; 4]) {
+        let mut data = vec![0x06, HANDLE as u8, 0];
+        data.extend(params.iter().flat_map(|p| p.to_le_bytes()));
+        event(0x3e, &data);
+    }
     /// Answers the held commands.
     pub fn release(&mut self) {
         for (op, data) in self.held.take().unwrap_or_default() {
@@ -186,7 +196,7 @@ impl Sim {
                     event(0x3e, &[&[3, 0], &handle[..], &[24, 0, 0, 0, 0x90, 1]].concat());
                 }
             }
-            DATA_LENGTH => self.complete(op, &handle),
+            DATA_LENGTH | ACCEPT_PARAMS | REFUSE_PARAMS => self.complete(op, &handle),
             RSSI => {
                 if let Some(rssi) = self.rssi {
                     self.complete(op, &[handle[0], handle[1], rssi as u8]);
