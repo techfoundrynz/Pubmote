@@ -112,6 +112,9 @@ pub async fn drive<D: Driver + 'static>(driver: D) {
 fn dhcp_config() -> DhcpConfig {
     let mut dhcp = DhcpConfig::default();
     dhcp.hostname = HOSTNAME.try_into().ok();
+    // Packets get lost, and the user waits. The default is 10 s and 5 s.
+    dhcp.retry_config.discover_timeout = smoltcp::time::Duration::from_secs(2);
+    dhcp.retry_config.initial_request_timeout = smoltcp::time::Duration::from_secs(2);
     dhcp
 }
 

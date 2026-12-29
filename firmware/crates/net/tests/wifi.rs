@@ -524,3 +524,14 @@ fn wrong_password_ends_a_join_early() {
     accept();
     assert_eq!(join.result(), Ok(()));
 }
+#[test]
+fn lost_request_for_an_address_is_soon_repeated() {
+    let t = started();
+    // The first question can come twice.
+    t.seen.borrow_mut().lost = 2;
+    let join = begin(wifi_connect_to_network("home", "password"));
+    wifi_sta::set_link(true);
+    let (result, time) = join.after();
+    assert_eq!(result, Ok(()));
+    assert!(time < 5000, "{time} ms");
+}

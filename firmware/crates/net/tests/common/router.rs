@@ -17,6 +17,8 @@ pub const HOSTS: [&str; 4] = ["test.example", "api.pubmote.com", "github.com", "
 pub struct Seen {
     /// DHCP message types from the station.
     pub dhcp: Vec<u8>,
+    /// How many of the next messages to the DHCP server get lost.
+    pub lost: usize,
     pub host_name: String,
     pub lookups: Vec<String>,
 }
@@ -55,6 +57,10 @@ async fn serve(stack: Stack<'static>, port: u16, seen: Rc<RefCell<Seen>>, answer
     let mut packet = [0; 1500];
     loop {
         let (len, from) = socket.recv_from(&mut packet).await.unwrap();
+        if port == 67 && seen.borrow().lost > 0 {
+            seen.borrow_mut().lost -= 1;
+            continue;
+        }
         let answer = answer(&packet[..len], &mut seen.borrow_mut());
         // A station without an address can only hear a broadcast.
         if port == 67 {
