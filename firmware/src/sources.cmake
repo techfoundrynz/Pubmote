@@ -39,6 +39,7 @@ set(app_sources
     "remote/radio_session.c"
     "remote/receiver.c"
     "remote/remoteinputs.c"
+    "remote/stick_guard.c"
     "remote/settings_api.c"
     "remote/settings_console.c"
     "remote/settings.c"
