@@ -1,13 +1,18 @@
 """Random NVS scripts with the answers of the original ESP-IDF library.
 
-usage: generate.py <nvs_ref.exe> <output.txt> [seed] [scripts per kind] [commands per script]
-The checked-in file: generate.py nvs_ref.exe ../../golden/nvs/scripts.txt 1 14 120
+usage: generate.py <nvs_ref.exe> <fixed nvs_ref.exe> <output.txt> [seed] [scripts per kind] [commands per script]
+The checked-in file: generate.py nvs_ref.exe fixed/nvs_ref.exe ../../golden/nvs/scripts.txt 1 14 120
+The fixed library (build.py --fixed) has the one correction of the Rust code. A script in which it answers
+differently starts with a "# fixed" line and has the answers of the fixed library. Only scripts that cut the power
+may differ. The unchanged library must read every partition that the fixed one leaves after a power loss: with the
+same values and without a change to a single byte.
 Bigger runs: point NVS_SCRIPTS at another output file and run `cargo test -p pm-hal --test nvs`.
 """
-import random, subprocess, sys
+import random, subprocess, sys, tempfile
+from pathlib import Path
 
-exe, out = sys.argv[1:3]
-seed, count, length = [int(a) for a in (sys.argv[3:] + ['1', '14', '120'][len(sys.argv) - 3:])]
+exe, fixed, out = sys.argv[1:4]
+seed, count, length = [int(a) for a in (sys.argv[4:] + ['1', '14', '120'][len(sys.argv) - 4:])]
 r = random.Random(seed)
 RANGES = {'u8': (0, 2**8 - 1), 'i8': (-2**7, 2**7 - 1), 'u16': (0, 2**16 - 1), 'i16': (-2**15, 2**15 - 1),
           'u32': (0, 2**32 - 1), 'i32': (-2**31, 2**31 - 1), 'u64': (0, 2**64 - 1), 'i64': (-2**63, 2**63 - 1)}
@@ -59,7 +64,7 @@ def script(kind):
             if not armed:
                 yield 'reboot'
                 yield 'stats'
-                for ns, key, t in {(l.split()[1], l.split()[2], l.split()[3]) for l in seen[-12:]}:
+                for ns, key, t in sorted({(l.split()[1], l.split()[2], l.split()[3]) for l in seen[-12:]}):
                     yield f'get {ns} {key} {t}'
         if kind == 'corrupt' and x < .12:
             offset = r.randint(0, 0x4fff) if r.random() < .5 else r.randint(0, 4) * 4096 + r.randint(0, 700)
@@ -91,14 +96,45 @@ def hash_name(text):
     return sum(ord(c) * (i + 1) for i, c in enumerate(text))
 
 
-lines, seen = [], []
+def run(program, lines):
+    answers = subprocess.run([program], input='\n'.join(lines) + '\n', capture_output=True, text=True, check=True)
+    answers = answers.stdout.splitlines()
+    assert len(lines) == len(answers), (len(lines), len(answers))
+    return answers
+
+
+scripts, seen = [], []
 for kind in ('small', 'big', 'firmware', 'firmware_power', 'power', 'corrupt'):
     for _ in range(count):
         seen.clear()
-        lines += script(kind)
-answers = subprocess.run([exe], input='\n'.join(lines) + '\n', capture_output=True, text=True, check=True).stdout
-answers = answers.splitlines()
-assert len(lines) == len(answers), (len(lines), len(answers))
-with open(out, 'w', newline='\n') as f:
-    f.writelines(f'{l} => {a}\n' for l, a in zip(lines, answers))
-print(len(lines), 'commands')
+        scripts.append((kind, list(script(kind))))
+
+differ = 0
+with open(out, 'w', newline='\n') as f, tempfile.TemporaryDirectory() as folder:
+    images = 0
+    for kind, lines in scripts:
+        answers, original = run(fixed, lines), run(exe, lines)
+        if answers != original:
+            assert 'power' in kind, 'without a power loss both libraries do the same'
+            differ += 1
+            f.write('# fixed\n')
+        f.writelines(f'{l} => {a}\n' for l, a in zip(lines, answers))
+        if 'power' not in kind:
+            continue
+        # The partition after every start, then a start and all values with both libraries.
+        with_saves, paths = [], []
+        for line in lines:
+            with_saves.append(line)
+            if line == 'reboot':
+                paths.append(Path(folder, f'{images + len(paths)}.bin').as_posix())
+                with_saves.append('save ' + paths[-1])
+        images += len(paths)
+        run(fixed, with_saves)
+        gets = sorted({'get ' + ' '.join(l.split()[1:4]) for l in lines if l.startswith('set ')})
+        for path in paths:
+            check = ['blank', 'load ' + path, 'reboot', *gets, 'stats']
+            answers = run(exe, check)
+            assert answers == run(fixed, check), path
+            assert len({a.split()[-1] for a in answers[1:]}) == 1, 'the original library changed ' + path
+print(sum(len(lines) for _, lines in scripts), 'commands,', differ, 'of', len(scripts), 'scripts differ,', images,
+      'partitions read by the original library')

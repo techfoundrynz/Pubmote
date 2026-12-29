@@ -1,6 +1,7 @@
 """Builds nvs_ref.exe from the original ESP-IDF NVS sources with MSVC.
 
-usage: build.py <esp-idf dir> <output dir>
+usage: build.py <esp-idf dir> <output dir> [--fixed]
+--fixed builds the library with the one correction that the Rust code has too, for generate.py.
 """
 import glob, os, re, subprocess, sys
 from pathlib import Path
@@ -20,6 +21,11 @@ for path in [*(nvs / 'src').glob('*.[ch]pp'), *(nvs / 'src').glob('*.h'), *(nvs 
         # cmpItem reads this variable uninitialized for an empty blob. Give it a fixed value, so results repeat.
         assert 'uint32_t accumulatedCRC32;' in text
         text = text.replace('uint32_t accumulatedCRC32;', 'uint32_t accumulatedCRC32 = 0;')
+        if '--fixed' in sys.argv:
+            # After a power loss the data of the old blob is no copy of the new data. See CPP_BUGS.md.
+            old = 'findItem(item.nsIndex, item.datatype, item.key, findItemIndex, dupItem)'
+            assert text.count(old) == 1
+            text = text.replace(old, old[:-1] + ', item.chunkIndex)')
     (src / path.name).write_text(text, encoding='utf-8')
 vcvars = glob.glob(r'C:\Program Files*\Microsoft Visual Studio\2022\*\VC\Auxiliary\Build\vcvars64.bat')[0]
 files = ' '.join(f'"{src / (n + ".cpp")}"' for n in names)

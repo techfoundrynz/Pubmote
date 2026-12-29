@@ -426,7 +426,8 @@ impl Storage {
             }
         }
         let total = (self.pages.list.len() + self.pages.free_count()) * ENTRY_COUNT;
-        let free = total - used;
+        // On a corrupt partition the count of a page can fall below 0. ESP-IDF then gives these numbers too.
+        let free = total.wrapping_sub(used);
         Ok(Stats {
             used_entries: used,
             free_entries: free,

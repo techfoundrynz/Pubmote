@@ -248,7 +248,9 @@ impl Page {
 
         if last_item != INVALID_ENTRY {
             let (mut found, mut other) = (0, Item::EMPTY);
-            let query = Query::new(item.ns(), item.datatype(), item.key());
+            // Not as in ESP-IDF, which leaves out the chunk number here. It then takes the data of the old blob for a
+            // copy of the new data that was just written, and loses both. See CPP_BUGS.md.
+            let query = Query::new(item.ns(), item.datatype(), item.key()).chunk(item.chunk_index());
             if self.find_item(flash, query, &mut found, &mut other).is_ok() && found < last_item {
                 let result = self.erase_entry_and_span(flash, found, true);
                 self.check(result)?;

@@ -1,10 +1,13 @@
 //! Runs the scripts of `rust/tests/tools/nvs_ref/generate.py` and compares every answer with the original
 //! ESP-IDF library: error code, value, number of flash operations and CRC32 of the whole partition. So both
 //! libraries leave the same bytes in flash after every command, also after power losses and corruption.
+//! One correction is on purpose: ESP-IDF loses a blob when the power fails between its new data and its new index.
 use pm_hal::{Code, EspErr, EspResult, NvsType, NvsValue, RamFlash, nvs_flash::NvsFlash};
 use std::sync::LazyLock;
 
 const SIZE: usize = 0x5000;
+/// Scripts in which the correction changes the answers.
+const CORRECTED: usize = 2;
 
 fn crc32(data: &[u8]) -> u32 {
     static TABLE: LazyLock<[u32; 256]> = LazyLock::new(|| {
@@ -102,10 +105,15 @@ fn run(nvs: &mut NvsFlash<RamFlash>, command: &str) -> String {
     format!("{:x} {out} {} {:08x}", result.code(), nvs.flash.ops, crc32(&nvs.flash.data))
 }
 
-fn compare(scripts: &str) {
+/// Returns how many scripts have the answers of the corrected library.
+fn compare(scripts: &str) -> usize {
     let mut nvs = NvsFlash::new(RamFlash::new(SIZE));
-    let mut history = Vec::new();
+    let (mut history, mut corrected) = (Vec::new(), 0);
     for line in scripts.lines() {
+        if line == "# fixed" {
+            corrected += 1;
+            continue;
+        }
         let (command, expected) = line.split_once(" => ").unwrap();
         if command == "blank" {
             history.clear();
@@ -114,78 +122,160 @@ fn compare(scripts: &str) {
         let answer = run(&mut nvs, command);
         assert_eq!(answer, expected, "after {} commands:\n{}", history.len(), history.join("\n"));
     }
+    corrected
 }
 
 #[test]
 fn same_answers_and_flash_content_as_esp_idf() {
     match std::env::var("NVS_SCRIPTS") {
-        Ok(path) => compare(&std::fs::read_to_string(path).unwrap()),
-        Err(_) => compare(include_str!("../../../tests/golden/nvs/scripts.txt")),
+        Ok(path) => _ = compare(&std::fs::read_to_string(path).unwrap()),
+        Err(_) => assert_eq!(compare(include_str!("../../../tests/golden/nvs/scripts.txt")), CORRECTED),
     }
 }
 
-/// Cuts the power at every flash operation of an update. Whatever other keys and namespaces hold stays.
-///
-/// A blob has one gap, which ESP-IDF 6.1.1 has too: when the index of the new blob is complete and the old index
-/// not yet erased, the next start erases both. The scripts above prove that the port does the same.
-#[test]
-fn power_loss_during_an_update() {
-    use NvsValue::*;
-    let others = [
-        ("nvs.net80211", "sta.pswd", Blob(pattern(65, 1, false))),
-        ("nvs.net80211", "opmode", U8(2)),
-        ("phy", "cal_data", Blob(pattern(1904, 2, false))),
-        ("phy", "cal_version", U32(7)),
-        ("nvs", "wifi_password", Str("secret".into())),
-    ];
-    let updates = [
-        ("bl_level", U32(1), U32(2)),
-        ("wifi_ssid", Str("old".into()), Str("a longer and newer one than before".into())),
-        ("paired_devices", Blob(vec![1; 80]), Blob(vec![2; 80])),
-        ("input_state", Blob(vec![1; 32]), Blob(vec![2; 32])),
-        ("large", Blob(vec![1; 5000]), Blob(vec![2; 5000])),
-    ];
-    for (key, old, new) in updates {
-        let mut start = NvsFlash::new(RamFlash::new(SIZE));
-        start.init().unwrap();
+fn read(nvs: &mut NvsFlash<RamFlash>, ns: &str, key: &str) -> Option<NvsValue> {
+    nvs.find_key(ns, key).and_then(|t| nvs.get(ns, key, t)).ok()
+}
+fn started(image: &[u8]) -> NvsFlash<RamFlash> {
+    let mut nvs = NvsFlash::new(RamFlash::from_image(image));
+    nvs.init().unwrap();
+    nvs
+}
+
+/// One update of a value, and everything that has to survive it.
+struct Update {
+    image: Vec<u8>,
+    others: Vec<(&'static str, &'static str, NvsValue)>,
+    key: &'static str,
+    old: NvsValue,
+    new: NvsValue,
+}
+#[derive(Default)]
+struct Seen {
+    old: usize,
+    new: usize,
+}
+impl Update {
+    /// `fill` numbers are written first, so the update starts at another place of the page.
+    /// `rounds` earlier updates change which of its two versions a blob has.
+    fn prepare(key: &'static str, old: NvsValue, new: NvsValue, fill: u32, rounds: usize) -> Self {
+        use NvsValue::*;
+        let others = vec![
+            ("nvs.net80211", "sta.pswd", Blob(pattern(65, 1, false))),
+            ("nvs.net80211", "opmode", U8(2)),
+            ("phy", "cal_data", Blob(pattern(1904, 2, false))),
+            ("phy", "cal_version", U32(7)),
+            ("nvs", "wifi_password", Str("secret".into())),
+        ];
+        let mut nvs = started(&[0xFF; SIZE]);
         for (namespace, key, value) in &others {
-            start.set(namespace, key, value).unwrap();
+            nvs.set(namespace, key, value).unwrap();
         }
-        start.set("nvs", key, &old).unwrap();
-        let image = start.flash.data.clone();
-        let get = |nvs: &mut NvsFlash<RamFlash>, ns: &str, key: &str| {
-            nvs.find_key(ns, key).and_then(|t| nvs.get(ns, key, t)).ok()
-        };
-        let (mut kept, mut lost, mut updated) = (0, 0, 0);
-        'cuts: for ops in 0.. {
-            for bytes in [0, 4, 16, 28, 32, 4096] {
-                let mut nvs = NvsFlash::new(RamFlash::from_image(&image));
-                nvs.init().unwrap();
-                (nvs.flash.cut_after, nvs.flash.cut_bytes) = (Some(ops), bytes);
-                let done = nvs.set("nvs", key, &new).is_ok();
-                nvs.deinit();
-                nvs.flash.restore_power();
-                nvs.init().unwrap();
-                match get(&mut nvs, "nvs", key) {
-                    Some(value) if value == old => kept += 1,
-                    Some(value) if value == new => updated += 1,
-                    None if matches!(old, Blob(_)) => lost += 1,
-                    other => panic!("{key}: {other:?} after {ops} operations"),
-                }
-                for (namespace, key, value) in &others {
-                    assert_eq!(get(&mut nvs, namespace, key).as_ref(), Some(value), "{key}");
-                }
-                // NVS stays usable.
-                nvs.set("nvs", key, &new).unwrap();
-                assert_eq!(get(&mut nvs, "nvs", key), Some(new.clone()));
-                if done {
-                    break 'cuts;
-                }
+        for _ in 0..rounds {
+            nvs.set("nvs", key, &new).unwrap();
+            nvs.set("nvs", key, &old).unwrap();
+            nvs.set("nvs", key, &new).unwrap();
+        }
+        nvs.set("nvs", key, &old).unwrap();
+        for n in 0..fill {
+            nvs.set("nvs", "fill", &U32(n)).unwrap();
+        }
+        Update { image: nvs.flash.data.clone(), others, key, old, new }
+    }
+    /// Cuts the power at write number `ops`, of which `bytes` still reach the flash.
+    /// Returns the flash and whether the update was complete before.
+    fn cut(&self, ops: usize, bytes: usize) -> (Vec<u8>, bool) {
+        let mut nvs = started(&self.image);
+        (nvs.flash.cut_after, nvs.flash.cut_bytes) = (Some(ops as _), bytes);
+        let done = nvs.set("nvs", self.key, &self.new).is_ok();
+        (nvs.flash.data.clone(), done)
+    }
+    /// The next start: the old or the new value is there, and all others.
+    fn check(&self, image: &[u8], seen: &mut Seen, place: &str) {
+        let mut nvs = started(image);
+        match read(&mut nvs, "nvs", self.key) {
+            Some(value) if value == self.old => seen.old += 1,
+            Some(value) if value == self.new => seen.new += 1,
+            other => panic!("{}: {other:?} {place}", self.key),
+        }
+        for (namespace, key, value) in &self.others {
+            assert_eq!(read(&mut nvs, namespace, key).as_ref(), Some(value), "{key} {place}");
+        }
+        // NVS stays usable.
+        nvs.set("nvs", self.key, &self.new).unwrap();
+        assert_eq!(read(&mut nvs, "nvs", self.key).as_ref(), Some(&self.new));
+        let mut nvs = started(&nvs.flash.data);
+        assert_eq!(read(&mut nvs, "nvs", self.key).as_ref(), Some(&self.new));
+    }
+    fn check_all_cuts(&self, lengths: &[usize]) {
+        let mut seen = Seen::default();
+        for ops in 0.. {
+            let mut done = false;
+            for &bytes in lengths {
+                let (image, complete) = self.cut(ops, bytes);
+                done = complete;
+                self.check(&image, &mut seen, &format!("after {ops} operations and {bytes} bytes"));
+            }
+            if done {
+                break;
             }
         }
-        assert!(kept > 0 && updated > 0);
-        // The one gap: 5 lengths of one operation, and length 0 of the next.
-        assert_eq!(lost, if matches!(old, Blob(_)) { 6 } else { 0 }, "{key}");
+        assert!(seen.old > 0 && seen.new > 0);
+    }
+}
+fn updates() -> Vec<(&'static str, NvsValue, NvsValue)> {
+    use NvsValue::*;
+    let blob = |len| (Blob(pattern(len, 3, false)), Blob(pattern(len, 4, false)));
+    let mut all = vec![
+        ("bl_level", U32(1), U32(2)),
+        ("wifi_ssid", Str("old".into()), Str("a longer and newer one than before".into())),
+        ("shorter", Blob(vec![1; 80]), Blob(vec![2; 33])),
+    ];
+    for (key, len) in [("input_state", 32), ("paired_devices", 80), ("charge_profile", 200), ("large", 5000)] {
+        let (old, new) = blob(len);
+        all.push((key, old, new));
+    }
+    all
+}
+
+/// Cuts the power at every flash operation of an update, with the update at every place of a page. The next start
+/// finds the old or the new value, and all other keys and namespaces.
+#[test]
+fn power_loss_during_an_update_keeps_the_old_or_the_new_value() {
+    for (key, old, new) in updates() {
+        for rounds in 0..2 {
+            for fill in 0..126 {
+                let lengths: &[usize] = if fill == 0 { &[0, 1, 4, 16, 28, 31, 32, 64, 4096] } else { &[0, 32] };
+                Update::prepare(key, old.clone(), new.clone(), fill, rounds).check_all_cuts(lengths);
+            }
+        }
+    }
+}
+
+/// The power also fails while the next start repairs the partition, at every flash operation of that repair.
+#[test]
+fn power_loss_during_the_repair_keeps_the_old_or_the_new_value() {
+    for (key, old, new) in updates() {
+        for fill in [0, 40, 60, 80, 90, 95, 100, 105, 110, 115, 120] {
+            let update = Update::prepare(key, old.clone(), new.clone(), fill, 0);
+            let mut seen = Seen::default();
+            for ops in 0.. {
+                let (image, done) = update.cut(ops, 32);
+                for repair_ops in 0.. {
+                    let mut nvs = NvsFlash::new(RamFlash::from_image(&image));
+                    (nvs.flash.cut_after, nvs.flash.cut_bytes) = (Some(repair_ops), 4);
+                    let repaired = nvs.init().is_ok() && nvs.flash.ops <= repair_ops as _;
+                    update.check(&nvs.flash.data, &mut seen, &format!("after {ops} and {repair_ops} operations"));
+                    if repaired {
+                        break;
+                    }
+                }
+                if done {
+                    break;
+                }
+            }
+            assert!(seen.old > 0 && seen.new > 0);
+        }
     }
 }
 

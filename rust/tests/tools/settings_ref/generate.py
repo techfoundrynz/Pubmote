@@ -1,7 +1,9 @@
 """Random settings scripts with the answers of the C++ firmware's settings code.
 
-usage: generate.py <settings_ref.exe> <output.txt> [seed] [scripts per kind] [commands per script]
-The checked-in file: generate.py settings_ref.exe ../../golden/settings/scripts.txt 1 12 25
+usage: generate.py <settings_ref.exe> <fixed settings_ref.exe> <output.txt> [seed] [scripts per kind] [commands per script]
+The checked-in file: generate.py settings_ref.exe fixed/settings_ref.exe ../../golden/settings/scripts.txt 1 12 25
+The fixed program is built with the library of `nvs_ref/build.py --fixed`. The file has its answers. Only scripts that
+cut the power may differ from the original.
 Bigger runs: point SETTINGS_SCRIPTS at another output file and run `cargo test -p pm-app --test settings_golden`.
 
 Not used: enum numbers that no firmware version had, and `paired_devices` blobs shorter than 80 bytes. The C code
@@ -10,8 +12,8 @@ then reads past its tables or uses memory it never set. Records with other than 
 """
 import random, subprocess, sys
 
-exe, out = sys.argv[1:3]
-seed, count, length = [int(a) for a in (sys.argv[3:] + ['1', '12', '25'][len(sys.argv) - 3:])]
+exe, fixed, out = sys.argv[1:4]
+seed, count, length = [int(a) for a in (sys.argv[4:] + ['1', '12', '25'][len(sys.argv) - 4:])]
 r = random.Random(seed)
 U32 = 2**32 - 1
 CHOICES = {'screen_rotation': 4, 'auto_off_time': 6, 'temp_units': 2, 'distance_units': 2, 'startup_sound': 3,
@@ -93,10 +95,21 @@ def script(kind):
     yield 's_restart'
 
 
-lines = [line for _ in range(count) for kind in ('new', 'stored', 'power', 'full') for line in script(kind)]
-answers = subprocess.run([exe], input='\n'.join(lines) + '\n', capture_output=True, text=True, check=True).stdout
-answers = answers.splitlines()
-assert len(answers) == len(lines), (len(answers), len(lines))
+def run(program, lines):
+    answers = subprocess.run([program], input='\n'.join(lines) + '\n', capture_output=True, text=True, check=True)
+    answers = answers.stdout.splitlines()
+    assert len(answers) == len(lines), (len(answers), len(lines))
+    return answers
+
+
+scripts = [(kind, list(script(kind))) for _ in range(count) for kind in ('new', 'stored', 'power', 'full')]
+differ = 0
+for kind, lines in scripts:
+    if run(exe, lines) != run(fixed, lines):
+        assert kind == 'power', 'without a power loss both do the same'
+        differ += 1
+lines = [line for _, script_lines in scripts for line in script_lines]
+answers = run(fixed, lines)
 last = ''
 with open(out, 'w', newline='\n') as f:
     for line, answer in zip(lines, answers):
@@ -108,3 +121,4 @@ with open(out, 'w', newline='\n') as f:
         else:
             answer = answer.split(' ')[-1]
         f.write(f'{line} => {answer}\n')
+print(len(lines), 'commands,', differ, 'of', len(scripts), 'scripts differ')
