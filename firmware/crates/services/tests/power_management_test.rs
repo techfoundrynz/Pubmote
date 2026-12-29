@@ -12,6 +12,7 @@ use pm_hal::{
     sleep::{self, DeepSleep},
     system::Restarted,
     task::Wdt,
+    time::now_ms,
     wakeup,
 };
 use pm_services::{charge::charge_driver::RemotePowerState, powermanagement::*, wake_button_sampler::WakeButtonSample};
@@ -41,6 +42,8 @@ struct World {
     /// The next readings of the voltage.
     voltages: VecDeque<u16>,
     board_state: i32,
+    /// When the board sent something last.
+    last_updated: fn() -> i64,
     /// The saves of the settings never end.
     saves_hang: bool,
     calls: Vec<String>,
@@ -141,7 +144,9 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         },
         settings_get_pins: || world(|w| w.pins),
         stats_publish_power: |_, _, _, _| {},
-        stats_snapshot: || world(|w| stats(w.voltage, w.board_state)),
+        stats_snapshot: || {
+            world(|w| RemoteStats { last_updated: (w.last_updated)(), ..stats(w.voltage, w.board_state) })
+        },
         stats_update: || {},
         unregister_primary_button_cb: |event| call(format!("unbind {event:?}")),
         usb_connected: || later(|| world(|w| w.usb_host)),
@@ -186,6 +191,7 @@ fn boot(pmu_int: Option<i32>) {
         voltage: 3900,
         voltages: VecDeque::new(),
         board_state: 0,
+        last_updated: || 0,
         saves_hang: false,
         calls: Vec::new(),
     });
@@ -314,7 +320,7 @@ fn the_charger_interrupt_gets_200_ms_to_settle() {
     fake::gpio::drive(PMU, false);
     world(|w| w.powered = true);
     exec::block_on(steps::check_pmu_should_wake(PMU, false, &wdt()));
-    assert_eq!(pm_hal::time::now_ms(), 200);
+    assert_eq!(now_ms(), 200);
     assert!(fake::log::lines()[0].contains("PMU_INT did not go high within the expected time."));
 }
 
@@ -546,6 +552,34 @@ fn a_button_held_for_10_s_forces_the_shutdown() {
     );
     assert_eq!(count("vibrate"), 1);
 }
+/// Holds the button for 40 s while the board says "running". Returns when that turned the remote off.
+fn hold_during_a_ride(last_updated: fn() -> i64, ride_ms: u32) -> Option<i64> {
+    use pm_core::telemetry_types::BoardState;
+    boot(Some(PMU));
+    world(|w| (w.board_state, w.last_updated) = (BoardState::Running as i32, last_updated));
+    fake::gpio::drive(BUTTON, false);
+    at_ms(ride_ms, || world(|w| w.board_state = BoardState::Startup as i32));
+    at_ms(40_000, || fake::gpio::drive(BUTTON, true));
+    at_ms(60_000, || std::panic::panic_any(StillOn));
+    let error = catch_unwind(AssertUnwindSafe(|| exec::block_on(power_management_task()))).unwrap_err();
+    let line = fake::log::lines().into_iter().find(|l| l.contains("Button held for 10 s."));
+    assert_eq!(error.is::<DeepSleep>(), line.is_some());
+    assert_eq!(error.is::<StillOn>(), line.is_none());
+    line.map(|l| l.split(['(', ')']).nth(1).unwrap().parse().unwrap())
+}
+#[test]
+fn a_button_held_for_10_s_does_not_turn_the_remote_off_during_a_ride() {
+    let _g = fake::start();
+    const LONG: u32 = 90_000;
+    assert_eq!(hold_during_a_ride(now_ms, LONG), None);
+    // The last telemetry said "running", but the board is silent.
+    assert_eq!(hold_during_a_ride(|| 0, LONG), Some(10_200));
+    let off = hold_during_a_ride(|| now_ms().min(20_000), LONG).unwrap();
+    assert!((21_000..21_300).contains(&off), "{off}");
+    // The ride ends with the button still held.
+    let off = hold_during_a_ride(now_ms, 20_000).unwrap();
+    assert!((20_000..20_300).contains(&off), "{off}");
+}
 #[test]
 fn the_power_task_samples_every_second_and_shuts_down_on_request() {
     let _g = fake::start();
@@ -608,7 +642,7 @@ fn empty_battery(voltages: &[u16], change: impl FnOnce(&mut World)) -> Option<i6
         return None;
     }
     assert!(error.is::<DeepSleep>());
-    Some(pm_hal::time::now_ms())
+    Some(now_ms())
 }
 struct StillOn;
 const LOW: u16 = pm_board::MIN_BATTERY_VOLTAGE - 1;

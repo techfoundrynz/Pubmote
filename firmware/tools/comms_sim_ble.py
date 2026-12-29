@@ -188,7 +188,7 @@ class BleSim:
             return False
         if self.remote_cadence_fix:
             # BLE flow control: unchanged data capped at a 10Hz poke in ALL
-            # states (transmitter.rs BLE_POKE_INTERVAL_MS). The poke doubles as
+            # states (transmitter.rs KEEPALIVE_INTERVAL_MS). The poke doubles as
             # the keepalive - a settled-link 500ms keepalive left only two
             # packets of margin against the board's 1s cutoff
             min_interval = 100

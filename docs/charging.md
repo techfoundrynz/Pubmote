@@ -71,7 +71,7 @@ It is an estimate from the past, not a promise.
 | --- | --- |
 | Hold the button for 0.5 s | On. A shorter press does nothing, and the display stays dark |
 | Hold the button for 1 s | Off, but never while the board is running |
-| Hold the button for 10 s | Off in any case, **also while the board is running**. It is there for a firmware that hangs |
+| Hold the button for 10 s | Off, also if a part of the firmware hangs. While the board is running, only after 1 s without telemetry |
 | Connect USB while it is off * | On, with the charge page |
 | Unplug before you tap the charge page * | Off again, if USB had started it. After a tap it stays on |
 | Turn off with USB connected * | Off. The end of a charge or a fault does not start it. Unplug and connect USB to start it |

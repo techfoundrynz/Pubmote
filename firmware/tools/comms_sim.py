@@ -15,7 +15,9 @@ import random
 
 # --- Copies of the constants in the sources. The names behind them are the names there. ---
 TX_RATE_MS = 20                  # crates/board/src/lib.rs
-MAX_UPDATE_DELAY_MS = 500        # transmitter.rs
+KEEPALIVE_MS = 100               # transmitter.rs KEEPALIVE_INTERVAL_MS
+OLD_KEEPALIVE_MS = 500           # firmware up to 0.12
+TELEMETRY_STALE_MS = 500         # transmitter.rs
 CONN_TASK_MS = 20                # connection.rs CONNECTION_TIMER_DELAY_MS
 RECONNECTING_MS = 1000           # connection.rs RECONNECTING_DURATION_MS
 TIMEOUT_MS = 30000               # connection.rs TIMEOUT_DURATION_MS
@@ -107,11 +109,13 @@ class Remote:
             return False
         # Dedupe: idle joystick -> unchanged data
         if self.hunting_tx_fix:
-            telemetry_stale = t - self.last_updated > MAX_UPDATE_DELAY_MS
+            telemetry_stale = t - self.last_updated > TELEMETRY_STALE_MS
             dedupe = self.state == CONNECTED and not telemetry_stale
+            keepalive = KEEPALIVE_MS
         else:
             dedupe = True  # old behavior: dedupe in every state
-        if dedupe and t - self.last_send < MAX_UPDATE_DELAY_MS:
+            keepalive = OLD_KEEPALIVE_MS
+        if dedupe and t - self.last_send < keepalive:
             return False
         self.last_send = t
         return True

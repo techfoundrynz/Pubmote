@@ -266,6 +266,10 @@ fn board_is_running() -> bool {
     let state = dep::stats_snapshot().state;
     [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip].iter().any(|s| *s as i32 == state)
 }
+/// As [`board_is_running`], but false once the board is silent, also while its last state is still "running".
+fn ride_is_live() -> bool {
+    board_is_running() && time::now_us() / 1000 - dep::stats_snapshot().last_updated <= LIVE_TELEMETRY_MS
+}
 fn power_button_long_press_hold() -> bool {
     if board_is_running() {
         logi!(TAG, "Power button long press hold detected. Ignoring.");
@@ -518,8 +522,11 @@ async fn handle_shipping_request(wdt: &Wdt) {
 
 const POWER_MANAGEMENT_MAX_DELAY_US: i64 = 1000 * 1000;
 /// Force-shutdown escape hatch: raw GPIO poll, independent of the button
-/// driver / timers / UI, so a wedged firmware can always be powered off.
+/// driver / timers / UI, so a wedged firmware can always be powered off. Only
+/// a ride with live telemetry puts it off: the button is also a control.
 const FORCE_SLEEP_HOLD_US: i64 = 10 * 1000 * 1000;
+/// The board sends many times a second. The link counts as stale after the same time.
+const LIVE_TELEMETRY_MS: i64 = 1000;
 
 /// The battery, the charger and every way to turn the remote off. For the `System`
 /// executor, from the end of `power_management_init` until deep sleep.
@@ -547,7 +554,7 @@ pub async fn power_management_task() {
         if get_button_pressed() {
             if force_sleep_hold_start == 0 {
                 force_sleep_hold_start = time::now_us();
-            } else if time::now_us() - force_sleep_hold_start > FORCE_SLEEP_HOLD_US {
+            } else if time::now_us() - force_sleep_hold_start > FORCE_SLEEP_HOLD_US && !ride_is_live() {
                 logw!(TAG, "Button held for {} s. Forcing shutdown.", FORCE_SLEEP_HOLD_US / 1_000_000);
                 enter_sleep_internal(false, wdt).await;
             }

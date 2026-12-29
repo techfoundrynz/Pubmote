@@ -172,7 +172,7 @@ board -> ESP-NOW or Bluetooth -> queue (10) -> receiver_task -> telemetry -> con
   failed reading keeps the last value for 200 ms, then the stick is neutral (`core/src/stick_guard.rs`).
 - **Router**: while a menu or a game uses the stick, the board gets neutral.
 - **Transmitter**: `core/src/control/transmitter.rs` decides what is due, `control/src/transmitter.rs` sends it.
-  - ESP-NOW: a packet every 20 ms. If nothing changed and the link is up, one every 500 ms. A failed send is tried again
+  - ESP-NOW: a packet every 20 ms. If nothing changed and the link is up, one every 100 ms. A failed send is tried again
     after 5 ms.
   - Bluetooth: at least 20 ms between packets, and one every 100 ms if nothing changed. After a failed write it pauses
     100 ms. At most six writes wait, so the board gets only a few old stick positions after a stall.
@@ -246,7 +246,7 @@ sleep.
 - The button and the interrupt pin of the charger wake the chip. A small program for the low-power coprocessor (ULP)
   then watches the button while the chip starts. Only a hold of 500 ms counts, anything shorter goes back to sleep.
 - `core/src/wake.rs` decides why the remote woke, `core/src/battery.rs` when the battery is empty.
-- Holding the button for 10 s turns the remote off, also if the UI hangs.
+- Holding the button for 10 s turns the remote off, also if the UI hangs. Only a ride with live telemetry puts it off.
 
 [Charging](charging.md) has the details about chargers, wake and shipping mode.
 

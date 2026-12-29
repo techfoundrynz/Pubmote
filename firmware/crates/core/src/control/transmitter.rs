@@ -5,14 +5,14 @@ use crate::input_types::RemoteData;
 /// BLE: never send faster than this. The stack shares its buffers between both
 /// directions, so sending more than the link can take also stops telemetry.
 const BLE_MIN_SEND_INTERVAL_MS: i64 = 20;
-/// BLE: how often unchanged data is sent. This is also the keepalive: the board
-/// stops its telemetry 1 s after it last heard us, and 500 ms left too little
-/// margin.
-const BLE_POKE_INTERVAL_MS: i64 = 100;
+/// How often unchanged data is sent while the link is up. The board counts us as
+/// lost 1 s after the last packet, and with 500 ms two lost ones were enough.
+const KEEPALIVE_INTERVAL_MS: i64 = 100;
 /// BLE: pause after a failed write, so that the buffers can drain.
 const BLE_BACKOFF_MS: i64 = 100;
 const TX_ERROR_LOG_INTERVAL_MS: i64 = 1000;
-const MAX_UPDATE_DELAY_MS: i64 = 500;
+/// ESP-NOW: without telemetry for this long, every pass sends.
+const TELEMETRY_STALE_MS: i64 = 500;
 const VERSION_RETRIES: u32 = 10;
 const VERSION_RETRY_INTERVAL_MS: i64 = 500;
 
@@ -45,6 +45,7 @@ pub enum Send {
 
 pub struct Transmitter {
     rate_ms: i64,
+    espnow_keepalive_ms: i64,
     last_send_time: i64,
     last_message: RemoteData,
     last_state: ConnectionState,
@@ -58,6 +59,7 @@ impl Transmitter {
     pub const fn new(rate_ms: u32) -> Self {
         Transmitter {
             rate_ms: rate_ms as i64,
+            espnow_keepalive_ms: KEEPALIVE_INTERVAL_MS,
             last_send_time: 0,
             last_message: RemoteData { js_y: 0.0, js_x: 0.0, bt_c: false, bt_z: false, is_rev: false },
             last_state: ConnectionState::Disconnected,
@@ -68,10 +70,15 @@ impl Transmitter {
             last_error_log_time: 0,
         }
     }
+    /// For the comparison with recordings of older firmware, which used 500 ms.
+    pub const fn with_espnow_keepalive(self, espnow_keepalive_ms: i64) -> Self {
+        Transmitter { espnow_keepalive_ms, ..self }
+    }
     /// The task starts again. Only the time of the last send is kept.
     pub fn restart(&mut self, state: ConnectionState) {
-        let last_send_time = self.last_send_time;
-        *self = Transmitter { last_send_time, last_state: state, ..Self::new(self.rate_ms as u32) };
+        let Transmitter { last_send_time, espnow_keepalive_ms, .. } = *self;
+        *self =
+            Transmitter { last_send_time, espnow_keepalive_ms, last_state: state, ..Self::new(self.rate_ms as u32) };
     }
     pub fn next(&mut self, pass: &Pass) -> Send {
         let &Pass { now, state, is_ble, last_updated, vehicle_known, input } = pass;
@@ -100,15 +107,15 @@ impl Transmitter {
             self.last_send_time = now;
             true
         } else if is_ble {
-            let interval = if data_changed { BLE_MIN_SEND_INTERVAL_MS } else { BLE_POKE_INTERVAL_MS };
+            let interval = if data_changed { BLE_MIN_SEND_INTERVAL_MS } else { KEEPALIVE_INTERVAL_MS };
             now < self.ble_backoff_until || since_send < interval
         } else {
             // ESP-NOW: skip unchanged data only while telemetry flows. During a search
             // the receiver stays 200 ms per channel and the board answers only when it
             // hears us, so every pass must send. The same when telemetry stalls, to
             // recover before the link counts as lost.
-            let link_settled = connected && now - last_updated <= MAX_UPDATE_DELAY_MS;
-            link_settled && !data_changed && since_send < MAX_UPDATE_DELAY_MS
+            let link_settled = connected && now - last_updated <= TELEMETRY_STALE_MS;
+            link_settled && !data_changed && since_send < self.espnow_keepalive_ms
         };
         match (wait, self.should_emit_version) {
             (true, _) => Send::Nothing,

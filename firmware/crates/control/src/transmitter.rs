@@ -100,6 +100,10 @@ fn pass(transmitter: &mut Transmitter) -> u32 {
 /// Permanent, on `Control`.
 pub async fn transmitter_task() {
     let mut transmitter = Transmitter::new(board::TX_RATE_MS as u32);
+    #[cfg(not(target_os = "none"))]
+    if let Some(ms) = fake::ESPNOW_KEEPALIVE_MS.get() {
+        transmitter = transmitter.with_espnow_keepalive(ms);
+    }
     loop {
         SERVICE.started().await;
         logi!(TAG, "Registered TX callback");
@@ -145,8 +149,14 @@ pub async fn transmitter_deinit() -> EspResult {
 #[doc(hidden)]
 pub mod fake {
     use super::*;
+    pub(super) static ESPNOW_KEEPALIVE_MS: Critical<Option<i64>> = Critical::new(None);
+    /// For recordings of older firmware. Call it before the task starts. `reset` ends it.
+    pub fn set_espnow_keepalive(ms: i64) {
+        ESPNOW_KEEPALIVE_MS.set(Some(ms));
+    }
     /// The state after a restart.
     pub fn reset() {
+        ESPNOW_KEEPALIVE_MS.set(None);
         SERVICE.reset();
         LAST_LOG_TIME.set(0);
     }

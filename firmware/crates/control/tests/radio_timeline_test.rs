@@ -1,5 +1,6 @@
 //! Runs the transmitter, receiver and connection tasks with the events of `timeline.txt`, and compares every radio
-//! call and log line, with its time. The file was recorded from the C++ firmware 0.12.1.
+//! call and log line, with its time. The file was recorded from the C++ firmware 0.12.1, which repeated unchanged
+//! input over ESP-NOW every 500 ms. `stick_to_board_test.rs` checks the 100 ms of today.
 use pm_board as board;
 use pm_control::{
     comms::{self, *},
@@ -259,6 +260,7 @@ fn reset() {
     connection::fake::reset();
     receiver::fake::reset();
     transmitter::fake::reset();
+    transmitter::fake::set_espnow_keepalive(500);
     comms::fake::reset();
     stats::reset();
     LINES.lock().unwrap().clear();

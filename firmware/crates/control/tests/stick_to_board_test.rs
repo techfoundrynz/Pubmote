@@ -5,10 +5,10 @@ use pm_control::{
     input_router::*,
     receiver,
     remoteinputs::{self, *},
-    stats::{self, stats_set_vehicle_type},
+    stats::{self, stats_publish_board, stats_set_vehicle_type},
     transmitter::{self, *},
 };
-use pm_core::protocol::command::REM_SET_INPUT_STATE;
+use pm_core::{protocol::command::REM_SET_INPUT_STATE, telemetry_types::BoardTelemetry};
 use pm_hal::{
     EspErr,
     fake::{self, adc, espnow, exec::run_for_ms, gpio},
@@ -142,6 +142,36 @@ fn the_board_gets_the_stick_and_the_button() {
     assert_board_gets((-1.0, -1.0, false));
     stick(MIDDLE + 99, MIDDLE - 99);
     assert_board_gets(NEUTRAL);
+}
+
+/// The board counts the remote as lost after 1 s without a packet, so several in a row may get lost.
+#[test]
+fn a_held_stick_is_sent_every_100_ms_and_a_change_at_once() {
+    let _g = ride();
+    let telemetry_ends = now_ms() + 2000;
+    fake::exec::spawn(async move {
+        while now_ms() < telemetry_ends {
+            stats_publish_board(&BoardTelemetry::default(), now_ms());
+            delay_ticks(50).await;
+        }
+    });
+    stick(MIDDLE, 3000);
+    run_for_ms(100);
+    let from = now_ms();
+    run_for_ms(1000);
+    let held = frames(from);
+    assert_eq!(held.len(), 10);
+    assert!(held.iter().all(|f| f.1 == (0.5, 0.0, false)), "{held:?}");
+    assert!(held.windows(2).all(|f| f[1].0 - f[0].0 == 100), "{held:?}");
+
+    let from = now_ms();
+    stick(MIDDLE, 3900);
+    run_for_ms(50);
+    assert!(frames(from).iter().any(|f| f.0 - from <= LATEST_MS && f.1 == (1.0, 0.0, false)));
+
+    // Without telemetry for 500 ms, every pass sends.
+    run_for_ms((telemetry_ends - now_ms()) as u64 + 600);
+    assert_board_gets((1.0, 0.0, false));
 }
 
 /// On every other page the stick moves the menu.

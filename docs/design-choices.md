@@ -141,8 +141,8 @@ time. The image has 4.56 MB and leaves 37 % of its slot free.
   and a broken stick does not drive on.
 - **A side of the stick without a range gives neutral.** A bad calibration can leave no way between dead zone and
   end. The division would give "not a number" or full speed.
-- **ESP-NOW repeats unchanged data only every 500 ms** while the link is up. That saves air time and battery. A
-  change goes out within 20 ms.
+- **Unchanged data is repeated only every 100 ms** while the link is up. That saves air time and battery. A change
+  goes out within 20 ms. The board counts the remote as lost after 1 s, so several packets in a row may get lost.
 - **At most six Bluetooth writes wait.** A seventh fails, and the transmitter pauses 100 ms. So the board gets only
   a few old stick positions after a stall.
 - **The settings of the radio are those of older firmware**: ESP-NOW in station mode, no power save, transmit power
@@ -328,6 +328,8 @@ tool and the pages are the same. An update over the air works in both directions
 | Update and Wi-Fi pages, "Cancel" and switching off react at once | Tasks no longer look at flags every 100 to 200 ms |
 | Deleting or choosing a board does not wait for the flash | Saves run in the background |
 | The motion page shows the reading of the firmware, not one of its own | The page could swallow a tap |
+| **An unchanged stick is sent every 100 ms over ESP-NOW**, not every 500 ms | The board counts the remote as lost after 1 s, so two lost packets were enough |
+| **Holding the button for 10 s does not turn the remote off during a ride**, as long as telemetry arrives | The button is also a control |
 | Holding the button for 10 s does not help if a small task hangs. The watchdog restarts the remote after 5 s | They share an executor |
 | An update refuses redirects from HTTPS to HTTP, old encryption, and certificates with only a "common name" | Rules of `rustls` |
 | Names with invalid characters show a replacement character | Rust texts are always valid UTF-8 |
