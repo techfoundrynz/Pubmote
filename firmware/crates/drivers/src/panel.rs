@@ -62,6 +62,8 @@ pub struct PanelConfig {
     pub reset: Option<i32>,
     /// Backlight PWM (GC9A01) or panel power (AMOLED).
     pub backlight: Option<i32>,
+    /// A low level turns the light (or the power of an AMOLED) on.
+    pub backlight_inverted: bool,
     /// Column and row of the first visible pixel.
     pub gap: (usize, usize),
 }
@@ -101,6 +103,7 @@ pub const PANEL: PanelConfig = PanelConfig {
     },
     reset: board::DISP_RST,
     backlight: board::DISP_BL,
+    backlight_inverted: board::DISP_BL_HIGH_LEVEL == 0,
     gap: (board::PANEL_X_GAP as usize, board::PANEL_Y_GAP as usize),
 };
 const _: () = assert!(board::DISP_GC9A01 || board::DISP_SH8601 || board::DISP_CO5300, "no supported panel");
@@ -125,9 +128,9 @@ impl LcdPanel {
         pm_hal::logi!(DRIVER_TAG, "Preinit display driver");
         let gc9a01 = config.kind == PanelKind::Gc9a01;
         if gc9a01 {
-            start_backlight(config.backlight)
+            start_backlight(config.backlight, config.backlight_inverted)
         } else {
-            power_on(config.backlight)
+            power_on(config.backlight, config.backlight_inverted)
         }
         pm_hal::logi!(TAG, "Initialize SPI bus");
         pm_hal::logi!(TAG, "Install panel IO");
@@ -207,21 +210,21 @@ impl LcdPanel {
     }
 }
 /// Starts the backlight PWM (1 kHz, 8 bit) at 0.
-fn start_backlight(pin: Option<i32>) {
+fn start_backlight(pin: Option<i32>, inverted: bool) {
     pm_hal::logi!(GC9A01_TAG, "Preinit GC9A01 display driver");
     // Errors are ignored: the panel still works without its backlight.
     let _ = pwm::timer_config(BACKLIGHT, 1000, 8);
     if let Some(pin) = pin {
-        let _ = pwm::channel_config(BACKLIGHT, BACKLIGHT, pin, 0, board::DISP_BL_HIGH_LEVEL == 0);
+        let _ = pwm::channel_config(BACKLIGHT, BACKLIGHT, pin, 0, inverted);
     }
     let _ = pwm::set_duty(BACKLIGHT, 0);
 }
 /// The panel power (LCD_EN) comes on before the bus starts.
-fn power_on(pin: Option<i32>) {
+fn power_on(pin: Option<i32>, inverted: bool) {
     pm_hal::logi!(SH8601_TAG, "Preinit SH8601 display driver");
     if let Some(pin) = pin {
         gpio::reset_pin(pin);
         gpio::set_mode(pin, Mode::Output);
-        gpio::set_level(pin, board::DISP_BL_HIGH_LEVEL != 0);
+        gpio::set_level(pin, !inverted);
     }
 }

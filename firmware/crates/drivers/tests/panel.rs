@@ -79,6 +79,7 @@ fn boards() -> Vec<Board<'static>> {
                 bus: Bus { clk, cs, wires, hz },
                 reset: Some(outputs[0]),
                 backlight: Some(if gc9a01 { numbers("pwm channel")[2] } else { pins("direction output")[0] }),
+                backlight_inverted: false,
                 gap: (gap[0] as usize, gap[1] as usize),
             },
             touch: Some(TouchConfig {
@@ -324,6 +325,19 @@ fn drivers_match_the_recording_on_every_board() {
             })
             .collect();
         assert_eq!(pwm, select(&board.lines, |l| l.starts_with("pwm ")), "{}: backlight", board.name);
+    }
+}
+
+/// No board of the recording has such a backlight.
+#[test]
+fn an_inverted_backlight_turns_on_with_a_low_level() {
+    for board in &boards() {
+        let _g = fake::start();
+        Trace::default().attach_touch(board.touch.unwrap().kind);
+        let config = PanelConfig { backlight_inverted: true, ..board.panel };
+        let _panel = block_on(LcdPanel::start(&config)).unwrap();
+        let on = fake::pwm::ops().iter().any(|op| matches!(op, fake::pwm::Op::Channel { invert: true, .. }));
+        assert!(on || !fake::gpio::pin(config.backlight.unwrap()).level, "{}", board.name);
     }
 }
 
