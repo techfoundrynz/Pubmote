@@ -1,7 +1,5 @@
-//! Ports of `tests/early_wake_test.cpp`, `charger_wake_test.cpp`,
-//! `wake_sources_test.cpp`, `test_shipping_mode.py` and the last part of
-//! `wake_hold_test.cpp`. The real functions run; the other modules are
-//! replaced through `powermanagement::fake`.
+//! Early wake check, wake by the charger, wake sources, shipping mode, power-on hold and the power task. The real
+//! functions run; the other modules are replaced through `powermanagement::fake`.
 use pm_control::{remoteinputs::ButtonEvent, stats::RemoteStats};
 use pm_core::{
     telemetry_types::RemoteChargeState,
@@ -216,7 +214,7 @@ fn end_of(f: impl Future) -> End {
     }
 }
 
-// ---- early_wake_test.cpp ----
+// ---- The early wake check ----
 
 async fn early_wake() {
     steps::check_early_wake(&wdt()).await;
@@ -265,7 +263,7 @@ fn rejected_wakes_go_back_to_sleep_before_the_charger_starts() {
     world(|w| w.probe_supported = false);
     assert!(!early_in_this_world(ext0, button, true, true, Unavailable));
 
-    // Not in the C test: nothing but the probe ran, and the wake is armed again.
+    // Nothing but the probe ran, and the wake is armed again.
     assert!(early(ext1, button, true, true, Cancelled));
     assert_eq!(calls(), ["probe"]);
     assert_eq!(fake::ulp::armed().unwrap().gpio, BUTTON);
@@ -273,7 +271,7 @@ fn rejected_wakes_go_back_to_sleep_before_the_charger_starts() {
     assert_eq!(ops[ops.len() - 2..], [fake::sleep::Op::Ext1(button | pmu, false), fake::sleep::Op::DeepSleep]);
 }
 
-// ---- charger_wake_test.cpp ----
+// ---- Wake by the charger ----
 
 /// True if the remote stays on for the charger.
 fn charger_wake(before_sleep: bool, current: bool) -> bool {
@@ -320,7 +318,7 @@ fn the_charger_interrupt_gets_200_ms_to_settle() {
     assert!(fake::log::lines()[0].contains("PMU_INT did not go high within the expected time."));
 }
 
-/// Not in the C tests. C++ also sleeps here, and then only a reset or a power cycle starts the remote.
+/// In the last case only a reset or a power cycle starts the remote again.
 #[test]
 fn without_a_wake_source_it_still_sleeps() {
     let _g = fake::start();
@@ -336,7 +334,7 @@ fn without_a_wake_source_it_still_sleeps() {
     }
 }
 
-// ---- wake_sources_test.cpp, built there with and without PMU_INT ----
+// ---- Wake sources, with and without a charger interrupt ----
 
 use fake::sleep::Op;
 fn enable(pmu_int: Option<i32>, change: impl FnOnce(&mut World)) -> (pm_hal::EspResult, Vec<Op>) {
@@ -396,14 +394,14 @@ fn wake_sources_without_pmu_int() {
     let _g = fake::start();
     wake_sources(None);
 }
-/// Not in the C tests: every control pin is driven to its off level and held.
+/// Every control pin is driven to its off level and held.
 #[test]
 fn control_pins_are_held_during_sleep_and_released_at_boot() {
     let _g = fake::start();
     boot(Some(PMU));
     steps::configure_sleep_pins();
     let pins = [
-        (pm_board::DISP_BL, false),
+        (pm_board::DISP_BL, pm_board::DISP_BL_HIGH_LEVEL == 0),
         (pm_board::HAPTIC_EN, false),
         (pm_board::LED_DATA, false),
         (pm_board::BUZZER_PWM, pm_board::BUZZER_LEVEL == 0),
@@ -422,7 +420,7 @@ fn control_pins_are_held_during_sleep_and_released_at_boot() {
     }
 }
 
-// ---- test_shipping_mode.py ----
+// ---- Shipping mode ----
 
 #[test]
 fn shipping_mode_shutdown_order_and_usb_recheck() {
@@ -473,7 +471,7 @@ fn shipping_mode_shutdown_order_and_usb_recheck() {
         assert!(!gpio::level(rail));
     }
 }
-/// Only in the Rust version: here a save may still wait when the remote turns off.
+/// A save may still wait for `Worker` when the remote turns off.
 #[test]
 fn saves_end_before_sleep_but_cannot_prevent_it() {
     let _g = fake::start();
@@ -508,7 +506,7 @@ fn sample_power() {
     assert_eq!(power_management_is_power_connected(), world(|w| w.powered));
 }
 
-// ---- wake_hold_test.cpp, last part ----
+// ---- The power-on hold ----
 
 /// Main CPU uses the recorded verdict, never the later GPIO level or boot age.
 #[test]
@@ -523,7 +521,7 @@ fn button_wake_needs_a_confirmed_verdict() {
     }
 }
 
-// ---- Not in the C tests: the power task and the start-up ----
+// ---- The power task and the start-up ----
 
 /// Runs `f` after this many ms, next to the task under test.
 fn at_ms(ms: u32, f: fn()) {
@@ -620,7 +618,7 @@ fn an_empty_battery_turns_a_board_without_cutoff_off_in_the_normal_way() {
     let off = empty_battery(&[LOW], |_| {}).unwrap();
     assert!((5_000..10_000).contains(&off), "{off} ms");
     let steps_taken = calls();
-    // It beeps as before, and then does what the power button does: vibrate, save, sleep.
+    // It beeps, and then does what the power button does: vibrate, save, sleep.
     assert!(count(&format!("tone {NOTE_ERROR} 500")) >= 5 && count("charger_cutoff") == 0);
     let at = |name: &str| steps_taken.iter().position(|c| c == name).unwrap();
     assert!(at("vibrate") < at("display_off") && at("display_off") < at("settings_flush"));
@@ -681,7 +679,7 @@ fn an_empty_battery_does_not_turn_the_remote_off_under_a_rider() {
     });
     assert!((20_000..23_500).contains(&off.unwrap()), "{off:?}");
 }
-/// The charger chip of these boards cuts the battery off, at the first low reading as in C++.
+/// The charger chip of these boards cuts the battery off, at the first low reading.
 #[test]
 fn boards_with_cutoff_keep_their_way_to_turn_off() {
     let _g = fake::start();

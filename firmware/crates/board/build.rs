@@ -4,7 +4,7 @@ use std::{env, fs, path::Path};
 #[allow(dead_code, reason = "the build tools use the rest")]
 mod board_file;
 
-/// The time of this build in the format of C's `__DATE__ " " __TIME__`, but in UTC.
+/// The time of this build as `Jan  2 2026 03:04:05`, in UTC.
 fn build_date() -> String {
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
@@ -56,7 +56,7 @@ fn main() {
     let mut out = match board_file::Board::parse(&read(&path)) {
         Ok(file) => {
             let bootloader = root.join("bootloader").join(file.bootloader());
-            assert!(bootloader.exists(), "{} is missing, see firmware/bootloader/README.md", bootloader.display());
+            assert!(bootloader.exists(), "{} is missing, see docs/development.md", bootloader.display());
             file.constants()
         }
         Err(error) => panic!("{}:\n{error}", path.display()),

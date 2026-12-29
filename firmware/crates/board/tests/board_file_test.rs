@@ -114,6 +114,12 @@ fn impossible_boards_fail() {
         let error = error(from, to);
         assert!(error.contains(message), "{error}");
     }
+    let parse = |text: String| Board::parse(&text).err().unwrap_or_default();
+    let imu = "[imu]\ndriver = \"qmi8658\"\naddress = ";
+    let sy6970 = GOOD.replace("\"adc\"", "\"sy6970\"");
+    assert_eq!(parse(format!("{sy6970}{imu}0x6A")), "imu: the chip has the same I2C address as power, 0x6a");
+    assert_eq!(parse(format!("{sy6970}{imu}0x6B")), "");
+    assert_eq!(parse(format!("{GOOD}{imu}0x6C")), "imu: the address of a QMI8658 is 0x6A or 0x6B");
     // The same pins are free on other modules.
     let uart = GOOD.replace("console = \"usb\"", "console = \"uart\"");
     assert!(Board::parse(&uart.replace("sda = 1\n", "sda = 19\n")).is_ok());

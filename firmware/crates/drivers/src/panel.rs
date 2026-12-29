@@ -96,8 +96,7 @@ pub const PANEL: PanelConfig = PanelConfig {
                 data: [pin(board::DISP_SDIO0), pin(board::DISP_SDIO1), pin(board::DISP_SDIO2), pin(board::DISP_SDIO3)],
             }
         },
-        // The GC9A01 header of the C++ firmware says 20 MHz, but nothing uses that value: every
-        // board runs at 80 MHz.
+        // Every panel runs at 80 MHz.
         hz: 80_000_000,
     },
     reset: board::DISP_RST,
@@ -200,7 +199,7 @@ impl LcdPanel {
             let _ = p.set_hbm(on);
         }
     }
-    /// The GC9A01 driver has no sleep command, as in C.
+    /// Does nothing for the GC9A01, whose driver has no sleep command.
     pub fn sleep(&mut self) {
         if let Controller::Sh8601(p) = &mut self.0 {
             let _ = p.disp_sleep(true);
@@ -210,10 +209,10 @@ impl LcdPanel {
 /// Starts the backlight PWM (1 kHz, 8 bit) at 0.
 fn start_backlight(pin: Option<i32>) {
     pm_hal::logi!(GC9A01_TAG, "Preinit GC9A01 display driver");
-    // Errors are ignored, as in the C code: the panel still works without its backlight.
+    // Errors are ignored: the panel still works without its backlight.
     let _ = pwm::timer_config(BACKLIGHT, 1000, 8);
     if let Some(pin) = pin {
-        let _ = pwm::channel_config(BACKLIGHT, BACKLIGHT, pin, 0, false);
+        let _ = pwm::channel_config(BACKLIGHT, BACKLIGHT, pin, 0, board::DISP_BL_HIGH_LEVEL == 0);
     }
     let _ = pwm::set_duty(BACKLIGHT, 0);
 }
@@ -223,6 +222,6 @@ fn power_on(pin: Option<i32>) {
     if let Some(pin) = pin {
         gpio::reset_pin(pin);
         gpio::set_mode(pin, Mode::Output);
-        gpio::set_level(pin, true);
+        gpio::set_level(pin, board::DISP_BL_HIGH_LEVEL != 0);
     }
 }

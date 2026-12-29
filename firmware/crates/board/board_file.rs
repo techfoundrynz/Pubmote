@@ -335,6 +335,31 @@ impl Board {
             }
             used.push((name, pin));
         }
+        // All of them are on one I2C bus.
+        let touch = self.touch.as_ref().map(|t| match t.driver {
+            TouchDriver::Cst816s => 0x15,
+            TouchDriver::Ft3168 => 0x38,
+            TouchDriver::Cst9217 => 0x5A,
+        });
+        let charger = match p.driver {
+            Charger::Sy6970 => Some(0x6A),
+            Charger::Axp2101 => Some(0x34),
+            Charger::Adc => None,
+        };
+        let chips = [
+            ("touch", touch),
+            ("power", charger),
+            ("imu", self.imu.as_ref().map(|i| i.address)),
+            ("haptic", self.haptic.as_ref().map(|_| 0x5A)),
+        ];
+        for (i, (name, address)) in chips.iter().enumerate() {
+            if let Some((other, _)) = chips[..i].iter().find(|(_, a)| a.is_some() && a == address) {
+                return Err(format!("{name}: the chip has the same I2C address as {other}, {:#x}", address.unwrap()));
+            }
+        }
+        if self.imu.as_ref().is_some_and(|i| ![0x6A, 0x6B].contains(&i.address)) {
+            return fail("imu: the address of a QMI8658 is 0x6A or 0x6B");
+        }
         Ok(())
     }
     /// The body of the crate `pm-board`.

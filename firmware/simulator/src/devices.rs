@@ -55,6 +55,10 @@ pub struct Chip {
     read: fn(&mut Registers, &mut World, u8),
     /// Reacts to a value that was written.
     written: fn(&mut Registers, &mut World, u8, u8),
+    /// Answers a read without a register number, for chips that get the number in a transfer before it.
+    answer: fn(u8, &World, &mut [u8]),
+    /// First byte of the last transfer that wrote something.
+    last: u8,
     world: SharedWorld,
 }
 impl Chip {
@@ -68,11 +72,12 @@ impl Chip {
         for &(register, value) in initial {
             registers[register as usize] = value;
         }
-        Chip { registers, read, written, world: world.clone() }
+        Chip { registers, read, written, answer: |_, _, data| data.fill(0), last: 0, world: world.clone() }
     }
     pub fn transfer(&mut self, write: &[u8], read: &mut [u8]) {
-        let Some((&first, values)) = write.split_first() else { return read.fill(0) };
         let mut world = self.world.lock().unwrap();
+        let Some((&first, values)) = write.split_first() else { return (self.answer)(self.last, &world, read) };
+        self.last = first;
         for (offset, &value) in values.iter().enumerate() {
             let register = first.wrapping_add(offset as u8);
             self.registers[register as usize] = value;
@@ -114,6 +119,21 @@ pub fn ft5x06(world: &SharedWorld) -> Chip {
         }
     }
     Chip::new(world, &[], read, nothing_written)
+}
+/// CST9217, one finger. Its registers have two bytes, and register 0xD000 holds the finger.
+pub fn cst9217(world: &SharedWorld) -> Chip {
+    fn answer(last: u8, world: &World, data: &mut [u8]) {
+        data.fill(0);
+        if let (0xD0, Some(&(x, y))) = (last, world.touches.first()) {
+            let low = (x << 4 | y & 0x0F) as u8;
+            for (to, from) in data.iter_mut().zip([0x06, (x >> 4) as u8, (y >> 4) as u8, low, 0, 1, 0xAB]) {
+                *to = from;
+            }
+        } else if data.len() > 6 {
+            data[6] = 0xAB;
+        }
+    }
+    Chip { answer, ..Chip::new(world, &[], |_, _, _| {}, nothing_written) }
 }
 /// SY6970 charger.
 pub fn sy6970(world: &SharedWorld) -> Chip {
@@ -215,7 +235,16 @@ mod tests {
         let mut ft = ft5x06(&world);
         assert_eq!(read(&mut ft, 0x02), [2]);
         assert_eq!(read(&mut ft, 0x03), [0x01, 0x2C, 0x00, 0x11, 0, 0, 0x00, 0x05, 0x01, 0x90, 0, 0]);
+        let mut cst = cst9217(&world);
+        let mut finger = || {
+            let mut out = [0; 10];
+            cst.transfer(&[0xD0, 0x00], &mut []);
+            cst.transfer(&[], &mut out);
+            out
+        };
+        assert_eq!(finger(), [0x06, 0x12, 0x01, 0xC1, 0, 1, 0xAB, 0, 0, 0]);
         world.lock().unwrap().touches.clear();
+        assert_eq!(finger(), [0, 0, 0, 0, 0, 0, 0xAB, 0, 0, 0]);
         assert_eq!(read(&mut ft, 0x02), [0]);
         assert_eq!(read(&mut cst816s(&world), 0x02), [0]);
     }

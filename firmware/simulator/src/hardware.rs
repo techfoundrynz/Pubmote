@@ -1,6 +1,11 @@
 //! Connects the surroundings ([`Simulation`]) to the firmware's hardware layer: chips to the I2C bus,
 //! levels to pins, packets to the radio.
-use crate::{commands::Command, devices::{self, Charge, Chip, SharedWorld}, receiver::{BLE, Mac}, simulation::Simulation};
+use crate::{
+    commands::Command,
+    devices::{self, Charge, Chip, SharedWorld},
+    receiver::{BLE, Mac},
+    simulation::Simulation,
+};
 use pm_board as board;
 use pm_hal::fake::{adc, espnow, gpio, i2c, lcd, sleep, ulp};
 use pm_services::charge::charge_driver::battery_mv_to_percent;
@@ -19,9 +24,10 @@ fn chips(world: &SharedWorld) -> Vec<(u8, Chip)> {
     };
     add(board::TP_CST816S, 0x15, devices::cst816s);
     add(board::TP_FT3168, 0x38, devices::ft5x06);
+    add(board::TP_CST9217, 0x5A, devices::cst9217);
     add(board::PMU_SY6970, 0x6A, devices::sy6970);
     add(board::PMU_AXP2101, 0x34, devices::axp2101);
-    add(board::IMU_QMI8658, 0x6B, devices::qmi8658);
+    add(board::IMU_QMI8658, board::QMI8658_ADDR as u8, devices::qmi8658);
     add(board::HAPTIC_DRV2605, 0x5A, devices::drv2605);
     chips
 }
