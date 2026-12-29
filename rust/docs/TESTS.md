@@ -1,7 +1,7 @@
 # Tests of the C++ firmware and where they are ported
 
 Every test that exists for the C++ firmware, by the area that ports it. Made from the sources at
-commit `330bb41e`, and level with master `3bb5dd87` (firmware 0.12.1). Display.23 and
+commit `330bb41e`, and level with master `3bb5dd87` (firmware 0.12.1). Store.5, display.23, input.30, screens.11 and
 tools.63 to tools.65 came between the two. "Today" is the result of the old test before the port, run out of tree (see
 [areas/baseline.md](areas/baseline.md)). The details for each area, with the exact Rust test names,
 are in `docs/tests/<area>.md`. "Rust test" names the file and the test, or the reason why the test has no
@@ -18,21 +18,21 @@ than the sum of its scenarios, because its fakes check things too.
 | Area | C/C++ programs | C/C++ scenarios | Python | Rust UI | Simulator | Browser | Node | Checks in C/C++ |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | base | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| store | 1 | 3 | 0 | 0 | 0 | 0 | 0 | 34 |
+| store | 2 | 3 | 0 | 0 | 0 | 0 | 0 | 42 |
 | radio | 7 | 4 | 1 | 0 | 0 | 0 | 0 | 195 |
 | net | 2 | 0 | 12 | 0 | 0 | 0 | 0 | 32 |
 | display | 2 | 0 | 0 | 21 | 0 | 0 | 0 | 18 |
 | power | 8 | 12 | 9 | 0 | 0 | 0 | 0 | 151 |
-| input | 6 | 22 | 1 | 0 | 0 | 0 | 0 | 100 |
+| input | 7 | 22 | 1 | 0 | 0 | 0 | 0 | 108 |
 | console | 3 | 11 | 0 | 0 | 0 | 0 | 0 | 144 |
-| screens | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 125 |
+| screens | 5 | 3 | 3 | 0 | 0 | 0 | 0 | 135 |
 | tools | 0 | 0 | 50 | 0 | 10 | 1 | 4 | 0 |
-| **all** | **33** | **55** | **76** | **21** | **10** | **1** | **4** | **799** |
+| **all** | **36** | **55** | **76** | **21** | **10** | **1** | **4** | **825** |
 
-CTest knows 25 targets in `tests`, 9 in `tests/radio`, 1 in `tests/dma` and 3 repeated ones in `tests/imu`.
+CTest knows 28 targets in `tests`, 9 in `tests/radio`, 1 in `tests/dma` and 3 repeated ones in `tests/imu`.
 `wake_sources_test.cpp` is built twice, `charger_init_test.cpp` three times (SY6970, AXP2101, ADC), and
 `input_router_test.c` is only built by its Python test, so
-there are 33 test programs in the table.
+there are 36 test programs in the table.
 
 ## Old tests and their Rust tests
 
@@ -40,16 +40,16 @@ Rows of the tables below.
 
 | Area | Rows | Ported | Shared, unchanged | None |
 | --- | --- | --- | --- | --- |
-| store | 4 | 4 | 0 | 0 |
+| store | 5 | 5 | 0 | 0 |
 | radio | 12 | 11 | 0 | 1 |
 | net | 14 | 14 | 0 | 0 |
 | display | 23 | 23 | 0 | 0 |
 | power | 29 | 29 | 0 | 0 |
-| input | 29 | 29 | 0 | 0 |
+| input | 30 | 30 | 0 | 0 |
 | console | 14 | 12 | 0 | 2 |
-| screens | 10 | 10 | 0 | 0 |
+| screens | 11 | 11 | 0 | 0 |
 | tools | 65 | 27 | 11 | 27 |
-| **all** | **200** | **159** | **11** | **30** |
+| **all** | **203** | **162** | **11** | **30** |
 
 ## base
 
@@ -63,6 +63,7 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | store.2 | state / test_notifications_and_reset (10) | `tests/state_test.cpp:16` |  | `crates/control/tests/stats_test.rs`: `notifications_and_reset` |
 | [x] | store.3 | state / test_settings_and_pairing (18) | `tests/state_test.cpp:40` |  | `crates/settings/tests/settings_state.rs`: `settings_and_pairing`, `calibration_and_imu_limits` |
 | [x] | store.4 | state / test_concurrent_snapshots (6) | `tests/state_test.cpp:83` |  | `crates/settings/tests/settings_state.rs`: `concurrent_snapshots`, `crates/control/tests/stats_test.rs`: `concurrent_snapshots` |
+| [x] | store.5 | **settings_store**, whole target (8 checks) | `tests/settings_store_test.c` | pass | `crates/services/tests/settings_save.rs`: `saved_text_is_never_logged` |
 
 ## radio
 
@@ -195,6 +196,7 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | input.27 | input_router / main (2) | `tests/input_router_test.c:11` |  | `crates/control/tests/input_router_test.rs`: `input_router` |
 | [x] | input.28 | input_router / main: Returning to Stats while holding Up cannot forward the navigation input. (12) | `tests/input_router_test.c:20` |  | `crates/control/tests/input_router_test.rs`: `input_router` |
 | [x] | input.29 | test_input_router / test_neutral_handoff_and_navigation_repeat | `tests/test_input_router.py:12` | pass | `crates/control/tests/input_router_test.rs`: `input_router` |
+| [x] | input.30 | **stick_guard**, whole target (8 checks) | `tests/stick_guard_test.c` | pass | `crates/core/tests/stick_guard_test.rs`: `a_short_failure_holds_the_value_and_a_longer_one_goes_neutral`; with the real task `crates/control/tests/stick_to_board_test.rs`: `an_adc_that_fails_goes_neutral_after_200_ms`, `each_axis_has_its_own_time` |
 
 ## console
 
@@ -229,6 +231,7 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | screens.8 | test_extras_screen / test_confirmations_and_action_ownership | `tests/test_extras_screen.py:89` | pass (gcc only) | `crates/screens/tests/screens/extras.rs`: `factory_reset_is_confirmed_once_and_restarts_only_after_success`, `shipping_mode_needs_a_charger_chip_and_no_usb`, `leaving_the_screen_drops_the_pending_action` |
 | [x] | screens.9 | test_stats_dimming / test_saved_mode_loading | `tests/test_stats_dimming.py:177` | fails to compile (old stub lacks INPUT_ACTION_STICK_LEFT/RIGHT) | `crates/screens/tests/pose_brightness_test.rs`: `saved_mode_loading` |
 | [x] | screens.10 | test_stats_dimming / test_stats_lifecycle_with_and_without_imu | `tests/test_stats_dimming.py:222` | fails to compile (old stub lacks INPUT_ACTION_STICK_LEFT/RIGHT) | `crates/screens/tests/pose_brightness_test.rs`: `stats_brightness_follows_the_pose`, `a_pose_from_an_old_stats_session_is_dropped`, `crates/screens/tests/screens/stats.rs`: `dimming_follows_the_pose_and_never_outlives_the_screen` |
+| [x] | screens.11 | **boards_screen**, whole target (10 checks) | `tests/boards_screen_test.cpp` | pass | `crates/screens/tests/screens/boards.rs`: `delete_and_pair_never_get_the_answers_of_each_other` |
 
 ## tools
 
