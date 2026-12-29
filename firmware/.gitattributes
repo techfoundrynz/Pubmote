@@ -1,3 +1,6 @@
 # The attributes of the repository treat every other file as text and would change its line ends.
 *.bin binary
 *.img binary
+# Recorded data and the source of Lua. GitHub does not unfold them in a pull request.
+tests/golden/** linguist-generated
+crates/lua/vendor/** linguist-generated
