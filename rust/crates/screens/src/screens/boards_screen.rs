@@ -2,22 +2,12 @@
 use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
 use crate::ui_operation::ui_operation_start;
 use alloc::{boxed::Box, string::String, vec::Vec};
-use core::{
-    ffi::CStr,
-    sync::atomic::{AtomicI32, Ordering::SeqCst},
-};
+use core::ffi::CStr;
 use pm_control::{boards::*, comms::CommsType, connection::*};
 use pm_hal::{EspErr, EspResult};
 use pm_ui::{PairedBoard, Screen, UiState, slint::ComponentHandle};
 
 const TAG: &CStr = c"PUBREMOTE-BOARDS_SCREEN";
-
-/// UI task only; -1: none.
-static PENDING_DELETE_IDX: AtomicI32 = AtomicI32::new(-1);
-
-fn hide_confirm_dialog() {
-    on_ui(|ui| ui.global::<UiState>().set_show_confirm_dialog(false));
-}
 
 /// Moves the radio to the active board's protocol and connects.
 async fn connect_active_board() -> EspResult {
@@ -30,29 +20,6 @@ pub fn setup_boards_properties() {
     pm_hal::logi!(TAG, "Setting up boards screen properties");
     on_ui(|ui| {
         let state = ui.global::<UiState>();
-        PENDING_DELETE_IDX.store(-1, SeqCst);
-
-        state.on_confirm_dialog_accepted(|| {
-            hide_confirm_dialog();
-            let index = PENDING_DELETE_IDX.swap(-1, SeqCst);
-            if index >= 0 {
-                ui_operation_start(
-                    "Removing board...",
-                    Box::pin(async move {
-                        if !delete_paired_device_index(index as u8) {
-                            return Err(EspErr::INVALID_ARG);
-                        }
-                        connect_active_board().await
-                    }),
-                    Some(Box::new(setup_boards_properties)),
-                );
-            }
-        });
-        state.on_confirm_dialog_rejected(|| {
-            hide_confirm_dialog();
-            PENDING_DELETE_IDX.store(-1, SeqCst);
-        });
-
         let default_idx = i32::from(get_default_device_index());
         let boards: Vec<PairedBoard> = (0..get_paired_device_count())
             .filter_map(|i| {
@@ -86,9 +53,24 @@ pub fn handle_select_board(index: i32) {
     );
 }
 
+fn delete_board(index: i32) {
+    on_ui(move |ui| {
+        ui.global::<UiState>().set_show_confirm_dialog(false);
+        ui_operation_start(
+            "Removing board...",
+            Box::pin(async move {
+                if !delete_paired_device_index(index as u8) {
+                    return Err(EspErr::INVALID_ARG);
+                }
+                connect_active_board().await
+            }),
+            Some(Box::new(setup_boards_properties)),
+        );
+    });
+}
+
 pub fn handle_delete_board(index: i32) {
     pm_hal::logi!(TAG, "Request to delete board at index {}", index);
-    PENDING_DELETE_IDX.store(index, SeqCst);
 
     let name = match get_paired_device(index as u8) {
         Some(device) => {
@@ -100,6 +82,10 @@ pub fn handle_delete_board(index: i32) {
     let message = alloc::format!("Are you sure you want to delete board {name}?");
     on_ui(move |ui| {
         let state = ui.global::<UiState>();
+        // Set for each dialog: "Pair New Board" uses the same one with other actions
+        state.on_confirm_dialog_accepted(move || delete_board(index));
+        state.on_confirm_dialog_rejected(|| on_ui(|ui| ui.global::<UiState>().set_show_confirm_dialog(false)));
+
         state.set_confirm_dialog_title("Delete Board".into());
         state.set_confirm_dialog_message(message.into());
         state.set_confirm_dialog_confirm_text("Delete".into());

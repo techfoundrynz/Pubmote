@@ -28,6 +28,7 @@ pub mod log_ring;
 pub mod number_utils;
 pub mod protocol;
 pub mod stick;
+pub mod stick_guard;
 pub mod telemetry_types;
 pub mod tones;
 pub mod transport;

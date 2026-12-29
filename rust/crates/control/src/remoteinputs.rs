@@ -17,6 +17,7 @@ use pm_core::haptic::HapticFeedbackPattern;
 use pm_core::{
     button::{Button, Event, SHORT_PRESS_MS, TICK_MS},
     stick::{AxisCalibration, convert_adc_to_axis},
+    stick_guard::StickGuard,
 };
 use pm_hal::{
     AdcUnit, Edge, EspErr, Mode, Pull, adc, exec, gpio, loge, logi, logw, sleep, sync::Critical, task::Wdt, time,
@@ -94,14 +95,23 @@ fn config_axis(input: Option<AdcInput>, name: &str) -> Option<AdcInput> {
     }
     input
 }
-/// Reads one axis. A failed read keeps the last value, as in C.
-fn read_axis(input: Option<AdcInput>, name: &str) -> Option<i32> {
-    let (unit, channel) = input?;
+enum Reading {
+    /// No new value: the axis has no pin, or a read failed a short time ago.
+    Hold,
+    Value(i32),
+    /// Reads have failed for too long, so the last value may be wrong.
+    Stale,
+}
+fn read_axis(input: Option<AdcInput>, name: &str, guard: &mut StickGuard, now_ms: i64) -> Reading {
+    let Some((unit, channel)) = input else { return Reading::Hold };
     match adc::read(unit, channel) {
-        Ok(value) => Some(value),
+        Ok(value) => {
+            guard.read_ok();
+            Reading::Value(value)
+        }
         Err(e) => {
             loge!(TAG, "Error reading {} axis: {}", name, e.0);
-            None
+            if guard.read_failed(now_ms) { Reading::Hold } else { Reading::Stale }
         }
     }
 }
@@ -133,6 +143,7 @@ async fn sample_stick(activity: fn()) {
     // A stuck input task then resets the remote (recoverable) instead of
     // silently dropping control input
     let watchdog = Wdt::new(c"thumbstick_task");
+    let (mut x_guard, mut y_guard) = (StickGuard::default(), StickGuard::default());
 
     while STICK_SHOULD_RUN.load(SeqCst) {
         watchdog.feed();
@@ -140,31 +151,39 @@ async fn sample_stick(activity: fn()) {
         let mut changed = false;
         let c = settings_get_calibration();
 
-        if let Some(value) = read_axis(x_input, "X") {
-            JOYSTICK_DATA.with(|j| j.x = value as u16);
-            let calibration = AxisCalibration {
-                min: c.x_min as i16 as i32,
-                mid: c.x_center as i16 as i32,
-                max: c.x_max as i16 as i32,
-                deadband: c.deadband as i16 as i32,
-                expo: c.expo,
-                invert: c.invert_x,
-            };
-            let axis = convert_adc_to_axis(value, &calibration);
-            changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_x, axis));
+        match read_axis(x_input, "X", &mut x_guard, start_ms) {
+            Reading::Value(value) => {
+                JOYSTICK_DATA.with(|j| j.x = value as u16);
+                let calibration = AxisCalibration {
+                    min: c.x_min as i16 as i32,
+                    mid: c.x_center as i16 as i32,
+                    max: c.x_max as i16 as i32,
+                    deadband: c.deadband as i16 as i32,
+                    expo: c.expo,
+                    invert: c.invert_x,
+                };
+                let axis = convert_adc_to_axis(value, &calibration);
+                changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_x, axis));
+            }
+            Reading::Stale => REMOTE_DATA.with(|r| r.js_x = 0.0),
+            Reading::Hold => {}
         }
-        if let Some(value) = read_axis(y_input, "Y") {
-            JOYSTICK_DATA.with(|j| j.y = value as u16);
-            let calibration = AxisCalibration {
-                min: c.y_min as i16 as i32,
-                mid: c.y_center as i16 as i32,
-                max: c.y_max as i16 as i32,
-                deadband: c.deadband as i16 as i32,
-                expo: c.expo,
-                invert: c.invert_y,
-            };
-            let axis = convert_adc_to_axis(value, &calibration);
-            changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_y, axis));
+        match read_axis(y_input, "Y", &mut y_guard, start_ms) {
+            Reading::Value(value) => {
+                JOYSTICK_DATA.with(|j| j.y = value as u16);
+                let calibration = AxisCalibration {
+                    min: c.y_min as i16 as i32,
+                    mid: c.y_center as i16 as i32,
+                    max: c.y_max as i16 as i32,
+                    deadband: c.deadband as i16 as i32,
+                    expo: c.expo,
+                    invert: c.invert_y,
+                };
+                let axis = convert_adc_to_axis(value, &calibration);
+                changed |= REMOTE_DATA.with(|r| store_if_changed(&mut r.js_y, axis));
+            }
+            Reading::Stale => REMOTE_DATA.with(|r| r.js_y = 0.0),
+            Reading::Hold => {}
         }
         if changed {
             activity();

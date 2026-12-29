@@ -162,14 +162,41 @@ fn another_page_sends_neutral_until_the_stick_was_released_on_the_ride_page() {
     assert_board_gets(NEUTRAL);
 }
 
-/// Behaviour of the C firmware, which `docs/areas/input.md` reports as a risk: the last position stays.
+/// A short failure repeats the last position. After 200 ms the board gets neutral, until a read succeeds.
 #[test]
-fn an_adc_that_fails_repeats_the_last_position() {
+fn an_adc_that_fails_goes_neutral_after_200_ms() {
     let _g = ride();
     stick(MIDDLE, 3000);
     assert_board_gets((0.5, 0.0, false));
+    let from = now_ms();
     adc::read_with(Box::new(|_| Err(EspErr::TIMEOUT)));
+    run_for_ms(600);
+    let sent = frames(from);
+    let neutral = sent.iter().position(|f| f.1 == NEUTRAL).unwrap();
+    assert!(sent[..neutral].iter().all(|f| f.1 == (0.5, 0.0, false)), "{sent:?}");
+    assert!(sent[neutral..].iter().all(|f| f.1 == NEUTRAL), "{sent:?}");
+    assert!((200..=200 + LATEST_MS).contains(&(sent[neutral].0 - from)), "after {} ms", sent[neutral].0 - from);
+
+    adc::read_with(Box::new(|pin| Ok(if pin == Y { 3000 } else { MIDDLE })));
     assert_board_gets((0.5, 0.0, false));
+}
+/// The other axis goes on. Failures with a good read in between never add up.
+#[test]
+fn each_axis_has_its_own_time() {
+    let _g = ride();
+    stick(3900, 3000);
+    assert_board_gets((0.5, 1.0, false));
+    adc::read_with(Box::new(|pin| if pin == Y { Err(EspErr::TIMEOUT) } else { Ok(3900) }));
+    run_for_ms(250);
+    assert_board_gets((0.0, 1.0, false));
+
+    adc::read_with(Box::new(|pin| match pin {
+        Y if now_ms() % 200 >= 20 => Err(EspErr::TIMEOUT),
+        Y => Ok(3000),
+        _ => Ok(3900),
+    }));
+    run_for_ms(250);
+    assert_board_gets((0.5, 1.0, false));
 }
 
 #[test]

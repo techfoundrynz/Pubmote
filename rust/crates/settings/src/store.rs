@@ -55,7 +55,7 @@ pub fn nvs_read_str(key: &str, size: usize) -> EspResult<String> {
                 loge!(TAG, "NVS string '{key}' ({required} bytes) exceeds caller buffer ({size}) - refusing");
                 Err(EspErr::INVALID_SIZE)
             } else {
-                logi!(TAG, "Read done, value = {value}");
+                // Never log the value: it can be the Wi-Fi password.
                 Ok(value)
             }
         }

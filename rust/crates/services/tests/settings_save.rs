@@ -236,3 +236,16 @@ fn calibration_needed() {
     settings_reset_calibration(&mut calibration, true, false);
     assert!(settings_calibration_needed(&pins, &calibration));
 }
+
+/// Users share exported logs. Ports `tests/settings_store_test.c`.
+#[test]
+fn saved_text_is_never_logged() {
+    let _g = start();
+    let password = "correct horse";
+    nvs_write_str("wifi_password", password).unwrap();
+    assert_eq!(nvs_read_str("wifi_password", 32).as_deref(), Ok(password));
+    // Too small a buffer is refused, also without showing the text
+    assert_eq!(nvs_read_str("wifi_password", 4), Err(EspErr::INVALID_SIZE));
+    assert!(logged("Read done") && logged("refusing"));
+    assert!(!logged(password));
+}

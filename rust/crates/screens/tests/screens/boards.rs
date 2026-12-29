@@ -74,7 +74,6 @@ fn deleting_a_board_asks_first() {
     assert_eq!(app.state().get_confirm_dialog_variant(), "danger");
     app.reject();
     assert_eq!(app.dialog(), None);
-    app.accept(); // Nothing is pending any more.
     app.assert_idle();
     assert_eq!(list(&app).len(), 3);
 
@@ -148,20 +147,64 @@ fn pairing_starts_with_the_chosen_protocol() {
     }
 }
 
-/// A bug of the C++ firmware, kept: after a failed start the dialog's answers still belong to pairing.
+/// "Delete Board" and "Pair New Board" share one dialog. Each must act on its own question.
+/// Ports `tests/boards_screen_test.cpp`.
 #[test]
-fn after_a_failed_pairing_start_the_delete_dialog_starts_pairing_as_in_cpp() {
+fn delete_and_pair_never_get_the_answers_of_each_other() {
     let _g = fake::start();
     let app = app();
+    app.state().invoke_delete_board(1);
+    assert_eq!(app.dialog().as_deref(), Some("Delete Board"));
+    app.reject();
+    assert_eq!(app.dialog(), None);
+    app.assert_idle();
+
+    // A failed radio switch leaves the user on this page
+    for (ble, message) in [(false, "Starting ESP-NOW..."), (true, "Starting Bluetooth...")] {
+        app.state().invoke_boards_pair_new();
+        assert_eq!(app.dialog().as_deref(), Some("Pair New Board"));
+        if ble {
+            app.reject()
+        } else {
+            app.accept()
+        }
+        app.operate_with(message, Err(EspErr::FAIL));
+        app.state().set_operation_error("".into());
+        assert_eq!(app.dialog(), None);
+        app.assert_screen(Screen::Boards);
+
+        // "Cancel" must not start pairing
+        app.state().invoke_delete_board(1);
+        app.ui.run_pending();
+        app.reject();
+        assert_eq!(app.dialog(), None);
+        app.assert_idle();
+        assert_eq!(settings_get_pairing().device_count, 3);
+    }
+
+    // "Delete" must delete, and not start pairing
+    app.state().invoke_delete_board(1);
+    app.ui.run_pending();
+    app.accept();
+    app.operate("Removing board...").unwrap();
+    app.ui.run_pending();
+    app.assert_screen(Screen::Boards);
+    assert_eq!(list(&app).iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["0B:CD:11", "0B:CD:33"]);
+
+    // Two quick taps: the board named last is the one that goes
+    app.state().invoke_delete_board(0);
+    app.state().invoke_delete_board(1);
+    app.ui.run_pending();
+    assert!(app.state().get_confirm_dialog_message().ends_with("0B:CD:33?"));
+    app.accept();
+    app.operate("Removing board...").unwrap();
+    app.ui.run_pending();
+    assert_eq!(list(&app).iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["0B:CD:11"]);
+
+    // Deleting does not break pairing
     app.state().invoke_boards_pair_new();
     app.ui.run_pending();
     app.accept();
-    app.operate_with("Starting ESP-NOW...", Err(EspErr::FAIL));
-    assert_eq!(app.state().get_operation_error(), FAILED);
-    app.state().set_operation_error("".into());
-    app.state().invoke_delete_board(0);
-    app.ui.run_pending();
-    app.accept();
-    app.assert_busy("Starting ESP-NOW...");
-    assert_eq!(settings_get_pairing().device_count, 3);
+    app.operate("Starting ESP-NOW...").unwrap();
+    app.assert_screen(Screen::Pairing);
 }
