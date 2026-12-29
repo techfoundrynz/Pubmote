@@ -103,11 +103,14 @@ fn with<R>(f: impl FnOnce(&mut [Slot; SLOTS]) -> R) -> R {
 
 /// The threads that ran when the watchdog fired, one for each core.
 static RUNNING_NOW: [AtomicU32; 2] = [AtomicU32::new(0), AtomicU32::new(0)];
-/// Call on the core itself.
+/// Call on the core itself. The idle hook of the scheduler has no thread: `rtos::current_task` panics there, and 0
+/// stands for it here.
+#[esp_hal::ram]
 pub(super) fn note_running(core: usize) {
-    if RUNNING.load(Relaxed) {
-        RUNNING_NOW[core].store(rtos::current_task().as_ptr() as u32, Relaxed);
-    }
+    let thread: u32;
+    // SAFETY: only reads the register in which `esp-rtos` keeps the current thread.
+    unsafe { core::arch::asm!("rur.threadptr {0}", out(reg) thread, options(nomem, nostack, preserves_flags)) };
+    RUNNING_NOW[core].store(thread, Relaxed);
 }
 pub(super) fn running_thread(core: usize) -> u32 {
     RUNNING_NOW[core].load(Relaxed)
@@ -115,6 +118,9 @@ pub(super) fn running_thread(core: usize) -> u32 {
 /// Name of the thread from [`note_running`]. Takes no lock, for the panic handler.
 pub(super) fn running_name(core: usize) -> &'static str {
     let thread = RUNNING_NOW[core].load(Relaxed);
+    if thread == 0 {
+        return "IDLE";
+    }
     after_crash()
         .iter()
         .find(|s| s.used && s.thread.is_some_and(|t| t.as_ptr() as u32 == thread))

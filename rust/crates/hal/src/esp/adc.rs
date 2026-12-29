@@ -45,6 +45,9 @@ pub fn init() -> EspResult {
             // The ADC stays powered. The Wi-Fi power detector uses the same supply.
             SENS::regs().sar_power_xpd_sar().modify(|_, w| w.force_xpd_sar().bits(3));
         }
+        // Off after a power-on and after each deep sleep, but it survives all other resets. Without it no conversion
+        // ever ends.
+        SENS::regs().sar_peri_clk_gate_conf().modify(|_, w| w.saradc_clk_en().set_bit());
         LPWR::regs().ana_conf().modify(|_, w| w.sar_i2c_pu().set_bit());
         // The arbiter of ADC2 is in this peripheral.
         SYSTEM::regs().perip_clk_en0().modify(|_, w| w.apb_saradc_clk_en().set_bit());
