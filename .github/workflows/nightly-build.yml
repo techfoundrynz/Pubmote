@@ -1,9 +1,10 @@
 name: Nightly Builds
 
-# Runs every night at 11:30 PM
+# Runs every night at 11:30 PM UTC, or manually
 on:
   schedule:
     - cron: "30 23 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}
@@ -77,21 +78,17 @@ jobs:
         with:
           ref: master
 
-      - name: Check for Tag
-        id: check_for_tag_in_delete_job
+      # Either can be missing, for example when an earlier run failed halfway.
+      - name: Delete the old release and its tag
         run: |
-          TAG_NAME="nightly"
-          git fetch --tags
-          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
-            echo "TAG_FOUND=YES" >> $GITHUB_OUTPUT
-          else
-            echo "TAG_FOUND=NO" >> $GITHUB_OUTPUT
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx nightly <<< "$releases"; then
+            gh release delete nightly --yes
           fi
-
-      # Delete the release if it already exists
-      - name: Delete tag
-        if: ${{ steps.check_for_tag_in_delete_job.outputs.TAG_FOUND == 'YES' }}
-        run: gh release delete nightly --cleanup-tag
+          tag=$(git ls-remote origin refs/tags/nightly)
+          if [ -n "$tag" ]; then
+            git push origin --delete refs/tags/nightly
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
