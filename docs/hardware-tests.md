@@ -32,10 +32,12 @@ version is the text in `firmware/VERSION`. [Other boards](#other-boards) lists w
 ### What is known so far
 
 One Pingumote has run test versions of this firmware, with the bootloader of an older release. Its self-test passed,
-and so did deep sleep: power off, start with the button, wake by USB, off with USB connected, and a setting saved right
-before power-off. Also a crash with core dump, ten restarts and 60 saves in a row. **The rest from stage 2 on is open
-for version 0.13.0, above all the link to a board.** From stage 1, still open are touch and stick movement, and whether
-vibration, tones and LED are right. Numbers to compare with:
+and so did deep sleep: power off, start with the button, wake by USB, off with USB connected, and a setting saved
+right before power-off. Also a crash with core dump, ten restarts and 60 saves in a row. A real update over Wi-Fi to
+the C++ release 0.12.2 took 58 seconds and kept the settings. Eight checks for updates, ten changes between ESP-NOW
+and Wi-Fi and four cancelled connections worked too. **The rest from stage 2 on is open for version 0.13.0, above all
+the link to a board.** From stage 1, still open are touch and stick movement, and whether vibration, tones and LED are
+right. Numbers to compare with:
 
 | Part | Result on that Pingumote |
 | --- | --- |
@@ -345,7 +347,7 @@ the Rust firmware yet. For ESP-NOW and then for Bluetooth:
 2. Wrong password: a clear message, and the next try works.
 3. Leave the Wi-Fi page during a scan and during a join. The board connects again each time.
 4. Update check, then a download. Leave the page once in the middle. The log shows `Updater stack minimum free: ...
-   bytes`: at least 2,000.
+   bytes`: at least 10,000.
 5. **From the old version to the new one over the air**, as every user will do it. It needs the new version as a
    release or prerelease on GitHub, and a remote with the old version that has settings, two paired boards and a
    game of your own.
@@ -369,7 +371,23 @@ The vehicle cannot move.
 3. 50 times: off, on, connected.
 4. One hour of menus and games while charging.
 
-After each run: `diagnostics`, `coredump_info`. Any core dump is a finding, also if you did not notice a restart.
+### Stacks
+
+The build adds up the stack of each thread, but cannot see calls through pointers. An update once needed 23 KB more
+than it said. So type `stacks` after each of these, without a restart in between. **Each stack needs 2,000 bytes that
+were never used:**
+
+| What to do first | Watch |
+| --- | --- |
+| Bluetooth: pair, use it on the bench for ten minutes, lose the board and find it again, change to ESP-NOW and back | `bluetooth`, `control` |
+| Open every page and every dialog once, with a warning on the stats page. Turn the screen in the settings | `ui` |
+| Install, start and leave each game. Whack decodes pictures, which needs the most | `ui`, `worker` |
+| Join a WPA2 network with a new password, look for updates, cancel a download | `system`, `worker` |
+| A whole update: the log line `Updater stack minimum free` | at least 10,000 |
+
+The threads of the radio library are not in the list. Their sizes are those that the library asks for.
+
+After each run: `diagnostics`, `stacks`, `coredump_info`. Any core dump is a finding, also if you did not notice a restart.
 
 ## 7. First ride
 

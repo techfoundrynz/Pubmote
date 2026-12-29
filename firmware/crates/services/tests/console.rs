@@ -211,8 +211,8 @@ fn plain_commands() {
         command("help -v 0").lines().filter(|l| !l.is_empty()).map(|l| format!("{} ", l.trim())).collect();
     assert_eq!(
         names,
-        "version diagnostics reboot shutdown erase settings save_settings crash coredump_info coredump_print \
-         coredump_erase complete slow help  [<string>] [-v <0|1>] "
+        "version diagnostics stacks reboot shutdown erase settings save_settings crash coredump_info \
+         coredump_print coredump_erase complete slow help  [<string>] [-v <0|1>] "
     );
     time::advance_ms(400);
     port::send("reboot\n");
@@ -252,6 +252,13 @@ fn core_dump_commands() {
     fake::coredump::set_image(Err(EspErr::INVALID_CRC));
     assert_eq!(command("coredump_info"), "coredump: corrupt (err=265), erasing...\ncoredump: none\n");
     assert_eq!(command("coredump_info"), "coredump: none\n");
+}
+
+#[test]
+fn stacks_are_listed() {
+    let _g = fake::start();
+    open();
+    assert_eq!(command("stacks"), "ui         33792 bytes, 18960 never used\n");
 }
 
 #[test]

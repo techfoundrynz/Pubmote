@@ -38,7 +38,7 @@ the web tool can write it over USB.
 | Writing and checking the image | `storage/src/ota.rs` |
 
 **Memory.** The release list must be shorter than 2 KB. HTTP reads 1 KB at a time for the list and 4 KB for the
-image. TLS runs in a thread with 32 KB of stack in PSRAM, which exists only during an update.
+image. TLS runs in a thread with 64 KB of stack in PSRAM, which exists only during an update.
 
 **Certificates.** Each server must have a valid certificate from an authority that Mozilla trusts, also after a
 redirect. The roots are in the firmware. We do not pin the certificate of a server, because it changes often. Dates

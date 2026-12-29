@@ -142,6 +142,7 @@ Useful commands:
 | `version` | Version, variant, board, build ID |
 | `diagnostics` | Free memory and the last connection logs as JSON |
 | `diagnostics clear` | Empties these logs |
+| `stacks` | How much of each stack was never used since the start |
 | `settings`, `save_settings` | See [settings console](settings-console.md) |
 | `coredump_info`, `coredump_print`, `coredump_erase` | See below |
 | `crash` | Crashes on purpose |

@@ -21,7 +21,7 @@ use pm_core::{
     line_editor::{Event, LineEditor, Names, PROBE, PROBE_TIMEOUT_MS, probe_answered},
 };
 use pm_hal::{
-    ConsolePort, EspErr, EspResult, Pool, console, coredump, exec, heap, log, loge, logi, system,
+    ConsolePort, EspErr, EspResult, Pool, console, coredump, exec, heap, log, loge, logi, system, task,
     time::{self, delay_ticks},
 };
 
@@ -91,6 +91,13 @@ async fn diagnostics_command(argv: &[&str]) -> i32 {
             1
         }
     }
+}
+/// The only way to know the real need: `tools/stack_check.py` cannot follow calls through pointers.
+async fn stacks_command() -> i32 {
+    for stack in exec::on_worker(task::stack_use).await {
+        print!("{:<10} {:5} bytes, {:5} never used\n", stack.name.to_str().unwrap_or(""), stack.size, stack.unused);
+    }
+    0
 }
 fn diagnostics_reply() -> String {
     let snapshot = diagnostic_log_snapshot();
@@ -246,6 +253,7 @@ impl Shell {
             "Read recent radio/OTA logs and memory metrics as JSON, or clear the capture.",
             run(|argv| Box::pin(diagnostics_command(argv))),
         );
+        add("stacks", "Show how much of each stack was never used", run(|_| Box::pin(stacks_command())));
         if pm_board::TEST_MODE {
             let help = "Read the rendered frame counter and uptime in microseconds.";
             add("render_stats", help, Action::RenderStats);

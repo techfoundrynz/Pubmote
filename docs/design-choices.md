@@ -90,7 +90,8 @@ the stick to the board.
   future of 350 bytes cost 1.8 KB of stack in every layer above. `i2c::transfer` keeps it on the heap: 7 KB less
   stack at the start, 6 KB less in the charger code.
 - **`stack_check.py` in each build.** It adds up the stack of the deepest calls of each task and stops the build if
-  too little is left. Two stacks were too small before that, and nothing else shows it before a crash. Each thread
+  too little is left. Two stacks were too small before that, and nothing else shows it before a crash. It cannot
+  follow calls through pointers, so the console command `stacks` shows the real use. Each thread
   also needs 1 KB for interrupts, which use the stack of the running thread.
 - **32 KB instruction cache, 32 KB data cache with lines of 64 bytes.** 64 KB of data cache would take 32 KB from
   the heap.
@@ -108,7 +109,7 @@ Stacks, with the deepest calls from the build and the rest measured by the self-
 | `control` | 6 KB | 1,776 | 5,712 of 7,168 |
 | `ui` | 32 KB | 18,144 | 18,960 of 33,792 |
 | `main`, ends after the start | 8 KB | 4,848 | 5,600 of 9,216 |
-| `update`, in PSRAM, only during an update | 32 KB | 19,088 | not measured |
+| `update`, in PSRAM, only during an update | 64 KB | 19,088 | about 23,000 of 65,536, in a real update |
 
 The self-test connects to nothing. The deepest calls of `system` need a Wi-Fi connection, those of `worker` a new game.
 
@@ -188,7 +189,8 @@ time. The image has 4.56 MB and leaves 37 % of its slot free.
 - **TLS is `rustls`** with a crypto provider from the RustCrypto crates, and the trusted roots of Mozilla
   (`webpki-roots`). TLS 1.2 and 1.3. Host name and chain are always checked. Dates are not, because the remote has
   no clock.
-- **TLS has a thread of its own** with 32 KB of stack in PSRAM and priority 1, below `Worker`. Flash writes go to
+- **TLS has a thread of its own** with 64 KB of stack in PSRAM and priority 1, below `Worker`. An update from GitHub
+  used 41 KB, because one certificate needs P-384. Flash writes go to
   `Worker`, because their stack must be in internal RAM.
 - **The network has two tasks.** `net_driver_task` moves packets, `net_task` serves the connection. In one task, a
   waiting read would wake itself for ever and leave `Worker` no time.
@@ -241,6 +243,10 @@ mean something else. A translation of 20,000 lines of C would be `unsafe` all ov
 - The C library functions that Lua needs are written in Rust, and are the same on the computer and on the remote.
 - A game that runs out of memory stops with an error. The firmware goes on.
 
+- **A script cannot fill the stack.** Lua allows 200 nested calls from C functions such as `string.gsub`. They need up
+  to 170 KB, but the thread has 32 KB, and the remote would crash. Now such a script stops with `C stack overflow`
+  while 13 KB are still free. A search pattern may have 100 parts instead of 200. The supplied games use 5 KB.
+
 ## Power
 
 - **500 ms hold to start.** The low-power coprocessor (ULP) watches the button from the moment of the wake, before the
@@ -264,6 +270,9 @@ mean something else. A translation of 20,000 lines of C would be `unsafe` all ov
 - **Commands run one after the other.** The reply waits for older log lines, so they cannot mix.
 - **A core dump has registers and stacks, no heap.** The partition has 64 KB, a dump about 18 KB. The format is that
   of ESP-IDF, so `esp-coredump` and the web tool read it. An async task shows as its executor.
+- **The report of a full stack names the thread.** Often only the scheduler finds it, at the next change of thread.
+  Its message has nothing but addresses, and its own backtrace does not help. So the report shows the name and the
+  backtrace of the thread. If one stack alone is too large for the core dump, the dump keeps the newest part.
 - **The settings schema is in the firmware.** The web tool asks for names, limits and choices, so it fits each
   version. See [Settings console](settings-console.md).
 - **`SOURCE_DATE_EPOCH` fixes the build date**, which is in UTC. The same source then gives the same image.
