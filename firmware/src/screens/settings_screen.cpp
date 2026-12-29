@@ -75,6 +75,11 @@ extern "C" void handle_settings_changed() {
     last_bl = current_bl;
   }
 
+  const int rotation = state.get_rotation_index();
+  if (rotation >= 0 && rotation < settings_rotation_options().count) {
+    display_set_rotation((ScreenRotation)rotation);
+  }
+
   static uint32_t last_rgb = 0xFFFFFFFF;
   float h = state.get_theme_h();
   float s = state.get_theme_s();
