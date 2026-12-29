@@ -147,7 +147,7 @@ pub async fn start(
         .with_spawn_event_loop(true)
         .with_renderer_name("femtovg")
         .with_window_attributes_hook(|attrs| {
-            use i_slint_backend_winit::winit::platform::web::WindowAttributesExtWebSys;
+            use i_slint_backend_winit::winit::platform::web::WindowAttributesWeb;
             NEXT_CANVAS.with(|next| {
                 if let Some(id) = next.borrow_mut().take() {
                     let canvas = web_sys::window()
@@ -158,7 +158,11 @@ pub async fn start(
                         .unwrap()
                         .dyn_into::<web_sys::HtmlCanvasElement>()
                         .unwrap();
-                    attrs.with_canvas(Some(canvas)).with_active(false)
+                    attrs
+                        .with_platform_attributes(Box::new(
+                            WindowAttributesWeb::default().with_canvas(Some(canvas)),
+                        ))
+                        .with_active(false)
                 } else {
                     attrs
                 }
@@ -173,8 +177,8 @@ pub async fn start(
         include_bytes!("../firmware/assets/JetBrainsMono-Medium.ttf").as_slice(),
         include_bytes!("../firmware/assets/lucide-icons.ttf").as_slice(),
     ] {
-        let blob = slint::fontique_011::fontique::Blob::new(std::sync::Arc::new(bytes.to_vec()));
-        slint::fontique_011::shared_collection().register_fonts(blob, None);
+        let blob = slint::fontique_013::fontique::Blob::new(std::sync::Arc::new(bytes.to_vec()));
+        slint::fontique_013::shared_collection().register_fonts(blob, None);
     }
     let ui = load(
         &format!("{base_url}firmware/src/slint/app-window.slint"),

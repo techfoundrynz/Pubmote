@@ -12,6 +12,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from slint_fonts import font_settings
 
 
+def glyph_index(charmap, letter):
+    entry = re.search(rf'\.code_point = {ord(letter)}, \.glyph_index = (\d+)', charmap)
+    if entry:
+        return int(entry[1])
+    # Slint 1.20 lists the sorted code points. The first glyph is for unknown characters.
+    return [int(code) for code in re.findall(r"\d+", charmap)].index(ord(letter)) + 1
+
+
 class FontPlanTests(unittest.TestCase):
     def test_wordmark_has_its_exact_size_and_letters_on_every_panel(self):
         for width in [240, 410, 466]:
@@ -31,16 +39,16 @@ class FontPlanTests(unittest.TestCase):
                                env={**os.environ, **font_settings(width / 240)}, check=True, capture_output=True)
                 source = header.read_text(encoding="utf-8")
                 size = int(54 * width / 240 + .5)
-                match = re.search(rf'\.pixel_size = {size}, \.glyph_data = slint::private_api::make_slice\((\w+)_glyphset_\d+', source)
+                match = re.search(rf'\.pixel_size = {size}, \.glyph_data = (?:::)?slint::private_api::make_slice\((\w+)_glyphset_\d+', source)
                 self.assertIsNotNone(match)
                 resource = match[1]
-                glyphset = re.search(rf'\.pixel_size = {size}, \.glyph_data = slint::private_api::make_slice\((\w+)', source)[1]
+                glyphset = re.search(rf'\.pixel_size = {size}, \.glyph_data = (?:::)?slint::private_api::make_slice\((\w+)', source)[1]
                 entries = re.search(rf'{glyphset}\[\d+\] = \{{(.*?)\}};', source, re.S)[1]
                 glyphs = re.findall(r'\{ \.x = .*?\}', entries)
                 charmap = re.search(rf'{resource}_charmap\[\d+\] = \{{(.*?)\}};', source, re.S)[1]
                 for letter in "pubmote":
-                    index = int(re.search(rf'\.code_point = {ord(letter)}, \.glyph_index = (\d+)', charmap)[1])
-                    self.assertNotIn("make_slice(nullptr, 0)", glyphs[index], (width, letter))
+                    index = glyph_index(charmap, letter)
+                    self.assertNotIn("(nullptr, 0)", glyphs[index], (width, letter))
                     self.assertRegex(glyphs[index], r'\.width = [1-9]\d*', (width, letter))
                     self.assertRegex(glyphs[index], r'make_slice\(\w+, [1-9]\d*\)', (width, letter))
 

@@ -1,6 +1,6 @@
 use super::*;
 use slint::platform::software_renderer::{
-    DirtyRegionAlignment, LineBufferProvider, RenderingRotation,
+    LineBufferProvider, RenderingRotation,
 };
 use std::cell::Cell;
 use std::time::Duration;
@@ -125,7 +125,7 @@ fn stationary_snapshots_match_translated_ui_and_keep_incoming_content_live() {
                 w.request_redraw();
                 w.draw_if_needed(|r| {
                     r.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
-                    r.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+                    r.set_dirty_region_alignment(2, 2);
                     r.render_by_line(Lines {
                         pixels: &mut updated,
                         count: &Cell::new(0),
@@ -139,12 +139,12 @@ fn stationary_snapshots_match_translated_ui_and_keep_incoming_content_live() {
                 let changed = Cell::new(0);
                 w.request_redraw();
                 w.draw_if_needed(|r| {
-                    r.set_dirty_region_alignment(DirtyRegionAlignment::new(466, 466));
+                    r.set_dirty_region_alignment(466, 466);
                     r.render_by_line(Lines {
                         pixels: &mut updated,
                         count: &changed,
                     });
-                    r.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+                    r.set_dirty_region_alignment(2, 2);
                 });
                 let oracle = full(&w);
                 let differences: Vec<_> = updated
@@ -289,12 +289,12 @@ fn rotation_replaces_old_native_pixels_then_resumes_incremental_rendering() {
         w.draw_if_needed(|r| {
             r.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
             r.set_rendering_rotation(rotation);
-            r.set_dirty_region_alignment(DirtyRegionAlignment::new(466, 466));
+            r.set_dirty_region_alignment(466, 466);
             r.render_by_line(Lines {
                 pixels: &mut native,
                 count: &count,
             });
-            r.set_dirty_region_alignment(DirtyRegionAlignment::new(2, 2));
+            r.set_dirty_region_alignment(2, 2);
         });
         assert_eq!(count.get(), 466 * 466);
         assert_eq!(native, full(&w), "stale native pixels at rotation {i}");
@@ -332,7 +332,7 @@ fn slide_end_repaints_the_whole_panel_over_the_last_composed_frame() {
             w.request_redraw();
             w.draw_if_needed(|r| {
                 r.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
-                r.set_dirty_region_alignment(DirtyRegionAlignment::new(alignment, alignment));
+                r.set_dirty_region_alignment(alignment, alignment);
                 r.render_by_line(Lines {
                     pixels: &mut pixels,
                     count: &count,

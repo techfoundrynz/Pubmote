@@ -54,7 +54,7 @@ path = {json.dumps((ROOT / "simulator" / "web.rs").as_posix())}
 crate-type = ["cdylib"]
 
 [dependencies]
-slint = {{ {dependency}, default-features = false, features = ["std", "compat-1-2", "unstable-fontique-011"] }}
+slint = {{ {dependency}, default-features = false, features = ["std", "compat-1-2", "unstable-fontique-013"] }}
 slint-interpreter = {{ {dependency}, default-features = false, features = ["std", "compat-1-2"] }}
 web-time = "1.1"
 

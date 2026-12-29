@@ -1,9 +1,10 @@
+import re
 import sys
 from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from slint_codegen import split_resource_declarations, prepare_font_resources
+from slint_codegen import split_resource_declarations, prepare_font_resources, prepare_font_sources
 
 
 class ResourceHeaderTests(unittest.TestCase):
@@ -56,7 +57,8 @@ class FontStorageTests(unittest.TestCase):
     )
 
     def test_flash_requires_constant_initialization_and_preserves_runtime_code(self):
-        result = prepare_font_resources(self.source)
+        result, count = prepare_font_resources(self.source)
+        self.assertEqual(count, 2)
         self.assertEqual(result.count('constinit const slint::'), 2)
         self.assertIn('pubremote_font_slice(slint_embedded_resource_2_pixels, 4)', result)
         self.assertIn('slint::private_api::make_slice(runtime_data, 4)', result)
@@ -71,7 +73,33 @@ class FontStorageTests(unittest.TestCase):
             prepare_font_resources(self.source.replace('2_pixels, 4', '2_pixels, count'))
 
     def test_no_font_definitions_is_unchanged(self):
-        self.assertEqual(prepare_font_resources('void callback() {}'), 'void callback() {}')
+        self.assertEqual(prepare_font_resources('void callback() {}'), ('void callback() {}', 0))
+
+    def test_slint_1_20_tables_are_recognized(self):
+        """Slint 1.20 qualifies names with a leading `::` and adds a storage argument."""
+        storage = '<::slint::cbindgen_private::StaticStorage>'
+        source = re.sub(r'const slint::cbindgen_private::(\w+)', rf'const ::slint::cbindgen_private::\1{storage}',
+                        self.source).replace('slint::private_api', '::slint::private_api')
+        source = source.replace('{ { .data =', '{ { .data = ::slint::private_api::make_slice<uint8_t>(nullptr, 0) }, { .data =')
+        result, count = prepare_font_resources(source)
+        self.assertEqual(count, 2)
+        self.assertIn(f'constinit const ::slint::cbindgen_private::BitmapGlyph{storage} slint_embedded', result)
+        self.assertIn('.data = pubremote_font_slice(slint_embedded_resource_2_pixels, 4)', result)
+        self.assertIn('.data = pubremote_font_slice(&pubremote_no_pixels, 0)', result)
+        self.assertIn('return ::slint::private_api::make_slice(runtime_data, 4)', result)
+
+    def test_changed_type_names_fail_instead_of_silently_using_ram(self):
+        for old, new in [('const slint::', 'const auto &slint::'), ('BitmapGlyph ', 'BitmapGlyph<Heap> '),
+                         ('const slint::', 'static const slint::'), ('slint::cbindgen_private', 'slint::other')]:
+            with self.subTest(new), self.assertRaisesRegex(ValueError, "Unrecognized font resource definition"):
+                prepare_font_resources(self.source.replace(old, new))
+
+    def test_a_ui_without_font_tables_fails(self):
+        """Single files may have no tables, but none in the whole UI means that the names changed."""
+        other = 'void callback() {}'
+        self.assertEqual(prepare_font_sources([other, self.source])[0], other)
+        with self.assertRaisesRegex(ValueError, "No font tables recognized"):
+            prepare_font_sources([other, self.source.replace('Bitmap', 'Pixmap')])
 
 
 if __name__ == '__main__':
