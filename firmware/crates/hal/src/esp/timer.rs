@@ -68,6 +68,10 @@ impl Timer {
         self.arm(Some(us), Some(us.max(1)));
         Ok(())
     }
+    /// Runs the callback at once and then with this period.
+    pub(super) fn start_now(&self, period_us: u64) {
+        self.arm(Some(0), Some(period_us));
+    }
     pub fn stop(&self) {
         self.arm(None, None);
     }

@@ -4405,6 +4405,7 @@ dependencies = [
  "esp-alloc",
  "esp-bootloader-esp-idf",
  "esp-hal",
+ "esp-phy",
  "esp-radio",
  "esp-radio-rtos-driver",
  "esp-rtos",

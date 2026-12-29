@@ -9,7 +9,11 @@
 //! driver after a stop that fails. ESP-IDF does better, and so does this module,
 //! without changes to `esp-radio`: the linker sends its calls of the driver through
 //! the functions in [`between`].
-use super::{exec, heap, phy_cal, wifi_sta};
+use super::{
+    exec, heap, phy_cal,
+    phy_track::{self, Radio},
+    wifi_sta,
+};
 use crate::{EspErr, EspResult, sync::Mutex, types::WifiCountry};
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use esp_hal::peripherals::WIFI;
@@ -63,7 +67,14 @@ pub fn init() -> EspResult {
     drop(controller);
     wifi_sta::receive_frames();
     phy_cal::store();
+    follow_temperature();
     Ok(())
+}
+/// Without the timer, the radio still works. It only drifts.
+fn follow_temperature() {
+    if let Err(error) = phy_track::start(Radio::Wifi) {
+        loge!(TAG, "no temperature tracking ({:#x})", error.0);
+    }
 }
 pub fn is_init() -> bool {
     CONTROLLER.lock().is_some()
@@ -74,12 +85,20 @@ pub fn set_mode_sta() -> EspResult {
 }
 pub fn start() -> EspResult {
     // SAFETY: as above.
-    EspErr::check(unsafe { sys::esp_wifi_start() })
+    EspErr::check(unsafe { sys::esp_wifi_start() })?;
+    follow_temperature();
+    Ok(())
 }
 pub fn stop() -> EspResult {
+    phy_track::stop(Radio::Wifi);
     // The driver waits up to 5 s for its last frames.
     // SAFETY: as above.
-    EspErr::check(exec::without_watchdog(|| unsafe { sys::esp_wifi_stop() }))
+    let stopped = EspErr::check(exec::without_watchdog(|| unsafe { sys::esp_wifi_stop() }));
+    // SAFETY: only reads the state of the driver.
+    if stopped.is_err() && unsafe { esp_wifi_get_user_init_flag_internal() } != 0 {
+        follow_temperature();
+    }
+    stopped
 }
 pub fn deinit() -> EspResult {
     let mut controller = CONTROLLER.lock();
