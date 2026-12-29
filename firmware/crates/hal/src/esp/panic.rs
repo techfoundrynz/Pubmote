@@ -291,6 +291,7 @@ fn set_stall(core: usize, c1: u8, c0: u8) {
 #[esp_hal::ram]
 fn reset(core: usize) -> ! {
     set_stall(1 - core, 0, 0);
+    console::wait_until_sent();
     system::reset()
 }
 

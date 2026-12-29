@@ -238,6 +238,15 @@ pub fn write_polling(text: &[u8]) {
         USB_DEVICE::regs().ep1_conf().modify(|_, w| w.wr_done().set_bit());
     }
 }
+/// Waits until the UART has sent everything, 11 ms at most. A reset or deep sleep would cut off the rest. USB does not
+/// need it: `write_polling` hands over each text.
+#[esp_hal::ram]
+pub(super) fn wait_until_sent() {
+    if IS_UART.load(Relaxed) {
+        let uart = UART0::regs();
+        while uart.status().read().txfifo_cnt().bits() > 0 || uart.fsm_status().read().st_utx_out().bits() > 0 {}
+    }
+}
 #[esp_hal::ram]
 fn put_polling(byte: u8) {
     static LAST_OK_MS: AtomicU32 = AtomicU32::new(0);

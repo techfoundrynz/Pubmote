@@ -405,7 +405,7 @@ All stages again, with the name of the board in the file names. Different from P
 
 | Board | Pay attention to |
 | --- | --- |
-| `avaspark_esp32s3_touch_128` | Quad PSRAM and code in flash, so slower and without the line "Instructions copied". GC9A01 display on SPI at 80 MHz: chip select, backlight brightness together with tones. Its console is on UART0, so on the port of the board's USB serial chip. Battery voltage from the ADC. `imu` and `haptic` say SKIP |
+| `avaspark_esp32s3_touch_128` | Quad PSRAM and code in flash, so slower and without the line "Instructions copied". GC9A01 display on SPI at 80 MHz: chip select, backlight brightness together with tones. Its console is on UART0, so on the port of the board's USB serial chip. Battery voltage from the ADC, about 4650 mV with USB. `imu` and `haptic` say SKIP |
 | `leafblaster_..._co5300`, `leafblaster_..._sh8601` | Take the image that fits the display. The other shows a dark or shifted picture. Battery voltage from the ADC. No charger chip, haptic or LED, so the checks `haptic` and `led` say SKIP |
 | `waveshare_esp32s3_touch_amoled_206` | AXP2101 charger. The check `charger` does not read its registers, so watch the first full charge as in 1.4, step 2. 410 x 502 pixels. `stick`, `haptic`, `buzzer` and `led` say SKIP. The power button is on GPIO 0, the pin that selects the download mode: do not hold it while you connect USB |
 

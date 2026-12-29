@@ -204,7 +204,7 @@ pub(super) fn flush_polling() {
     loop {
         let len = QUEUE.with(|q| q.as_mut().map_or(0, |queue| queue.ring.take(&mut part)));
         if len == 0 {
-            return;
+            return console::wait_until_sent();
         }
         console::write_polling(&part[..len]);
     }

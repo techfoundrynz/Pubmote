@@ -842,7 +842,9 @@ async fn charger() -> Verdict {
     let stats = stats_snapshot();
     let (mv, powered) = (stats.remote_battery_voltage, power_management_is_power_connected());
     info!("battery {mv} mV, {} %, USB power {powered}", stats.remote_battery_percentage);
-    must((2800..=4500).contains(&mv), || format!("battery voltage {mv} mV"))?;
+    // Without a charger chip, a divider measures the battery. On the avaspark it shows about 4650 mV with USB.
+    let highest = if charge_driver_get_diagnostics().is_some() { 4500 } else { 4900 };
+    must((2800..=highest).contains(&mv), || format!("battery voltage {mv} mV"))?;
     Ok(format!("battery {mv} mV"))
 }
 async fn haptic() -> Verdict {
