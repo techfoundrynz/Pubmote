@@ -1,5 +1,6 @@
 #include "powermanagement.h"
 #include "adc.h"
+#include "battery_guard.h"
 #include "buzzer.h"
 #include "charge/charge_driver.h"
 #include "charge/charge_time.h"
@@ -8,6 +9,7 @@
 #include "display.h"
 #include "driver/gpio.h"
 #include "driver/rtc_io.h"
+#include "driver/usb_serial_jtag.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
@@ -174,10 +176,15 @@ static bool empty_long_press_hold() {
   return true;
 }
 
-static bool power_button_long_press_hold() {
+static bool board_is_running() {
   BoardState state = stats_snapshot().state;
-  if (state == BOARD_STATE_RUNNING || state == BOARD_STATE_RUNNING_FLYWHEEL || state == BOARD_STATE_RUNNING_TILTBACK ||
-      state == BOARD_STATE_RUNNING_UPSIDEDOWN || state == BOARD_STATE_RUNNING_WHEELSLIP) {
+  return state == BOARD_STATE_RUNNING || state == BOARD_STATE_RUNNING_FLYWHEEL ||
+         state == BOARD_STATE_RUNNING_TILTBACK || state == BOARD_STATE_RUNNING_UPSIDEDOWN ||
+         state == BOARD_STATE_RUNNING_WHEELSLIP;
+}
+
+static bool power_button_long_press_hold() {
+  if (board_is_running()) {
     ESP_LOGI(TAG, "Power button long press hold detected. Ignoring.");
     return false;
   }
@@ -498,6 +505,8 @@ void power_management_task(void *pvParameters) {
 #define FORCE_SLEEP_HOLD_US (10 * 1000 * 1000)
   static int64_t last_time = 0;
   int64_t force_sleep_hold_start = 0;
+  BatteryGuard battery_guard = {0};
+  int64_t checked_time = 0;
 
   // Subscribe to the task watchdog: if this task ever hangs, nothing could
   // act on the shutdown flag and the remote could not be turned off - panic
@@ -571,13 +580,20 @@ void power_management_task(void *pvParameters) {
       enter_protection_mode();
     }
 
-    // Todo - Check battery voltage and enter sleep if too low
-    // if (stats_snapshot().remoteBatteryVoltage <= MIN_BATTERY_VOLTAGE && !is_power_connected) {
-    //   ESP_LOGW(TAG, "Battery voltage too low: %d mV", stats_snapshot().remoteBatteryVoltage);
-    //   play_note(NOTE_ERROR, 1000);
-    //   // If battery is too low, enter sleep immediately
-    //   enter_sleep_internal();
-    // }
+    // Only the SY6970 can cut the battery off above. Other boards turn off normally instead.
+    if (last_time != checked_time && !charge_driver_supports_shipping_mode()) {
+      checked_time = last_time;
+      const uint16_t voltage = stats_snapshot().remoteBatteryVoltage;
+      // Without a charger chip only a USB host can be detected, not a plain charger
+      const bool is_powered = is_power_connected || usb_serial_jtag_is_connected();
+      const bool empty =
+          battery_guard_update(&battery_guard, last_time / 1000, voltage, MIN_BATTERY_VOLTAGE, is_powered);
+      // As with the power button, never during a ride. The warning goes on until it ends.
+      if (empty && !board_is_running()) {
+        ESP_LOGW(TAG, "Battery empty: %u mV. Turning off.", voltage);
+        enter_sleep_internal(false);
+      }
+    }
 
     vTaskDelay(pdMS_TO_TICKS(100));
   }
