@@ -24,6 +24,7 @@ set(app_sources
     "remote/buzzer.c"
     "ui/color_utils.cpp"
     "remote/commands.c"
+    "remote/battery_guard.c"
     "remote/connection.c"
     "remote/console.c"
     "remote/gpio_detection.c"
