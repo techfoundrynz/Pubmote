@@ -58,10 +58,14 @@ the answer for 60 seconds for all boards. So a new release can take a minute to 
 | `GET /ota/v1/releases?format=web` | For the web tool: the same three with all boards, dates and the `.zip` of each |
 | `GET /ota/v1/download?tag=<tag>&asset=<file>` | A `.zip` or `.elf` of a release. Browsers cannot load these from GitHub themselves |
 | `GET /ota/v1/symbols?tag=<tag>&board=<board>` | Where the `.elf` of exactly this version and board is, also for old releases. 404 if there is none |
+| `GET /float-accessories/v1/releases` | For the web tool: the [Float Accessories](https://github.com/techfoundrynz/express_accessories/releases) versions |
 
 - **Stable** is the latest release on GitHub. **Prerelease** and **nightly** come from the two newest releases.
 - A file belongs to a board if its name starts with `<board>-`. Remotes get the `.bin`, the web tool the `.zip`.
 - **Do not change the answer for remotes.** All remotes that are out there read it.
+- **Float Accessories** come from the releases of `techfoundrynz/express_accessories`, so a new version needs no commit
+  here. Drafts, other packages of that repository and releases without the package for all chips are left out. The
+  browser downloads the files from GitHub itself.
 
 | Status | Meaning |
 | --- | --- |

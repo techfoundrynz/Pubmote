@@ -1,95 +1,12 @@
 import { Tag } from 'lucide-react';
-import { FirmwareVersion, ReleaseType } from '../types';
+import { useFloatAccessories } from '../hooks/useFloatAccessories';
+import { ReleaseType } from '../types';
+import { FLOAT_ACCESSORIES_RELEASES_URL } from '../utils/floatAccessories';
 import { Badge } from './ui/Badge';
 import { Dropdown } from './ui/Dropdown';
 
 export function FloatAccessoriesSelector() {
-  const versions = [
-    {
-      version: 'v2.5.0',
-      date: '2/6/2025',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-2.5.0.vescpkg',
-          date: '2/6/2025',
-          variant: 'float_accessories-2.5.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Release,
-    },
-    {
-      version: 'v2.6.0',
-      date: '3/28/2025',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-2.6.0.vescpkg',
-          date: '3/28/2025',
-          variant: 'float_accessories-2.6.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Release,
-    },
-    {
-      version: 'v3.1.2',
-      date: '7/24/2025',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-3.1.2.vescpkg',
-          date: '7/24/2025',
-          variant: 'float_accessories-3.1.2.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Release,
-    },
-    {
-      version: 'v3.2.0',
-      date: '7/29/2025',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-3.2.0.vescpkg',
-          date: '5/27/2025',
-          variant: 'float_accessories-3.2.0.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Release,
-    },
-    {
-      version: 'v3.3.0',
-      date: '7/5/2026',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-3.3.0.vescpkg',
-          date: '7/5/2026',
-          variant: 'float_accessories-3.3.0.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Release,
-    },
-    {
-      version: 'v4.0.0',
-      date: '8/16/2026',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-4.0.0.vescpkg',
-          date: '8/16/2026',
-          variant: 'float_accessories-4.0.0.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Nightly,
-    },
-    {
-      version: 'v4.1.0',
-      date: '10/11/2026',
-      variants: [
-        {
-          zipUrl: '/float_accessories/float_accessories-4.1.0.vescpkg',
-          date: '10/11/2026',
-          variant: 'float_accessories-4.1.0.vescpkg',
-        },
-      ],
-      releaseType: ReleaseType.Nightly,
-    },
-  ] as FirmwareVersion[];
+  const { versions, loading, failed } = useFloatAccessories();
 
   const versionOptions = versions.flatMap((version) =>
     version.variants.map((variant) => ({
@@ -136,22 +53,36 @@ export function FloatAccessoriesSelector() {
           options={versionOptions}
           value=""
           onChange={(value) => handleVersionSelect(value as string)}
-          label="Download Float Accessories"
+          label={loading ? 'Loading...' : 'Download Float Accessories'}
           icon={<Tag className="h-4 w-4" />}
           disabled={versions.length === 0}
           width="fixed"
           dropdownWidth={400}
         />
       </div>
+      {failed && (
+        <p role="alert" className="text-sm text-yellow-500">
+          The versions could not be loaded. Get the package from the{' '}
+          <a
+            href={FLOAT_ACCESSORIES_RELEASES_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            GitHub releases
+          </a>
+          , choosing the file without a chip name.
+        </p>
+      )}
       <p>A VESC Express package for controlling LEDs, BMS and Pubmote. To install:</p>
       <div className="space-y-4">
         <div className="space-y-4 rounded-lg bg-[var(--color-bg-tertiary)] px-4">
           <ul className="p-4" style={{ listStyleType: 'decimal' }}>
-            <li>Select a build to download from the dropdown above and unzip it</li>
+            <li>Select a build to download from the dropdown above</li>
             <li>In VESC Tool, connect to your VESC Express</li>
             <li>Navigate to "VESC Packages" on desktop, or "Package Store" on mobile</li>
             <li>Select "Load Custom" on desktop, or "..." &gt; "Install from file..." on mobile</li>
-            <li>Select the unzipped Float Accessories package (.vescpkg file)</li>
+            <li>Select the downloaded Float Accessories package (.vescpkg file)</li>
             <li>Install</li>
           </ul>
         </div>

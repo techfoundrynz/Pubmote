@@ -25,7 +25,7 @@ export function HeaderLinksSelector() {
               ),
             },
             {
-              value: 'https://github.com/Relys/vesc_pkg/tree/float-accessories',
+              value: 'https://github.com/techfoundrynz/express_accessories',
               tooltip: `Float Accessories GitHub repository`,
               icon: <SiGithub className="h-4 w-4" />,
               label: (
