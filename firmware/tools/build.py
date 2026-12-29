@@ -21,11 +21,13 @@ from datetime import datetime
 import hashlib
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import struct
 import subprocess
 import sys
+import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,15 +83,31 @@ def git_version():
     return done.stdout.strip() or "1"
 
 
-def compile_elf(board, variant, jobs, selftest=False):
+def local_slint(checkout):
+    """Cargo options that take Slint from a folder. Cargo.toml and Cargo.lock keep the released one."""
+    crates = {"slint": "api/rs/slint", "slint-build": "api/rs/build"}
+    for path in checkout.glob("internal/**/Cargo.toml"):
+        crates[tomllib.loads(path.read_text(encoding="utf-8")).get("package", {}).get("name")] = path.parent
+    git = tomllib.loads((ROOT / "firmware/Cargo.toml").read_text(encoding="utf-8"))["workspace"]["dependencies"]["slint"]["git"]
+    used = set(re.findall(rf'name = "([^"]+)"\nversion = "[^"]+"\nsource = "git\+{re.escape(git)}', (FIRMWARE / "Cargo.lock").read_text()))
+    patches = [f'patch."{git}".{name}.path="{(checkout / path).as_posix()}"' for name, path in crates.items() if name in used]
+    return [option for patch in patches for option in ("--config", patch)]
+
+
+def compile_elf(board, variant, jobs, selftest=False, slint=None):
     build_id = hashlib.md5(f"{board}_{VERSION}_{datetime.now():%Y%m%d}".encode()).hexdigest()[:8]
     env = {**os.environ, "PUBMOTE_BOARD": board, "RELEASE_VARIANT": variant, "BUILD_ID": build_id,
            "PUBMOTE_GIT_VERSION": git_version()}
     cargo = shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp"))
     # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
-    command = [*cargo, "build", "--locked", "--release", *(["-j", str(jobs)] if jobs else []),
+    command = [*cargo, "build", *(local_slint(slint) if slint else ["--locked"]), "--release", *(["-j", str(jobs)] if jobs else []),
                *(["--features", "selftest"] if selftest else [])]
-    subprocess.run(command, cwd=FIRMWARE, env=env, check=True)
+    lock = (FIRMWARE / "Cargo.lock").read_bytes()
+    try:
+        subprocess.run(command, cwd=FIRMWARE, env=env, check=True)
+    finally:
+        if slint:  # Cargo wrote the paths into it.
+            (FIRMWARE / "Cargo.lock").write_bytes(lock)
     target = Path(os.environ.get("CARGO_TARGET_DIR", FIRMWARE / "target"))
     return FIRMWARE / target / "xtensa-esp32s3-none-elf/release/pubmote"
 
@@ -109,11 +127,11 @@ def make_filesystem(image):
     subprocess.run(command, check=True)
 
 
-def package(board, variant, out, jobs, selftest=False, one_file=False):
+def package(board, variant, out, jobs, selftest=False, one_file=False, slint=None):
     print(f"== {board}", flush=True)
     rows = partitions(PARTITIONS.read_text(encoding="utf-8"))
     at = {name: (offset, size) for name, _, _, offset, size in rows}
-    built = compile_elf(board, variant, jobs, selftest)
+    built = compile_elf(board, variant, jobs, selftest, slint)
     subprocess.run([sys.executable, str(ROOT / "firmware/tools/stack_check.py"), str(built)], check=True)
     parts = built.parent / "package" / board
     parts.mkdir(parents=True, exist_ok=True)
@@ -156,6 +174,7 @@ def main():
                              "the update would take it for the application")
     parser.add_argument("--fps", action="store_true", help="show the frame rate on the screen")
     parser.add_argument("--perf-log", action="store_true", help="write the times of the UI to the log")
+    parser.add_argument("--slint", type=Path, metavar="FOLDER", help="build with the Slint in this checkout of our fork")
     parser.add_argument("--out", type=Path, default=ROOT / "firmware/dist", help="default: firmware/dist")
     parser.add_argument("-j", "--jobs", type=int)
     args = parser.parse_args()
@@ -166,7 +185,7 @@ def main():
     variant = "selftest" if args.selftest else args.variant or "dev"
     os.environ.update({name: "1" for name, on in (("PUBMOTE_SHOW_FPS", args.fps), ("PUBMOTE_PERF_LOG", args.perf_log)) if on})
     for board in args.boards or (BOARDS if args.all else RELEASE):
-        package(board, variant, args.out.resolve(), args.jobs, args.selftest, args.merged)
+        package(board, variant, args.out.resolve(), args.jobs, args.selftest, args.merged, args.slint and args.slint.resolve())
 
 
 if __name__ == "__main__":

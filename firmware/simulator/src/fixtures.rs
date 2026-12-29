@@ -1,6 +1,6 @@
 //! Every screen with fixed example data, for screenshots.
 //!
-//! The data, the callbacks and the key presses are those of `simulator/main.rs` (`initialize`, `tick`,
+//! The data, the callbacks and the key presses are those of `browser/main.rs` (`initialize`, `tick`,
 //! `handle`, `capture_scenarios`), so that a picture from here and one from the C++ project's
 //! simulator show the same thing. No firmware logic runs; `tests/tools/compare_ui.py` compares both.
 use pm_board::{HOR_RES, VER_RES};
@@ -53,7 +53,7 @@ pub const SCENARIOS: [&str; 36] = [
     "shutdown-focus",
 ];
 
-/// What the controls window of the old simulator holds.
+/// What the controls window holds.
 #[derive(Clone, Copy)]
 struct Controls {
     speed: f64,

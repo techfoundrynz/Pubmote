@@ -1,5 +1,4 @@
-//! Port of the compiler check in tests/test_slint_fonts.py: the font plan must not drop the letters of
-//! the wordmark. The plan itself is checked by tests/tools/test_fonts.py.
+//! The font plan must not drop the letters of the wordmark. tests/tools/test_fonts.py checks the plan itself.
 
 /// What the Slint compiler wrote for the board of this build.
 const GENERATED: &str = include_str!(env!("SLINT_INCLUDE_GENERATED"));

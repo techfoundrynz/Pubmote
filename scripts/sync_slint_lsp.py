@@ -7,9 +7,9 @@ The extension's `slint.lspBinaryPath` setting overrides which binary it spawns,
 which is why this sets that rather than overwriting anything in the extension -
 a VS Code update replaces the extension directory but not your settings.
 
-The release to fetch is not configured here: it comes from the same
-SLINT_PREBUILT_REPO / _TAG in platformio.ini that the firmware build uses, so the
-preview and the panel can never disagree about which Slint they are on.
+The release to fetch is not configured here: it comes from the `slint` line in
+firmware/Cargo.toml that the firmware build uses, so the preview and the panel can
+never disagree about which Slint they are on.
 
 The binary lands in .slint/<tag>/ (gitignored) and the setting goes in this repo's
 .vscode/settings.json, so the fork's LSP applies here and not to every other Slint
@@ -42,12 +42,13 @@ import re
 import shutil
 import stat
 import sys
+import tomllib
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PLATFORMIO_INI = ROOT / "platformio.ini"
+CARGO_TOML = ROOT / "firmware" / "Cargo.toml"
 SETTING = "slint.lspBinaryPath"
 
 # settings.json is generated from this and gitignored, so the machine-specific path below
@@ -110,20 +111,10 @@ def find_editor():
     return max(found, key=version_of)
 
 
-def read_prebuilt_pin():
-    """repo and tag from platformio.ini, the one place the Slint release is pinned."""
-    if not PLATFORMIO_INI.exists():
-        die(f"{PLATFORMIO_INI} not found")
-    text = PLATFORMIO_INI.read_text(encoding="utf-8")
-    out = {}
-    for key in ("REPO", "TAG", "VERSION"):
-        m = re.search(rf"-DSLINT_PREBUILT_{key}=(\S+)", text)
-        if m:
-            out[key] = m.group(1)
-    for key in ("REPO", "TAG"):
-        if key not in out:
-            die(f"SLINT_PREBUILT_{key} not found in platformio.ini")
-    return out["REPO"], out["TAG"], out.get("VERSION", "?")
+def read_pin():
+    """Repository and tag of the Slint that the firmware is built with."""
+    slint = tomllib.loads(CARGO_TOML.read_text(encoding="utf-8"))["workspace"]["dependencies"]["slint"]
+    return slint["git"].removeprefix("https://github.com/"), slint["tag"]
 
 
 def cache_dir(tag):
@@ -150,7 +141,7 @@ def download(url, dest):
                 f"no such asset ({url}).\n\n"
                 "  Releases cut before the host-binaries job started publishing slint-lsp\n"
                 "  only carry slint-compiler. Tag a new mcu-v* release in the fork and\n"
-                "  bump SLINT_PREBUILT_TAG in platformio.ini, or point at a local build:\n\n"
+                "  name it in every Cargo.toml, or point at a local build:\n\n"
                 "    cargo build --release -p slint-lsp        (in the fork)\n"
                 f"    python scripts/{Path(__file__).name} --local <fork>/target/release/slint-lsp"
             )
@@ -224,8 +215,8 @@ def regenerate_from_shared(path):
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", help="Override SLINT_PREBUILT_REPO")
-    ap.add_argument("--tag", help="Override SLINT_PREBUILT_TAG")
+    ap.add_argument("--repo", help="GitHub repository of the release, as owner/name")
+    ap.add_argument("--tag", help="Tag of the release")
     ap.add_argument("--local", help="Use this slint-lsp binary instead of fetching one")
     ap.add_argument("--print-setting", action="store_true",
                     help="Print the setting and change nothing")
@@ -255,9 +246,9 @@ def main():
             die(f"{binary} does not exist")
     else:
         host, exe = host_key()
-        repo, tag, version = read_prebuilt_pin()
+        repo, tag = read_pin()
         repo, tag = args.repo or repo, args.tag or tag
-        print(f"pinned    {repo} @ {tag} (Slint {version})")
+        print(f"pinned    {repo} @ {tag}")
         binary = cache_dir(tag) / f"slint-lsp-{host}{exe}"
         if binary.exists() and not args.force:
             print(f"cached    {binary}")

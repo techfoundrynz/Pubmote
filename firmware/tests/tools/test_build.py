@@ -1,6 +1,7 @@
 """The package tools against what ESP-IDF writes."""
 import hashlib
 from pathlib import Path
+import re
 import struct
 import sys
 import unittest
@@ -51,6 +52,13 @@ class BuildTest(unittest.TestCase):
                 self.assertEqual(image[-33], checksum)
                 description = next(data for _, data in segments(image))[:80]
                 self.assertEqual(description[8:14], b"v6.1.1")
+
+    def test_every_program_uses_the_same_slint(self):
+        pins = {}
+        for path in (ROOT / "firmware").rglob("Cargo.toml"):
+            for pin in re.findall(r'git = "([^"]*/slint)", tag = "([^"]+)"', path.read_text(encoding="utf-8")):
+                pins.setdefault(pin, []).append(path)
+        self.assertEqual(len(pins), 1, pins)
 
     def test_merged(self):
         image = build.merged([(0x10, b"cd"), (0, b"ab")])

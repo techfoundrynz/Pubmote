@@ -5,9 +5,8 @@
     python firmware/simulator/simulator.py run --width 410 --height 502 --square
     python firmware/simulator/simulator.py test
 
-The options are those of scripts/simulator.py. The panel size picks the board, because the firmware is
-built for one board. The browser version still shows the UI only, so web-build and web-serve call
-scripts/simulator.py.
+The panel size picks the board, because the firmware is built for one board. `browser/browser.py` shows
+only the UI, in a browser.
 """
 import argparse
 import json
@@ -35,8 +34,7 @@ def board_for(width, height):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    commands = ("build", "run", "test", "capture", "web-build", "web-serve")
-    parser.add_argument("command", choices=commands, nargs="?", default="run")
+    parser.add_argument("command", choices=("build", "run", "test", "capture"), nargs="?", default="run")
     parser.add_argument("--width", type=int, default=466)
     parser.add_argument("--height", type=int, default=466)
     parser.add_argument("--square", action="store_true", help="Ignored: the board's panel decides it")
@@ -48,12 +46,8 @@ def main():
     parser.add_argument("--console", action="store_true",
                         help="Connect the remote's USB console to this terminal")
     parser.add_argument("--script", type=Path, help="run: commands for the remote (see src/commands.rs), without windows")
-    parser.add_argument("--port", type=int, default=8080, help="Local web server port")
     parser.add_argument("--cargo", default="cargo", help="Cargo command")
     args = parser.parse_args()
-    if args.command.startswith("web-"):
-        old = [sys.executable, str(ROOT / "scripts/simulator.py"), args.command, "--port", str(args.port)]
-        return subprocess.call(old, cwd=ROOT)
     board = args.board or board_for(args.width, args.height)
     if not board:
         sizes = ", ".join(sorted({f"{b['display']['width']}x{b['display']['height']}" for b in BOARDS.values()}))
@@ -78,7 +72,7 @@ def main():
         run(HERE, "test", "--locked", "--workspace")
         return 0
     if args.command == "capture":
-        output = args.snapshot_dir or ROOT / ".pio/simulator/snapshots"
+        output = args.snapshot_dir or ROOT / "build/simulator/snapshots"
         run(HERE, "run", "--locked", "--bin", "ui-capture", str(output.resolve()))
         return 0
     remote = built(HERE, "remote")

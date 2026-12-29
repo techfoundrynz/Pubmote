@@ -1,17 +1,19 @@
-"""The font plan of the Rust build against scripts/slint_fonts.py. Old test: tests/test_slint_fonts.py."""
+"""The sizes and characters of the bitmap fonts, for every panel size."""
 import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
-from slint_fonts import font_settings
-
-PANELS = [(240, 240), (466, 466), (410, 502)]
+DIGITS = "0123456789.,- "
+# Text size in the pages -> pixels. A missing size is drawn with the next one, so a letter looks too small or large.
+PANELS = {
+    (240, 240): {10: 10, 11: 11, 12: 12, 14: 14, 28: 28, 48: 48, 54: 54, 64: 64},
+    (466, 466): {10: 19, 11: 21, 12: 23, 14: 27, 28: 54, 48: 93, 54: 105, 64: 124},
+    (410, 502): {10: 17, 11: 19, 12: 21, 14: 24, 28: 48, 48: 82, 54: 92, 64: 109},
+}
 
 
 class FontPlanTests(unittest.TestCase):
@@ -34,17 +36,17 @@ class FontPlanTests(unittest.TestCase):
                 output = subprocess.run([str(binary)], check=True, capture_output=True, text=True).stdout
                 cls.plans[width, height] = dict(line.split("=", 1) for line in output.splitlines())
 
-    def test_plan_equals_the_cpp_build_on_every_panel(self):
-        for (width, height), plan in self.plans.items():
-            with self.subTest(panel=(width, height)):
-                self.assertEqual(plan, font_settings(min(width, height) / 240))
-
-    def test_wordmark_has_its_exact_size_and_letters_on_every_panel(self):
-        for (width, _), plan in self.plans.items():
-            size = int(54 * width / 240 + .5)
-            self.assertIn(str(size), plan["SLINT_FONT_SIZES"].split(","))
-            saira = plan["SLINT_FONT_PLAN"].split(";")[0].split("=", 1)[1]
-            self.assertIn(f"{size}:pubmote ", saira.split("/"))
+    def test_every_size_has_its_characters(self):
+        for panel, plan in self.plans.items():
+            with self.subTest(panel=panel):
+                px = PANELS[panel]
+                small = "/".join(str(px[size]) for size in (10, 11, 12, 14, 28))
+                self.assertEqual(plan["SLINT_FONT_SIZES"], ",".join(map(str, px.values())))
+                self.assertEqual(plan["SLINT_FONT_PLAN"], ";".join([
+                    f"Saira Thin SemiBold={small}/{px[48]}:{DIGITS}/{px[54]}:pubmote /{px[64]}:{DIGITS}",
+                    f"JetBrains Mono Medium={small}",
+                    f"lucide=@own/{px[14]}",
+                ]))
 
 
 if __name__ == "__main__":

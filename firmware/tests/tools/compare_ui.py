@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Draw every screen with the C++ project's simulator and with the Rust UI, and compare them.
+"""Draw every screen with the browser simulator and with the UI of the firmware, and compare them.
 
     python firmware/tests/tools/compare_ui.py --output <directory>
 
-Both draw the same 36 scenarios with the same data at 240x240, 466x466 and 410x502. The old simulator
-interprets the .slint files and draws letters from the font files. The Rust UI is the compiled one of the
+Both draw the same 36 scenarios with the same data at 240x240, 466x466 and 410x502. The browser simulator
+interprets the .slint files and draws letters from the font files. The other one is the compiled UI of the
 firmware, here with font files too, so that the pictures must be equal but for a few pixels.
 
-With --device-fonts the Rust UI has the bitmap fonts of the firmware. Then letters differ, and with their
-widths also positions, by a pixel or two. The C++ firmware has the same bitmaps (test_fonts.py), so this is
-what the device shows, but the old simulator is no exact reference for it. The numbers:
+With --device-fonts it also has the bitmap fonts of the firmware. This is what the device shows. Then letters
+differ, and with their widths also positions, by a pixel or two. The numbers:
 
 - changed: pixels that differ by more than 2 of 255 in any colour.
-- moved: pixels of the Rust picture whose colour, give or take --tolerance, does not occur in the 3x3
-  pixels around the same place in the old picture, or the other way round.
+- moved: pixels of the firmware picture whose colour, give or take --tolerance, does not occur in the 3x3
+  pixels around the same place in the other picture, or the other way round.
 """
 import argparse
 import json
@@ -28,7 +27,7 @@ from PIL import Image, ImageChops, ImageFilter
 RUST = Path(__file__).resolve().parents[2]
 ROOT = RUST.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-# Width, height, square, and a board with that panel: the Rust UI is compiled for one board.
+# Width, height, square, and a board with that panel: the UI is compiled for one board.
 PANELS = {"240x240": (240, 240, False, "avaspark_esp32s3_touch_128"),
           "466x466": (466, 466, False, "pingumote_esp32s3_touch_amoled_132"),
           "410x502": (410, 502, True, "waveshare_esp32s3_touch_amoled_206")}
@@ -58,7 +57,7 @@ def compare(old, new, tolerance):
 
 def draw_old(panel, output):
     width, height, square, _ = PANELS[panel]
-    command = [sys.executable, str(ROOT / "scripts/simulator.py"), "capture", "--width", str(width),
+    command = [sys.executable, str(ROOT / "firmware/simulator/browser/browser.py"), "capture", "--width", str(width),
                "--height", str(height), "--snapshot-dir", str(output)]
     subprocess.run(command + (["--square"] if square else []), cwd=ROOT, check=True)
 
@@ -78,7 +77,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--panel", choices=PANELS, action="append", help="default: all three")
     parser.add_argument("--old", type=Path, help="Directory with <panel>/*.png of an earlier run, instead of drawing them")
-    parser.add_argument("--new", type=Path, help="The same for the Rust UI")
+    parser.add_argument("--new", type=Path, help="The same for the UI of the firmware")
     parser.add_argument("--cargo", nargs="+", default=["cargo"], help="Command to use for Cargo")
     parser.add_argument("--tolerance", type=int, default=24)
     parser.add_argument("--device-fonts", action="store_true", help="Draw with the bitmap fonts of the firmware")
@@ -117,7 +116,7 @@ def main():
         print(f"| {row['panel']} | {row['name']} | {row['changed']:.3f} | {row['moved']:.3f} | {row['box'] or ''} |")
     for panel in panels:
         build_report(pictures["old"] / panel, pictures["new"] / panel, args.output.resolve() / "report" / panel,
-                     f"C++ project's simulator and Rust UI, {panel}")
+                     f"Browser simulator and firmware UI, {panel}")
     (args.output / "compare.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
     return failed
 

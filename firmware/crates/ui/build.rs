@@ -1,8 +1,8 @@
-//! Compiles the `.slint` files of the C++ firmware, unchanged.
+//! Compiles the pages in `firmware/slint`.
 fn main() {
     let scale = pm_board::HOR_RES.min(pm_board::VER_RES) as f32 / 240.0;
     let px = |size: i32| (size as f32 * scale + 0.5) as i32;
-    // Same sizes and characters as scripts/slint_fonts.py.
+    // Every size of the text in the pages, and the characters that the large ones need. tests/fonts.rs draws them.
     let mut sizes: Vec<i32> = [10, 11, 12, 14, 28, 48, 54, 64].map(px).into_iter().filter(|s| *s <= 250).collect();
     sizes.sort();
     sizes.dedup();

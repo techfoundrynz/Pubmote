@@ -1,8 +1,7 @@
 //! Desktop service doubles bound to the firmware's unmodified Slint UI.
 use slint::{Model, ModelRc, Timer, TimerMode, VecModel};
 use slint_interpreter::{
-    Brush, Color, Compiler, ComponentHandle, ComponentInstance, Image, Rgba8Pixel,
-    SharedPixelBuffer, Struct, Value,
+    Brush, Color, Compiler, ComponentHandle, ComponentInstance, Image, Rgba8Pixel, SharedPixelBuffer, Struct, Value,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -18,15 +17,9 @@ thread_local! {
 
 fn keyboard_mode(ui: &ComponentInstance, mode: &str) {
     let keys = match mode {
-        "abc" => [
-            ".,?!", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz", " ", "0", "Del",
-        ],
-        "ABC" => [
-            ".,?!", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", " ", "0", "Del",
-        ],
-        "#+=" => [
-            "!@#", "$%&", "()", "-_", "+=", "/\\", ":;", "\"'", "<>?", " ", "*[]{}", "Del",
-        ],
+        "abc" => [".,?!", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz", " ", "0", "Del"],
+        "ABC" => [".,?!", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", " ", "0", "Del"],
+        "#+=" => ["!@#", "$%&", "()", "-_", "+=", "/\\", ":;", "\"'", "<>?", " ", "*[]{}", "Del"],
         _ => ["1", "2", "3", "4", "5", "6", "7", "8", "9", " ", "0", "Del"],
     };
     set(ui, "wifi-mode-label", text(mode));
@@ -76,18 +69,10 @@ fn boolean(v: Value) -> bool {
     matches!(v, Value::Bool(true))
 }
 fn string(v: Value) -> String {
-    if let Value::String(s) = v {
-        s.to_string()
-    } else {
-        String::new()
-    }
+    if let Value::String(s) = v { s.to_string() } else { String::new() }
 }
 pub(crate) fn screen(ui: &ComponentInstance, name: &str) {
-    set(
-        ui,
-        "screen",
-        Value::EnumerationValue("Screen".into(), name.replace('_', "-")),
-    );
+    set(ui, "screen", Value::EnumerationValue("Screen".into(), name.replace('_', "-")));
 }
 fn theme(ui: &ComponentInstance, name: &str, value: impl Into<Value>) {
     update_global(ui, "Theme", name, value.into());
@@ -105,28 +90,16 @@ fn hsv(h: f64, s: f64, v: f64) -> Color {
         _ => (c, 0.0, x),
     };
     let m = v - c;
-    Color::from_rgb_u8(
-        ((r + m) * 255.0) as u8,
-        ((g + m) * 255.0) as u8,
-        ((b + m) * 255.0) as u8,
-    )
+    Color::from_rgb_u8(((r + m) * 255.0) as u8, ((g + m) * 255.0) as u8, ((b + m) * 255.0) as u8)
 }
 fn apply_settings(ui: &ComponentInstance) {
-    let color = hsv(
-        number(get(ui, "theme-h")),
-        number(get(ui, "theme-s")) / 100.0,
-        number(get(ui, "theme-l")) / 100.0,
-    );
+    let color = hsv(number(get(ui, "theme-h")), number(get(ui, "theme-s")) / 100.0, number(get(ui, "theme-l")) / 100.0);
     theme(ui, "accent", Value::Brush(Brush::SolidColor(color)));
     theme(
         ui,
         "primary-button-text",
         Value::Brush(Brush::SolidColor(
-            if 0.299 * color.red() as f64
-                + 0.587 * color.green() as f64
-                + 0.114 * color.blue() as f64
-                > 140.0
-            {
+            if 0.299 * color.red() as f64 + 0.587 * color.green() as f64 + 0.114 * color.blue() as f64 > 140.0 {
                 Color::from_rgb_u8(0, 0, 0)
             } else {
                 Color::from_rgb_u8(255, 255, 255)
@@ -158,12 +131,7 @@ fn wifi_scan(ui: &ComponentInstance) {
         list(
             ["Simulator Wi-Fi", "Workshop"]
                 .iter()
-                .map(|ssid| {
-                    record(&[
-                        ("ssid", text(ssid)),
-                        ("detail", text("Simulated • secured • -45 dBm")),
-                    ])
-                })
+                .map(|ssid| record(&[("ssid", text(ssid)), ("detail", text("Simulated • secured • -45 dBm"))]))
                 .collect(),
         ),
     );
@@ -172,11 +140,7 @@ fn wifi_scan(ui: &ComponentInstance) {
 fn edit_wifi(ui: &ComponentInstance, secret: bool) {
     set(ui, "wifi-editing", true);
     set(ui, "wifi-secret", secret);
-    set(
-        ui,
-        "wifi-heading",
-        text(if secret { "PASSWORD" } else { "NETWORK NAME" }),
-    );
+    set(ui, "wifi-heading", text(if secret { "PASSWORD" } else { "NETWORK NAME" }));
     set(ui, "wifi-value", text(""));
     set(ui, "wifi-masked-value", text(""));
     keyboard_mode(ui, "abc");
@@ -188,35 +152,19 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
     match name {
         "screen-changed" | "extras-refresh" => {
             set(ui, "shipping-mode-supported", true);
-            set(
-                ui,
-                "shipping-mode-available",
-                !boolean(controls.get_property("charging").unwrap()),
-            );
+            set(ui, "shipping-mode-available", !boolean(controls.get_property("charging").unwrap()));
         }
         // The controls window supplies charge telemetry; screen selection is manual.
         "charge-poll" => {
             let charging = boolean(controls.get_property("charging").unwrap());
             let current = number(controls.get_property("charge-current").unwrap()).round() as u32;
-            let current_text = if charging && current > 0 {
-                format!("{current} mA")
-            } else {
-                String::new()
-            };
+            let current_text = if charging && current > 0 { format!("{current} mA") } else { String::new() };
             set(ui, "charge-current", text(&current_text));
-            set(
-                ui,
-                "charge-percent",
-                controls.get_property("remote-battery").unwrap(),
-            );
+            set(ui, "charge-percent", controls.get_property("remote-battery").unwrap());
             set(
                 ui,
                 "charge-label",
-                text(if boolean(controls.get_property("charging").unwrap()) {
-                    "Charging"
-                } else {
-                    "Power connected"
-                }),
+                text(if boolean(controls.get_property("charging").unwrap()) { "Charging" } else { "Power connected" }),
             );
         }
         "charge-tapped" => {
@@ -252,16 +200,10 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "game-back" => screen(ui, "games"),
         "menu-connect" => {
             let connected = !boolean(controls.get_property("connected").unwrap());
-            controls
-                .set_property("connected", connected.into())
-                .unwrap();
+            controls.set_property("connected", connected.into()).unwrap();
             screen(ui, "stats");
         }
-        "menu-pocket-mode" => set(
-            ui,
-            "pocket-mode-active",
-            !boolean(get(ui, "pocket-mode-active")),
-        ),
+        "menu-pocket-mode" => set(ui, "pocket-mode-active", !boolean(get(ui, "pocket-mode-active"))),
         "menu-toggle-dimming" => {
             set(
                 ui,
@@ -280,23 +222,11 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             );
         }
         "menu-toggle-led" => {
-            set(
-                ui,
-                "led-mode-label",
-                text(if string(get(ui, "led-mode-label")) == "Off" {
-                    "On"
-                } else {
-                    "Off"
-                }),
-            );
+            set(ui, "led-mode-label", text(if string(get(ui, "led-mode-label")) == "Off" { "On" } else { "Off" }));
         }
         "extras-factory-reset" => {
             set(ui, "confirm-dialog-title", text("Factory reset"));
-            set(
-                ui,
-                "confirm-dialog-message",
-                text("This will wipe all settings. Proceed?"),
-            );
+            set(ui, "confirm-dialog-message", text("This will wipe all settings. Proceed?"));
             set(ui, "confirm-dialog-confirm-text", text("Reset"));
             set(ui, "confirm-dialog-variant", text("danger"));
             set(ui, "show-confirm-dialog", true);
@@ -313,11 +243,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         }
         "menu-shutdown" => {
             set(ui, "confirm-dialog-title", text("Simulated power off"));
-            set(
-                ui,
-                "confirm-dialog-message",
-                text("Return to the splash screen? Settings remain in this session."),
-            );
+            set(ui, "confirm-dialog-message", text("Return to the splash screen? Settings remain in this session."));
             set(ui, "show-confirm-dialog", true);
         }
         "confirm-dialog-accepted" => {
@@ -333,19 +259,11 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         }
         "secondary-stat-left-clicked" => {
             let duty = string(get(ui, "secondary-stat-left-label")) != "Duty";
-            set(
-                ui,
-                "secondary-stat-left-label",
-                text(if duty { "Duty" } else { "Temp" }),
-            );
+            set(ui, "secondary-stat-left-label", text(if duty { "Duty" } else { "Temp" }));
         }
         "board-battery-clicked" => {
             let voltage = string(get(ui, "board-battery")).ends_with('%');
-            set(
-                ui,
-                "board-battery",
-                text(if voltage { "78.4V" } else { "82%" }),
-            );
+            set(ui, "board-battery", text(if voltage { "78.4V" } else { "82%" }));
         }
         "delete-board" => boards(ui, false),
         "select-board" => {
@@ -363,31 +281,18 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             boards(ui, true);
             screen(ui, "boards");
         }
-        "retry-ble-scan" => set(
-            ui,
-            "discovered-devices",
-            list(vec![record(&[
-                ("name", text("Simulated VESC")),
-                ("index", 0.into()),
-            ])]),
-        ),
+        "retry-ble-scan" => {
+            set(ui, "discovered-devices", list(vec![record(&[("name", text("Simulated VESC")), ("index", 0.into())])]))
+        }
         "input-calibration-primary" => {
             let active = !boolean(get(ui, "show-expo-slider"));
             set(ui, "show-expo-slider", active);
             set(ui, "show-invert-switch", active);
-            set(
-                ui,
-                "input-calibration-primary-text",
-                text(if active { "Save" } else { "Start" }),
-            );
+            set(ui, "input-calibration-primary-text", text(if active { "Save" } else { "Start" }));
             set(
                 ui,
                 "input-calibration-step",
-                text(if active {
-                    "Move the simulated joystick sliders"
-                } else {
-                    "Calibration saved for this session"
-                }),
+                text(if active { "Move the simulated joystick sliders" } else { "Calibration saved for this session" }),
             );
         }
         "imu-calibration-primary" => {
@@ -397,33 +302,19 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             set(
                 ui,
                 "imu-calibration-step-text",
-                text(if enabled {
-                    "Simulated sensors active; press Next to finish"
-                } else {
-                    "Calibration complete"
-                }),
+                text(if enabled { "Simulated sensors active; press Next to finish" } else { "Calibration complete" }),
             );
         }
-        "imu-calibration-calibrate-level" => set(
-            ui,
-            "imu-calibration-event-text",
-            text("Simulated level saved"),
-        ),
-        "imu-calibration-toggle-invert-x" => set(
-            ui,
-            "imu-calibration-invert-x",
-            !boolean(get(ui, "imu-calibration-invert-x")),
-        ),
-        "imu-calibration-toggle-invert-y" => set(
-            ui,
-            "imu-calibration-invert-y",
-            !boolean(get(ui, "imu-calibration-invert-y")),
-        ),
-        "imu-calibration-toggle-swap-xy" => set(
-            ui,
-            "imu-calibration-swap-xy",
-            !boolean(get(ui, "imu-calibration-swap-xy")),
-        ),
+        "imu-calibration-calibrate-level" => set(ui, "imu-calibration-event-text", text("Simulated level saved")),
+        "imu-calibration-toggle-invert-x" => {
+            set(ui, "imu-calibration-invert-x", !boolean(get(ui, "imu-calibration-invert-x")))
+        }
+        "imu-calibration-toggle-invert-y" => {
+            set(ui, "imu-calibration-invert-y", !boolean(get(ui, "imu-calibration-invert-y")))
+        }
+        "imu-calibration-toggle-swap-xy" => {
+            set(ui, "imu-calibration-swap-xy", !boolean(get(ui, "imu-calibration-swap-xy")))
+        }
         "about-refresh" => {}
         "about-check-updates" => {
             set(ui, "updates", strings(&["Simulator firmware"]));
@@ -433,11 +324,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             screen(ui, "update");
         }
         "update-primary" => {
-            set(
-                ui,
-                "update-body",
-                text("Simulated update completed. No firmware was downloaded or flashed."),
-            );
+            set(ui, "update-body", text("Simulated update completed. No firmware was downloaded or flashed."));
             set(ui, "update-primary-text", text("Done"));
         }
         "update-secondary" => screen(ui, "about"),
@@ -447,13 +334,11 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             set(
                 ui,
                 "wifi-saved",
-                text(
-                    if number(args.first().cloned().unwrap_or_default()) == 0.0 {
-                        "Simulator Wi-Fi"
-                    } else {
-                        "Workshop"
-                    },
-                ),
+                text(if number(args.first().cloned().unwrap_or_default()) == 0.0 {
+                    "Simulator Wi-Fi"
+                } else {
+                    "Workshop"
+                }),
             );
             edit_wifi(ui, true);
         }
@@ -487,10 +372,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
                     LAST_KEY.with(|last| {
                         let mut last = last.borrow_mut();
                         let cycle = if let Some((previous, cycle, time)) = *last {
-                            if previous == index
-                                && chars.len() > 1
-                                && time.elapsed() < Duration::from_millis(800)
-                            {
+                            if previous == index && chars.len() > 1 && time.elapsed() < Duration::from_millis(800) {
                                 value.pop();
                                 (cycle + 1) % chars.len()
                             } else {
@@ -500,13 +382,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
                             0
                         };
                         if let Some(ch) = chars.get(cycle) {
-                            if value.chars().count()
-                                < if boolean(get(ui, "wifi-secret")) {
-                                    64
-                                } else {
-                                    32
-                                }
-                            {
+                            if value.chars().count() < if boolean(get(ui, "wifi-secret")) { 64 } else { 32 } {
                                 value.push(*ch);
                                 *last = Some((index, cycle, Instant::now()));
                             }
@@ -515,11 +391,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
                 }
             }
             set(ui, "wifi-value", text(&value));
-            set(
-                ui,
-                "wifi-masked-value",
-                text(&"*".repeat(value.chars().count())),
-            );
+            set(ui, "wifi-masked-value", text(&"*".repeat(value.chars().count())));
         }
         "wifi-done" => {
             if !boolean(get(ui, "wifi-secret")) {
@@ -532,11 +404,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         }
         "wifi-cancel" => set(ui, "wifi-editing", false),
         "games-launch" => {
-            set(
-                ui,
-                "game-error",
-                text("Use scripts/play_game.py for the desktop Lua game runtime"),
-            );
+            set(ui, "game-error", text("Use scripts/play_game.py for the desktop Lua game runtime"));
             screen(ui, "game");
         }
         "game-tick" | "game-event" => {}
@@ -544,13 +412,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
     }
 }
 
-pub(crate) fn initialize(
-    ui: &ComponentInstance,
-    controls: &ComponentInstance,
-    width: f64,
-    height: f64,
-    square: bool,
-) {
+pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, width: f64, height: f64, square: bool) {
     theme(ui, "panel-res", width.min(height));
     theme(ui, "panel-width", width);
     theme(ui, "panel-height", height);
@@ -575,14 +437,8 @@ pub(crate) fn initialize(
         ("speed-unit", "KPH"),
         ("secondary-stat-left-label", "Temp"),
         ("secondary-stat-left-value", "32°C"),
-        (
-            "version-info",
-            "Version: simulator\nType: desktop\nHardware: simulated",
-        ),
-        (
-            "imu-calibration-step-text",
-            "Press Next to begin simulated calibration",
-        ),
+        ("version-info", "Version: simulator\nType: desktop\nHardware: simulated"),
+        ("imu-calibration-step-text", "Press Next to begin simulated calibration"),
     ] {
         set(ui, name, text(value));
     }
@@ -593,10 +449,7 @@ pub(crate) fn initialize(
     for (name, values) in [
         ("double-press-options", vec!["None", "Open menu"]),
         ("rotation-options", vec!["0°", "90°", "180°", "270°"]),
-        (
-            "auto-off-options",
-            vec!["Never", "1 minute", "5 minutes", "10 minutes"],
-        ),
+        ("auto-off-options", vec!["Never", "1 minute", "5 minutes", "10 minutes"]),
         ("temp-units-options", vec!["Celsius", "Fahrenheit"]),
         ("distance-units-options", vec!["Kilometres", "Miles"]),
         ("startup-sound-options", vec!["Off", "On"]),
@@ -628,13 +481,11 @@ pub(crate) fn initialize(
         Value::Void
     });
     if let Err(error) = directional_binding {
-        if !BASELINE.get() { panic!("Navigation: {error:?}"); }
+        if !BASELINE.get() {
+            panic!("Navigation: {error:?}");
+        }
     }
-    let callbacks: Vec<_> = ui
-        .definition()
-        .global_callbacks("UiState")
-        .unwrap()
-        .collect();
+    let callbacks: Vec<_> = ui.definition().global_callbacks("UiState").unwrap().collect();
     for name in callbacks {
         let weak = weak.clone();
         let cweak = cweak.clone();
@@ -658,9 +509,13 @@ pub(crate) fn initialize(
             let y = (i as u32 / width) as f64;
             // Match firmware color_utils.cpp: transparency forms the track's
             // rounded ends; the Slint Image itself has rectangular bounds.
-            let dx = if x < radius { x - radius }
-                else if x > width as f64 - radius { x - (width as f64 - radius) }
-                else { 0.0 };
+            let dx = if x < radius {
+                x - radius
+            } else if x > width as f64 - radius {
+                x - (width as f64 - radius)
+            } else {
+                0.0
+            };
             let dy = y - radius;
             if dx * dx + dy * dy > radius * radius {
                 *pixel = Rgba8Pixel::new(0, 0, 0, 0);
@@ -691,20 +546,22 @@ pub(crate) fn initialize(
         })
         .unwrap();
     let weak = ui.as_weak();
-    controls.set_callback("input", move |args| {
-        if let Some(ui) = weak.upgrade() {
-            let key = match number(args[0].clone()) as i32 {
-                0 => slint::platform::Key::UpArrow,
-                1 => slint::platform::Key::DownArrow,
-                2 => slint::platform::Key::Return,
-                4 => slint::platform::Key::LeftArrow,
-                5 => slint::platform::Key::RightArrow,
-                _ => slint::platform::Key::Escape,
-            };
-            send_key(&ui, key);
-        }
-        Value::Void
-    }).unwrap();
+    controls
+        .set_callback("input", move |args| {
+            if let Some(ui) = weak.upgrade() {
+                let key = match number(args[0].clone()) as i32 {
+                    0 => slint::platform::Key::UpArrow,
+                    1 => slint::platform::Key::DownArrow,
+                    2 => slint::platform::Key::Return,
+                    4 => slint::platform::Key::LeftArrow,
+                    5 => slint::platform::Key::RightArrow,
+                    _ => slint::platform::Key::Escape,
+                };
+                send_key(&ui, key);
+            }
+            Value::Void
+        })
+        .unwrap();
 }
 
 fn send_key(ui: &ComponentInstance, key: slint::platform::Key) {
@@ -741,16 +598,20 @@ fn verify_display_test(ui: &ComponentInstance) -> Result<(), Box<dyn std::error:
     let ring_edge = (17.0 * scale - 0.5).floor() as u32;
     // Edge pixels can be antialiased at fractional theme scales.
     let assert_edge = |actual: (u8, u8, u8), expected: (u8, u8, u8)| {
-        assert!(actual.0.abs_diff(expected.0) <= 40 && actual.1.abs_diff(expected.1) <= 40
-            && actual.2.abs_diff(expected.2) <= 40, "circle pixel {actual:?}, expected {expected:?}");
+        assert!(
+            actual.0.abs_diff(expected.0) <= 40
+                && actual.1.abs_diff(expected.1) <= 40
+                && actual.2.abs_diff(expected.2) <= 40,
+            "circle pixel {actual:?}, expected {expected:?}"
+        );
     };
     let x1 = (size.width as f32 * 0.3).round() as u32;
     let y1 = (size.height as f32 * 0.5).round() as u32;
     let x2 = (size.width as f32 * 0.7).round() as u32;
     let y2 = (size.height as f32 * 0.6).round() as u32;
-    let contact = |x: u32, y: u32| Value::Struct(Struct::from_iter([
-        ("x".into(), Value::Number(x as f64)), ("y".into(), Value::Number(y as f64)),
-    ]));
+    let contact = |x: u32, y: u32| {
+        Value::Struct(Struct::from_iter([("x".into(), Value::Number(x as f64)), ("y".into(), Value::Number(y as f64))]))
+    };
     set(ui, "display-test-hardware-input", true);
     set(ui, "display-test-coordinates", text("X 100 Y 200\nX 200 Y 250"));
     set(ui, "display-test-points", list(vec![contact(x1, y1), contact(x2, y2)]));
@@ -808,16 +669,8 @@ fn speed_text(speed: f64, miles: bool) -> String {
     // Match stats_screen.cpp: snap signed zero and drop the decimal once the
     // reading rounds to 10. The device deliberately limits readout width.
     let converted = speed as f32 * if miles { 0.621371_f32 } else { 1.0 };
-    let converted = if converted.abs() < 0.05 {
-        0.0
-    } else {
-        converted
-    };
-    if (converted * 10.0).round() / 10.0 >= 10.0 {
-        format!("{converted:.0}")
-    } else {
-        format!("{converted:.1}")
-    }
+    let converted = if converted.abs() < 0.05 { 0.0 } else { converted };
+    if (converted * 10.0).round() / 10.0 >= 10.0 { format!("{converted:.0}") } else { format!("{converted:.1}") }
 }
 
 pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds: f64) {
@@ -837,55 +690,27 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "utilization-fraction", (speed / 65.0).clamp(0.0, 1.0));
     set(ui, "is-connected", connected);
     set(ui, "connection-state", if connected { 2 } else { 0 });
-    set(
-        ui,
-        "connection-state-label",
-        text(if connected {
-            "Connected"
-        } else {
-            "Disconnected"
-        }),
-    );
-    set(
-        ui,
-        "menu-connect-label",
-        text(if connected { "Disconnect" } else { "Connect" }),
-    );
+    set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
+    set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));
     for name in ["left-pad", "right-pad", "remote-battery", "rssi"] {
         set(ui, name, prop(name));
     }
     set(ui, "remote-charging", prop("charging"));
     set(ui, "charge-percent", prop("remote-battery"));
     if string(get(ui, "board-battery")).ends_with('V') {
-        set(
-            ui,
-            "board-battery",
-            text(&format!("{:.1}V", 60.0 + number(prop("battery")) * 0.24)),
-        );
+        set(ui, "board-battery", text(&format!("{:.1}V", 60.0 + number(prop("battery")) * 0.24)));
     } else {
-        set(
-            ui,
-            "board-battery",
-            text(&format!("{:.0}%", number(prop("battery")))),
-        );
+        set(ui, "board-battery", text(&format!("{:.0}%", number(prop("battery")))));
     }
     let x = number(prop("joystick-x"));
     let y = number(prop("joystick-y"));
     set(ui, "joystick-x", x);
     set(ui, "joystick-y", y);
-    set(
-        ui,
-        "input-calibration-readout",
-        text(&format!("X: {x:.2} | Y: {y:.2}")),
-    );
+    set(ui, "input-calibration-readout", text(&format!("X: {x:.2} | Y: {y:.2}")));
     set(ui, "imu-calibration-accel-x", x);
     set(ui, "imu-calibration-accel-y", y);
     set(ui, "imu-calibration-accel-z", 1.0);
-    set(
-        ui,
-        "imu-calibration-accel-text",
-        text(&format!("A: X={x:.2} Y={y:.2} Z=1.00")),
-    );
+    set(ui, "imu-calibration-accel-text", text(&format!("A: X={x:.2} Y={y:.2} Z=1.00")));
     let duty = string(get(ui, "secondary-stat-left-label")) == "Duty";
     set(
         ui,
@@ -907,10 +732,7 @@ fn load(path: &Path, component: &str) -> Result<ComponentInstance, Box<dyn std::
     for diagnostic in result.diagnostics() {
         eprintln!("{diagnostic}");
     }
-    Ok(result
-        .component(component)
-        .ok_or("UI compilation failed")?
-        .create()?)
+    Ok(result.component(component).ok_or("UI compilation failed")?.create()?)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -924,11 +746,8 @@ fn verify_boards_actions(
     use slint::platform::{PointerEventButton, WindowEvent};
     use std::rc::Rc;
 
-    let ui = load(
-        &app_window(ui_root),
-        "AppWindow",
-    )?;
-    let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;
+    let ui = load(&app_window(ui_root), "AppWindow")?;
+    let controls = load(&root.join("firmware/simulator/controls.slint"), "SimulatorControls")?;
     initialize(&ui, &controls, width.into(), height.into(), square);
     set(
         &ui,
@@ -950,9 +769,7 @@ fn verify_boards_actions(
     for name in ["select-board", "delete-board"] {
         let actions = actions.clone();
         ui.set_global_callback("UiState", name, move |args| {
-            actions
-                .borrow_mut()
-                .push((name, number(args[0].clone()) as i32));
+            actions.borrow_mut().push((name, number(args[0].clone()) as i32));
             Value::Void
         })?;
     }
@@ -964,17 +781,10 @@ fn verify_boards_actions(
     let scale = width.min(height) as f32 / 240.0;
     // Rows are 34px tall with 8px between them; an open board adds an actions row.
     let press = |x: f32, row: u32| -> Result<(), Box<dyn std::error::Error>> {
-        let position =
-            slint::LogicalPosition::new(width as f32 * x, (65.0 + row as f32 * 42.0) * scale);
-        ui.window().dispatch_event(WindowEvent::PointerPressed {
-            position,
-            button: PointerEventButton::Left,
-        });
+        let position = slint::LogicalPosition::new(width as f32 * x, (65.0 + row as f32 * 42.0) * scale);
+        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
         i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(50));
-        ui.window().dispatch_event(WindowEvent::PointerReleased {
-            position,
-            button: PointerEventButton::Left,
-        });
+        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
         let _ = ui.window().take_snapshot()?;
         Ok(())
     };
@@ -996,10 +806,7 @@ fn verify_boards_actions(
     // Opening one board closes the other.
     press(0.5, 0)?;
     press(connect, 1)?;
-    assert_eq!(
-        &actions.borrow()[2..],
-        &[("delete-board", 1), ("select-board", 0)]
-    );
+    assert_eq!(&actions.borrow()[2..], &[("delete-board", 1), ("select-board", 0)]);
 
     // Removing a board must not leave the next one open in its place.
     boards(&ui, true);
@@ -1022,10 +829,7 @@ fn app_window(ui_root: &Path) -> std::path::PathBuf {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().collect();
     let option = |key: &str, fallback: &str| {
-        args.windows(2)
-            .find(|a| a[0] == key)
-            .map(|a| a[1].clone())
-            .unwrap_or(fallback.into())
+        args.windows(2).find(|a| a[0] == key).map(|a| a[1].clone()).unwrap_or(fallback.into())
     };
     let root = option("--root", ".");
     let root = Path::new(&root);
@@ -1047,18 +851,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         capture_scenarios(
             root,
             ui_root,
-            Path::new(&option("--snapshot-dir", ".pio/simulator/snapshots")),
+            Path::new(&option("--snapshot-dir", "build/simulator/snapshots")),
             option("--width", "466").parse()?,
             option("--height", "466").parse()?,
             args.iter().any(|s| s == "--square"),
         )?;
         return Ok(());
     }
-    let ui = load(
-        &app_window(ui_root),
-        "AppWindow",
-    )?;
-    let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;
+    let ui = load(&app_window(ui_root), "AppWindow")?;
+    let controls = load(&root.join("firmware/simulator/controls.slint"), "SimulatorControls")?;
     initialize(
         &ui,
         &controls,
@@ -1069,11 +870,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tick(&ui, &controls, 0.0);
     if smoke {
         // Invoke each real exported callback to catch UI/simulator contract drift.
-        let callbacks: Vec<_> = ui
-            .definition()
-            .global_callbacks("UiState")
-            .unwrap()
-            .collect();
+        let callbacks: Vec<_> = ui.definition().global_callbacks("UiState").unwrap().collect();
         for name in &callbacks {
             ui.invoke_global(
                 "UiState",
@@ -1083,8 +880,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         vec![Value::EnumerationValue("Screen".into(), "stats".into())]
                     }
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
-                    "select-board" | "delete-board" | "select-device" | "games-launch"
-                    | "update-selected" | "wifi-select" | "wifi-key" => vec![0.into()],
+                    "select-board" | "delete-board" | "select-device" | "games-launch" | "update-selected"
+                    | "wifi-select" | "wifi-key" => vec![0.into()],
                     _ => vec![],
                 },
             )
@@ -1133,15 +930,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         set(&ui, "distance-units-index", 1);
         tick(&ui, &controls, 0.0);
         assert_eq!(string(get(&ui, "speed")), "25");
-        for (speed, expected) in [
-            (0.0, "0.0"),
-            (-0.01, "0.0"),
-            (8.8, "8.8"),
-            (9.94, "9.9"),
-            (9.95, "10"),
-            (28.0, "28"),
-            (28.8, "29"),
-        ] {
+        for (speed, expected) in
+            [(0.0, "0.0"), (-0.01, "0.0"), (8.8, "8.8"), (9.94, "9.9"), (9.95, "10"), (28.0, "28"), (28.8, "29")]
+        {
             assert_eq!(speed_text(speed, false), expected);
         }
         ui.invoke_global("UiState", "wifi-manual", &[])?;
@@ -1156,7 +947,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(string(get(&ui, "wifi-saved")), "b");
         assert!(boolean(get(&ui, "wifi-secret")));
         assert_eq!(string(get(&ui, "wifi-value")), "");
-        let snapshots = root.join(".pio/simulator/snapshots");
+        let snapshots = root.join("build/simulator/snapshots");
         std::fs::create_dir_all(&snapshots)?;
         ui.show()?;
         verify_boards_actions(
@@ -1263,11 +1054,8 @@ fn capture_scenarios(
         if BASELINE.get() && (name.ends_with("-focus") || name.ends_with("-edit")) {
             continue;
         }
-        let ui = load(
-            &app_window(ui_root),
-            "AppWindow",
-        )?;
-        let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;
+        let ui = load(&app_window(ui_root), "AppWindow")?;
+        let controls = load(&root.join("firmware/simulator/controls.slint"), "SimulatorControls")?;
         initialize(&ui, &controls, width, height, square);
         controls.set_property("animate", false.into())?;
         controls.set_property("speed", 28.into())?;
@@ -1297,8 +1085,13 @@ fn capture_scenarios(
         }
         let target = match name {
             "menu-focus" | "header-focus" | "shutdown-focus" => "menu",
-            "settings-focus" | "settings-edit" | "settings-options-focus" | "settings-options-edit"
-                | "settings-color-focus" | "settings-color-edit" | "settings-pages-focus" => "settings",
+            "settings-focus"
+            | "settings-edit"
+            | "settings-options-focus"
+            | "settings-options-edit"
+            | "settings-color-focus"
+            | "settings-color-edit"
+            | "settings-pages-focus" => "settings",
             "switch-focus" => {
                 set(&ui, "show-invert-switch", true);
                 "input-calibration"
@@ -1332,9 +1125,7 @@ fn capture_scenarios(
             set(&ui, "update-primary-text", text("Install"));
         }
         screen(&ui, target);
-        if BASELINE.get()
-            && !matches!(get(&ui, "screen"), Value::EnumerationValue(_, member) if member == target)
-        {
+        if BASELINE.get() && !matches!(get(&ui, "screen"), Value::EnumerationValue(_, member) if member == target) {
             eprintln!("Base fixture skipped screen {target}: not available in this revision");
             continue;
         }
@@ -1343,11 +1134,23 @@ fn capture_scenarios(
         if name == "display-test-multi-touch" {
             set(&ui, "display-test-hardware-input", true);
             let points = [(width * 0.3, height * 0.5), (width * 0.7, height * 0.6)];
-            set(&ui, "display-test-points", list(points.iter().map(|(x, y)|
-                Value::Struct(Struct::from_iter([("x".into(), (*x).into()), ("y".into(), (*y).into())]))
-            ).collect()));
-            set(&ui, "display-test-coordinates", text(&format!("X {:.0} Y {:.0}\nX {:.0} Y {:.0}",
-                points[0].0, points[0].1, points[1].0, points[1].1)));
+            set(
+                &ui,
+                "display-test-points",
+                list(
+                    points
+                        .iter()
+                        .map(|(x, y)| {
+                            Value::Struct(Struct::from_iter([("x".into(), (*x).into()), ("y".into(), (*y).into())]))
+                        })
+                        .collect(),
+                ),
+            );
+            set(
+                &ui,
+                "display-test-coordinates",
+                text(&format!("X {:.0} Y {:.0}\nX {:.0} Y {:.0}", points[0].0, points[0].1, points[1].0, points[1].1)),
+            );
         }
         if name.ends_with("-focus") || name.ends_with("-edit") {
             // Instantiate the controls and settle the transition before moving focus.
@@ -1388,7 +1191,9 @@ fn capture_scenarios(
                             send_key(&ui, slint::platform::Key::Backtab);
                         }
                     }
-                    if name.ends_with("-edit") { send_key(&ui, slint::platform::Key::Return); }
+                    if name.ends_with("-edit") {
+                        send_key(&ui, slint::platform::Key::Return);
+                    }
                 }
             }
             i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(200));
@@ -1407,15 +1212,9 @@ fn capture_scenarios(
 fn save_snapshot(ui: &ComponentInstance, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let pixels = ui.window().take_snapshot()?;
     assert!(pixels.width() > 0 && pixels.height() > 0);
-    let mut encoder = png::Encoder::new(
-        std::fs::File::create(path)?,
-        pixels.width(),
-        pixels.height(),
-    );
+    let mut encoder = png::Encoder::new(std::fs::File::create(path)?, pixels.width(), pixels.height());
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder
-        .write_header()?
-        .write_image_data(pixels.as_bytes())?;
+    encoder.write_header()?.write_image_data(pixels.as_bytes())?;
     Ok(())
 }
