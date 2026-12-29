@@ -332,6 +332,7 @@ fn returning_to_stats_resets_menu_selection_and_scroll() {
     app.show().unwrap();
     initialize_focus(&app, &w);
     for _ in 0..20 { key(&app, Tab); render(&w); }
+    settle(&w);
     assert!(state.get_scroll_offset_y() > 0, "Lower menu items scroll into view");
     state.set_screen(Screen::Stats);
     settle(&w);
@@ -345,6 +346,32 @@ fn returning_to_stats_resets_menu_selection_and_scroll() {
     settle(&w);
     key(&app, Return);
     assert_eq!(connects.get(), 1, "Menu selection resets to the first available item");
+}
+
+#[test]
+fn leaving_the_menu_while_it_scrolls_resets_it() {
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    for steps in [0, 4, 10, 20] {
+        let w = window();
+        let app = AppTest::new().unwrap();
+        let state = app.global::<UiState>();
+        let wait = |steps: u32| for _ in 0..steps {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            slint::platform::update_timers_and_animations();
+            render(&w);
+        };
+        state.set_screen(Screen::Menu);
+        app.show().unwrap();
+        initialize_focus(&app, &w);
+        for _ in 0..20 { key(&app, slint::platform::Key::Tab); render(&w); }
+        wait(steps);
+        state.set_screen(Screen::Stats);
+        wait(100);
+        assert_eq!(state.get_scroll_offset_y(), 0, "Left after {steps} steps");
+        state.set_screen(Screen::Menu);
+        wait(100);
+        assert_eq!(state.get_scroll_offset_y(), 0, "Menu reopens at the top after {steps} steps");
+    }
 }
 
 #[test]
