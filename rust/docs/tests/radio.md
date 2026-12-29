@@ -46,7 +46,7 @@ The ids are those of `docs/TESTS.md`.
 | core `radio_codec_golden_test.rs` | 6,521 lines of golden `codec.txt`: every packet format, VESC framing and command, with valid, random and damaged input |
 | core `connection_test.rs` | `Disconnected` is final, and the time limits are exact |
 | control `radio_timeline_test.rs` | 26 scenarios with random packets, losses and user actions: every packet, state and log line with its tick, against golden `timeline.txt`. The stick values are put in after the ADC, because no ADC reading gives them. The 27 calls to the pairing page are left out; `pairing_test.rs` checks them |
-| control `stick_to_board_test.rs` (4) | From the ADC voltage to the ESP-NOW bytes with the real tasks: menus send neutral, a failed ADC repeats the last value, nothing is sent when disconnected |
+| control `stick_to_board_test.rs` (5) | From the ADC voltage to the ESP-NOW bytes with the real tasks: menus send neutral, a failed ADC repeats the last value for 200 ms and then sends neutral, each axis for itself, nothing is sent when disconnected |
 | control `ble_test.rs`, the other tests | Order of the setup, packet sizes, notifications in any pieces, losses at each stage, delays, scan, many starts, a link without the write characteristic, the order after a stall |
 | control `ble_filter_test.rs` (7) | What the filter drops, corrects and reports; the crash of `trouble-host` without it |
 | control `radio_fuzz_test.rs` (2) | Random packets and a hostile board. Longer: `PM_FUZZ_SECONDS=100` |

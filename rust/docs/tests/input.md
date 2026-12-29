@@ -32,6 +32,7 @@ New tests, for code that had none:
 | Rust test | What it compares |
 | --- | --- |
 | core `stick_test.rs` (4) | `convert_adc_to_axis` for every reading with many calibrations, and `powf`, bit for bit with golden `axis.txt` |
+| core `stick_guard_test.rs` | Ports `tests/stick_guard_test.c`: 200 ms of failed readings, a good one in between, each axis for itself |
 | control `input_golden_test.rs`: `same_events_as_in_c` | Stick task, button (states, times, callbacks) and router under random input: 134,491 events of the C code with their times, golden `inputs.txt`. The file has the first lines and a hash of all |
 | core `input_pins_test.rs` | Masks, error texts and warnings of the pin assignment, golden `pins_<board>.txt`, one file for each board |
 | core `buzzer_test.rs` (2) | LEDC calls for all patterns and sequences, golden `buzzer_*.txt` |

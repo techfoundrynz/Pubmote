@@ -92,8 +92,6 @@ without `unsafe`. Its licence is `storage/src/littlefs/LICENSE.md` (BSD).
 
 All of them are ported as they are, unless noted.
 
-- **The log contains the Wi-Fi password in plain text.** `nvs_read_str` logs every value it reads ("Read done, value = ..."), and the
-  diagnostic log can be exported.
 - **ESP-IDF can lose a blob when the power fails.** If it fails after the index of the new blob is complete and before the old index is erased, the
   next start erases both. That is one short moment of each save, between two writes. The paired boards, or the pins and stick calibration,
   are then back to their defaults. Shown with the original library, also in 6.1.1. Numbers and strings are safe. A repair is possible

@@ -47,7 +47,6 @@
 
 ## Bugs in the C++ firmware, ported as they are
 
-- **Control path:** a failed ADC reading keeps the last stick value, for as long as it fails. There is only a log line.
 - **Control path:** if `max == mid + deadband` (or the same at the lower end) the axis becomes NaN at the end of the range. NaN never equals the old value, so
   the sleep timer is also reset every 10 ms. The calibration page can produce this only with a stick that hardly moves.
 - A failed read of the QMI8658 status gives 0xFF, which looks like a tap.

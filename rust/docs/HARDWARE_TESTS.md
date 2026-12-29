@@ -299,7 +299,7 @@ Stages 0 to 4 again, with the name of the board in the file names. Different fro
 ## What to send back
 
 - The log files of `pio device monitor`, from the first line of the bootloader on. **Look through them first:** the log of ESP-IDF's NVS and
-  the diagnostic log can contain network names, addresses and the Wi-Fi password.
+  the diagnostic log can contain network names and addresses. Logs of C++ versions up to 0.12.1 can also contain the Wi-Fi password.
 - `selftest results` and the output of `memory`, `display` and `charger`.
 - For a crash: the text from the panic to the restart, `coredump_print`, and which `.elf` file belongs to it.
 

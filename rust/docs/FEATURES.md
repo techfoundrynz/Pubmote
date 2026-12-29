@@ -363,7 +363,7 @@ Stick handling is control path: same numbers, same order.
 | --- | --- | --- | --- | --- |
 | [x] | 12.1 | Stick read every INPUT_RATE_MS (10 ms), 12-bit ADC | `src/remote/remoteinputs.c:143` | `crates/control/src/remoteinputs.rs` |
 | [x] | 12.2 | Raw value to axis: mid, deadband, min/max, expo, inversion, two decimals | `src/remote/remoteinputs.c:105` | `crates/control/src/remoteinputs.rs` |
-| [x] | 12.3 | A failed ADC read keeps the last value (reported, unchanged) | `src/remote/remoteinputs.c:186` | `crates/control/src/remoteinputs.rs`, `crates/hal/src/esp/adc.rs`. A stuck converter restarts the remote, as the interrupt watchdog does in C++ |
+| [x] | 12.3 | A failed ADC read keeps the last value for 200 ms, then the axis is neutral until a read succeeds | `src/remote/remoteinputs.c:186` | `crates/control/src/remoteinputs.rs`, `crates/hal/src/esp/adc.rs`. A stuck converter restarts the remote, as the interrupt watchdog does in C++ |
 | [x] | 12.4 | An unused axis has no ADC channel and reads zero | `src/remote/remoteinputs.c:81` | `crates/control/src/remoteinputs.rs` |
 | [x] | 12.5 | Any stick movement or press resets the sleep timer | `src/remote/remoteinputs.c:224` | `crates/control/src/remoteinputs.rs` |
 | [x] | 12.6 | Button events: press, single, double, hold after a click (400 ms), long press | `src/remote/remoteinputs.c:307` | `crates/control/src/remoteinputs.rs` |

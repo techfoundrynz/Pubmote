@@ -34,7 +34,7 @@ screens.1 to .4, .6 and .7 are in `display.md`. screens.5 belongs to the power a
 | lua `picolibc.rs`, 2 tests | Number parsing equals picolibc, math functions are at most one unit in the last place off |
 | lua `vm.rs`, 8 tests | 32-bit numbers, libraries, source text only, memory and time limits, error texts |
 | screens `screens/about.rs`, 2 more tests | Rows change in place, the old list stays during the exit animation |
-| screens `screens/boards.rs`, 6 tests | List, connect, delete, last board, pairing, the C++ bug with "Delete" after a failed pairing start |
+| screens `screens/boards.rs`, 6 tests | List, connect, delete, last board, pairing, "Delete" and "Pair" never get the answers of each other |
 | screens `screens/games.rs`, 12 more tests | Catalog, timing, stick and events, unchanged frames, failures, best score, textures, argument errors, sound, styles, end of a game |
 | screens `screens/menu.rs`, 6 tests | Link button, quick settings with late save, failed save, power off, all buttons |
 | screens `screens/pairing.rs`, 3 tests | ESP-NOW and BLE search, exit, first pairing |

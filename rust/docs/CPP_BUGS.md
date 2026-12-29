@@ -10,18 +10,24 @@ and the board. "Avoided" means that the Rust firmware does not have the bug.
 
 These are kept, or kept in part. A fix changes what the remote does, so it is your decision.
 
-Three of them have a fix for the C++ firmware that waits to be merged: #430, #431 and #432. The port gets the same fix after the merge.
-
 | Bug | Where | Effect | In the port |
 | --- | --- | --- | --- |
-| **A failed stick reading keeps the last stick value** | `src/remote/remoteinputs.c:186`, `:205` | If the converter reports an error while the stick is pushed, the remote goes on sending that value for as long as the error lasts. Only a log line shows it. Nobody has seen it happen. It could go to 0 after some failed readings in a row | Kept until #430 is merged: hold for 200 ms, then neutral. If the converter does not answer at all, both firmwares restart |
 | **A stick value can become "not a number"** | `src/remote/remoteinputs.c:118`, `:121` | If the dead zone reaches exactly to the end of the calibrated range, the end of the stick gives 0 divided by 0. That value goes to the board, and the remote no longer turns off by itself. Only a calibration with a stick that hardly moves can lead there | Kept |
 | **Empty battery without the SY6970 charger chip** | `src/remote/powermanagement.c:571`, `src/charge/charge_driver.c:159` | Below 3.0 V the remote plays the error sound again and again, but does not turn off. The function that should do it is empty for these boards | Kept |
-| **The log contains the Wi-Fi password** | `modules/settings_store/src/settings_store.c:150` | Every text setting is logged when it is read. A user who sends an exported log also sends the password of the network | Kept until #431 is merged: saved text is no longer logged |
 | **Paired boards or the stick calibration can get lost** | ESP-IDF, `nvs_flash` | If the battery fails in one short moment of a save, the next start deletes both the old and the new record. Seen on a PC with the original library. It can be repaired without a change of the format | Kept |
 | **A new screen rotation needs a restart** | `components/slint/src/slint-esp.cpp:1023` | The function only knows two pixel formats, and the firmware uses a third one since #352. The setting is saved, but the picture does not turn | Kept. `LIVE_ROTATION` in `crates/screens/src/display/slint_display.rs` switches the repair on |
-| **"Delete" can start pairing** | `src/screens/boards_screen.cpp:128`, `:140` | After "Pair New Board" and a failed switch of the radio, the page keeps the wrong button actions. "Delete" of a board and "OK" then start ESP-NOW pairing | Kept until #432 is merged, a test shows it |
 | **A Bluetooth board that offers no way to write looks connected** | `modules/transport/src/comms_ble.c:198` | The telemetry works, but the board never gets the stick. Only a board with a damaged Bluetooth service does that | Kept |
+
+## Fixed in C++ since then
+
+The port has the same fixes and their tests.
+
+| Bug | Fix |
+| --- | --- |
+| A failed stick reading kept the last stick value for as long as the error lasted | #430: held for 200 ms, then neutral until a reading succeeds |
+| The log contained the Wi-Fi password | #431: saved text is no longer logged. Network names still are |
+| "Delete" could start pairing after a failed change of the radio | #432: the question sets its own actions each time |
+| Two quick taps could name one board and delete the other | #432: the question keeps the number of its board |
 
 ## Kept, with little effect
 
@@ -53,7 +59,6 @@ No decision is needed.
 | A bad `\u` in JSON can move the end of a text | cJSON | Only with a broken message |
 | The CST9217 touch driver repeats the last touch after a read error | `components/esp_lcd_touch_cst9217/esp_lcd_touch_cst9217.c:120` | No board has this chip |
 | "Waiting for button release before sleep..." comes every 10 ms | `src/remote/powermanagement.c:445` | Fills the log |
-| The boards page changes the board to delete before the text of the question | `src/screens/boards_screen.cpp:95` | Two quick taps could name the first board and delete the second. The gap is a few ms. #432 closes it too |
 
 ## Avoided
 
