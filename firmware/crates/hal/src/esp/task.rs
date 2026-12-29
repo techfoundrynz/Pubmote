@@ -314,7 +314,7 @@ macro_rules! stacks {
         }
     };
 }
-const MAX_KIB: u32 = 40;
+const MAX_KIB: u32 = 65;
 fn stack_kib(config: &TaskConfig) -> u32 {
     (config.stack + ISR_STACK).div_ceil(1024).max(2)
 }
@@ -340,7 +340,8 @@ fn start(config: TaskConfig, block: Block, keep_block: bool, body: Box<dyn FnOnc
     .ok_or(EspErr::NO_MEM)?;
     let kib = (block.stack / 1024) as u32;
     let mut spawner = stacks!(block.base, kib, 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
-        26 27 28 29 30 31 32 33 34 35 36 37 38 39 40)
+        26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50
+        51 52 53 54 55 56 57 58 59 60 61 62 63 64 65)
     .with_priority(config.priority as usize);
     if let Ok(name) = config.name.to_str() {
         spawner = spawner.with_name(name);

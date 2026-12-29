@@ -22,7 +22,8 @@ import sys
 CRATES = Path(__file__).resolve().parents[1] / "crates"
 OBJDUMP = "xtensa-esp32s3-elf-objdump"
 INTERRUPTS = 1024
-SPARE = {"ui": 8192, "update": 8192}  # Slint and rustls call much through `dyn`.
+# Slint and rustls call much through `dyn`. On a remote, an update used 23 KB more than the calls found here.
+SPARE = {"ui": 8192, "update": 32768}
 SPARE_OTHERS = 1024
 ROM_CALL = 160  # A function in the ROM, which the ELF does not have.
 TASKS = {

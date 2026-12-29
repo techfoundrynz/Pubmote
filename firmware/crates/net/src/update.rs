@@ -25,8 +25,9 @@ use pm_storage::ota::OtaWriter;
 const TAG: &CStr = c"PUBMOTE-OTA";
 const CHUNK: usize = 4096;
 const MAX_REDIRECTS: u32 = 10;
-/// The handshake with its big-number arithmetic is the deepest part.
-const STACK_BYTES: u32 = 32 * 1024;
+/// The handshake with its big-number arithmetic is the deepest part. A real update from GitHub, where one certificate
+/// needs P-384, used 41 KB. The stack is in PSRAM, so a large one costs little.
+const STACK_BYTES: u32 = 64 * 1024;
 
 /// Lets the user cancel an update until the image is about to be selected. The
 /// implementation is a static, since a thread and the screen share it.
