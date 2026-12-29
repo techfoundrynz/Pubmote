@@ -21,7 +21,7 @@ fn main() {
         std::env::set_var("SLINT_FONT_SIZES", join(&sizes, ","));
         std::env::set_var("SLINT_FONT_PLAN", plan);
     }
-    let slint = "../../../firmware/src/slint";
+    let slint = "../../slint";
     // For the `slint!` macro in the tests: the UI needs embedded images.
     println!("cargo:rustc-env=SLINT_EMBED_TEXTURES=1");
     // tests/tools/compare_ui.py: whole font files in place of bitmaps, to tell font effects from others.

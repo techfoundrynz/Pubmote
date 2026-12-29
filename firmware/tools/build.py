@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_bootloader import BOARDS, bootloader_for  # noqa: E402
 
 FIRMWARE = ROOT / "firmware/crates/firmware"
-PARTITIONS = ROOT / "firmware/partitions_16MB.csv"
+PARTITIONS = ROOT / "firmware/partitions.csv"
 FLASH_SIZE = 16 << 20
 TYPES = {"app": 0, "data": 1}
 SUBTYPES = {

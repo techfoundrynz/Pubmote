@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def callbacks():
-    source = (ROOT / "firmware/src/slint/app-window.slint").read_text(encoding="utf-8")
+    source = (ROOT / "firmware/slint/app-window.slint").read_text(encoding="utf-8")
     state = re.search(r"export global UiState \{.*?^\}", source, re.S | re.M)[0]
     return {name.replace("-", "_") for name in re.findall(r"^\s*callback ([\w-]+)", state, re.M)}
 

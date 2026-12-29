@@ -25,8 +25,8 @@ api/.wrangler/
 firmware/src/generated/
 
 # Local font editor sidecars and backups; original font sources are tracked explicitly.
-firmware/assets/*.ttf.meta
-firmware/assets/*.ttf.bak
+firmware/slint/fonts/*.ttf.meta
+firmware/slint/fonts/*.ttf.bak
 
 # slint-lsp fetched by scripts/sync_slint_lsp.py for the editor preview
 .slint/

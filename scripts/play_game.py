@@ -133,7 +133,7 @@ class GameHost:
 @lru_cache(maxsize=64)
 def font_for(size, mono):
     from PIL import ImageFont
-    path = ROOT / 'firmware/assets' / ('JetBrainsMono-Medium.ttf' if mono else 'Saira-SemiBold.ttf')
+    path = ROOT / 'firmware/slint/fonts' / ('JetBrainsMono-Medium.ttf' if mono else 'Saira-SemiBold.ttf')
     return ImageFont.truetype(str(path), size)
 
 

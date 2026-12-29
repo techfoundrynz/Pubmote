@@ -17,7 +17,7 @@ use esp_hal::{
 use xtensa_lx_rt::exception::Context;
 
 const TAG: &CStr = c"esp_core_dump_flash";
-/// From `firmware/partitions_16MB.csv`. Fixed, because the panic handler must not search for it.
+/// From `firmware/partitions.csv`. Fixed, because the panic handler must not search for it.
 const START: u32 = 0xFF_0000;
 const SIZE: u32 = 0x1_0000;
 /// `CONFIG_ESP_COREDUMP_MAX_TASKS_NUM` is 64, but there are fewer slots.

@@ -12,20 +12,20 @@ impl slint::platform::Platform for Platform {
     }
 }
 slint::slint! {
-    import { GestureArea } from "../../../../../firmware/src/slint/ui/gesture-area.slint";
-    import { Pager } from "../../../../../firmware/src/slint/ui/pager.slint";
-    import { ComboBox } from "../../../../../firmware/src/slint/ui/combo-box.slint";
-    import { Theme } from "../../../../../firmware/src/slint/ui/theme.slint";
-    import { AppButton } from "../../../../../firmware/src/slint/ui/app-button.slint";
-    import { AppSlider } from "../../../../../firmware/src/slint/ui/app-slider.slint";
-    import { AppSwitch } from "../../../../../firmware/src/slint/ui/app-switch.slint";
-    import { ColorSlider } from "../../../../../firmware/src/slint/ui/color-slider.slint";
-    import { SettingsScreen } from "../../../../../firmware/src/slint/ui/settings.slint";
-    import { Navigation } from "../../../../../firmware/src/slint/ui/navigation-focus.slint";
-    import { Page } from "../../../../../firmware/src/slint/ui/page.slint";
-    import { Keyboard } from "../../../../../firmware/src/slint/ui/keyboard.slint";
-    import { AppWindow, UiState, Screen } from "../../../../../firmware/src/slint/app-window.slint";
-    import { PairedBoard } from "../../../../../firmware/src/slint/ui/boards.slint";
+    import { GestureArea } from "../../../../slint/ui/gesture-area.slint";
+    import { Pager } from "../../../../slint/ui/pager.slint";
+    import { ComboBox } from "../../../../slint/ui/combo-box.slint";
+    import { Theme } from "../../../../slint/ui/theme.slint";
+    import { AppButton } from "../../../../slint/ui/app-button.slint";
+    import { AppSlider } from "../../../../slint/ui/app-slider.slint";
+    import { AppSwitch } from "../../../../slint/ui/app-switch.slint";
+    import { ColorSlider } from "../../../../slint/ui/color-slider.slint";
+    import { SettingsScreen } from "../../../../slint/ui/settings.slint";
+    import { Navigation } from "../../../../slint/ui/navigation-focus.slint";
+    import { Page } from "../../../../slint/ui/page.slint";
+    import { Keyboard } from "../../../../slint/ui/keyboard.slint";
+    import { AppWindow, UiState, Screen } from "../../../../slint/app-window.slint";
+    import { PairedBoard } from "../../../../slint/ui/boards.slint";
     export { UiState, Screen, Navigation, AppWindow, PairedBoard }
     export component PagerTest inherits Window {
         width: 466px; height: 466px;

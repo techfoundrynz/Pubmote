@@ -138,7 +138,9 @@ def main():
                 shutil.rmtree(resolved)
         with (args.output / "render.log").open("w", encoding="utf-8") as log:
             render(ROOT, current, log)
-            if args.base_root and (args.base_root / "firmware/src/slint/app-window.slint").exists():
+            # Up to 0.12.2 the pages were in firmware/src/slint.
+            pages = [f"firmware/{folder}/app-window.slint" for folder in ("slint", "src/slint")]
+            if args.base_root and any((args.base_root / page).exists() for page in pages):
                 render(args.base_root.resolve(), baseline, log, baseline=True)
     summary = build_report(baseline, current, args.output / "report", args.label, args.pixel_threshold)
     if os.environ.get("GITHUB_STEP_SUMMARY"):

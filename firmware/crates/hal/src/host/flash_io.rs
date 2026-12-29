@@ -5,7 +5,7 @@ use std::{boxed::Box, collections::BTreeMap, sync::Mutex, vec::Vec};
 
 const SECTOR: u32 = 4096;
 const SIZE: u32 = 16 << 20;
-/// `firmware/partitions_16MB.csv` as gen_esp32part.py builds it, without the MD5 entry.
+/// `firmware/partitions.csv` as gen_esp32part.py builds it, without the MD5 entry.
 const PARTITIONS: [(&str, u8, u8, u32, u32); 6] = [
     ("nvs", 1, 0x02, 0x9000, 0x5000),
     ("otadata", 1, 0x00, 0xE000, 0x2000),

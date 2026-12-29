@@ -136,7 +136,7 @@ def build_web(cargo, manifest, project, environ, args):
                            str(project / "target/wasm32-unknown-unknown/release/pubremote_web.wasm")])
     shutil.copytree(ROOT / "simulator" / "web", dist, dirs_exist_ok=True)
     shutil.copy2(ROOT / "simulator/controls.slint", dist / "controls.slint")
-    shutil.copytree(ROOT / "firmware/src/slint", dist / "firmware/src/slint", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "firmware/slint", dist / "firmware/slint", dirs_exist_ok=True)
     report = ROOT / ".pio/visual-report/report"
     if report.exists():
         shutil.copytree(report, dist / "report", dirs_exist_ok=True)

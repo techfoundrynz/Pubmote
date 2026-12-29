@@ -925,7 +925,7 @@ fn verify_boards_actions(
     use std::rc::Rc;
 
     let ui = load(
-        &ui_root.join("firmware/src/slint/app-window.slint"),
+        &app_window(ui_root),
         "AppWindow",
     )?;
     let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;
@@ -1012,6 +1012,12 @@ fn verify_boards_actions(
     Ok(())
 }
 
+/// The visual comparison also draws the pages of older versions. Up to 0.12.2 they were in another folder.
+#[cfg(not(target_arch = "wasm32"))]
+fn app_window(ui_root: &Path) -> std::path::PathBuf {
+    let old = ui_root.join("firmware/src/slint/app-window.slint");
+    if old.exists() { old } else { ui_root.join("firmware/slint/app-window.slint") }
+}
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().collect();
@@ -1049,7 +1055,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let ui = load(
-        &ui_root.join("firmware/src/slint/app-window.slint"),
+        &app_window(ui_root),
         "AppWindow",
     )?;
     let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;
@@ -1258,7 +1264,7 @@ fn capture_scenarios(
             continue;
         }
         let ui = load(
-            &ui_root.join("firmware/src/slint/app-window.slint"),
+            &app_window(ui_root),
             "AppWindow",
         )?;
         let controls = load(&root.join("simulator/controls.slint"), "SimulatorControls")?;

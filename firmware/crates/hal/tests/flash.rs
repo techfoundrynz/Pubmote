@@ -8,7 +8,7 @@ fn hex(text: &str) -> Vec<u8> {
 fn partition_table() {
     let _g = fake::start();
     let all: Vec<_> = partitions().unwrap().iter().map(|p| (p.label().to_string(), p.address, p.size)).collect();
-    let csv = include_str!("../../../../firmware/partitions_16MB.csv");
+    let csv = include_str!("../../../partitions.csv");
     let number = |t: &str| u32::from_str_radix(t.trim().trim_start_matches("0x"), 16).unwrap();
     let expected: Vec<_> = csv
         .lines()

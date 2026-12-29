@@ -173,15 +173,15 @@ pub async fn start(
     slint::platform::set_platform(Box::new(backend)).map_err(error)?;
     // Register font bytes before any text is shaped, including control widgets.
     for bytes in [
-        include_bytes!("../firmware/assets/Saira-SemiBold.ttf").as_slice(),
-        include_bytes!("../firmware/assets/JetBrainsMono-Medium.ttf").as_slice(),
-        include_bytes!("../firmware/assets/lucide-icons.ttf").as_slice(),
+        include_bytes!("../firmware/slint/fonts/Saira-SemiBold.ttf").as_slice(),
+        include_bytes!("../firmware/slint/fonts/JetBrainsMono-Medium.ttf").as_slice(),
+        include_bytes!("../firmware/slint/fonts/lucide-icons.ttf").as_slice(),
     ] {
         let blob = slint::fontique_013::fontique::Blob::new(std::sync::Arc::new(bytes.to_vec()));
         slint::fontique_013::shared_collection().register_fonts(blob, None);
     }
     let ui = load(
-        &format!("{base_url}firmware/src/slint/app-window.slint"),
+        &format!("{base_url}firmware/slint/app-window.slint"),
         "AppWindow",
         "remote",
     )
