@@ -36,7 +36,7 @@ export component SquareStats inherits Rectangle {
 
     property <bool> was-long-pressed: false;
 
-    // --- Content overlay (ui_StatsContent) ---
+    // --- Content overlay ---
     VerticalLayout {
         padding-left: Theme.page-padding-horizontal;
         padding-right: Theme.page-padding-horizontal;
@@ -78,7 +78,7 @@ export component SquareStats inherits Rectangle {
             vertical-stretch: 1;
             spacing: 6px * Theme.scale;
 
-            // ui_PrimaryStat + ui_PrimaryStatUnit
+            // Main value and its unit
             SpeedDisplay {
                 speed: root.speed;
                 speed-unit: root.speed-unit;

@@ -1,10 +1,4 @@
-// ChargeScreen — faithful reproduction of ui_ChargeScreen.
-//
-// LVGL: ui_ChargeLevelDial  lv_arc 240x240 centered, full circle (bg 90..89),
-//                           value 0; white knob (hidden).
-//       ui_ChargeInfoContainer (centered column):
-//         ui_ChargeInfoPrimaryLabel "Charging" Inter_Bold_14
-//         ui_ChargeInfoLevelLabel   "0%"       Inter_14
+// The Charge page: a full circle that shows the battery level, with the text in the middle.
 
 import { Theme } from "theme.slint";
 import { ArcGauge } from "arc-gauge.slint";
@@ -51,7 +45,7 @@ export component ChargeScreen inherits Rectangle {
         value: clamp(root.battery-percent / 100.0, 0, 1);
     }
 
-    // ui_ChargeInfoContainer
+    // Text
     VerticalLayout {
         alignment: center;
         Text {

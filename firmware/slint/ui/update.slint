@@ -1,14 +1,5 @@
-// UpdateScreen — faithful reproduction of ui_UpdateScreen.
-//
-// LVGL: ui_UpdateContent (column SPACE_BETWEEN)
-//   ui_UpdateHeader (20%) (empty row)
-//   ui_UpdateBody   (55%) -> ui_UpdateBodyLabel "Click next to scan for networks"
-//                            ui_UpdateBodyDropdown (hidden)
-//   ui_UpdateFooter (25%) -> Secondary 60x42 "Cancel" + Primary 60x42 "Next"
-//
-// The status label is updated through several steps at runtime (Checking,
-// Connecting, Downloading, Update complete, ...); here it is a single bound
-// property plus an optional dropdown for choosing an update.
+// The Update page. One status label goes through the steps (Checking, Connecting, Downloading, Update complete,
+// ...), and a dropdown offers the versions.
 
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
@@ -33,7 +24,7 @@ export component UpdateScreen inherits Page {
     back => { root.secondary(); }
 
     VerticalLayout {
-        // ui_UpdateBody (55%)
+        // Body
         Rectangle {            VerticalLayout {
                 alignment: center;
                 spacing: 10px * Theme.scale;
@@ -56,7 +47,7 @@ export component UpdateScreen inherits Page {
             }
         }
 
-        // ui_UpdateFooter (25%)
+        // Footer
         footer := PageFooter {
             AppButton {
                 first-in-group: !root.show-back && (!root.show-dropdown || root.updates.length == 0);

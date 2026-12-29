@@ -1,18 +1,13 @@
-// Shared theme for the PubRemote Slint UI. Density scaling active.
-//
-// Colours and sizes mirror the LVGL/SquareLine UI. The LVGL screens were
-// designed against a 240px base (BASE_RES) and scaled up to the panel size at
-// runtime via apply_ui_scale (SCALE_FACTOR = LV_HOR_RES / BASE_RES). We
-// reproduce that here with Theme.scale so fixed pixel dimensions match.
+// Colours and sizes for all pages. The pages are designed for a panel with 240 pixels, and Theme.scale makes them
+// fit the real one.
 
 export global Theme {
-    // Base design resolution the LVGL screens were authored at.
+    // The width that the pages are designed for.
     out property <length> base-res: 240px;
     // Target panel size (pingumote = 466). Keep in sync with the window size.
     in-out property <length> panel-res: 466px;
     in-out property <length> panel-width: root.panel-res;
     in-out property <length> panel-height: root.panel-res;
-    // SCALE_FACTOR from firmware/src/remote/display.h.
     out property <float> scale: root.panel-res / root.base-res;
     // Square mode UI toggle
     in-out property <bool> is-square-mode: false;
@@ -29,11 +24,11 @@ export global Theme {
     // the narrowing chord at the bottom of round panels
     out property <length> scroll-padding-bottom: root.is-square-mode ? root.page-padding-vertical : root.panel-height * 0.25;
 
-    // Palette (hex values taken verbatim from the SquareLine screens).
+    // Palette
     in-out property <color> bg: #000000;
     in-out property <color> text: #ffffff;
     in-out property <color> text-dim: #9a9a9a;
-    in-out property <color> accent: #2196f3;        // lv_palette BLUE
+    in-out property <color> accent: #2196f3;
     in-out property <color> primary-button-text: #ffffff;
     out property <color> track: #414141;         // 0x414141 arc track / borders
     out property <color> shadow: #000000BF;      // elevation drop shadows

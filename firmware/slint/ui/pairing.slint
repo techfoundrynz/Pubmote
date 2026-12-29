@@ -1,5 +1,4 @@
-// PairingScreen — faithful reproduction of ui_PairingScreen.
-// Restored to support BLE scan list when is-ble-scan is true.
+// The Pairing page: the pairing code, or the list of boards that a Bluetooth scan found.
 
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
@@ -26,7 +25,7 @@ export component PairingScreen inherits Page {
     footer-inset: footer.height;
 
     VerticalLayout {
-        // ui_PairingBody
+        // Body
         Rectangle {
             if !root.is-ble-scan: VerticalLayout {
                 alignment: center;
@@ -108,7 +107,7 @@ export component PairingScreen inherits Page {
             }
         }
 
-        // ui_PairingFooter (25%)
+        // Footer
         footer := PageFooter {
             AppButton {
                 first-in-group: !root.is-ble-scan || (root.scan-error == "" && root.discovered-devices.length == 0);

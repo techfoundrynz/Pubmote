@@ -1,9 +1,4 @@
-// MenuScreen — faithful reproduction of ui_MenuScreen.
-//
-// LVGL: ui_MenuContent (column SPACE_BETWEEN) -> ui_MenuBody (scrollable column,
-// pad 40, row gap 10) with buttons in this exact order:
-//   Back, Connect (hidden), Enable Pocket Mode, Settings, Calibration, Pairing,
-//   About, Shutdown. Each lv_btn is 42px tall, 100% width.
+// The menu: a scrolling column of buttons.
 
 import { Theme } from "theme.slint";
 import { MenuButton } from "menu-button.slint";
@@ -20,11 +15,11 @@ export component MenuScreen inherits Page {
         - (root.focus-index >= 6 && !root.joystick-supported ? 1 : 0)
         - (root.focus-index >= 7 && !root.imu-supported ? 1 : 0);
     header-focused => { root.focus-index = 0; }
-    in property <bool> show-connect: false;       // ui_MenuConnectButton (hidden)
+    in property <bool> show-connect: false;
     in property <string> connect-label: "Connect";
     in property <bool> pocket-mode-active: false;
-    // Labels rather than indices - ui_dimming_mode_label() in ui/device_preferences.cpp and
-    // led_mode_label() in led.c own the names, so the enum ordering is not
+    // Labels rather than indices - ui_dimming_mode_label() and led_mode_label()
+    // in the firmware own the names, so the enum ordering is not
     // duplicated here where it could silently drift.
     in property <string> dimming-mode-label: "";
     in property <bool> dimming-mode-supported: false;

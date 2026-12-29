@@ -39,7 +39,7 @@ export component RoundStats inherits Rectangle {
     property <bool> was-long-pressed: false;
 
     // --- Dials (centered, drawn first so the content sits on top) ---
-    // ui_SpeedDial
+    // Speed dial
     ArcGauge {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -53,7 +53,7 @@ export component RoundStats inherits Rectangle {
         value: root.speed-fraction;
     }
 
-    // ui_UtilizationDial
+    // Duty cycle dial
     ArcGauge {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -68,7 +68,7 @@ export component RoundStats inherits Rectangle {
         value: root.utilization-fraction;
     }
 
-    // --- Content overlay (ui_StatsContent) ---
+    // --- Content overlay ---
     VerticalLayout {
         padding-left: 20px * Theme.scale;
         padding-right: 20px * Theme.scale;
@@ -76,7 +76,7 @@ export component RoundStats inherits Rectangle {
         padding-bottom: 5px * Theme.scale;
         alignment: space-between;
 
-        // ui_StatsHeader (25%) — indicators pinned to the bottom of the region.
+        // Header: indicators pinned to the bottom of the region.
 
             VerticalLayout {
             width: 100%;
@@ -104,12 +104,12 @@ export component RoundStats inherits Rectangle {
             }
         }
 
-        // ui_StatsBody (50%)
+        // Body
             VerticalLayout {
             width: 100%;
             alignment: center;
 
-            // ui_PrimaryStat + ui_PrimaryStatUnit
+            // Main value and its unit
                 SpeedDisplay {
                 speed: root.speed;
                 speed-unit: root.speed-unit;

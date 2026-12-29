@@ -1,19 +1,4 @@
-// StatsScreen — main riding display. Faithful reproduction of ui_StatsScreen.
-//
-// LVGL hierarchy:
-//   ui_SpeedDial        lv_arc 240x240, range 0-40, default angles (135->45)
-//   ui_UtilizationDial  lv_arc 240x240, pad 20, REVERSE, track 0x282828, w12
-//   ui_LeftSensor       lv_arc, bg angles 93-105, track 0x414141, indic white
-//   ui_RightSensor      lv_arc, bg angles 75-87,  track 0x414141, indic white
-//   ui_StatsContent     flex column SPACE_BETWEEN, pad 20/20/20/5
-//     ui_StatsHeader  (25%)  column align end
-//       ui_RemoteIndicatorContainer  row: battery pill + RSSI bars (RSSI hidden)
-//       ui_MessageText  "PUSHBACK" (hidden)
-//     ui_StatsBody    (50%)  column center
-//       ui_RemoteModeContainer "POCKET MODE" (hidden)
-//       ui_PrimaryStat "0.0" Inter_Bold_48  + ui_PrimaryStatUnit "KPH" Inter_14
-//       ui_SecondaryStatContainer  -> ui_ConnectionStateLabel "Disconnected"
-//     ui_StatsFooter  (25%)  ui_BoardBatteryDisplay "0%" Inter_Bold_14
+// The Stats page, which is the main page during a ride. It has a round and a square layout.
 
 import { Theme } from "theme.slint";
 import { RoundStats } from "round-stats.slint";

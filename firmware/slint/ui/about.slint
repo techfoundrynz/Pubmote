@@ -1,13 +1,4 @@
-// AboutScreen — faithful reproduction of ui_AboutScreen.
-//
-// LVGL: ui_AboutContent (column SPACE_BETWEEN)
-//   ui_AboutHeader (20%)  (empty row)
-//   ui_AboutBody   (55%, horizontal-scroll row of two pages):
-//       ui_VersionInfoContainer -> ui_VersionInfoLabel
-//             "Version: unknown\nType: unknown\nHash: unknown"
-//             ui_UpdateButton (outlined) "Check for updates"
-//       ui_DebugInfoContainer, now a scrolling list of labelled diagnostics
-//   ui_AboutFooter (25%) -> ui_AboutMainActionButton 80x42 "Back"
+// The About page: version and update button, then a page with diagnostics.
 
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";

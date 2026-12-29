@@ -1,13 +1,4 @@
-// SettingsScreen — faithful reproduction of ui_SettingsScreen.
-//
-// LVGL: ui_SettingsContent (column SPACE_BETWEEN)
-//   ui_SettingsHeader (20%) (empty row)
-//   ui_SettingsBody   (55%) — a HORIZONTAL, snap-scrolled row of setting "pages",
-//     each a full-width column with a control and a label below it:
-//       Brightness slider (10..255)         "Screen brightness"
-//       Double-press dropdown (None/Open menu) "Double-press action"
-//       Rotation dropdown (None/90/180/270)   "Screen rotation"
-// SettingsScreen — restored to horizontal pages with snapping and artifact-free rendering
+// The Settings page: a row of pages that snap into place when swiped, with one setting on each.
 
 import { Theme } from "theme.slint";
 import { ComboBox } from "combo-box.slint";

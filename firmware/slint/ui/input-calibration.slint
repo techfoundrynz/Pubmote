@@ -1,14 +1,5 @@
-// CalibrationScreen — faithful reproduction of ui_CalibrationScreen.
-//
-// LVGL: ui_CalibrationContent (column SPACE_BETWEEN)
-//   ui_CalibrationHeader (20%) -> "X: 0.0 | Y: 0.0" Inter_Bold_14
-//   ui_CalibrationBody   (55%, row gap 12) -> ui_CalibrationStepContent (90%):
-//       ui_CalibrationIndicatorContainer  80x80 circle, border 0x414141 w6
-//         ui_CalibrationLineVert   4 x 130%  red 0xEE4266 (crosshair)
-//         ui_CalibrationLineHoriz  130% x 4  red 0xEE4266
-//         ui_PositionIndicatorContainer 20%x20% -> white cross (live position)
-//       ui_CalibrationStepLabel "Press start to begin calibration" Inter_14
-//   ui_CalibrationFooter (25%) -> Secondary 60x42 "Cancel" + Primary 60x42 "Start"
+// The calibration of the stick: live values in the header, the position in a circle with a cross, and the
+// instruction for each step.
 
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
@@ -54,12 +45,12 @@ export component InputCalibrationScreen inherits Page {
     property <length> dial: Math.round((64px * Theme.scale) / 1px) * 1px;
 
     VerticalLayout {
-        // ui_CalibrationBody
+        // Body
         VerticalLayout {
             alignment: center;
             spacing: 8px * Theme.scale;
 
-            // ui_CalibrationIndicatorContainer (80x80 circle)
+            // Circle with the position
             if !root.show-expo-slider && !root.show-invert-switch: HorizontalLayout {
                 alignment: center;
                 JoystickDial {
@@ -125,7 +116,7 @@ export component InputCalibrationScreen inherits Page {
                 }
             }
 
-            // ui_CalibrationStepLabel & Readout Group
+            // Instruction and values
             VerticalLayout {
                 spacing: 6px * Theme.scale;
                 alignment: center;
@@ -149,7 +140,7 @@ export component InputCalibrationScreen inherits Page {
             }
         }
 
-        // ui_CalibrationFooter (25%)
+        // Footer
         footer := PageFooter {
             primary-button := AppButton {
                 first-in-group: !root.show-back && !root.show-expo-slider && (!root.show-invert-switch || (!root.x-axis-supported && !root.y-axis-supported));
