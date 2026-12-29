@@ -182,7 +182,7 @@ impl Test {
             ("Connection failed", text)
         );
         assert_eq!(self.status(), "Not connected");
-        state.invoke_confirm_dialog_accepted();
+        state.invoke_confirm_dialog_rejected();
         assert!(!state.get_show_confirm_dialog());
     }
     #[track_caller]
@@ -487,6 +487,31 @@ fn wrong_password_shows_until_the_user_closes_it() {
     t.ui.state().invoke_wifi_connect_saved();
     t.wait_dialog("Check the password and try again.");
     assert_eq!((get_wifi_ssid().as_str(), get_wifi_password().as_str()), ("home", "password"));
+    assert!(!t.ui.state().get_wifi_editing());
+}
+#[test]
+fn wrong_password_can_be_corrected() {
+    let t = start();
+    t.open(Screen::Wifi);
+    wifi_sta::with(|s| s.records = vec![record("near", -40, false)]);
+    t.scan();
+    let state = t.ui.state();
+    state.invoke_wifi_select(0);
+    t.digits();
+    t.type_password("1234567");
+    t.type_password("8");
+    t.joins.set(Join::WrongPassword);
+    state.invoke_wifi_done();
+    t.wait("the dialog", |t| t.ui.state().get_show_confirm_dialog());
+    state.invoke_confirm_dialog_accepted();
+    assert!(!state.get_show_confirm_dialog() && state.get_wifi_editing() && state.get_wifi_secret());
+    assert_eq!((state.get_wifi_heading().as_str(), state.get_wifi_value().as_str()), ("PASSWORD", "12345678"));
+    t.digits();
+    t.type_password("9");
+    t.joins.set(Join::Accepted);
+    state.invoke_wifi_done();
+    t.wait_status("Connected. Network saved.");
+    assert_eq!((get_wifi_ssid().as_str(), get_wifi_password().as_str()), ("near", "123456789"));
 }
 #[test]
 fn password_rules() {

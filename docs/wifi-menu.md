@@ -11,6 +11,9 @@ saved network.
 A network is saved once the remote is connected. Networks that only allow WPA3 do not work. Those that also allow
 WPA2 do.
 
+If a connection fails, a dialog tells you. When the password did not work, **Edit password** opens the keyboard with
+what you typed.
+
 ## Wi-Fi and the board
 
 The remote has one radio. **Scanning or connecting ends the link to your board.** Opening the page and typing do not.

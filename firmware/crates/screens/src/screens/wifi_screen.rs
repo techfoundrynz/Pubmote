@@ -186,14 +186,11 @@ async fn join(token: u32, operation: u32, ssid: String, password: String) -> Opt
         show(token, operation, move |state| {
             state.set_wifi_status("Not connected".into());
             state.set_wifi_busy(false);
-            message(
-                "Connection failed",
-                if error == EspErr::WIFI_PASSWORD {
-                    "Check the password and try again."
-                } else {
-                    "Move closer or try another network."
-                },
-            );
+            if error == EspErr::WIFI_PASSWORD {
+                wrong_password(ssid, password);
+            } else {
+                message("Connection failed", "Move closer or try another network.");
+            }
         });
         return None;
     }
@@ -348,6 +345,22 @@ fn message(title: &str, text: &str) {
         state.set_confirm_dialog_message(text.into());
         state.set_confirm_dialog_confirm_text("OK".into());
         state.set_confirm_dialog_show_cancel(false);
+        state.set_show_confirm_dialog(true);
+    });
+}
+/// Typing on the remote is slow, so the user can correct the password that was tried.
+fn wrong_password(ssid: String, password: String) {
+    ui(|state| {
+        state.on_confirm_dialog_accepted(move || {
+            close_dialog();
+            SELECTED_SSID.with(|s| s.borrow_mut().clone_from(&ssid));
+            open_editor(true, &password);
+        });
+        state.on_confirm_dialog_rejected(close_dialog);
+        state.set_confirm_dialog_title("Connection failed".into());
+        state.set_confirm_dialog_message("Check the password and try again.".into());
+        state.set_confirm_dialog_confirm_text("Edit password".into());
+        state.set_confirm_dialog_cancel_text("Close".into());
         state.set_show_confirm_dialog(true);
     });
 }
