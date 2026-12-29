@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Builds the Rust firmware, packs it like the C++ firmware, and reports its size.
+
+    python firmware/tools/build.py                                      every release board
+    python firmware/tools/build.py pingumote_esp32s3_touch_amoled_132   one board
+    python firmware/tools/build.py --all --variant release --out dist
+    python firmware/tools/build.py --selftest pingumote_esp32s3_touch_amoled_132
+
+Writes for each board the same files as `pio run -t package`: `<board>-v<version>.<variant>.zip` with
+bootloader.bin, partitions.bin, firmware.bin, firmware.elf and littlefs.bin, and next to it the `.bin` for an
+update over the air and the `.elf` for core dumps. `<board>-v<version>.<variant>.merged.bin` is new: one file
+for address 0, which also clears the settings, the update state and the core dump.
+
+`firmware/README.md` lists the tools that must be installed. Environment:
+    PUBMOTE_CARGO      cargo command for the Xtensa toolchain (default `cargo +esp`)
+    CARGO_TARGET_DIR   as for cargo
+    MKLITTLEFS         path of mklittlefs, if it is neither in PATH nor installed by PlatformIO
+    API_BASE_URL       server of the updates (default: the public one)
+"""
+import argparse
+import configparser
+from datetime import datetime
+import hashlib
+import os
+from pathlib import Path
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_bootloader import BOARDS, bootloader_for  # noqa: E402
+
+FIRMWARE = ROOT / "firmware/crates/firmware"
+PARTITIONS = ROOT / "firmware/partitions_16MB.csv"
+FLASH_SIZE = 16 << 20
+TYPES = {"app": 0, "data": 1}
+SUBTYPES = {
+    "app": {"factory": 0, **{f"ota_{i}": 0x10 + i for i in range(16)}},
+    "data": {"ota": 0, "phy": 1, "nvs": 2, "coredump": 3, "spiffs": 0x82, "littlefs": 0x83},
+}
+BOOTLOADER_AT, PARTITION_TABLE_AT = 0, 0x8000
+
+
+def platformio():
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.read(ROOT / "platformio.ini", encoding="utf-8")
+    default = [name.strip() for name in ini["platformio"]["default_envs"].split(",")]
+    return ini["common"]["custom_firmware_version"], default
+
+
+def partitions(text):
+    """The rows of a partition CSV as (name, type, subtype, offset, size)."""
+    rows = []
+    for line in text.splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            name, kind, subtype, offset, size = [field.strip() for field in line.split(",")][:5]
+            rows.append((name, kind, subtype, int(offset, 0), int(size, 0)))
+    return rows
+
+
+def partition_table(rows):
+    """`partitions.bin`, as gen_esp32part.py of ESP-IDF writes it."""
+    entries = b"".join(
+        struct.pack("<2sBBII16sI", b"\xaa\x50", TYPES[kind], SUBTYPES[kind][subtype], offset, size, name.encode(), 0)
+        for name, kind, subtype, offset, size in rows)
+    entries += b"\xeb\xeb" + b"\xff" * 14 + hashlib.md5(entries).digest()
+    return entries.ljust(0xC00, b"\xff")
+
+
+def merged(parts):
+    """One image from (address, data). The gaps are erased flash."""
+    image, end = bytearray(b"\xff" * FLASH_SIZE), 0
+    for address, data in sorted(parts):
+        if address < end or address + len(data) > FLASH_SIZE:
+            raise ValueError(f"the part at {address:#x} does not fit")
+        end = address + len(data)
+        image[address:end] = data
+    return bytes(image)
+
+
+def git_version():
+    """The same version text that ESP-IDF puts into the application description."""
+    command = ["git", "-C", str(ROOT), "describe", "--always", "--tags", "--dirty"]
+    done = subprocess.run(command, capture_output=True, text=True)
+    return done.stdout.strip() or "1"
+
+
+def compile_elf(board, version, variant, jobs, selftest=False):
+    build_id = hashlib.md5(f"{board}_{version}_{datetime.now():%Y%m%d}".encode()).hexdigest()[:8]
+    env = {**os.environ, "PUBMOTE_BOARD": board, "RELEASE_VARIANT": variant, "BUILD_ID": build_id,
+           "PUBMOTE_GIT_VERSION": git_version()}
+    cargo = shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp"))
+    # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
+    command = [*cargo, "build", "--locked", "--release", *(["-j", str(jobs)] if jobs else []),
+               *(["--features", "selftest"] if selftest else [])]
+    subprocess.run(command, cwd=FIRMWARE, env=env, check=True)
+    target = Path(os.environ.get("CARGO_TARGET_DIR", FIRMWARE / "target"))
+    return FIRMWARE / target / "xtensa-esp32s3-none-elf/release/pubmote"
+
+
+def make_image(elf, image):
+    """The header says DIO for every board: the ROM starts that way, and the bootloader switches to QIO."""
+    subprocess.run([
+        sys.executable, "-m", "esptool", "--chip", "esp32s3", "elf2image", "--flash-mode", "dio", "--flash-freq",
+        "80m", "--flash-size", "16MB", "--elf-sha256-offset", "0xb0", "-o", str(image), str(elf),
+    ], check=True, stdout=subprocess.DEVNULL)
+
+
+def make_filesystem(image):
+    tool = ["--mklittlefs", os.environ["MKLITTLEFS"]] if "MKLITTLEFS" in os.environ else []
+    games = sorted((ROOT / "fs/games").glob("*.lua"))
+    command = [sys.executable, str(ROOT / "scripts/install_game.py"), "--build-fs", str(image), *tool, *map(str, games)]
+    subprocess.run(command, check=True)
+
+
+def package(board, version, variant, out, jobs, selftest=False):
+    print(f"== {board}", flush=True)
+    rows = partitions(PARTITIONS.read_text(encoding="utf-8"))
+    at = {name: (offset, size) for name, _, _, offset, size in rows}
+    built = compile_elf(board, version, variant, jobs, selftest)
+    subprocess.run([sys.executable, str(ROOT / "firmware/tools/stack_check.py"), str(built)], check=True)
+    parts = built.parent / "package" / board
+    parts.mkdir(parents=True, exist_ok=True)
+    elf, image, filesystem = parts / "firmware.elf", parts / "firmware.bin", parts / "littlefs.bin"
+    shutil.copy(built, elf)
+    make_image(elf, image)
+    if image.stat().st_size > at["app0"][1]:
+        raise RuntimeError(f"{image.stat().st_size} bytes do not fit into the application partition")
+    shutil.copy(bootloader_for(board), parts / "bootloader.bin")
+    (parts / "partitions.bin").write_bytes(partition_table(rows))
+    make_filesystem(filesystem)
+
+    out.mkdir(parents=True, exist_ok=True)
+    name = f"{board}-v{version}.{variant}"
+    with zipfile.ZipFile(out / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for part in ("bootloader.bin", "partitions.bin", "firmware.bin", "firmware.elf", "littlefs.bin"):
+            archive.write(parts / part, part)
+    shutil.copy(image, out / f"{name}.bin")
+    shutil.copy(elf, out / f"{name}.elf")
+    (out / f"{name}.merged.bin").write_bytes(merged([
+        (BOOTLOADER_AT, (parts / "bootloader.bin").read_bytes()),
+        (PARTITION_TABLE_AT, (parts / "partitions.bin").read_bytes()),
+        (at["app0"][0], image.read_bytes()),
+        (at["littlefs"][0], filesystem.read_bytes()),
+    ]))
+    print(f"{name}: image {image.stat().st_size} of {at['app0'][1]} bytes", flush=True)
+    subprocess.run([sys.executable, str(ROOT / "firmware/tools/size_report.py"), str(elf)], check=True)
+
+
+def main():
+    version, default = platformio()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("boards", nargs="*", metavar="board", help=f"one of {', '.join(BOARDS)}")
+    parser.add_argument("--all", action="store_true", help="all boards, not only those of a release")
+    parser.add_argument("--variant", default=os.environ.get("RELEASE_VARIANT"), help="default: dev")
+    parser.add_argument("--selftest", action="store_true",
+                        help="the image that checks the hardware (docs/HARDWARE_TESTS.md), as variant `selftest`")
+    parser.add_argument("--out", type=Path, default=ROOT / "firmware/dist", help="default: firmware/dist")
+    parser.add_argument("-j", "--jobs", type=int)
+    args = parser.parse_args()
+    unknown = [board for board in args.boards if board not in BOARDS]
+    if unknown:
+        parser.error(f"unknown board {unknown[0]}")
+    # Never an image for normal use under the name of one.
+    variant = "selftest" if args.selftest else args.variant or "dev"
+    for board in args.boards or (BOARDS if args.all else default):
+        package(board, version, variant, args.out.resolve(), args.jobs, args.selftest)
+
+
+if __name__ == "__main__":
+    main()
