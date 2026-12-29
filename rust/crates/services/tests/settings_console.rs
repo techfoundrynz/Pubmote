@@ -2,6 +2,7 @@
 //! (`rust/tests/tools/gen_settings_golden.sh`).
 mod settings_platform;
 use embassy_futures::poll_once;
+use pm_board::IMU_ENABLED;
 use pm_control::adc::*;
 use pm_core::{command_line::split_arguments, json::Json};
 use pm_hal::{
@@ -62,6 +63,9 @@ fn stored(key: &str) -> Option<u32> {
 
 #[test]
 fn replies_match_the_c_firmware() {
+    if !IMU_ENABLED {
+        return println!("Skipped: the C firmware was recorded for a board with an IMU");
+    }
     let _g = start();
     let golden = std::fs::read_to_string(GOLDEN).unwrap();
     let mut lines = golden.lines();
@@ -223,7 +227,7 @@ fn records_and_pairing() {
     save(r#"{"js_x_gpio":1,"js_y_gpio":2}"#);
     let metadata = describe();
     assert_eq!(metadata.get("version").unwrap().as_number(), Some(SETTINGS_VERSION as f64));
-    assert_eq!(metadata.get("fields").unwrap().as_array().unwrap().len(), 38);
+    assert_eq!(metadata.get("fields").unwrap().as_array().unwrap().len(), if IMU_ENABLED { 38 } else { 31 });
     assert_eq!(field(&metadata, "stick_x_min").get("readOnly"), Some(&Json::Bool(true)));
     assert_eq!(field(&metadata, "bl_level").get("readOnly"), Some(&Json::Bool(false)));
     let led = field(&metadata, "led_mode").get("options").unwrap().as_array().unwrap()[1].clone();
@@ -232,7 +236,8 @@ fn records_and_pairing() {
     assert_eq!(boards.get("type").unwrap().as_str(), Some("list"));
     assert_eq!(boards.get("maxItems").unwrap().as_number(), Some(MAX_PAIRED_DEVICES as f64));
     assert_eq!(boards.get("items").unwrap().as_array().unwrap().len(), 5);
-    assert_eq!((value("imu_offset_x"), value("imu_invert_z")), (Some(250.0), Some(1.0)));
+    let imu_values = (value("imu_offset_x"), value("imu_invert_z"));
+    assert_eq!(imu_values, if IMU_ENABLED { (Some(250.0), Some(1.0)) } else { (None, None) });
     let paired =
         |metadata: &Json| metadata.get("values").unwrap().get("paired_boards").unwrap().as_array().unwrap().to_vec();
     assert!(paired(&metadata).is_empty());
@@ -242,11 +247,12 @@ fn records_and_pairing() {
     let (_, stored) = settings_load_input_state().unwrap();
     assert_eq!((stored.x_min, stored.expo), (123, 2.5));
     assert_eq!(settings_get_calibration().x_min, 123);
-    assert_eq!(save(r#"{"imu_offset_x":-1500,"imu_swap_xy":1}"#), 0);
+    let imu_saved = save(r#"{"imu_offset_x":-1500,"imu_swap_xy":1}"#) == 0;
+    assert_eq!((imu_saved, IMU_SAVES.load(SeqCst)), (IMU_ENABLED, IMU_ENABLED as _));
     let imu = settings_get_imu();
-    assert!(imu.accel_x_offset == -1.5 && imu.swap_xy && IMU_SAVES.load(SeqCst) == 1);
+    assert!(!IMU_ENABLED || imu.accel_x_offset == -1.5 && imu.swap_xy);
     assert!(save(r#"{"imu_offset_x":1000001}"#) != 0 && save(r#"{"stick_invert_x":2}"#) != 0);
-    assert_eq!(settings_get_imu().accel_x_offset, -1.5);
+    assert_eq!(settings_get_imu().accel_x_offset, imu.accel_x_offset);
 
     // A remap resets the moved axis, then the patch's own calibration wins.
     assert_eq!(save(r#"{"js_x_gpio":1,"js_y_gpio":2}"#), 0);
@@ -318,13 +324,11 @@ fn device_preferences() {
     let mut expected = [Some(0); 13];
     expected[0] = Some(200);
     assert_eq!(values(), expected);
-    assert_eq!(
-        save(
-            r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":2,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2}"#
-        ),
-        0
-    );
-    let all_changed = [10, 3, 16_777_215, 1, 2, 2, 5, 1, 1, 1, 2, 1, 2].map(Some);
+    // "Screen off" needs an IMU, "HBM always" does not.
+    let dimming = if IMU_ENABLED { 2 } else { 4 };
+    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2}"#;
+    assert_eq!(save(&all.replace("DIMMING", &dimming.to_string())), 0);
+    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2].map(Some);
     assert_eq!(values(), all_changed);
     assert_eq!(TIMER_RESETS.load(SeqCst), 1);
     let device = settings_get_device();
@@ -372,12 +376,12 @@ fn device_preferences() {
 
     SUPPORTS_HBM.store(false, SeqCst);
     SUPPORTS_LED.store(false, SeqCst);
-    // Dimming also works on displays without HBM.
-    assert_eq!(save(r#"{"dimming_mode":1}"#), 0);
+    // Dimming also works on displays without HBM, if there is an IMU.
+    assert_eq!(save(r#"{"dimming_mode":1}"#) == 0, IMU_ENABLED);
     for bad in [r#"{"dimming_mode":3}"#, r#"{"dimming_mode":4}"#, r#"{"led_mode":1}"#] {
         assert_ne!(save(bad), 0);
     }
-    assert_eq!((value("dimming_mode"), value("led_mode")), (Some(1.0), None));
+    assert_eq!((value("dimming_mode"), value("led_mode")), (IMU_ENABLED.then_some(1.0), None));
     // The mode of missing hardware is kept.
     settings_save_device_preferences().unwrap();
     assert_eq!(stored("led_mode"), Some(2));
