@@ -43,6 +43,26 @@ def command(port, text, timeout=15):
     raise TimeoutError(f'No acknowledgement for {text.split()[1]} (upload was not activated)')
 
 
+def open_console(serial, name):
+    """The port of a remote whose console answers."""
+    port = serial.Serial(baudrate=115200, timeout=.5)
+    port.port = name
+    # On boards with a USB serial chip, these lines can restart the remote.
+    port.dtr = port.rts = False
+    port.open()
+    # It may still be starting, and the console loses what comes before its first prompt.
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        port.write(b'\n')
+        port.flush()
+        if b'pubconsole>' in port.read_until(b'pubconsole>'):
+            time.sleep(.2)
+            port.reset_input_buffer()
+            return port
+    port.close()
+    raise TimeoutError('The console does not answer. Is the remote on, and no other program using the port?')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port')
@@ -80,9 +100,7 @@ def main():
         parser.error('Specify game files or --remove')
     import serial
 
-    with serial.Serial(args.port, 115200, timeout=.5) as port:
-        time.sleep(2)  # Allow USB console initialization/debounce.
-        port.write(b'\n'); port.flush(); time.sleep(.2); port.reset_input_buffer()
+    with open_console(serial, args.port) as port:
         if args.format:
             command(port, 'game format ERASE_LITTLEFS', 60)
         if args.remove:
