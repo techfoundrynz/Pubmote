@@ -13,7 +13,7 @@ The bit that allows floating point (CPENABLE) is 0 on both cores at first, and a
 error. So this also checks that the firmware sets it in time.
 
 What cannot run:
-- LEDs: the RMT peripheral is missing. Build without LED_DATA in platformio.ini (do not commit that).
+- LEDs: the RMT peripheral is missing. Build without [leds] in the board file (do not commit that).
 - Octal PSRAM: QEMU crashes. Use a board with quad PSRAM (avaspark).
 - The ADC. The firmware restarts at the first reading ("The ADC does not answer").
 - The panel ("no frame within 5 s"), the radio (it waits for ever) and deep sleep ("no wakeup source is enabled").
