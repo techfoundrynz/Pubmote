@@ -6,7 +6,6 @@ on:
     branches: [master]
     paths: &paths
       - 'firmware/**'
-      - '!firmware/docs/**'
       - 'fs/games/**'
       - 'scripts/install_game.py'
       - 'scripts/simulator_visuals.py'
@@ -30,7 +29,7 @@ env:
   CARGO_INCREMENTAL: 0
   # Smaller caches. A backtrace still has the names of the functions.
   CARGO_PROFILE_DEV_DEBUG: 0
-  # Change it together with firmware/README.md.
+  # Change it together with docs/development.md.
   HOST_RUST: 1.98.1
 
 jobs:
@@ -40,6 +39,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       boards: ${{ steps.boards.outputs.boards }}
+      panels: ${{ steps.boards.outputs.panels }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +49,9 @@ jobs:
           python-version: '3.11'
       - name: List the boards
         id: boards
-        run: echo "boards=$(python firmware/tools/boards.py --all)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "boards=$(python firmware/tools/boards.py --all)" >> "$GITHUB_OUTPUT"
+          echo "panels=$(python firmware/tools/boards.py --panels)" >> "$GITHUB_OUTPUT"
       - name: Module boundaries, font sizes, package and report tools
         working-directory: firmware/tests/tools
         run: |
@@ -98,19 +100,20 @@ jobs:
         env:
           SETTINGS_CONSOLE_TEST_BIN: ${{ github.workspace }}/firmware/target/debug/examples/settings_console
         run: |
-          cargo build --locked --manifest-path firmware/Cargo.toml -p pm-services --example settings_console
+          (cd firmware && cargo build --locked -p pm-services --example settings_console)
           corepack enable && pnpm i --frozen-lockfile
           pnpm --filter @pubmote/firmware-tool exec vitest run tests/settingsProtocol.test.ts
 
   # The whole firmware with simulated hardware, once for each panel size.
   simulator:
-    name: Simulator (${{ matrix.size }})
+    name: Simulator (${{ matrix.board }})
+    needs: boards
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        size: ['240 240', '466 466', '410 502']
+        board: ${{ fromJSON(needs.boards.outputs.panels) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -132,10 +135,11 @@ jobs:
             firmware/simulator/window/target
           key: firmware-simulator-1.98.1-${{ hashFiles('firmware/simulator/Cargo.lock', 'firmware/simulator/window/Cargo.lock') }}
       - name: Test and build
+        env:
+          BOARD: ${{ matrix.board }}
         run: |
-          set -- ${{ matrix.size }}
-          python firmware/simulator/simulator.py test --width "$1" --height "$2"
-          python firmware/simulator/simulator.py build --width "$1" --height "$2"
+          python firmware/simulator/simulator.py test --board "$BOARD"
+          python firmware/simulator/simulator.py build --board "$BOARD"
 
   build:
     name: Build (${{ matrix.board }})

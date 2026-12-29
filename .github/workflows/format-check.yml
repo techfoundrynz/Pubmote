@@ -22,7 +22,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
-  # Other versions format and warn differently. Change it together with firmware/README.md.
+  # Other versions format and warn differently. Change it together with docs/development.md.
   HOST_RUST: 1.98.1
 
 jobs:

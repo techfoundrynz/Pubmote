@@ -1,12 +1,10 @@
-"""Build and run the Rust firmware on a computer. See docs/simulator.md.
+"""Build and run the firmware on a computer. See docs/simulator.md.
 
-    python firmware/simulator/simulator.py run                             # 466 x 466, round
-    python firmware/simulator/simulator.py run --width 240 --height 240    # 1.28-inch layout
-    python firmware/simulator/simulator.py run --width 410 --height 502 --square
+    python firmware/simulator/simulator.py run                    # Pingumote
+    python firmware/simulator/simulator.py run --board avaspark_esp32s3_touch_128
     python firmware/simulator/simulator.py test
 
-The panel size picks the board, because the firmware is built for one board. `browser/browser.py` shows
-only the UI, in a browser.
+`browser/browser.py` shows only the UI, in a browser, and in every size.
 """
 import argparse
 import json
@@ -26,19 +24,10 @@ from boards import BOARDS  # noqa: E402
 DEFAULT = "pingumote_esp32s3_touch_amoled_132"
 
 
-def board_for(width, height):
-    """The default board if it has this panel, else the first one that has it."""
-    names = sorted(BOARDS, key=lambda name: name != DEFAULT)
-    return next((n for n in names if (BOARDS[n]["display"]["width"], BOARDS[n]["display"]["height"]) == (width, height)), None)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("build", "run", "test", "capture"), nargs="?", default="run")
-    parser.add_argument("--width", type=int, default=466)
-    parser.add_argument("--height", type=int, default=466)
-    parser.add_argument("--square", action="store_true", help="Ignored: the board's panel decides it")
-    parser.add_argument("--board", choices=BOARDS, metavar="BOARD", help="name of a file in firmware/boards, in place of the panel size")
+    parser.add_argument("--board", choices=BOARDS, default=DEFAULT, metavar="BOARD", help="name of a file in firmware/boards")
     parser.add_argument("--snapshot-dir", type=Path, help="Capture output directory")
     parser.add_argument("--state", type=Path, help="Keep the remote's settings here. Default: until the simulator closes")
     parser.add_argument("--new", action="store_true",
@@ -48,12 +37,8 @@ def main():
     parser.add_argument("--script", type=Path, help="run: commands for the remote (see src/commands.rs), without windows")
     parser.add_argument("--cargo", default="cargo", help="Cargo command")
     args = parser.parse_args()
-    board = args.board or board_for(args.width, args.height)
-    if not board:
-        sizes = ", ".join(sorted({f"{b['display']['width']}x{b['display']['height']}" for b in BOARDS.values()}))
-        parser.error(f"no board has a panel of {args.width}x{args.height}. Known: {sizes}")
-    # The version that the crates need, see firmware/README.md. The default of the computer may be older.
-    environ = {"RUSTUP_TOOLCHAIN": "1.98.1", **os.environ, "PUBMOTE_BOARD": board}
+    # The version that the crates need, see docs/development.md. The default of the computer may be older.
+    environ = {"RUSTUP_TOOLCHAIN": "1.98.1", **os.environ, "PUBMOTE_BOARD": args.board}
     cargo = shlex.split(args.cargo)
     if not shutil.which(cargo[0]):
         parser.error("Install Rust (rustup) and restart your terminal so cargo is on PATH.")
@@ -83,9 +68,10 @@ def main():
     window = built(HERE / "window", "pm-simulator-window")
     if args.command == "build":
         return 0
+    display = BOARDS[args.board]["display"]
     with tempfile.TemporaryDirectory() as temporary:
         state = [] if args.state else ["--state", temporary]
-        return subprocess.call([window, "--size", f"{args.width}x{args.height}", remote, *options, *state])
+        return subprocess.call([window, "--size", f"{display['width']}x{display['height']}", remote, *options, *state])
 
 
 if __name__ == "__main__":

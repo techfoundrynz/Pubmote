@@ -1,5 +1,5 @@
 name: Firmware toolchain
-description: Installs what firmware/tools/build.py needs. Change the versions together with firmware/README.md.
+description: Installs what firmware/tools/build.py needs. Change the versions together with docs/development.md.
 
 inputs:
   github-token:
