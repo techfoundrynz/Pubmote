@@ -28,7 +28,7 @@ five boards (`PUBMOTE_BOARD`). CI runs them for Pingumote.
 | tools.27 to tools.30, `test_pages_publish` | Shared |
 | tools.31 and tools.32, `test_simulator_visuals` | Shared. `compare_ui.py` uses this script for its report. |
 | tools.33 to tools.37, `test_slint_codegen` | None. They split the C++ header that Slint generates, to compile less after a font change. Rust has no such header. |
-| tools.38 to tools.41, `test_slint_codegen` | None. They move the generated font tables of the C++ code from RAM to flash. In Rust they are constants and always in flash. `size_report.py` shows `.data`, so a mistake would be seen. |
+| tools.38 to tools.41 and tools.63 to tools.65, `test_slint_codegen` | None. They move the generated font tables of the C++ code from RAM to flash. In Rust they are constants and always in flash. `size_report.py` shows `.data`, so a mistake would be seen. |
 | tools.42 `test_wordmark_has_its_exact_size_and_letters_on_every_panel` | `test_fonts.py`, same name. `test_plan_equals_the_cpp_build_on_every_panel` compares the whole plan with `scripts/slint_fonts.py`. |
 | tools.43 `test_compiler_embeds_pixels_for_each_wordmark_letter` | `crates/ui/tests/fonts.rs` |
 | tools.44 to tools.47, `test_slint_headers` | None. They patch a C++ header of Slint. The Rust interface does not use it. |

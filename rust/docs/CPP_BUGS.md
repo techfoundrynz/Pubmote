@@ -1,7 +1,7 @@
 # Bugs found in the C++ firmware
 
-Found while the C++ code was read and compared for the port, at firmware 0.11.7. None of them was fixed in the C++
-code. Paths are relative to `firmware/`. Almost all come from reading the source. "Seen" says where one was made to happen.
+Found while the C++ code was read and compared for the port, at firmware 0.11.7. The C++ code of
+`3bb5dd87` (0.12.1) still has them, but for those under "Fixed in C++ since then". Paths are relative to `firmware/`. Almost all come from reading the source. "Seen" says where one was made to happen.
 
 "Kept" means that the Rust firmware does the same. That is the rule of the port, above all for everything between the stick
 and the board. "Avoided" means that the Rust firmware does not have the bug.

@@ -6,12 +6,15 @@ What the Rust firmware is compared with. Board: `pingumote_esp32s3_touch_amoled_
 
 - An existing build of commit `82ecb0bf` (0.11.6) with ESP-IDF 6.1.0 and `TEST_MODE=0`. It was only
   copied from another working tree, not made for the port. The tree had no local edits.
-- The port follows master `67948085` (0.11.7) with ESP-IDF 6.1.1. The build lacks two small source changes:
-  the charger start-up retry in `charge_driver.c` and the `settings_ver` key in `settings.c`. All other
-  files in `firmware/` are the same.
+- The port is level with master `3bb5dd87` (0.12.1) with ESP-IDF 6.1.1 and Slint 1.20.1. The build lacks these changes:
+  the charger start-up retry in `charge_driver.c`, the `settings_ver` key in `settings.c`, the reset of a scrolling
+  menu in `menu.slint` and `app-window.slint`, Slint 1.20.1 in place of 1.19.6, and three fixes: neutral after failed stick
+  readings (#430), no saved text in the log (#431), and "Delete" on the boards page (#432). All other files in `firmware/` are the same.
+- The commit that brought Slint 1.20 names 46 KB more flash, 7 to 18 % faster full redraws on Pingumote, and page slides
+  with 53 to 56 FPS. The tables below do not have that.
 - `docs/render-performance.md` compares both ESP-IDF versions with the same source. Version 6.1.1 adds 22,976
   bytes to the application image, 1,384 bytes of IRAM code and 296 bytes of `.data` and `.bss`, and the heap starts 1,568 bytes
-  later. Add this to the numbers below to compare with today's firmware. No clean build of `67948085` was
+  later. Add this to the numbers below to compare with today's firmware. No clean build of 0.11.7 was
   at hand: the only one found has a temporary benchmark in it.
 
 Repeat the report with `python rust/tools/size_report.py firmware.elf --map PubRemote.map`. For the Rust
@@ -116,7 +119,7 @@ The Slint page cache needs 868,624 bytes of PSRAM at 466x466 and 230,400 bytes a
 ## Existing tests
 
 Run on an exported copy, so nothing in the repository changed. Windows: MSVC 19.38 and Python. Linux:
-Ubuntu 24.04 in WSL, gcc 13.3 and Python 3.12. The code is `330bb41e`, whose sources and tests equal those of `67948085`, except where a row says so.
+Ubuntu 24.04 in WSL, gcc 13.3 and Python 3.12. The code is `330bb41e` (0.11.7), except where a row says so.
 
 | Test | Where | Result |
 | --- | --- | --- |
@@ -129,7 +132,7 @@ Ubuntu 24.04 in WSL, gcc 13.3 and Python 3.12. The code is `330bb41e`, whose sou
 | `test_input_router.py` | Windows, Linux | 1 passes |
 | `test_pages_publish.py` | Windows | 4 pass |
 | `test_simulator_visuals.py` | Windows | 2 pass |
-| `test_slint_codegen.py` | Windows | 9 pass |
+| `test_slint_codegen.py` | Windows | 9 pass; at `0be61923` 12 pass |
 | `test_slint_fonts.py` | Windows, Linux | 1 passes, 1 skipped: it needs `SLINT_COMPILER` |
 | `test_slint_headers.py` | Linux | 4 pass (run at `f7a3cca6`) |
 | `test_charge_diagnostics.py` | Linux | 4 pass |
@@ -138,7 +141,7 @@ Ubuntu 24.04 in WSL, gcc 13.3 and Python 3.12. The code is `330bb41e`, whose sou
 | `test_extras_screen.py` | Linux | 1 passes |
 | `test_shipping_mode.py` | Linux | 1 passes |
 | `test_stats_dimming.py` | Linux | **2 of 2 fail to compile**: the stub in the test lacks `INPUT_ACTION_STICK_LEFT` and `INPUT_ACTION_STICK_RIGHT` |
-| `tests/ui_gestures.rs` with `ui_cache.rs` | Windows, Rust 1.98.1, Slint fork `mcu-v1.19.6` | 20 pass |
+| `tests/ui_gestures.rs` with `ui_cache.rs` | Windows, Rust 1.98.1, Slint fork `mcu-v1.19.6` | 20 pass; at `0be61923` with `mcu-v1.20.1` 21 pass |
 | `scripts/simulator.py test` | Windows, 466x466 | passes, 65 callbacks |
 | `simulator_publish_test.cjs` | Windows, Node | 4 pass |
 | `simulator_browser_test.py` | - | not run: it needs Playwright and a browser |

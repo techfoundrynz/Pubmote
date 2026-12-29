@@ -1,8 +1,8 @@
 # Tests of the C++ firmware and where they are ported
 
 Every test that exists for the C++ firmware, by the area that ports it. Made from the sources at
-commit `330bb41e`; the sources and tests in master `67948085` (ESP-IDF 6.1.1)
-are the same. "Today" is the result of the old test before the port, run out of tree (see
+commit `330bb41e`, and level with master `3bb5dd87` (firmware 0.12.1). Display.23 and
+tools.63 to tools.65 came between the two. "Today" is the result of the old test before the port, run out of tree (see
 [areas/baseline.md](areas/baseline.md)). The details for each area, with the exact Rust test names,
 are in `docs/tests/<area>.md`. "Rust test" names the file and the test, or the reason why the test has no
 counterpart. Paths there are relative to `rust/`. "None" is only used where there is nothing left to test.
@@ -21,13 +21,13 @@ than the sum of its scenarios, because its fakes check things too.
 | store | 1 | 3 | 0 | 0 | 0 | 0 | 0 | 34 |
 | radio | 7 | 4 | 1 | 0 | 0 | 0 | 0 | 195 |
 | net | 2 | 0 | 12 | 0 | 0 | 0 | 0 | 32 |
-| display | 2 | 0 | 0 | 20 | 0 | 0 | 0 | 18 |
+| display | 2 | 0 | 0 | 21 | 0 | 0 | 0 | 18 |
 | power | 8 | 12 | 9 | 0 | 0 | 0 | 0 | 151 |
 | input | 6 | 22 | 1 | 0 | 0 | 0 | 0 | 100 |
 | console | 3 | 11 | 0 | 0 | 0 | 0 | 0 | 144 |
 | screens | 4 | 3 | 3 | 0 | 0 | 0 | 0 | 125 |
-| tools | 0 | 0 | 47 | 0 | 10 | 1 | 4 | 0 |
-| **all** | **33** | **55** | **73** | **20** | **10** | **1** | **4** | **799** |
+| tools | 0 | 0 | 50 | 0 | 10 | 1 | 4 | 0 |
+| **all** | **33** | **55** | **76** | **21** | **10** | **1** | **4** | **799** |
 
 CTest knows 25 targets in `tests`, 9 in `tests/radio`, 1 in `tests/dma` and 3 repeated ones in `tests/imu`.
 `wake_sources_test.cpp` is built twice, `charger_init_test.cpp` three times (SY6970, AXP2101, ADC), and
@@ -43,13 +43,13 @@ Rows of the tables below.
 | store | 4 | 4 | 0 | 0 |
 | radio | 12 | 11 | 0 | 1 |
 | net | 14 | 14 | 0 | 0 |
-| display | 22 | 22 | 0 | 0 |
+| display | 23 | 23 | 0 | 0 |
 | power | 29 | 29 | 0 | 0 |
 | input | 29 | 29 | 0 | 0 |
 | console | 14 | 12 | 0 | 2 |
 | screens | 10 | 10 | 0 | 0 |
-| tools | 62 | 27 | 11 | 24 |
-| **all** | **196** | **158** | **11** | **27** |
+| tools | 65 | 27 | 11 | 27 |
+| **all** | **200** | **159** | **11** | **30** |
 
 ## base
 
@@ -113,19 +113,20 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | display.7 | ui_gestures / navigation_focus_resets_on_screen_changes_and_returning_to_pages | `tests/ui_gestures.rs:238` | pass | `crates/ui/tests/ui_gestures/main.rs`: `navigation_focus_resets_on_screen_changes_and_returning_to_pages` |
 | [x] | display.8 | ui_gestures / menu_restores_selected_item_after_returning | `tests/ui_gestures.rs:276` | pass | `crates/ui/tests/ui_gestures/main.rs`: `menu_restores_selected_item_after_returning` |
 | [x] | display.9 | ui_gestures / returning_to_stats_resets_menu_selection_and_scroll | `tests/ui_gestures.rs:321` | pass | `crates/ui/tests/ui_gestures/main.rs`: `returning_to_stats_resets_menu_selection_and_scroll` |
-| [x] | display.10 | ui_gestures / gameplay_input_bypasses_ui_focus_and_preserves_exit | `tests/ui_gestures.rs:351` | pass | `crates/ui/tests/ui_gestures/main.rs`: `gameplay_input_bypasses_ui_focus_and_preserves_exit` |
-| [x] | display.11 | ui_gestures / stats_double_press_defaults_to_menu_and_respects_none | `tests/ui_gestures.rs:389` | pass | `crates/ui/tests/ui_gestures/main.rs`: `stats_double_press_defaults_to_menu_and_respects_none` |
-| [x] | display.12 | ui_gestures / initial_focus_skips_disabled_controls_and_handles_empty_pages | `tests/ui_gestures.rs:413` | pass | `crates/ui/tests/ui_gestures/main.rs`: `initial_focus_skips_disabled_controls_and_handles_empty_pages` |
-| [x] | display.13 | ui_gestures / dual_axis_navigation_edits_values_and_changes_pages_without_wrapping | `tests/ui_gestures.rs:451` | pass | `crates/ui/tests/ui_gestures/main.rs`: `dual_axis_navigation_edits_values_and_changes_pages_without_wrapping` |
-| [x] | display.14 | ui_gestures / keyboard_arrows_follow_rows_columns_and_footer_without_wrapping | `tests/ui_gestures.rs:519` | pass | `crates/ui/tests/ui_gestures/main.rs`: `keyboard_arrows_follow_rows_columns_and_footer_without_wrapping` |
-| [x] | display.15 | ui_gestures / single_axis_edits_controls_then_returns_to_focus_navigation | `tests/ui_gestures.rs:580` | pass | `crates/ui/tests/ui_gestures/main.rs`: `single_axis_edits_controls_then_returns_to_focus_navigation` |
-| [x] | display.16 | ui_gestures / page_selector_reaches_every_settings_page_and_back | `tests/ui_gestures.rs:625` | pass | `crates/ui/tests/ui_gestures/main.rs`: `page_selector_reaches_every_settings_page_and_back` |
-| [x] | display.17 | ui_gestures / modal_traps_focus_and_processing_blocks_activation | `tests/ui_gestures.rs:667` | pass | `crates/ui/tests/ui_gestures/main.rs`: `modal_traps_focus_and_processing_blocks_activation` |
-| [x] | display.18 | ui_gestures / navigation_continues_after_closing_a_dialog | `tests/ui_gestures.rs:745` | pass | `crates/ui/tests/ui_gestures/main.rs`: `navigation_continues_after_closing_a_dialog` |
-| [x] | display.19 | ui_gestures / stick_opens_connects_and_deletes_boards | `tests/ui_gestures.rs:777` | pass | `crates/ui/tests/ui_gestures/main.rs`: `stick_opens_connects_and_deletes_boards` |
-| [x] | display.20 | ui_gestures / single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key | `tests/ui_gestures.rs:840` | pass | `crates/ui/tests/ui_gestures/main.rs`: `single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key` |
-| [x] | display.21 | ui_gestures / reversing_swipes_cancels_page_and_menu_navigation | `tests/ui_gestures.rs:961` | pass | `crates/ui/tests/ui_gestures/main.rs`: `reversing_swipes_cancels_page_and_menu_navigation` |
-| [x] | display.22 | ui_gestures / dropdown_drag_does_not_select_and_next_tap_still_works | `tests/ui_gestures.rs:1037` | pass | `crates/ui/tests/ui_gestures/main.rs`: `dropdown_drag_does_not_select_and_next_tap_still_works` |
+| [x] | display.10 | ui_gestures / gameplay_input_bypasses_ui_focus_and_preserves_exit | `tests/ui_gestures.rs:378` | pass | `crates/ui/tests/ui_gestures/main.rs`: `gameplay_input_bypasses_ui_focus_and_preserves_exit` |
+| [x] | display.11 | ui_gestures / stats_double_press_defaults_to_menu_and_respects_none | `tests/ui_gestures.rs:416` | pass | `crates/ui/tests/ui_gestures/main.rs`: `stats_double_press_defaults_to_menu_and_respects_none` |
+| [x] | display.12 | ui_gestures / initial_focus_skips_disabled_controls_and_handles_empty_pages | `tests/ui_gestures.rs:440` | pass | `crates/ui/tests/ui_gestures/main.rs`: `initial_focus_skips_disabled_controls_and_handles_empty_pages` |
+| [x] | display.13 | ui_gestures / dual_axis_navigation_edits_values_and_changes_pages_without_wrapping | `tests/ui_gestures.rs:478` | pass | `crates/ui/tests/ui_gestures/main.rs`: `dual_axis_navigation_edits_values_and_changes_pages_without_wrapping` |
+| [x] | display.14 | ui_gestures / keyboard_arrows_follow_rows_columns_and_footer_without_wrapping | `tests/ui_gestures.rs:546` | pass | `crates/ui/tests/ui_gestures/main.rs`: `keyboard_arrows_follow_rows_columns_and_footer_without_wrapping` |
+| [x] | display.15 | ui_gestures / single_axis_edits_controls_then_returns_to_focus_navigation | `tests/ui_gestures.rs:607` | pass | `crates/ui/tests/ui_gestures/main.rs`: `single_axis_edits_controls_then_returns_to_focus_navigation` |
+| [x] | display.16 | ui_gestures / page_selector_reaches_every_settings_page_and_back | `tests/ui_gestures.rs:652` | pass | `crates/ui/tests/ui_gestures/main.rs`: `page_selector_reaches_every_settings_page_and_back` |
+| [x] | display.17 | ui_gestures / modal_traps_focus_and_processing_blocks_activation | `tests/ui_gestures.rs:694` | pass | `crates/ui/tests/ui_gestures/main.rs`: `modal_traps_focus_and_processing_blocks_activation` |
+| [x] | display.18 | ui_gestures / navigation_continues_after_closing_a_dialog | `tests/ui_gestures.rs:772` | pass | `crates/ui/tests/ui_gestures/main.rs`: `navigation_continues_after_closing_a_dialog` |
+| [x] | display.19 | ui_gestures / stick_opens_connects_and_deletes_boards | `tests/ui_gestures.rs:804` | pass | `crates/ui/tests/ui_gestures/main.rs`: `stick_opens_connects_and_deletes_boards` |
+| [x] | display.20 | ui_gestures / single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key | `tests/ui_gestures.rs:867` | pass | `crates/ui/tests/ui_gestures/main.rs`: `single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key` |
+| [x] | display.21 | ui_gestures / reversing_swipes_cancels_page_and_menu_navigation | `tests/ui_gestures.rs:988` | pass | `crates/ui/tests/ui_gestures/main.rs`: `reversing_swipes_cancels_page_and_menu_navigation` |
+| [x] | display.22 | ui_gestures / dropdown_drag_does_not_select_and_next_tap_still_works | `tests/ui_gestures.rs:1064` | pass | `crates/ui/tests/ui_gestures/main.rs`: `dropdown_drag_does_not_select_and_next_tap_still_works` |
+| [x] | display.23 | ui_gestures / leaving_the_menu_while_it_scrolls_resets_it | `tests/ui_gestures.rs:352` | pass | `crates/ui/tests/ui_gestures/main.rs`: `leaving_the_menu_while_it_scrolls_resets_it` |
 
 ## power
 
@@ -265,17 +266,17 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | tools.30 | test_pages_publish / test_pr_revision_paths_replace_old_builds_and_keep_a_landing_page | `tests/test_pages_publish.py:52` | pass | Shared, the script did not change. |
 | [x] | tools.31 | test_simulator_visuals / test_reports_identical_changed_resized_added_and_removed | `tests/test_simulator_visuals.py:14` | pass | Shared, `tests/tools/compare_ui.py` uses the script. |
 | [x] | tools.32 | test_simulator_visuals / test_tolerance_and_alpha_changes | `tests/test_simulator_visuals.py:34` | pass | Shared, `tests/tools/compare_ui.py` uses the script. |
-| [x] | tools.33 | test_slint_codegen / test_private_font_changes_do_not_change_public_api | `tests/test_slint_codegen.py:10` | pass | None. They split a header that Slint generates for C++. |
-| [x] | tools.34 | test_slint_codegen / test_preserves_all_declaration_types_and_bounds | `tests/test_slint_codegen.py:20` | pass | None. They split a header that Slint generates for C++. |
-| [x] | tools.35 | test_slint_codegen / test_rejects_public_inline_resource_references | `tests/test_slint_codegen.py:29` | pass | None. They split a header that Slint generates for C++. |
-| [x] | tools.36 | test_slint_codegen / test_preserves_unicode_in_public_api | `tests/test_slint_codegen.py:36` | pass | None. They split a header that Slint generates for C++. |
-| [x] | tools.37 | test_slint_codegen / test_rejects_unrecognized_generator_output | `tests/test_slint_codegen.py:43` | pass | None. They split a header that Slint generates for C++. |
-| [x] | tools.38 | test_slint_codegen / test_flash_requires_constant_initialization_and_preserves_runtime_code | `tests/test_slint_codegen.py:58` | pass | None. The font tables are constants in Rust, always in flash. |
-| [x] | tools.39 | test_slint_codegen / test_unknown_font_definition_fails_instead_of_silently_using_ram | `tests/test_slint_codegen.py:65` | pass | None. The font tables are constants in Rust, always in flash. |
-| [x] | tools.40 | test_slint_codegen / test_unknown_generator_slice_fails_instead_of_silently_using_ram | `tests/test_slint_codegen.py:69` | pass | None. The font tables are constants in Rust, always in flash. |
-| [x] | tools.41 | test_slint_codegen / test_no_font_definitions_is_unchanged | `tests/test_slint_codegen.py:73` | pass | None. The font tables are constants in Rust, always in flash. |
-| [x] | tools.42 | test_slint_fonts / test_wordmark_has_its_exact_size_and_letters_on_every_panel | `tests/test_slint_fonts.py:16` | pass | `tests/tools/test_fonts.py`: `test_wordmark_has_its_exact_size_and_letters_on_every_panel` |
-| [x] | tools.43 | test_slint_fonts / test_compiler_embeds_pixels_for_each_wordmark_letter | `tests/test_slint_fonts.py:25` | pass | `crates/ui/tests/fonts.rs`, 1 tests |
+| [x] | tools.33 | test_slint_codegen / test_private_font_changes_do_not_change_public_api | `tests/test_slint_codegen.py:11` | pass | None. They split a header that Slint generates for C++. |
+| [x] | tools.34 | test_slint_codegen / test_preserves_all_declaration_types_and_bounds | `tests/test_slint_codegen.py:21` | pass | None. They split a header that Slint generates for C++. |
+| [x] | tools.35 | test_slint_codegen / test_rejects_public_inline_resource_references | `tests/test_slint_codegen.py:30` | pass | None. They split a header that Slint generates for C++. |
+| [x] | tools.36 | test_slint_codegen / test_preserves_unicode_in_public_api | `tests/test_slint_codegen.py:37` | pass | None. They split a header that Slint generates for C++. |
+| [x] | tools.37 | test_slint_codegen / test_rejects_unrecognized_generator_output | `tests/test_slint_codegen.py:44` | pass | None. They split a header that Slint generates for C++. |
+| [x] | tools.38 | test_slint_codegen / test_flash_requires_constant_initialization_and_preserves_runtime_code | `tests/test_slint_codegen.py:59` | pass | None. The font tables are constants in Rust, always in flash. |
+| [x] | tools.39 | test_slint_codegen / test_unknown_font_definition_fails_instead_of_silently_using_ram | `tests/test_slint_codegen.py:67` | pass | None. The font tables are constants in Rust, always in flash. |
+| [x] | tools.40 | test_slint_codegen / test_unknown_generator_slice_fails_instead_of_silently_using_ram | `tests/test_slint_codegen.py:71` | pass | None. The font tables are constants in Rust, always in flash. |
+| [x] | tools.41 | test_slint_codegen / test_no_font_definitions_is_unchanged | `tests/test_slint_codegen.py:75` | pass | None. The font tables are constants in Rust, always in flash. |
+| [x] | tools.42 | test_slint_fonts / test_wordmark_has_its_exact_size_and_letters_on_every_panel | `tests/test_slint_fonts.py:24` | pass | `tests/tools/test_fonts.py`: `test_wordmark_has_its_exact_size_and_letters_on_every_panel` |
+| [x] | tools.43 | test_slint_fonts / test_compiler_embeds_pixels_for_each_wordmark_letter | `tests/test_slint_fonts.py:33` | pass | `crates/ui/tests/fonts.rs`, 1 tests |
 | [x] | tools.44 | test_slint_headers / test_bounds_peers_in_staged_headers_without_editing_download | `tests/test_slint_headers.py:12` | pass (gcc only) | None. They patch a C++ header of Slint. |
 | [x] | tools.45 | test_slint_headers / test_firmware_searches_the_staged_headers | `tests/test_slint_headers.py:35` | pass (gcc only) | None. They patch a C++ header of Slint. |
 | [x] | tools.46 | test_slint_headers / test_expired_control_blocks_are_bounded_without_model_notifications | `tests/test_slint_headers.py:42` | pass (gcc only) | None. They patch a C++ header of Slint. |
@@ -295,6 +296,9 @@ No existing test. The board values are covered by the new tests of `tools`.
 | [x] | tools.60 | simulator_publish / rejects forged release payloads and tag SHA mismatches | `tests/simulator_publish_test.cjs:42` | pass | Shared, the browser version and its publishing did not change. |
 | [x] | tools.61 | simulator_publish / closed PR cleanup uses the trusted event number | `tests/simulator_publish_test.cjs:55` | pass | Shared, the browser version and its publishing did not change. |
 | [x] | tools.62 | simulator_publish / release reporting preserves existing notes and replaces its own footer | `tests/simulator_publish_test.cjs:62` | pass | Shared, the browser version and its publishing did not change. |
+| [x] | tools.63 | test_slint_codegen / test_slint_1_20_tables_are_recognized | `tests/test_slint_codegen.py:78` | pass | None. The font tables are constants in Rust, always in flash. |
+| [x] | tools.64 | test_slint_codegen / test_changed_type_names_fail_instead_of_silently_using_ram | `tests/test_slint_codegen.py:91` | pass | None. The font tables are constants in Rust, always in flash. |
+| [x] | tools.65 | test_slint_codegen / test_a_ui_without_font_tables_fails | `tests/test_slint_codegen.py:97` | pass | None. The font tables are constants in Rust, always in flash. |
 
 ## Unchanged, not firmware
 

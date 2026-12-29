@@ -27,6 +27,7 @@ The names of the Rust UI tests are unchanged, unless the table says otherwise.
 | display.20 | ui_gestures / single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key | ui, same name | |
 | display.21 | ui_gestures / reversing_swipes_cancels_page_and_menu_navigation | ui, same name | |
 | display.22 | ui_gestures / dropdown_drag_does_not_select_and_next_tap_still_works | ui, same name | |
+| display.23 | ui_gestures / leaving_the_menu_while_it_scrolls_resets_it | ui, same name | |
 | screens.1 to .4 | `tests/splash_boot_test.cpp` | screens `splash_boot.rs`: `splash_waits_for_the_minimum_time_and_for_boot` | One test, because the charge screen keeps its state for the session |
 | screens.6 | `tests/radio/keypad_test.cpp` | core `keypad.rs`, 3 tests | |
 | screens.7 | `tests/radio/ui_operation_test.cpp` | screens `ui_operation.rs`, 6 tests | |

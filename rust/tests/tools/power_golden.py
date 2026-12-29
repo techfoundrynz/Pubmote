@@ -17,8 +17,8 @@ GOLDEN = TOOLS.parent / "golden"
 MSVC = Path(os.environ.get("PM_MSVC", "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.38.33130"))
 KIT = Path("C:/Program Files (x86)/Windows Kits/10")
 KIT_VERSION = "10.0.22621.0"
-IDF = Path(os.environ.get("PM_IDF", "C:/rp/idf"))
-XTENSA = Path(os.environ.get("PM_XTENSA", "C:/rp/tools/tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/bin"))
+IDF = Path(os.environ.get("PM_IDF", ""))  # The ESP-IDF tree
+XTENSA = Path(os.environ.get("PM_XTENSA", ""))  # The folder with xtensa-esp32s3-elf-gcc
 XPOWERS = os.environ.get("PM_XPOWERS")  # .../XPowersLib/src, version 0.3.1
 
 
