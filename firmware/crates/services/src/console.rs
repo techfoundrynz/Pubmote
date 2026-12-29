@@ -422,7 +422,7 @@ pub async fn console_task(hooks: ConsoleHooks) {
             usb_becomes(false).await;
             stop.signal(());
         };
-        join(shell.repl(&stop), detached).await;
+        select(join(shell.repl(&stop), detached), console::receive()).await;
         logi!(TAG, "Console stopped (err: {})", EspErr(0).name());
         usb_becomes(true).await;
     }

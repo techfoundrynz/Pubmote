@@ -2,7 +2,11 @@
 //!
 //! Tasks on core 0 use the async functions; the drivers of `esp-hal` start on their
 //! first use. [`write_polling`] works at any time.
-use super::time;
+//!
+//! USB has an interrupt handler of its own here. Input must leave the hardware at once: a request of the host to the
+//! device itself, such as for its name, overwrites the first 10 bytes of a packet that waits there. Some programs on a
+//! PC ask all the time, and a task was too slow for one packet in a thousand.
+use super::{sync::Critical, time};
 use crate::{
     ConsolePort,
     host_wait::{HostWait, Next},
@@ -16,10 +20,12 @@ use embassy_sync::{
     blocking_mutex::raw::CriticalSectionRawMutex,
     mutex::{Mutex, MutexGuard},
     pipe::Pipe,
+    signal::Signal,
 };
 use embassy_time::{Duration, Timer, with_timeout};
 use esp_hal::{
-    Async,
+    Async, Blocking,
+    interrupt::{InterruptHandler, Priority},
     peripherals::{GPIO19, GPIO20, GPIO43, GPIO44, LPWR, UART0, USB_DEVICE},
     uart::{self, Uart, UartRx, UartTx},
     usb::usb_serial_jtag::{self, UsbSerialJtag, UsbSerialJtagRx, UsbSerialJtagTx},
@@ -32,18 +38,20 @@ const NO_SOF_MS: u32 = 4;
 /// While waiting for the host: how often to check whether it is still there. Longer than [`NO_SOF_MS`].
 const LOOK_AGAIN_MS: u64 = 5;
 const UART_FIFO: u16 = 126;
-/// Input that arrives while a command runs. USB needs no buffer: the hardware
-/// makes the host wait.
-const UART_BUFFER: usize = 256;
+/// Input that nobody has read yet. When it is full, the hardware makes a USB host wait. Enough for a long
+/// `save_settings`, which arrives faster than its echo leaves.
+const INPUT_BUFFER: usize = 1024;
+const USB_PACKET: usize = 64;
 
 type Shared<T> = Mutex<CriticalSectionRawMutex, T>;
 
 enum Tx {
-    Usb(UsbSerialJtagTx<'static, Async>),
+    Usb(UsbSerialJtagTx<'static, Blocking>),
     Uart(UartTx<'static, Async>),
 }
 enum Rx {
-    Usb(UsbSerialJtagRx<'static, Async>),
+    /// Only kept. The interrupt reads.
+    Usb(#[allow(dead_code)] UsbSerialJtagRx<'static, Blocking>),
     Uart(UartRx<'static, Async>),
 }
 // SAFETY: `esp-hal` binds the interrupt to the core that made these, so they must
@@ -69,7 +77,13 @@ struct Writer {
 static IS_UART: AtomicBool = AtomicBool::new(false);
 static WRITER: Shared<Writer> = Mutex::new(Writer { tx: None, wait: HostWait::new() });
 static READER: Shared<Option<Rx>> = Mutex::new(None);
-static UART_INPUT: Pipe<CriticalSectionRawMutex, UART_BUFFER> = Pipe::new();
+static INPUT: Pipe<CriticalSectionRawMutex, INPUT_BUFFER> = Pipe::new();
+/// A USB packet waits in the hardware until there is room in [`INPUT`].
+static USB_INPUT_WAITS: AtomicBool = AtomicBool::new(false);
+/// The USB port may have room for output again.
+static USB_SENT: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+/// Guards the register that enables the USB interrupts.
+static USB_ENABLE: Critical<()> = Critical::new(());
 /// When the start-of-frame flag was last cleared, and whether a host was there.
 static SOF_CLEARED_MS: AtomicU32 = AtomicU32::new(0);
 static SOF_SEEN: AtomicBool = AtomicBool::new(true);
@@ -124,8 +138,9 @@ async fn start(tx: &mut Option<Tx>) -> &mut Tx {
             let (usb, dp, dm) = unsafe { (USB_DEVICE::steal(), GPIO20::steal(), GPIO19::steal()) };
             // The internal PHY, as ESP-IDF selects it. The choice survives a reset, and `new` fails with the other one.
             LPWR::regs().usb_conf().modify(|_, w| w.sw_hw_usb_phy_sel().set_bit().sw_usb_phy_sel().clear_bit());
-            let usb = UsbSerialJtag::new(usb, dp, dm, usb_serial_jtag::Config::default()).unwrap();
-            let (rx, tx) = usb.into_async().split();
+            let mut usb = UsbSerialJtag::new(usb, dp, dm, usb_serial_jtag::Config::default()).unwrap();
+            usb.set_interrupt_handler(InterruptHandler::new(usb_interrupt, Priority::Priority1));
+            let (rx, tx) = usb.split();
             (Tx::Usb(tx), Rx::Usb(rx))
         };
         *READER.lock().await = Some(rx);
@@ -134,33 +149,82 @@ async fn start(tx: &mut Option<Tx>) -> &mut Tx {
     tx.as_mut().unwrap()
 }
 
-/// Waits for one byte, `\r` read as `\n`. Losing a race in `select` loses no input.
+#[esp_hal::ram]
+extern "C" fn usb_interrupt() {
+    let raised = USB_DEVICE::regs().int_st().read();
+    if raised.serial_in_empty().bit_is_set() {
+        USB_ENABLE.with(|_| USB_DEVICE::regs().int_ena().modify(|_, w| w.serial_in_empty().clear_bit()));
+        USB_SENT.signal(());
+    }
+    if raised.serial_out_recv_pkt().bit_is_set() {
+        USB_ENABLE.with(|_| take_usb_packet());
+    }
+}
+/// Moves the packet in the hardware to [`INPUT`], if there is room. Else the interrupt stays off and pending. Call it
+/// with [`USB_ENABLE`].
+#[esp_hal::ram]
+fn take_usb_packet() {
+    let usb = USB_DEVICE::regs();
+    let room = INPUT.free_capacity() >= USB_PACKET;
+    USB_INPUT_WAITS.store(!room, Relaxed);
+    usb.int_ena().modify(|_, w| w.serial_out_recv_pkt().bit(room));
+    if !room {
+        return;
+    }
+    // Before reading, so that the next packet raises it again.
+    usb.int_clr().write(|w| w.serial_out_recv_pkt().clear_bit_by_one());
+    let mut bytes = [0; USB_PACKET];
+    let mut count = 0;
+    while count < USB_PACKET && usb.ep1_conf().read().serial_out_ep_data_avail().bit_is_set() {
+        bytes[count] = usb.ep1().read().rdwr_byte().bits();
+        count += 1;
+    }
+    let mut left = &bytes[..count];
+    // The buffer is a ring, and one write stops at its end.
+    while let Ok(written @ 1..) = INPUT.try_write(left) {
+        left = &left[written..];
+        if left.is_empty() {
+            break;
+        }
+    }
+}
+/// Until the USB port has room for output, or a little earlier.
+async fn usb_sent() {
+    let usb = USB_DEVICE::regs();
+    // Sends what is left in the hardware.
+    usb.ep1_conf().modify(|_, w| w.wr_done().set_bit());
+    USB_SENT.reset();
+    usb.int_clr().write(|w| w.serial_in_empty().clear_bit_by_one());
+    USB_ENABLE.with(|_| usb.int_ena().modify(|_, w| w.serial_in_empty().set_bit()));
+    if usb.ep1_conf().read().serial_in_ep_data_free().bit_is_clear() {
+        USB_SENT.wait().await;
+    }
+}
+
+/// Waits for one byte, `\r` read as `\n`. Losing a race in `select` loses no input. Needs [`receive`].
 pub async fn read() -> u8 {
     let mut byte = [0];
-    if IS_UART.load(Relaxed) {
-        UART_INPUT.read(&mut byte).await;
-    } else {
-        start(&mut WRITER.lock().await.tx).await;
-        let mut reader = READER.lock().await;
-        if let Some(Rx::Usb(rx)) = reader.as_mut() {
-            let _ = OnCore0(rx.read_async(&mut byte)).await;
-        }
+    INPUT.read(&mut byte).await;
+    if USB_INPUT_WAITS.load(Relaxed) {
+        USB_ENABLE.with(|_| take_usb_packet());
     }
     if byte[0] == b'\r' { b'\n' } else { byte[0] }
 }
-/// Run this beside the reader. Moves UART input to a buffer, so that none is lost
-/// while a command runs. Does nothing on USB. Never ends.
+/// Run this beside the reader. Buffers input that arrives while a command runs. Never ends.
 pub async fn receive() {
-    if !IS_UART.load(Relaxed) {
-        return core::future::pending().await;
-    }
     start(&mut WRITER.lock().await.tx).await;
     let mut reader = READER.lock().await;
+    INPUT.clear(); // Of an earlier host.
+    let Some(Rx::Uart(rx)) = reader.as_mut() else {
+        // The first packet may be there already.
+        USB_ENABLE.with(|_| take_usb_packet());
+        return core::future::pending().await;
+    };
     let mut bytes = [0; 64];
-    while let Some(Rx::Uart(rx)) = reader.as_mut() {
+    loop {
         // An error is a lost or damaged byte. The next ones are fine.
         if let Ok(count) = OnCore0(rx.read_async(&mut bytes)).await {
-            UART_INPUT.write_all(&bytes[..count]).await;
+            INPUT.write_all(&bytes[..count]).await;
         }
     }
 }
@@ -196,8 +260,7 @@ impl Out {
                 Next::Write => return true,
                 Next::Drop => return false,
                 Next::Wait => {
-                    let ready = OnCore0(tx.wait_for_write_ready());
-                    let _ = with_timeout(Duration::from_millis(LOOK_AGAIN_MS), ready).await;
+                    let _ = with_timeout(Duration::from_millis(LOOK_AGAIN_MS), usb_sent()).await;
                 }
             }
         }
@@ -206,7 +269,7 @@ impl Out {
         while !bytes.is_empty() && self.room().await {
             let sent = match start(&mut self.0.tx).await {
                 Tx::Uart(tx) => OnCore0(tx.write_async(bytes)).await.unwrap_or(bytes.len()),
-                Tx::Usb(tx) => OnCore0(tx.write_async(bytes)).await.unwrap_or(bytes.len()),
+                Tx::Usb(tx) => tx.write(bytes).unwrap_or(bytes.len()), // There is room.
             };
             bytes = &bytes[sent..];
         }

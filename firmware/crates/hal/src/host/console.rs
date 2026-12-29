@@ -66,7 +66,7 @@ pub async fn read() -> u8 {
     }
     if byte == b'\r' { b'\n' } else { byte }
 }
-/// Run this beside the reader. Only the UART of the device needs it.
+/// Run this beside the reader. Only the device needs it.
 pub async fn receive() {
     core::future::pending().await
 }
