@@ -47,7 +47,8 @@ console, 43 and 44 with a UART console. The build checks that too.
 
 ## 2. Write the board file
 
-Copy the file of the most similar board and change it. The name of the file is the name of the board. Use
+If the hardware already has a file in `firmware/boards/base`, such as the CowESP, [extend it](#extend-a-base). Otherwise copy
+the file of the most similar board and change it. The name of the file is the name of the board. Use
 `<maker or name>_esp32s3_touch_<panel size>`, with lower case letters, digits and `_`. **The name can never change later**:
 remotes, the update server and the web installer find their firmware with it. No name may be the start of another name
 followed by `-`.
@@ -139,6 +140,36 @@ brightness = 20          # Optional. Percent on a new remote
 ```
 
 `firmware/crates/board/board_file.rs` reads the file and has the exact rules.
+
+### Extend a base
+
+Several remotes can share the same hardware. What they have in common is then in `firmware/boards/base/<name>.toml`, and each
+of them only has the rest. This is a whole file for a remote with the CowESP:
+
+```toml
+extends = "cowesp_esp32s3"
+description = "Example, round 1.43 inch AMOLED on a CowESP"
+release = false
+leds = false             # The base has LEDs, this remote does not
+
+[display]
+driver = "co5300"
+shape = "round"
+width = 466
+height = 466
+
+[touch]
+driver = "ft3168"
+
+[input]
+joystick_y = 9           # In place of the pin of the base. The button stays
+```
+
+- An entry of the board replaces the same entry of the base. All others stay, also those of the same section.
+- `<section> = false` leaves out a whole section. It must stand above the first `[section]`.
+- A base only has sections: no `description`, no `release`, and no base of its own.
+- The checks look at the result, so a base can be incomplete. It is not a board: nothing is built for it alone.
+- **A change in a base changes every remote that extends it.** Put only what is on the shared hardware into it.
 
 **Bootloader.** `flash` and `console` also choose the bootloader, for example `firmware/bootloader/qio-usb.bin`. All four
 exist, so you do not need ESP-IDF. An update over the air never replaces the bootloader. So get `flash` right before the

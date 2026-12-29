@@ -53,7 +53,8 @@ fn main() {
 
     let board = env::var("PUBMOTE_BOARD").unwrap_or("pingumote_esp32s3_touch_amoled_132".into());
     let path = root.join("boards").join(format!("{board}.toml"));
-    let mut out = match board_file::Board::parse(&read(&path)) {
+    let base = |name: &str| Ok(read(&root.join("boards/base").join(format!("{name}.toml"))));
+    let mut out = match board_file::Board::parse(&read(&path), base) {
         Ok(file) => {
             let bootloader = root.join("bootloader").join(file.bootloader());
             assert!(bootloader.exists(), "{} is missing, see docs/development.md", bootloader.display());

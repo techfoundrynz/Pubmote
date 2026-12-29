@@ -1,0 +1,58 @@
+# The CowESP board. A remote adds its display and the touch driver, and changes what is different.
+# All pins are GPIO numbers. docs/adding-a-board.md explains every entry.
+[module]
+flash = "qio"
+psram = "octal"
+code_in_psram = true
+console = "usb"
+
+[i2c]
+sda = 18
+scl = 17
+
+[display]
+clock = 4
+select = 5
+reset = 12
+data = [16, 15, 7, 6]
+backlight = 11 # Enables the panel
+
+[touch]
+interrupt = 8
+reset = 13
+
+[power]
+driver = "sy6970"
+interrupt = 14
+input_detection = false # D+ and D- of the charger are not connected
+ir_compensation_mohm = 0 # The resistance of the battery path was not measured
+ir_compensation_max_mv = 0
+
+[input]
+button = 3
+joystick_y = 10
+
+[imu]
+driver = "qmi8658"
+address = 0x6B
+interrupt = 2
+swap_xy = true
+invert_z = true
+
+[haptic]
+driver = "drv2605"
+enable = 45
+
+[buzzer]
+pin = 48
+
+[leds]
+pin = 42
+count = 4
+
+[acc1]
+pin = 39
+
+[acc2]
+pin = 46
+on_level = 0

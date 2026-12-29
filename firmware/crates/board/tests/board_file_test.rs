@@ -33,9 +33,12 @@ battery_divider = 2
 button = 10
 "#;
 
+fn parse(text: &str) -> Result<Board, String> {
+    Board::parse(text, |name| Err(format!("no base {name}")))
+}
 fn error(from: &str, to: &str) -> String {
     assert!(GOOD.contains(from), "{from}");
-    match Board::parse(&GOOD.replacen(from, to, 1)) {
+    match parse(&GOOD.replacen(from, to, 1)) {
         Ok(_) => panic!("accepted: {to}"),
         Err(error) => error,
     }
@@ -44,12 +47,16 @@ fn error(from: &str, to: &str) -> String {
 #[test]
 fn every_board_file_is_right() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../boards");
+    let read = |path: &Path| fs::read_to_string(path).map_err(|e| e.to_string());
     let mut boards = 0;
-    for entry in fs::read_dir(folder).unwrap() {
+    for entry in fs::read_dir(&folder).unwrap() {
         let path = entry.unwrap().path();
+        if path.ends_with("base") {
+            continue;
+        }
         assert_eq!(path.extension().unwrap(), "toml", "{}", path.display());
-        let board =
-            Board::parse(&fs::read_to_string(&path).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let base = |name: &str| read(&folder.join(format!("base/{name}.toml")));
+        let board = Board::parse(&read(&path).unwrap(), base).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert!(!board.description.is_empty());
         boards += board.release as usize;
     }
@@ -58,7 +65,7 @@ fn every_board_file_is_right() {
 
 #[test]
 fn entries_become_constants() {
-    let board = Board::parse(GOOD).unwrap();
+    let board = parse(GOOD).unwrap();
     assert_eq!((board.release, board.bootloader()), (false, "qio-usb.bin"));
     let constants = board.constants();
     for line in [
@@ -71,6 +78,47 @@ fn entries_become_constants() {
         "pub const CONSOLE_UART: bool = false;",
     ] {
         assert!(constants.lines().any(|l| l == line), "{line}");
+    }
+}
+
+/// GOOD without the first two entries, as a base.
+fn base() -> String {
+    GOOD.split_once("release = false\n").unwrap().1.into()
+}
+const HEAD: &str = "extends = \"base\"\ndescription = \"Test board\"\nrelease = false\n";
+
+#[test]
+fn a_board_can_extend_a_base() {
+    let constants = |board: &str, base: String| {
+        let read = |name: &str| if name == "base" { Ok(base) } else { Err("not there".into()) };
+        Board::parse(&format!("{HEAD}{board}"), read).unwrap().constants()
+    };
+    let good = |from, to| parse(&GOOD.replacen(from, to, 1)).unwrap().constants();
+    assert_eq!(constants("", base()), good("", ""));
+    // Entries that the board names win, and the others of the section stay.
+    assert_eq!(constants("[i2c]\nsda = 11", base()), good("sda = 1", "sda = 11"));
+    assert_eq!(constants("[display]\nx_gap = 6", base()), good("height = 466", "height = 466\nx_gap = 6"));
+    assert_eq!(constants("[leds]\npin = 12", base()), good("[input]", "[leds]\npin = 12\n[input]"));
+    let with_leds = base() + "[leds]\npin = 12\n";
+    assert_eq!(constants("leds = false", with_leds), good("", ""));
+}
+#[test]
+fn a_wrong_base_fails() {
+    let error = |board: &str, base: Result<String, String>| Board::parse(board, |_| base).err().unwrap();
+    let with = |entry: &str| error(&format!("{HEAD}{entry}"), Ok(base()));
+    for (error, message) in [
+        (error(HEAD, Err("not there".into())), "base/base.toml: not there"),
+        (error(HEAD, Ok(format!("extends = \"other\"\n{}", base()))), "base/base.toml: extends: a base only has"),
+        (error("extends = 1", Ok(base())), "extends: must be the name"),
+        (error("extends = \"base\"", Ok(base())), "missing field `description`"),
+        (with("[i2c]\nsad = 11"), "unknown field `sad`"),
+        (with("[i2c]\nsda = 6"), "display.data[0]: GPIO 6 is already used by i2c.sda"),
+        // Only a section that the base has can be left out.
+        (with("led = false"), "unknown field `led`"),
+        (with("leds = false"), "invalid type"),
+        (with("i2c = false"), "missing field `i2c`"),
+    ] {
+        assert!(error.contains(message), "{error}");
     }
 }
 
@@ -114,17 +162,17 @@ fn impossible_boards_fail() {
         let error = error(from, to);
         assert!(error.contains(message), "{error}");
     }
-    let parse = |text: String| Board::parse(&text).err().unwrap_or_default();
+    let error = |text: String| parse(&text).err().unwrap_or_default();
     let imu = "[imu]\ndriver = \"qmi8658\"\naddress = ";
     let sy6970 = GOOD.replace("\"adc\"", "\"sy6970\"");
-    assert_eq!(parse(format!("{sy6970}{imu}0x6A")), "imu: the chip has the same I2C address as power, 0x6a");
-    assert_eq!(parse(format!("{sy6970}{imu}0x6B")), "");
-    assert_eq!(parse(format!("{GOOD}{imu}0x6C")), "imu: the address of a QMI8658 is 0x6A or 0x6B");
+    assert_eq!(error(format!("{sy6970}{imu}0x6A")), "imu: the chip has the same I2C address as power, 0x6a");
+    assert_eq!(error(format!("{sy6970}{imu}0x6B")), "");
+    assert_eq!(error(format!("{GOOD}{imu}0x6C")), "imu: the address of a QMI8658 is 0x6A or 0x6B");
     // The same pins are free on other modules.
     let uart = GOOD.replace("console = \"usb\"", "console = \"uart\"");
-    assert!(Board::parse(&uart.replace("sda = 1\n", "sda = 19\n")).is_ok());
-    assert!(Board::parse(&uart.replace("sda = 1\n", "sda = 43\n")).is_err());
-    assert!(Board::parse(&GOOD.replace("octal", "quad").replace("sda = 1\n", "sda = 35\n")).is_ok());
+    assert!(parse(&uart.replace("sda = 1\n", "sda = 19\n")).is_ok());
+    assert!(parse(&uart.replace("sda = 1\n", "sda = 43\n")).is_err());
+    assert!(parse(&GOOD.replace("octal", "quad").replace("sda = 1\n", "sda = 35\n")).is_ok());
 }
 
 /// The values of the environment and the version reach the firmware, and cargo notices when they change.

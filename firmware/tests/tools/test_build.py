@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import struct
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,6 +35,16 @@ class BuildTest(unittest.TestCase):
         # The web tool and the API find a file by the start of its name.
         for one in boards.BOARDS:
             self.assertFalse([other for other in boards.BOARDS if other.startswith(one + "-")])
+
+    def test_extends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder) / "base"
+            base.mkdir()
+            (base / "one.toml").write_text("[display]\nwidth = 1\nheight = 2\n[leds]\npin = 3\n[acc1]\npin = 4\n")
+            board = Path(folder) / "board.toml"
+            board.write_text('extends = "one"\nrelease = false\nleds = false\n[display]\nwidth = 5\n[power]\nusb = false\n')
+            self.assertEqual(boards.load(board), {"display": {"width": 5, "height": 2}, "acc1": {"pin": 4},
+                                                  "release": False, "power": {"usb": False}})
 
     def test_bootloaders(self):
         self.assertEqual({path.name for path in (ROOT / "firmware/bootloader").glob("*.bin")},

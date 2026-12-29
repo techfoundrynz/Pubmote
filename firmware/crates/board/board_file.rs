@@ -1,6 +1,7 @@
 //! Reads `firmware/boards/<board>.toml` and turns it into Rust constants. Used by the build script and its tests.
-//! An unknown, missing or impossible entry is an error, so that a typing mistake cannot reach a remote.
+//! A file can extend one of `firmware/boards/base`. An unknown, missing or impossible entry is an error, so that a typing mistake cannot reach a remote.
 use serde::Deserialize;
+use toml::{Table, Value};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -238,9 +239,36 @@ fn acc2_brightness() -> i32 {
     20
 }
 
+/// Puts the entries of a board over those of its base. `<section> = false` leaves out a section of the base.
+fn extend(mut base: Table, board: Table) -> Result<Table, String> {
+    if let Some((name, _)) = base.iter().find(|(_, value)| !value.is_table()) {
+        return Err(format!("{name}: a base only has sections"));
+    }
+    for (name, value) in board {
+        match (base.get_mut(&name), value) {
+            (Some(Value::Table(section)), Value::Table(entries)) => section.extend(entries),
+            (Some(_), Value::Boolean(false)) => drop(base.remove(&name)),
+            (_, value) => drop(base.insert(name, value)),
+        }
+    }
+    Ok(base)
+}
+
 impl Board {
-    pub fn parse(text: &str) -> Result<Board, String> {
-        let board: Board = toml::from_str(text).map_err(|e| e.to_string())?;
+    /// `base` gets the name after `extends` and gives the text of that file.
+    pub fn parse(text: &str, base: impl FnOnce(&str) -> Result<String, String>) -> Result<Board, String> {
+        let read = |text: &str| text.parse::<Table>().map_err(|e| e.to_string());
+        let mut table = read(text)?;
+        let board: Board = match table.remove("extends") {
+            // Straight from the text, because these messages show the line.
+            None => toml::from_str(text).map_err(|e| e.to_string())?,
+            Some(Value::String(name)) => {
+                let of_base = |error: String| format!("base/{name}.toml: {error}");
+                let base = base(&name).and_then(|text| read(&text)).map_err(of_base)?;
+                extend(base, table).map_err(of_base)?.try_into().map_err(|e| e.to_string())?
+            }
+            Some(_) => return Err("extends: must be the name of a file in `boards/base`".into()),
+        };
         board.check()?;
         Ok(board)
     }
