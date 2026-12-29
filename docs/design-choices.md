@@ -251,7 +251,8 @@ mean something else. A translation of 20,000 lines of C would be `unsafe` all ov
 ## Console, log and crash reports
 
 - **The log must never hold up a task.** Lines go to a buffer, and lines that do not fit are dropped and counted.
-  Output is dropped if the computer takes nothing for 50 ms.
+  If a computer takes nothing for 1 s, output is dropped until it reads again. 50 ms, as in ESP-IDF, was too short: a busy
+  computer sometimes lost the answer to a command. Without a computer nothing waits.
 - **The console only runs while a computer is connected**, and starts after the splash screen.
 - **Commands run one after the other.** The reply waits for older log lines, so they cannot mix.
 - **A core dump has registers and stacks, no heap.** The partition has 64 KB, a dump about 18 KB. The format is that

@@ -30,6 +30,7 @@ mod err;
 #[cfg(target_os = "none")]
 mod esp;
 pub mod flash;
+pub mod host_wait;
 mod jobs;
 pub mod lcd_types;
 mod led_pulses;

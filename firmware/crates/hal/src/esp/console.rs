@@ -3,7 +3,10 @@
 //! Tasks on core 0 use the async functions; the drivers of `esp-hal` start on their
 //! first use. [`write_polling`] works at any time.
 use super::time;
-use crate::ConsolePort;
+use crate::{
+    ConsolePort,
+    host_wait::{HostWait, Next},
+};
 use core::{
     pin::Pin,
     sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
@@ -22,11 +25,12 @@ use esp_hal::{
     usb::usb_serial_jtag::{self, UsbSerialJtag, UsbSerialJtagRx, UsbSerialJtagTx},
 };
 
-/// A host that takes nothing for this long is not reading. Later output is
-/// dropped without waiting until it reads again.
+/// For [`write_polling`]: a host that takes nothing for this long is not reading. Tasks wait as in [`HostWait`].
 const TX_TIMEOUT_MS: u32 = 50;
 /// Hosts send a start-of-frame packet every millisecond.
 const NO_SOF_MS: u32 = 4;
+/// While waiting for the host: how often to check whether it is still there. Longer than [`NO_SOF_MS`].
+const LOOK_AGAIN_MS: u64 = 5;
 const UART_FIFO: u16 = 126;
 /// Input that arrives while a command runs. USB needs no buffer: the hardware
 /// makes the host wait.
@@ -59,12 +63,11 @@ impl<F: Future> Future for OnCore0<F> {
 }
 struct Writer {
     tx: Option<Tx>,
-    /// The host does not read.
-    stalled: bool,
+    wait: HostWait,
 }
 
 static IS_UART: AtomicBool = AtomicBool::new(false);
-static WRITER: Shared<Writer> = Mutex::new(Writer { tx: None, stalled: false });
+static WRITER: Shared<Writer> = Mutex::new(Writer { tx: None, wait: HostWait::new() });
 static READER: Shared<Option<Rx>> = Mutex::new(None);
 static UART_INPUT: Pipe<CriticalSectionRawMutex, UART_BUFFER> = Pipe::new();
 /// When the start-of-frame flag was last cleared, and whether a host was there.
@@ -184,40 +187,40 @@ impl Out {
         }
         self.flush().await;
     }
-    fn dropped(&mut self) -> bool {
-        if IS_UART.load(Relaxed) {
-            return false;
+    /// Waits until the USB port takes data. False if it does not, and the text must be dropped.
+    async fn room(&mut self) -> bool {
+        let Writer { tx, wait } = &mut *self.0;
+        let Tx::Usb(tx) = start(tx).await else { return true };
+        loop {
+            match wait.next(now_ms(), tx.write_ready(), sof_seen()) {
+                Next::Write => return true,
+                Next::Drop => return false,
+                Next::Wait => {
+                    let ready = OnCore0(tx.wait_for_write_ready());
+                    let _ = with_timeout(Duration::from_millis(LOOK_AGAIN_MS), ready).await;
+                }
+            }
         }
-        if USB_DEVICE::regs().ep1_conf().read().serial_in_ep_data_free().bit_is_set() {
-            self.0.stalled = false;
-        }
-        self.0.stalled || !sof_seen()
     }
     async fn raw(&mut self, mut bytes: &[u8]) {
-        while !bytes.is_empty() && !self.dropped() {
+        while !bytes.is_empty() && self.room().await {
             let sent = match start(&mut self.0.tx).await {
                 Tx::Uart(tx) => OnCore0(tx.write_async(bytes)).await.unwrap_or(bytes.len()),
-                Tx::Usb(tx) => {
-                    let write = OnCore0(tx.write_async(bytes));
-                    match with_timeout(Duration::from_millis(TX_TIMEOUT_MS as u64), write).await {
-                        Ok(sent) => sent.unwrap_or(bytes.len()),
-                        Err(_) => {
-                            self.0.stalled = true;
-                            return;
-                        }
-                    }
-                }
+                Tx::Usb(tx) => OnCore0(tx.write_async(bytes)).await.unwrap_or(bytes.len()),
             };
             bytes = &bytes[sent..];
         }
     }
     async fn flush(&mut self) {
-        if self.dropped() {
+        if IS_UART.load(Relaxed) {
             return;
         }
-        if let Tx::Usb(tx) = start(&mut self.0.tx).await {
-            let flush = OnCore0(tx.flush_async());
-            self.0.stalled = with_timeout(Duration::from_millis(TX_TIMEOUT_MS as u64), flush).await.is_err();
+        while self.room().await {
+            // The first step ends the transfer with an empty packet, the second one finds it taken.
+            let Tx::Usb(tx) = start(&mut self.0.tx).await else { return };
+            if tx.try_flush() {
+                return;
+            }
         }
     }
 }
