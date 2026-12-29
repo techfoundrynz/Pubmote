@@ -4,7 +4,7 @@ use pm_drivers::{
     panel::PANEL,
     touch::{TOUCH, TouchKind},
 };
-use pm_hal::{Exec, exec::block_on, fake, lcd_types::Wires, time::now_ms};
+use pm_hal::{EspErr, Exec, exec::block_on, fake, lcd_types::Wires, time::now_ms};
 use pm_screens::display::{
     event_loop::fake::Ui,
     panel,
@@ -22,7 +22,10 @@ use pm_ui::{
     slint::{ComponentHandle, Timer, TimerMode, platform::software_renderer::RenderingRotation},
 };
 use std::{
-    sync::{Arc, Mutex, atomic::Ordering::SeqCst},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
     time::Duration,
 };
 
@@ -33,21 +36,30 @@ struct Rig {
     ui: Ui,
     event_loop: UiLoop,
     finger: Arc<Mutex<Option<(u16, u16)>>>,
+    /// The touch controller does not answer.
+    touch_asleep: Arc<AtomicBool>,
     /// Keeps an idle loop from waiting for ever.
     _tick: Timer,
 }
 impl Rig {
     /// Drop the one before first.
     fn new(screen: Screen) -> Rig {
+        Rig::start(screen, false)
+    }
+    fn start(screen: Screen, touch_asleep: bool) -> Rig {
         fake::exec::reset();
         fake::lcd::attach_panel(W, H, PANEL.gap);
         fake::lcd::record(false);
         let finger: Arc<Mutex<Option<(u16, u16)>>> = Arc::default();
+        let touch_asleep = Arc::new(AtomicBool::new(touch_asleep));
         for (kind, addr) in [(TouchKind::Cst816s, 0x15), (TouchKind::Ft5x06, 0x38), (TouchKind::Cst9217, 0x5A)] {
-            let finger = finger.clone();
+            let (finger, asleep) = (finger.clone(), touch_asleep.clone());
             fake::i2c::attach(
                 addr,
                 Box::new(move |write, read| {
+                    if asleep.load(SeqCst) {
+                        return Err(EspErr::INVALID_RESPONSE);
+                    }
                     let count = finger.lock().unwrap().is_some() as u8;
                     let (x, y) = finger.lock().unwrap().unwrap_or_default();
                     let ([xh, xl], [yh, yl]) = (x.to_be_bytes(), y.to_be_bytes());
@@ -74,7 +86,7 @@ impl Rig {
         }
         let tick = Timer::default();
         tick.start(TimerMode::Repeated, Duration::from_millis(10), || {});
-        Rig { ui, event_loop, finger, _tick: tick }
+        Rig { ui, event_loop, finger, touch_asleep, _tick: tick }
     }
     fn run_ms(&mut self, ms: i64) {
         let end = now_ms() + ms;
@@ -126,6 +138,26 @@ fn first_frame_turns_the_backlight_on_and_an_idle_ui_sends_nothing() {
     let before = frames();
     rig.run_ms(2000);
     assert_eq!((fake::lcd::panel().draws, frames()), (draws, before));
+}
+
+#[test]
+fn a_touch_controller_that_is_asleep_at_the_start_works_once_it_wakes() {
+    let _g = fake::start();
+    let mut rig = Rig::start(Screen::DisplayTest, true);
+    // The UI runs, and the log has one line about it, not one for each try.
+    rig.run_ms(3000);
+    rig.assert_panel_is_current("without touch");
+    let about = |text: &str| fake::log::lines().iter().filter(|l| l.contains(text)).count();
+    assert_eq!(about("The touch controller does not answer"), TOUCH.is_some() as usize);
+    assert_eq!(about("The touch controller answers now"), 0);
+    if TOUCH.is_none() {
+        return;
+    }
+    rig.touch_asleep.store(false, SeqCst);
+    rig.run_ms(1500); // The CST9217 also resets for each try.
+    assert_eq!(about("The touch controller answers now"), 1);
+    rig.touch(Some((100, 120)));
+    assert!(rig.ui.state().get_display_test_hardware_input());
 }
 
 #[test]

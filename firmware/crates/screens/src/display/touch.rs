@@ -10,6 +10,8 @@ const TAG: &CStr = c"slint_platform";
 /// Without a usable INT pin.
 const POLL_MS: u32 = 30;
 const POLL_DOWN_MS: u32 = 20;
+/// How long to wait before a controller that did not answer is started again.
+const RETRY_MS: u32 = 100;
 /// Some controllers do not signal the release, so they are also read this often while a finger is down.
 const RELEASE_MS: u32 = 30;
 
@@ -49,11 +51,27 @@ fn interrupt_pin(config: &TouchConfig) -> Option<i32> {
         }
     }
 }
+/// Starts the controller, however long that takes. An FT3168 without a reset pin may be asleep, also after a
+/// restart of the remote. A touch or some seconds of trying wake it. Everything else works without it.
+async fn start_touch(config: &TouchConfig) -> Touch {
+    let mut failed = false;
+    loop {
+        if let Ok(touch) = Touch::start(config).await {
+            if failed {
+                pm_hal::logi!(TAG, "The touch controller answers now");
+            }
+            return touch;
+        }
+        if !failed {
+            pm_hal::logw!(TAG, "The touch controller does not answer. Trying again until it does");
+            failed = true;
+        }
+        delay_ticks(RETRY_MS).await;
+    }
+}
 /// Starts the controller and reads it for ever. Runs on `System`.
 pub(super) async fn run_touch(config: &TouchConfig) {
-    let Ok(mut touch) = Touch::start(config).await else {
-        panic!("ESP_ERROR_CHECK failed: the touch controller does not answer");
-    };
+    let mut touch = start_touch(config).await;
     let mut interrupt = interrupt_pin(config);
     let mut down = false;
     loop {

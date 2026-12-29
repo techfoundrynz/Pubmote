@@ -132,6 +132,9 @@ time. The image has 4.56 MB and leaves 37 % of its slot free.
 - **The bootloader's RAM joins the heap** after the start of the scheduler.
 - **Panel, touch controller, UI and motion sensor start at the same time.** The splash screen is drawn while the
   panel starts. `Boot complete` comes after 1.50 s.
+- **A touch controller that does not answer does not stop the start.** The FT3168 goes to sleep some seconds after the
+  last touch and then often does not answer. On the Leafblaster it has no reset pin, so a restart can find it asleep.
+  It is tried again every 100 ms. The C++ firmware crashed and restarted there.
 - **After several crashes during the start, only the first core dump is kept.** The others would erase the flash
   each time and hide the cause.
 
