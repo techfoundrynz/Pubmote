@@ -22,6 +22,10 @@ fn packet() -> [u8; 34] {
 fn board_data() {
     let mut packet = packet();
     assert!(protocol_decode_board(&packet[..32], SECRET).is_none());
+    assert!(protocol_is_board_data_v1(&packet[..32], SECRET));
+    assert!(!protocol_is_board_data_v1(&packet[..32], 1));
+    assert!(!protocol_is_board_data_v1(&packet[..33], SECRET));
+    assert!(!protocol_is_board_data_v1(&packet[..31], SECRET));
     assert!(protocol_decode_board(&packet, SECRET).is_none());
     assert!(protocol_decode_board(&packet[..33], 1).is_none());
     let decode = |packet: &[u8]| protocol_decode_board(&packet[..33], SECRET).unwrap();
