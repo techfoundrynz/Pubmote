@@ -1,20 +1,32 @@
 //! Runs the whole firmware as `remote` does, on the real clock: the scripts are what a person would do.
 use pm_board as board;
 use pm_simulator_link::{ASLEEP, Picture, RESTART};
-use std::{io::Write, path::PathBuf, process::Command};
+use std::{
+    io::Write,
+    path::PathBuf,
+    process::Command,
+    sync::{PoisonError, RwLock, RwLockReadGuard},
+};
+
+/// The tests share the computer. One that needs all of it, because it draws a lot, takes the lock for writing.
+static COMPUTER: RwLock<()> = RwLock::new(());
 
 /// A place for the state and pictures of one test.
-struct Remote(PathBuf);
+struct Remote(PathBuf, #[allow(dead_code, reason = "only held")] Option<RwLockReadGuard<'static, ()>>);
 struct Run {
     code: Option<i32>,
     output: String,
 }
 impl Remote {
     fn new(test: &str) -> Self {
+        let shared = COMPUTER.read().unwrap_or_else(PoisonError::into_inner);
+        Remote(Self::directory(test), Some(shared))
+    }
+    fn directory(test: &str) -> PathBuf {
         let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(test);
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
-        Remote(directory)
+        directory
     }
     fn run(&self, options: &[&str], script: &str) -> Run {
         std::fs::write(self.0.join("script"), format!("{script}\nquit\n")).unwrap();
@@ -134,7 +146,8 @@ fn wi_fi_takes_the_radio_and_gives_it_back() {
 
 #[test]
 fn a_game_runs() {
-    let remote = Remote::new("game");
+    let _alone = COMPUTER.write().unwrap_or_else(PoisonError::into_inner);
+    let remote = Remote(Remote::directory("game"), None);
     let touch = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, 13 * board::VER_RES / 47);
     // Several pictures, because the clock is the real one and a busy computer draws late.
     let game = "wait 1000\nscreenshot a.png\nwait 1000\nscreenshot b.png\nwait 1000\nscreenshot c.png";
