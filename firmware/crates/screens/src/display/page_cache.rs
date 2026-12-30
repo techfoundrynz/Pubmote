@@ -3,7 +3,7 @@
 //! Only for opaque horizontal page changes. The two snapshots are composed line by line into the ordinary
 //! DMA chunks.
 use crate::display::{
-    chunks::{ChunkBuffers, Pixel, TAG},
+    chunks::{Pixel, TAG},
     event_loop::UiWindowAdapter,
 };
 use core::ops::Range;
@@ -174,7 +174,7 @@ impl PageCache {
             self.suppressed = true;
         }
     }
-    fn capture(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
+    fn capture(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
         struct Capture<'a> {
             line: &'a mut [Pixel],
             image: &'a mut [Pixel],
@@ -193,17 +193,12 @@ impl PageCache {
         window.set_full_alignment();
         self.select(page);
         let width = self.width;
-        window.renderer.render_by_line(Capture { line: buffers.scratch(), image: self.image_mut(image), width });
+        window.renderer.render_by_line(Capture { line, image: self.image_mut(image), width });
         window.renderer.set_dirty_region_alignment(2, 2);
     }
     /// Prepares the snapshots. True when this frame is composed from them; `state` is then current.
-    /// Call it while no transfer is in progress.
-    pub(crate) fn prepare(
-        &mut self,
-        state: &mut PageSlideState,
-        window: &UiWindowAdapter,
-        buffers: &mut ChunkBuffers,
-    ) -> bool {
+    /// `line` is a buffer in internal RAM for one line that nobody reads.
+    pub(crate) fn prepare(&mut self, state: &mut PageSlideState, window: &UiWindowAdapter, line: &mut [Pixel]) -> bool {
         if !state.available {
             // Dialogs, games and long operations need the memory too: try again after them.
             self.failed = false;
@@ -244,9 +239,9 @@ impl PageCache {
                 // The next change started early: the incoming page is now the outgoing one.
                 self.swapped = !self.swapped;
             } else if !self.origin_valid || self.origin_page != state.outgoing {
-                self.capture(window, buffers, state.outgoing, 0);
+                self.capture(window, line, state.outgoing, 0);
             }
-            self.capture(window, buffers, state.current, 1);
+            self.capture(window, line, state.current, 1);
             self.composed_from = state.outgoing;
             self.composed_to = state.current;
             self.composing = true;
@@ -263,7 +258,7 @@ impl PageCache {
                 return false;
             }
         } else if now_us() - self.updated_us >= REFRESH_US {
-            self.capture(window, buffers, state.current, 1);
+            self.capture(window, line, state.current, 1);
             self.updated_us = now_us();
         }
         true

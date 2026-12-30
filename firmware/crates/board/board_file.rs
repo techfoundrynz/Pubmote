@@ -72,8 +72,11 @@ struct Display {
     clock: i32,
     select: i32,
     reset: Option<i32>,
-    /// Output of the panel that marks the start of a new picture (tearing effect). Not used yet.
+    /// Output of the panel that marks the start of a new picture (tearing effect). Only used with `framebuffer`.
     te: Option<i32>,
+    /// Draws whole pictures in PSRAM before they are sent.
+    #[serde(default)]
+    framebuffer: bool,
     /// The four wires of an AMOLED.
     data: Option<[i32; 4]>,
     /// Data and command wires of an LCD.
@@ -432,6 +435,7 @@ impl Board {
             ("DISP_GC9A01", d.driver == Panel::Gc9a01),
             ("DISP_SH8601", d.driver == Panel::Sh8601),
             ("DISP_CO5300", d.driver == Panel::Co5300),
+            ("DISP_FRAMEBUFFER", d.framebuffer),
             ("TP_CST816S", t.is_some_and(|t| t.driver == TouchDriver::Cst816s)),
             ("TP_FT3168", t.is_some_and(|t| t.driver == TouchDriver::Ft3168)),
             ("TP_CST9217", t.is_some_and(|t| t.driver == TouchDriver::Cst9217)),

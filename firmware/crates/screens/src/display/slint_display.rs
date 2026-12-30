@@ -2,11 +2,12 @@
 use crate::display::{
     chunks::{ACCUMULATORS, ChunkBuffers},
     event_loop::{self, UiWindowAdapter},
+    frames::FrameBuffers,
     page_cache::{PageSlideState, PageSource},
     panel::{self, panel_is_initialized},
     perf,
     touch::run_touch,
-    ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation},
+    ui_loop::{Buffers, LoopConfig, UiLoop, slint_esp_set_rotation},
 };
 use crate::ui::{
     device_preferences::apply_panel_geometry,
@@ -21,7 +22,7 @@ use core::{
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
-use pm_board::{DEBUG_MEMORY, HOR_RES, SHOW_FPS, VER_RES};
+use pm_board::{DEBUG_MEMORY, DISP_FRAMEBUFFER, HOR_RES, SHOW_FPS, VER_RES};
 use pm_control::{input_router::input_router_poll_stick, remoteinputs::remote_data};
 use pm_drivers::{
     panel::{LcdPanel, PANEL},
@@ -58,7 +59,7 @@ static PANEL_READY: Signal<CriticalSectionRawMutex, LcdPanel> = Signal::new();
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 static PREPARED: AtomicBool = AtomicBool::new(false);
 /// Waits here from [`display_prepare`] until the UI task takes them.
-static CHUNK_BUFFERS: Critical<Option<ChunkBuffers>> = Critical::new(None);
+static BUFFERS: Critical<Option<Buffers>> = Critical::new(None);
 
 fn mem_mark(label: &str) {
     if DEBUG_MEMORY {
@@ -191,9 +192,12 @@ pub async fn panel_task() {
 /// The Slint event loop. On `Ui`, from [`display_init`] on. Not `Send`.
 pub async fn ui_task() {
     pm_hal::logi!(TAG, "Slint task started");
-    let buffers = CHUNK_BUFFERS.with(|b| b.take()).expect("display_prepare was not called");
-    // Ordinary frames and cached page rows share the internal SRAM DMA chunks.
-    pm_hal::logi!(TAG, "Using internal SRAM chunked rendering mode");
+    let buffers = BUFFERS.with(|b| b.take()).expect("display_prepare was not called");
+    match &buffers {
+        // Ordinary frames and cached page rows share the internal SRAM DMA chunks.
+        Buffers::Lines(_) => pm_hal::logi!(TAG, "Using internal SRAM chunked rendering mode"),
+        Buffers::Frames(_) => pm_hal::logi!(TAG, "Using PSRAM framebuffer rendering mode"),
+    }
     pm_hal::logi!(TAG, "Initializing Slint ESP platform...");
     event_loop::platform_init();
 
@@ -280,6 +284,16 @@ pub fn display_prepare() {
         return;
     }
     pm_hal::logi!(TAG, "Initializing Slint display wrapper");
+    // Before the stack of the Slint task, which would split the free memory.
+    let buffers = if DISP_FRAMEBUFFER { framebuffers() } else { chunk_buffers() };
+    BUFFERS.with(|b| *b = Some(buffers));
+}
+fn framebuffers() -> Buffers {
+    let (width, height) = (HOR_RES as usize, VER_RES as usize);
+    pm_hal::logi!(TAG, "Framebuffers: {} bytes of PSRAM", FrameBuffers::bytes(width, height));
+    Buffers::Frames(FrameBuffers::new(width, height).expect("no memory for the framebuffers"))
+}
+fn chunk_buffers() -> Buffers {
     let wanted = VER_RES as usize / 30;
     if wanted != CHUNK_LINES {
         pm_hal::logw!(TAG, "slint_chunk_lines {} is odd; using {} so chunks start on even rows", wanted, CHUNK_LINES);
@@ -291,9 +305,8 @@ pub fn display_prepare() {
         CHUNK_LINES,
         HOR_RES as usize * CHUNK_LINES * 2
     );
-    // Before the stack of the Slint task, which would split the free memory.
     match ChunkBuffers::new(HOR_RES as usize, CHUNK_LINES) {
-        Ok(buffers) => CHUNK_BUFFERS.with(|b| *b = Some(buffers)),
+        Ok(buffers) => Buffers::Lines(buffers),
         Err(i) => {
             pm_hal::loge!(TAG, "Failed to allocate chunk buffer {}!", i);
             panic!("no memory for the chunk buffers");
@@ -316,7 +329,7 @@ pub mod fake {
         set_ui_task(None);
         set_platform_ready(false);
         PREPARED.store(false, SeqCst);
-        CHUNK_BUFFERS.with(|b| b.take());
+        BUFFERS.with(|b| b.take());
         PANEL_READY.reset();
         FIRST_FRAME_COMPLETE.reset();
         panel::fake::reset();

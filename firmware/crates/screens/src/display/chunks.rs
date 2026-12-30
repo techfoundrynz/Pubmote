@@ -13,7 +13,7 @@ pub(super) const TAG: &CStr = c"slint_platform";
 pub const ACCUMULATORS: usize = 3;
 /// A frame takes tens of milliseconds, so a completion this late is lost. The event loop must not
 /// wait longer: the watchdog is fed from it.
-const RETIRE_MS: u32 = 250;
+pub(super) const RETIRE_MS: u32 = 250;
 
 /// The panel takes big endian pixels, so the renderer writes them that way.
 pub type Pixel = Rgb565BigEndianPixel;
@@ -71,6 +71,14 @@ pub struct FrameStats {
     /// Starting transfers.
     pub draw_us: i64,
     pub draw_calls: u32,
+}
+
+/// Takes the lines of one frame.
+pub trait LineSink {
+    /// Renders one line of a rectangle. The lines of a rectangle come from top to bottom.
+    fn line(&mut self, y: usize, x0: usize, x1: usize, render: impl FnOnce(&mut [Pixel]));
+    /// After the last line.
+    fn finish(self) -> FrameStats;
 }
 
 /// Sends one frame. Call [`finish`](Self::finish) at the end: it waits for the last transfer.
@@ -203,6 +211,14 @@ impl<'a> ChunkWriter<'a> {
         }
         self.retire();
         self.stats
+    }
+}
+impl LineSink for ChunkWriter<'_> {
+    fn line(&mut self, y: usize, x0: usize, x1: usize, render: impl FnOnce(&mut [Pixel])) {
+        ChunkWriter::line(self, y, x0, x1, render)
+    }
+    fn finish(self) -> FrameStats {
+        ChunkWriter::finish(self)
     }
 }
 /// A frame that is dropped halfway (a panic in a test) still gives its buffer back.

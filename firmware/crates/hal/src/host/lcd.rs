@@ -13,6 +13,10 @@ impl Chunk {
     pub fn new(bytes: usize) -> Option<Chunk> {
         Some(Chunk(std::vec![0; bytes.div_ceil(8)], bytes))
     }
+    /// The same in PSRAM.
+    pub fn in_psram(bytes: usize) -> Option<Chunk> {
+        Chunk::new(bytes)
+    }
 }
 impl core::ops::Deref for Chunk {
     type Target = [u8];

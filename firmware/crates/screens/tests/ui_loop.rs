@@ -1,5 +1,5 @@
 //! The event loop of the UI task, with the real UI, the real drivers and a fake panel.
-use pm_board::{HOR_RES, TARGET_FPS, VER_RES};
+use pm_board::{DISP_FRAMEBUFFER, HOR_RES, TARGET_FPS, VER_RES};
 use pm_drivers::{
     panel::PANEL,
     touch::{TOUCH, TouchKind},
@@ -44,9 +44,9 @@ struct Rig {
 impl Rig {
     /// Drop the one before first.
     fn new(screen: Screen) -> Rig {
-        Rig::start(screen, false)
+        Rig::start(screen, false, DISP_FRAMEBUFFER)
     }
-    fn start(screen: Screen, touch_asleep: bool) -> Rig {
+    fn start(screen: Screen, touch_asleep: bool, framebuffer: bool) -> Rig {
         fake::exec::reset();
         fake::lcd::attach_panel(W, H, PANEL.gap);
         fake::lcd::record(false);
@@ -80,7 +80,7 @@ impl Rig {
         settings_set_bl_level(180);
         let ui = Ui::new();
         ui.state().set_screen(screen);
-        let event_loop = ui.event_loop();
+        let event_loop = ui.event_loop_with(framebuffer);
         if let Some(config) = TOUCH {
             fake::exec::spawn(touch::fake::touch_task(config));
         }
@@ -105,6 +105,7 @@ impl Rig {
     }
     fn step(&mut self) {
         block_on(self.event_loop.step());
+        fake::exec::run_until_idle(); // A framebuffer has a task that sends it.
     }
     /// The panel must show what a full repaint gives.
     #[track_caller]
@@ -143,7 +144,7 @@ fn first_frame_turns_the_backlight_on_and_an_idle_ui_sends_nothing() {
 #[test]
 fn a_touch_controller_that_is_asleep_at_the_start_works_once_it_wakes() {
     let _g = fake::start();
-    let mut rig = Rig::start(Screen::DisplayTest, true);
+    let mut rig = Rig::start(Screen::DisplayTest, true, DISP_FRAMEBUFFER);
     // The UI runs, and the log has one line about it, not one for each try.
     rig.run_ms(3000);
     rig.assert_panel_is_current("without touch");
@@ -163,46 +164,54 @@ fn a_touch_controller_that_is_asleep_at_the_start_works_once_it_wakes() {
 #[test]
 fn partial_repaints_and_page_slides_leave_no_stale_pixels() {
     let _g = fake::start();
-    let mut rig = Rig::new(Screen::Menu);
-    rig.run_ms(600);
-    rig.assert_panel_is_current("menu");
-    let mut slides = 0;
-    for (round, screen) in
-        [Screen::About, Screen::Menu, Screen::Extras, Screen::Menu, Screen::Stats, Screen::Menu].into_iter().enumerate()
-    {
-        rig.ui.state().set_screen(screen);
-        for _ in 0..4 {
-            rig.run_ms(40);
-            if rig.ui.window().get_native_slide_active() {
-                slides += 1;
-                assert!(rig.ui.window().get_native_capture_active(), "the slide to {screen:?} is not from snapshots");
+    for framebuffer in [false, true] {
+        let mut rig = Rig::start(Screen::Menu, false, framebuffer);
+        rig.run_ms(600);
+        rig.assert_panel_is_current("menu");
+        let mut slides = 0;
+        for (round, screen) in [Screen::About, Screen::Menu, Screen::Extras, Screen::Menu, Screen::Stats, Screen::Menu]
+            .into_iter()
+            .enumerate()
+        {
+            rig.ui.state().set_screen(screen);
+            for _ in 0..4 {
+                rig.run_ms(40);
+                if rig.ui.window().get_native_slide_active() {
+                    slides += 1;
+                    assert!(
+                        rig.ui.window().get_native_capture_active(),
+                        "the slide to {screen:?} is not from snapshots"
+                    );
+                }
+                rig.ui.state().set_version_info(format!("Version {round}").into());
             }
-            rig.ui.state().set_version_info(format!("Version {round}").into());
+            rig.run_ms(700);
+            rig.assert_panel_is_current(&format!("{screen:?}"));
+            rig.ui.state().set_version_info("Changed at rest".into());
+            rig.ui.state().set_menu_connect_label(format!("Label {round}").into());
+            rig.run_ms(300);
+            rig.assert_panel_is_current(&format!("{screen:?} after a change"));
         }
-        rig.run_ms(700);
-        rig.assert_panel_is_current(&format!("{screen:?}"));
-        rig.ui.state().set_version_info("Changed at rest".into());
-        rig.ui.state().set_menu_connect_label(format!("Label {round}").into());
-        rig.run_ms(300);
-        rig.assert_panel_is_current(&format!("{screen:?} after a change"));
+        assert!(slides > 0);
     }
-    assert!(slides > 0);
 }
 
 /// A page change on top of a running one swaps the snapshots instead of rendering both again.
 #[test]
 fn page_changes_in_quick_succession_end_on_the_right_page() {
     let _g = fake::start();
-    let mut rig = Rig::new(Screen::Menu);
-    rig.run_ms(600);
-    for (i, screen) in
-        [Screen::About, Screen::Menu, Screen::Extras, Screen::Menu, Screen::About].into_iter().enumerate()
-    {
-        rig.ui.state().set_screen(screen);
-        rig.run_ms(30 + 35 * i as i64);
+    for framebuffer in [false, true] {
+        let mut rig = Rig::start(Screen::Menu, false, framebuffer);
+        rig.run_ms(600);
+        for (i, screen) in
+            [Screen::About, Screen::Menu, Screen::Extras, Screen::Menu, Screen::About].into_iter().enumerate()
+        {
+            rig.ui.state().set_screen(screen);
+            rig.run_ms(30 + 35 * i as i64);
+        }
+        rig.run_ms(800);
+        rig.assert_panel_is_current("last page");
     }
-    rig.run_ms(800);
-    rig.assert_panel_is_current("last page");
 }
 
 const ROTATIONS: [RenderingRotation; 4] = {
@@ -278,29 +287,31 @@ fn the_picture_turns_in_the_right_direction() {
 #[test]
 fn partial_repaints_and_page_slides_work_in_every_rotation() {
     let _g = fake::start();
-    let mut rig = Rig::new(Screen::Menu);
-    rig.ui.state().set_menu_show_connect(true);
-    rig.run_ms(600);
-    for rotation in ROTATIONS {
-        slint_esp_set_rotation(rotation);
-        rig.run_ms(500);
-        // The renderer forgot its items, so the first change repaints all of them again.
-        rig.ui.state().set_menu_connect_label(format!("To {rotation:?}").into());
-        rig.run_ms(100);
-        let before = frames();
-        rig.ui.state().set_menu_connect_label(format!("{rotation:?}").into());
-        rig.run_ms(100);
-        let (count, dirty) = (frames() - before, SLINT_ESP_DIRTY_PX.load(SeqCst));
-        assert!(count > 0 && dirty < (W * H / 2) as u32, "{count} frames, {dirty} pixels");
-        rig.assert_panel_is_current(&format!("{rotation:?}, a change"));
-        for screen in [Screen::About, Screen::Extras, Screen::Menu] {
-            rig.ui.state().set_screen(screen);
-            for step in 0..5 {
-                rig.run_ms(40);
-                rig.ui.state().set_version_info(format!("Version {step}").into());
+    for framebuffer in [false, true] {
+        let mut rig = Rig::start(Screen::Menu, false, framebuffer);
+        rig.ui.state().set_menu_show_connect(true);
+        rig.run_ms(600);
+        for rotation in ROTATIONS {
+            slint_esp_set_rotation(rotation);
+            rig.run_ms(500);
+            // The renderer forgot its items, so the first change repaints all of them again.
+            rig.ui.state().set_menu_connect_label(format!("To {rotation:?}").into());
+            rig.run_ms(100);
+            let before = frames();
+            rig.ui.state().set_menu_connect_label(format!("{rotation:?}").into());
+            rig.run_ms(100);
+            let (count, dirty) = (frames() - before, SLINT_ESP_DIRTY_PX.load(SeqCst));
+            assert!(count > 0 && dirty < (W * H / 2) as u32, "{count} frames, {dirty} pixels");
+            rig.assert_panel_is_current(&format!("{rotation:?}, a change"));
+            for screen in [Screen::About, Screen::Extras, Screen::Menu] {
+                rig.ui.state().set_screen(screen);
+                for step in 0..5 {
+                    rig.run_ms(40);
+                    rig.ui.state().set_version_info(format!("Version {step}").into());
+                }
+                rig.run_ms(700);
+                rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}"));
             }
-            rig.run_ms(700);
-            rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}"));
         }
     }
 }
@@ -309,27 +320,29 @@ fn partial_repaints_and_page_slides_work_in_every_rotation() {
 #[test]
 fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
     let _g = fake::start();
-    let mut rig = Rig::new(Screen::Menu);
-    rig.run_ms(600);
-    for rotation in ROTATIONS {
-        slint_esp_set_rotation(rotation);
-        rig.run_ms(500);
-        for screen in [Screen::Extras, Screen::Menu] {
-            rig.ui.state().set_screen(screen);
-            let mut composed = 0;
-            for _ in 0..40 {
-                rig.step();
-                if rig.ui.window().get_native_capture_active() {
-                    composed += 1;
-                    // Shows both pages again, as the ordinary drawing does.
-                    rig.ui.window().set_native_capture_active(false);
-                    rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}, frame {composed}"));
-                    rig.ui.window().set_native_capture_active(true);
+    for framebuffer in [false, true] {
+        let mut rig = Rig::start(Screen::Menu, false, framebuffer);
+        rig.run_ms(600);
+        for rotation in ROTATIONS {
+            slint_esp_set_rotation(rotation);
+            rig.run_ms(500);
+            for screen in [Screen::Extras, Screen::Menu] {
+                rig.ui.state().set_screen(screen);
+                let mut composed = 0;
+                for _ in 0..40 {
+                    rig.step();
+                    if rig.ui.window().get_native_capture_active() {
+                        composed += 1;
+                        // Shows both pages again, as the ordinary drawing does.
+                        rig.ui.window().set_native_capture_active(false);
+                        rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}, frame {composed}"));
+                        rig.ui.window().set_native_capture_active(true);
+                    }
                 }
+                assert!(composed > 5, "{rotation:?} {screen:?}: {composed} frames");
+                rig.run_ms(300);
+                rig.assert_panel_is_current(&format!("{rotation:?} {screen:?} at rest"));
             }
-            assert!(composed > 5, "{rotation:?} {screen:?}: {composed} frames");
-            rig.run_ms(300);
-            rig.assert_panel_is_current(&format!("{rotation:?} {screen:?} at rest"));
         }
     }
 }
@@ -338,21 +351,23 @@ fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
 #[test]
 fn a_rotation_during_a_page_slide_leaves_no_stale_pixels() {
     let _g = fake::start();
-    let mut rig = Rig::new(Screen::Menu);
-    rig.run_ms(600);
-    let mut during = 0;
-    for (i, wait) in [0, 10, 30, 60, 90, 120, 160, 200, 250].into_iter().enumerate() {
-        rig.ui.state().set_screen([Screen::About, Screen::Menu][i % 2]);
-        rig.run_ms(wait);
-        during += rig.ui.window().get_native_slide_active() as u32;
-        slint_esp_set_rotation(ROTATIONS[i % 4]);
-        if i % 3 == 0 {
-            slint_esp_set_rotation(ROTATIONS[(i + 1) % 4]); // Only the last one counts.
+    for framebuffer in [false, true] {
+        let mut rig = Rig::start(Screen::Menu, false, framebuffer);
+        rig.run_ms(600);
+        let mut during = 0;
+        for (i, wait) in [0, 10, 30, 60, 90, 120, 160, 200, 250].into_iter().enumerate() {
+            rig.ui.state().set_screen([Screen::About, Screen::Menu][i % 2]);
+            rig.run_ms(wait);
+            during += rig.ui.window().get_native_slide_active() as u32;
+            slint_esp_set_rotation(ROTATIONS[i % 4]);
+            if i % 3 == 0 {
+                slint_esp_set_rotation(ROTATIONS[(i + 1) % 4]); // Only the last one counts.
+            }
+            rig.run_ms(700);
+            rig.assert_panel_is_current(&format!("changed after {wait} ms"));
         }
-        rig.run_ms(700);
-        rig.assert_panel_is_current(&format!("changed after {wait} ms"));
+        assert!(during > 3);
     }
-    assert!(during > 3);
 }
 
 /// Where a finger touches the panel to reach this place of the turned picture.

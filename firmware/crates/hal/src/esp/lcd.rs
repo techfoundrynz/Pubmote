@@ -1,6 +1,6 @@
 //! The panel bus on SPI2 with DMA channel 0.
 //!
-//! The DMA of `esp-hal` only reads internal RAM, so pixels travel in [`Chunk`]s from that pool.
+//! Pixels travel in [`Chunk`]s. They are in internal RAM, which is fast enough for the ESP32-S3, or in PSRAM.
 //! The end of a transfer is an interrupt; its handler is in RAM and touches no flash, so transfers
 //! also end while another task writes to flash.
 use super::sync::Semaphore;
@@ -34,8 +34,17 @@ pub struct Chunk(DmaTxBuf);
 impl Chunk {
     /// `None` when out of memory.
     pub fn new(bytes: usize) -> Option<Chunk> {
-        let buffer = dma_slice::<u8>(bytes)?;
-        let descriptors = dma_slice::<DmaDescriptor>(bytes.div_ceil(4095))?;
+        Chunk::in_pool(bytes, Pool::InternalDma)
+    }
+    /// The same in PSRAM. The driver writes the cache back before each transfer.
+    pub fn in_psram(bytes: usize) -> Option<Chunk> {
+        Chunk::in_pool(bytes, Pool::Psram)
+    }
+    fn in_pool(bytes: usize, pool: Pool) -> Option<Chunk> {
+        let buffer = dma_slice::<u8>(bytes, pool)?;
+        // A descriptor covers up to 4095 bytes, but only whole cache lines of PSRAM.
+        let most = if pool == Pool::Psram { 4096 - 64 } else { 4095 };
+        let descriptors = dma_slice::<DmaDescriptor>(bytes.div_ceil(most), Pool::InternalDma)?;
         DmaTxBuf::new(descriptors, buffer).ok().map(Chunk)
     }
 }
@@ -51,8 +60,8 @@ impl core::ops::DerefMut for Chunk {
     }
 }
 /// Zeroed DMA memory that is never freed.
-fn dma_slice<T>(count: usize) -> Option<DmaAlignedMut<'static, [T]>> {
-    let buffer = Box::leak(Box::new(super::heap::Buffer::new(count * size_of::<T>(), Pool::InternalDma)?));
+fn dma_slice<T>(count: usize, pool: Pool) -> Option<DmaAlignedMut<'static, [T]>> {
+    let buffer = Box::leak(Box::new(super::heap::Buffer::new(count * size_of::<T>(), pool)?));
     // SAFETY: the buffer is leaked, zeroed, aligned to 64 bytes and large enough. `T` is only `u8` or
     // `DmaDescriptor` (three plain words), for which zero is a valid value.
     unsafe {
@@ -116,7 +125,10 @@ fn start(bus: &Bus) -> EspResult<SpiDma<'static, Blocking>> {
             spi.with_mosi(pin(mosi)?)
         }
     };
-    let params = || Some((dma_slice::<DmaDescriptor>(1)?, dma_slice::<u8>(PARAM_BYTES)?));
+    let params = || {
+        let pool = Pool::InternalDma;
+        Some((dma_slice::<DmaDescriptor>(1, pool)?, dma_slice::<u8>(PARAM_BYTES, pool)?))
+    };
     let (tx, rx) = params().zip(params()).ok_or(EspErr::NO_MEM)?;
     let tx = DmaTxBuf::new(tx.0, tx.1).map_err(|_| EspErr::NO_MEM)?;
     let rx = DmaRxBuf::new(rx.0, rx.1).map_err(|_| EspErr::NO_MEM)?;
