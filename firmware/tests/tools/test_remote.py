@@ -48,7 +48,7 @@ class RemoteTest(unittest.TestCase):
             self.addCleanup(patch.__exit__, None, None, None)
 
     def run_command(self, command, **_):
-        if command[-1] in ("--version", "version"):
+        if command[-1] in ("--version", "--help", "version"):
             return SimpleNamespace(returncode=0, stdout="1.100.0 5.7.0 3.2.0")
         self.runs.append(command)
         return SimpleNamespace(returncode=self.results.pop(0) if self.results else 0)
@@ -169,7 +169,7 @@ class RemoteTest(unittest.TestCase):
 
     def test_installs_only_what_the_user_wants(self):
         def run(command, **_):
-            if command[-1] in ("--version", "version"):
+            if command[-1] in ("--version", "--help", "version"):
                 return SimpleNamespace(returncode=0, stdout="0.0.0")
             self.runs.append(command)
             return SimpleNamespace(returncode=0)
