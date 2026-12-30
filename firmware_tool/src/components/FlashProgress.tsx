@@ -43,7 +43,7 @@ export function FlashProgress({ progress }: { progress: FlashProgressType }) {
         />
       </div>
 
-      <p className="text-xs leading-relaxed text-dim">
+      <p className="text-sm leading-relaxed text-dim">
         Keep the USB cable plugged in and leave this tab open until flashing finishes.
       </p>
     </div>

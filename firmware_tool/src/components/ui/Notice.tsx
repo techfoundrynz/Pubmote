@@ -49,7 +49,7 @@ export function Notice({ tone, title, role, className, children }: NoticeProps) 
       <div className="min-w-0 flex-1 space-y-1.5 text-ink">
         <p className={cn('font-semibold leading-snug', titleColor)}>{title}</p>
         {children && (
-          <div className="space-y-2 text-[13px] leading-relaxed text-ink/90">{children}</div>
+          <div className="space-y-2 text-sm leading-relaxed text-ink/90">{children}</div>
         )}
       </div>
     </div>

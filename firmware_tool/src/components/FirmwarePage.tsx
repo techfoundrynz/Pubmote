@@ -99,7 +99,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
         {status === 'idle' && hasWebSerial && (
           <ol
             aria-label="Flashing steps"
-            className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3 text-xs"
+            className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3 text-sm"
           >
             {[
               { n: 1, label: 'Connect', done: step1Done, current: !step1Done },
@@ -121,7 +121,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
                   <span
                     aria-hidden
                     className={cn(
-                      'flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold',
+                      'flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold',
                       step.done
                         ? 'bg-ok-soft text-ok'
                         : step.current
@@ -177,7 +177,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
                     </p>
                   </Notice>
                 ) : (
-                  <p className="text-xs leading-relaxed text-dim">
+                  <p className="text-sm leading-relaxed text-dim">
                     Leave unchecked for normal updates. Settings and paired boards stay intact;
                     bundled games update from the package.
                   </p>
@@ -204,7 +204,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
               </button>
 
               {missing && (
-                <p id="flash-missing" className="text-xs text-dim">
+                <p id="flash-missing" className="text-sm text-dim">
                   {missing}
                 </p>
               )}
@@ -218,7 +218,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
               <h2 className="text-lg font-semibold text-ink">
                 Flashing {firmwareName || 'firmware'}
               </h2>
-              <p className="mt-0.5 text-xs text-dim">
+              <p className="mt-0.5 text-sm text-dim">
                 Live bootloader output is shown in the console.
               </p>
             </div>
@@ -244,7 +244,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-line bg-inset p-3.5 text-xs leading-relaxed">
+              <div className="rounded-lg border border-line bg-inset p-3.5 text-sm leading-relaxed">
                 <p className="font-semibold text-ink">First install or erased?</p>
                 <p className="mt-1 text-dim">
                   Calibrate the joystick and pair your board using the{' '}
@@ -259,7 +259,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
                   .
                 </p>
               </div>
-              <div className="rounded-lg border border-line bg-inset p-3.5 text-xs leading-relaxed">
+              <div className="rounded-lg border border-line bg-inset p-3.5 text-sm leading-relaxed">
                 <p className="font-semibold text-ink">Still showing an older version?</p>
                 <p className="mt-1 text-dim">
                   A previous Wi-Fi update may still be booting. Reconnect, back up settings, and
@@ -304,12 +304,12 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
             </div>
 
             {flashProgress.error && (
-              <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-bad/30 bg-bad-soft px-3.5 py-2.5 font-mono text-xs text-bad">
+              <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-bad/30 bg-bad-soft px-3.5 py-2.5 font-mono text-sm text-bad">
                 {flashProgress.error}
               </pre>
             )}
 
-            <ol className="space-y-2 rounded-lg border border-line bg-inset p-4 text-xs leading-relaxed text-dim">
+            <ol className="space-y-2 rounded-lg border border-line bg-inset p-4 text-sm leading-relaxed text-dim">
               <li className="flex gap-2.5">
                 <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-raised font-semibold text-ink">
                   1

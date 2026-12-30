@@ -105,18 +105,18 @@ export function DeviceInfo(props: Props) {
               <button
                 type="button"
                 onClick={onOpenFlash}
-                className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
+                className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
               >
                 <span>v{update} available</span>
                 <ArrowUpRight aria-hidden className="h-3 w-3" />
               </button>
             ) : (
-              <span className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
+              <span className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text">
                 v{update} available
               </span>
             ))}
         </div>
-        <p className="mt-0.5 text-xs leading-relaxed text-dim">{subtitle}</p>
+        <p className="mt-0.5 text-sm leading-relaxed text-dim">{subtitle}</p>
       </div>
 
       {/* Unsupported browser guidance */}
@@ -143,7 +143,7 @@ export function DeviceInfo(props: Props) {
             type="button"
             onClick={() => setShowHelp((open) => !open)}
             aria-expanded={showHelp}
-            className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-xs font-medium text-dim transition-colors hover:text-ink"
+            className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-sm font-medium text-dim transition-colors hover:text-ink"
           >
             <span>Remote not showing up in the list?</span>
             <ChevronDown
@@ -155,7 +155,7 @@ export function DeviceInfo(props: Props) {
             />
           </button>
           {showHelp && (
-            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-dim">
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-dim">
               <li>
                 USB turns off while the remote sleeps. Hold the power button for a second, or replug
                 the cable.
@@ -208,7 +208,7 @@ export function DeviceInfo(props: Props) {
             type="button"
             onClick={() => setMobileDetailsOpen((open) => !open)}
             aria-expanded={mobileDetailsOpen}
-            className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left text-xs font-medium text-dim hover:text-ink lg:hidden"
+            className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left text-sm font-medium text-dim hover:text-ink lg:hidden"
           >
             <span>Hardware specs & diagnostics</span>
             <ChevronDown
@@ -221,21 +221,17 @@ export function DeviceInfo(props: Props) {
           </button>
 
           <div className={cn(mobileDetailsOpen ? 'mt-2.5 block' : 'hidden lg:block')}>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-inset px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-inset px-3 py-2 text-sm">
               <dl className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1.5">
                 <div className="min-w-0">
-                  <dt className="text-[10px] font-medium uppercase tracking-wider text-muted">
-                    Chip
-                  </dt>
-                  <dd className="mt-0.5 text-[11px] font-medium text-ink">
+                  <dt className="text-xs font-medium uppercase tracking-wider text-muted">Chip</dt>
+                  <dd className="mt-0.5 text-xs font-medium text-ink">
                     {deviceInfo.chipId || 'Unknown'}
                   </dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-[10px] font-medium uppercase tracking-wider text-muted">
-                    MAC
-                  </dt>
-                  <dd className="mt-0.5 text-[11px] font-medium tabular-nums text-ink">
+                  <dt className="text-xs font-medium uppercase tracking-wider text-muted">MAC</dt>
+                  <dd className="mt-0.5 text-xs font-medium tabular-nums text-ink">
                     {deviceInfo.macAddress || 'Unknown'}
                   </dd>
                 </div>

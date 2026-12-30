@@ -108,7 +108,7 @@
   }
 
   .btn-sm {
-    @apply min-h-8 rounded-md px-2.5 py-1 text-xs font-medium;
+    @apply min-h-8 rounded-md px-2.5 py-1 text-sm font-medium;
   }
 
   .btn-ghost {

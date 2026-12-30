@@ -201,7 +201,7 @@ const SettingsPage: React.FC<unknown> = () => {
           return (
             <p
               id={`setting-${field.key}`}
-              className="rounded-lg border border-line bg-inset px-3 py-2.5 text-xs text-dim"
+              className="rounded-lg border border-line bg-inset px-3 py-2.5 text-sm text-dim"
             >
               None configured
             </p>
@@ -210,9 +210,9 @@ const SettingsPage: React.FC<unknown> = () => {
           <div id={`setting-${field.key}`}>
             {/* Desktop table */}
             <div className="hidden overflow-x-auto rounded-lg border border-line bg-inset sm:block">
-              <table className="w-full text-xs">
+              <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-line text-left text-[11px] font-medium text-muted">
+                  <tr className="border-b border-line text-left text-xs font-medium text-muted">
                     {field.items.map((item) => (
                       <th key={item.key} className="px-3 py-2 font-medium">
                         {item.label}
@@ -245,15 +245,15 @@ const SettingsPage: React.FC<unknown> = () => {
               {rows.map((row, index) => (
                 <dl
                   key={index}
-                  className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-line bg-inset p-3 text-xs"
+                  className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-line bg-inset p-3 text-sm"
                 >
                   {field.items.map((item) => (
                     <div key={item.key} className="min-w-0">
-                      <dt className="text-[11px] text-muted">{item.label}</dt>
+                      <dt className="text-xs text-muted">{item.label}</dt>
                       <dd
                         className={cn(
                           'mt-0.5 break-all font-medium text-ink',
-                          item.key.includes('mac') && 'font-mono text-[11px]',
+                          item.key.includes('mac') && 'font-mono text-xs',
                         )}
                       >
                         {listCell(item, row[item.key])}
@@ -309,7 +309,7 @@ const SettingsPage: React.FC<unknown> = () => {
                 aria-describedby={`help-${field.key}`}
                 className="h-10 w-14 cursor-pointer rounded-lg border border-line-strong bg-inset p-1 disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <span className="rounded-md border border-line bg-inset px-2.5 py-1.5 text-xs uppercase text-dim">
+              <span className="rounded-md border border-line bg-inset px-2.5 py-1.5 text-sm uppercase text-dim">
                 {hex}
               </span>
             </div>
@@ -385,7 +385,7 @@ const SettingsPage: React.FC<unknown> = () => {
           <SlidersHorizontal aria-hidden className="h-5 w-5" />
         </div>
         <h2 className="mt-3 text-base font-semibold text-ink">Remote settings</h2>
-        <p className="mt-1 max-w-sm text-xs leading-relaxed text-dim">
+        <p className="mt-1 max-w-sm text-sm leading-relaxed text-dim">
           {isFlashing(flashProgress)
             ? 'Settings will be available once flashing finishes and you reconnect.'
             : deviceInfo.connected && deviceInfo.hasFirmware === false
@@ -403,7 +403,7 @@ const SettingsPage: React.FC<unknown> = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-ink">Remote settings</h2>
-            <p className="mt-0.5 text-xs text-dim">
+            <p className="mt-0.5 text-sm text-dim">
               Backups include Wi-Fi credentials — store them privately.
             </p>
           </div>
@@ -490,13 +490,13 @@ const SettingsPage: React.FC<unknown> = () => {
                   >
                     <label
                       htmlFor={`setting-${field.key}`}
-                      className="mb-1.5 block text-xs font-medium text-ink"
+                      className="mb-1.5 block text-sm font-medium text-ink"
                     >
                       {field.label}
                     </label>
                     {renderField(field)}
                     {field.description && (
-                      <p id={`help-${field.key}`} className="mt-1 text-xs leading-relaxed text-dim">
+                      <p id={`help-${field.key}`} className="mt-1 text-sm leading-relaxed text-dim">
                         {field.description}
                       </p>
                     )}
@@ -511,7 +511,7 @@ const SettingsPage: React.FC<unknown> = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold text-ink">Factory reset</h3>
-              <p className="mt-0.5 text-xs text-dim">
+              <p className="mt-0.5 text-sm text-dim">
                 Resets all settings to defaults. Installed firmware is not removed.
               </p>
             </div>
@@ -545,11 +545,11 @@ const SettingsPage: React.FC<unknown> = () => {
       {metadata && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur-sm sm:px-6">
           {validation && !validation.success ? (
-            <p role="alert" className="min-w-0 flex-1 text-xs font-medium text-bad">
+            <p role="alert" className="min-w-0 flex-1 text-sm font-medium text-bad">
               {validation.error.issues.map((issue) => issue.message).join('. ')}
             </p>
           ) : (
-            <p role="status" className="flex items-center gap-2 text-xs text-dim">
+            <p role="status" className="flex items-center gap-2 text-sm text-dim">
               <span
                 aria-hidden
                 className={cn('h-2 w-2 rounded-full', changed ? 'bg-warn' : 'bg-ok')}

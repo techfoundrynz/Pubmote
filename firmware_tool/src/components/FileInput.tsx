@@ -76,7 +76,7 @@ export function FileInput({
         <p
           role="status"
           className={cn(
-            'mt-1 max-w-full break-all text-xs',
+            'mt-1 max-w-full break-all text-sm',
             isInvalid ? 'font-medium text-bad' : file ? 'text-ink' : 'text-dim',
           )}
         >
@@ -110,11 +110,11 @@ export function FileInput({
         className={cn('h-4 w-4 flex-shrink-0', file ? 'text-ok' : 'text-muted')}
       />
       <div className="min-w-0 flex-1 text-sm">
-        <p className="text-xs font-medium text-ink">{label}</p>
+        <p className="text-sm font-medium text-ink">{label}</p>
         <p
           role="status"
           className={cn(
-            'mt-0.5 break-all text-xs',
+            'mt-0.5 break-all text-sm',
             isInvalid ? 'font-medium text-bad' : file ? 'text-ok' : 'text-muted',
           )}
         >

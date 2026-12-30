@@ -29,13 +29,13 @@ export function FloatAccessoriesSelector() {
       <div className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-ink">Float Accessories</h2>
-          <p className="mt-1 max-w-prose text-xs leading-relaxed text-dim">
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-dim">
             VESC Express package that connects your board to Pubmote and manages LEDs and BMS.
           </p>
         </div>
 
         {loading && (
-          <div className="flex items-center gap-2 text-xs text-dim">
+          <div className="flex items-center gap-2 text-sm text-dim">
             <Loader2 aria-hidden className="h-4 w-4 animate-spin text-accent-text" />
             <span>Loading releases…</span>
           </div>
@@ -59,7 +59,7 @@ export function FloatAccessoriesSelector() {
         )}
 
         {!loading && !failed && !newest && (
-          <p className="text-xs text-dim">No versions are available at the moment.</p>
+          <p className="text-sm text-dim">No versions are available at the moment.</p>
         )}
 
         {newest && (
@@ -71,7 +71,7 @@ export function FloatAccessoriesSelector() {
                 </span>
                 <ReleaseBadge type={newest.version.releaseType} />
               </div>
-              <p className="text-xs text-dim">
+              <p className="text-sm text-dim">
                 Latest universal package · {new Date(newest.version.date).toLocaleDateString()}
               </p>
             </div>
@@ -93,7 +93,7 @@ export function FloatAccessoriesSelector() {
               type="button"
               onClick={() => setShowOlder((open) => !open)}
               aria-expanded={showOlder}
-              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-dim transition-colors hover:text-ink"
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm font-medium text-dim transition-colors hover:text-ink"
             >
               <span>Older versions ({older.length})</span>
               <ChevronDown
@@ -109,7 +109,7 @@ export function FloatAccessoriesSelector() {
                 {older.map(({ version, variant }) => (
                   <li
                     key={variant.zipUrl}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
                   >
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="min-w-14 font-semibold tabular-nums text-ink">
@@ -139,17 +139,17 @@ export function FloatAccessoriesSelector() {
 
       <div className="space-y-3 border-t border-line pt-5">
         <h3 className="text-sm font-semibold text-ink">Install with VESC Tool</h3>
-        <ol className="space-y-2.5 text-xs leading-relaxed text-dim">
+        <ol className="space-y-2.5 text-sm leading-relaxed text-dim">
           {INSTALL_STEPS.map((step, index) => (
             <li key={step} className="flex items-start gap-2.5">
-              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-inset text-[11px] font-semibold text-ink ring-1 ring-line">
+              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-inset text-xs font-semibold text-ink ring-1 ring-line">
                 {index + 1}
               </span>
               <span className="pt-0.5">{step}</span>
             </li>
           ))}
         </ol>
-        <p className="pt-1 text-xs text-dim">
+        <p className="pt-1 text-sm text-dim">
           After installing, pair your remote with your board — see the{' '}
           <a href={QUICK_START_URL} target="_blank" rel="noopener noreferrer" className="link">
             Quick start guide

@@ -207,7 +207,7 @@ export function Terminal({
           <h2 className="text-sm font-semibold text-ink">Console</h2>
           {isElfLoaded && (
             <span
-              className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok"
+              className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok"
               title="Debug symbols loaded for crash decoding"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden />
@@ -223,7 +223,7 @@ export function Terminal({
             aria-expanded={showElfPanel}
             title="Crash decoding debug symbols (.elf)"
             className={cn(
-              'btn btn-ghost btn-sm gap-1.5 px-2 text-xs',
+              'btn btn-ghost btn-sm gap-1.5 px-2 text-sm',
               showElfPanel && 'bg-raised text-ink',
             )}
           >
@@ -268,7 +268,7 @@ export function Terminal({
 
       {/* Collapsible ELF symbols panel */}
       {showElfPanel && (
-        <div className="border-b border-line bg-inset px-4 py-3 text-xs">
+        <div className="border-b border-line bg-inset px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="max-w-prose text-dim">
               {isElfLoaded
@@ -320,7 +320,7 @@ export function Terminal({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter logs…"
             aria-label="Search the log"
-            className="h-8 w-full rounded-md border border-line-strong bg-surface pl-8 pr-7 text-xs text-ink placeholder:text-muted focus:border-accent-text focus:outline-none focus:ring-2 focus:ring-accent-text/20"
+            className="h-8 w-full rounded-md border border-line-strong bg-surface pl-8 pr-7 text-sm text-ink placeholder:text-muted focus:border-accent-text focus:outline-none focus:ring-2 focus:ring-accent-text/20"
           />
           {searchQuery && (
             <button
@@ -351,7 +351,7 @@ export function Terminal({
                     )
                   }
                   className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors',
+                    'inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors',
                     active
                       ? 'border-line-strong bg-surface text-ink shadow-sm'
                       : 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-dim',
@@ -373,7 +373,7 @@ export function Terminal({
             onClick={() => setAutoScroll((prev) => !prev)}
             title={autoScroll ? 'Auto-scroll enabled' : 'Auto-scroll paused'}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors',
+              'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors',
               autoScroll
                 ? 'border-accent-text/40 bg-accent-soft text-accent-text'
                 : 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-dim',
@@ -393,7 +393,7 @@ export function Terminal({
         aria-live="off"
         tabIndex={0}
         className={cn(
-          'overflow-y-auto bg-terminal p-3 font-mono text-[12px] leading-[1.55]',
+          'overflow-y-auto bg-terminal p-3 font-mono text-sm leading-[1.55]',
           expanded ? 'h-[60vh] min-h-[380px]' : 'h-[300px] lg:h-[310px] xl:h-[380px]',
         )}
       >
@@ -403,7 +403,7 @@ export function Terminal({
               const type = LOG_TYPES.find(({ value }) => value === log.type);
               return (
                 <div key={index} className="flex gap-2 rounded px-1 py-0.5 hover:bg-raised/60">
-                  <span className="hidden flex-shrink-0 select-none text-[11px] tabular-nums text-muted sm:inline">
+                  <span className="hidden flex-shrink-0 select-none text-xs tabular-nums text-muted sm:inline">
                     {log.timestamp}
                   </span>
                   <span
@@ -423,7 +423,7 @@ export function Terminal({
           </div>
         ) : (
           <div className="flex h-full items-center justify-center text-center">
-            <p className="max-w-xs text-xs text-muted">
+            <p className="max-w-xs text-sm text-muted">
               {logs.length > 0
                 ? 'No log lines match your current search or filter.'
                 : disabled
@@ -440,12 +440,12 @@ export function Terminal({
           <div className="relative flex flex-1 items-center rounded-lg border border-line-strong bg-inset focus-within:border-accent-text focus-within:bg-surface focus-within:ring-2 focus-within:ring-accent-text/20">
             <span
               aria-hidden
-              className="pointer-events-none select-none pl-2.5 font-mono text-xs font-semibold text-muted"
+              className="pointer-events-none select-none pl-2.5 font-mono text-sm font-semibold text-muted"
             >
               &gt;
             </span>
             {/* Ghost completion suffix */}
-            <div className="pointer-events-none absolute inset-y-0 left-6 right-2 flex items-center overflow-hidden whitespace-pre font-mono text-xs text-transparent">
+            <div className="pointer-events-none absolute inset-y-0 left-6 right-2 flex items-center overflow-hidden whitespace-pre font-mono text-sm text-transparent">
               <span className="invisible">{command}</span>
               {suggestion && command.trim().length > 0 && (
                 <span className="text-muted">{suggestion.slice(command.length)}</span>
@@ -491,7 +491,7 @@ export function Terminal({
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
-              className="h-9 w-full bg-transparent px-2 font-mono text-xs text-ink placeholder:text-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="h-9 w-full bg-transparent px-2 font-mono text-sm text-ink placeholder:text-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
           <button
@@ -504,14 +504,12 @@ export function Terminal({
           </button>
         </div>
         {!disabled && (
-          <p className="mt-1.5 px-1 text-[11px] text-muted">
+          <p className="mt-1.5 px-1 text-xs text-muted">
             Press{' '}
-            <kbd className="rounded border border-line bg-inset px-1 font-mono text-[10px]">
-              Tab
-            </kbd>{' '}
-            to autocomplete ·{' '}
-            <kbd className="rounded border border-line bg-inset px-1 font-mono text-[10px]">↑</kbd>
-            <kbd className="ml-0.5 rounded border border-line bg-inset px-1 font-mono text-[10px]">
+            <kbd className="rounded border border-line bg-inset px-1 font-mono text-xs">Tab</kbd> to
+            autocomplete ·{' '}
+            <kbd className="rounded border border-line bg-inset px-1 font-mono text-xs">↑</kbd>
+            <kbd className="ml-0.5 rounded border border-line bg-inset px-1 font-mono text-xs">
               ↓
             </kbd>{' '}
             for history

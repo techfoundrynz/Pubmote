@@ -202,7 +202,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-ink">Select firmware</h2>
-          <p className="mt-0.5 text-xs text-dim">
+          <p className="mt-0.5 text-sm text-dim">
             Download an official build or flash a local package.
           </p>
         </div>
@@ -210,7 +210,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
         <div
           role="group"
           aria-label="Firmware source"
-          className="inline-flex rounded-lg border border-line bg-inset p-0.5 text-xs font-medium"
+          className="inline-flex rounded-lg border border-line bg-inset p-0.5 text-sm font-medium"
         >
           <button
             type="button"
@@ -238,7 +238,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
             <FolderOpen aria-hidden className="h-3.5 w-3.5" />
             <span>Local files</span>
             {localFileCount > 0 && (
-              <span className="rounded-full bg-ok-soft px-1.5 text-[10px] font-semibold text-ok">
+              <span className="rounded-full bg-ok-soft px-1.5 text-xs font-semibold text-ok">
                 {localFileCount}
               </span>
             )}
@@ -251,11 +251,11 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
           {/* Hardware model selector */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="board" className="text-xs font-semibold text-ink">
+              <label htmlFor="board" className="text-sm font-semibold text-ink">
                 Hardware model
               </label>
               {board && board === detected && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok">
+                <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
                   <Check aria-hidden className="h-3 w-3" />
                   Auto-detected
                 </span>
@@ -278,7 +278,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
                 </option>
               ))}
             </select>
-            <p id="board-help" className="text-xs leading-relaxed text-dim">
+            <p id="board-help" className="text-sm leading-relaxed text-dim">
               {board && board === detected
                 ? 'Matched automatically from your connected remote.'
                 : !detected && !board
@@ -327,11 +327,11 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
           {/* Version picker */}
           {board && !loading && !fetchError && (
             <div role="radiogroup" aria-label="Firmware version" className="space-y-1.5">
-              <p aria-hidden className="text-xs font-semibold text-ink">
+              <p aria-hidden className="text-sm font-semibold text-ink">
                 Version
               </p>
               {releases.length === 0 ? (
-                <p className="rounded-lg border border-line bg-inset px-3.5 py-3 text-xs text-dim">
+                <p className="rounded-lg border border-line bg-inset px-3.5 py-3 text-sm text-dim">
                   No official builds are available for this hardware model yet.
                 </p>
               ) : (
@@ -363,19 +363,19 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
                             </span>
                             <ReleaseBadge type={releaseType} />
                             {installed && (
-                              <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-dim">
+                              <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs font-medium text-dim">
                                 Installed
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs text-dim">
+                          <p className="mt-0.5 text-sm text-dim">
                             {installed
                               ? 'Currently running on your remote'
                               : RELEASE_HINTS[releaseType]}
                           </p>
                         </div>
 
-                        <div className="flex flex-shrink-0 items-center gap-1.5 text-xs tabular-nums">
+                        <div className="flex flex-shrink-0 items-center gap-1.5 text-sm tabular-nums">
                           {selected && release.state === 'loading' ? (
                             <span className="inline-flex items-center gap-1.5 font-medium text-accent-text">
                               <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
@@ -446,7 +446,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
               type="button"
               onClick={() => setShowIndividual((open) => !open)}
               aria-expanded={showIndividual}
-              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-dim transition-colors hover:text-ink"
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm font-medium text-dim transition-colors hover:text-ink"
             >
               <span>Flash individual .bin partitions (development)</span>
               <ChevronDown
@@ -469,7 +469,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
                     />
                   ))}
                 </div>
-                <p className="px-3 pb-2 pt-1.5 text-[11px] text-muted">
+                <p className="px-3 pb-2 pt-1.5 text-xs text-muted">
                   Only the partition files chosen above will be written to flash.
                 </p>
               </div>
