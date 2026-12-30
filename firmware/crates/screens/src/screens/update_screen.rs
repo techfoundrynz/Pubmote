@@ -24,7 +24,7 @@ use pm_ui::{
     slint::{ComponentHandle, SharedString},
 };
 
-const TAG: &CStr = c"PUBREMOTE-UPDATE_SCREEN";
+const TAG: &CStr = c"PUBMOTE-UPDATE_SCREEN";
 const RSSI_LOG_EVERY: Duration = Duration::from_secs(1);
 
 /// The numbers are in the log.

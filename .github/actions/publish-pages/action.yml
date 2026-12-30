@@ -8,7 +8,7 @@ inputs:
     description: Preview subdirectory; omit for firmware tool root deployment
     required: false
   remove:
-    description: Remove the destination (closed PR)
+    description: Remove the destinations, separated by spaces (closed PRs)
     default: 'false'
   immutable:
     description: Refuse to replace release content with different metadata
@@ -16,7 +16,7 @@ inputs:
 outputs:
   url:
     description: Pages deployment URL
-    value: ${{ steps.deployment.outputs.page_url }}
+    value: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
 runs:
   using: composite
   steps:
@@ -45,4 +45,15 @@ runs:
         path: ${{ steps.assemble.outputs.site }}
     - name: Deploy Pages
       id: deployment
+      continue-on-error: true
+      uses: actions/deploy-pages@v4
+    # The artifact can be missing from the list for up to a minute after its upload:
+    # https://github.com/actions/deploy-pages/issues/451
+    - name: Wait before the second try
+      if: steps.deployment.outcome == 'failure'
+      shell: bash
+      run: sleep 60
+    - name: Deploy Pages again
+      id: retry
+      if: steps.deployment.outcome == 'failure'
       uses: actions/deploy-pages@v4

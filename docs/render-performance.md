@@ -25,9 +25,9 @@ too slow to draw into.
 **Slides between pages** (`page_cache.rs`). Drawing two moving pages in each frame is too slow. So both are drawn
 once into pictures in PSRAM, and each frame of the slide is put together from them, line by line.
 
-- Only for horizontal slides, and on panels that are as wide as high.
-- The two pictures take 868,624 bytes at 466x466. Dialogs, games and long operations free the memory. If there is
-  not enough, slides are drawn the ordinary way.
+- Only for horizontal slides.
+- The two pictures take 868,624 bytes at 466x466, and 823,280 at 410x502. Dialogs, games and long operations free
+  the memory. If there is not enough, slides are drawn the ordinary way.
 - The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still.
 - Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
   If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next

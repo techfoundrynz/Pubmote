@@ -32,7 +32,7 @@ use pm_settings::{
 pub use alloc::string::String;
 pub use pm_core::input_types::RemoteData;
 
-const TAG: &CStr = c"PUBREMOTE-REMOTEINPUTS";
+const TAG: &CStr = c"PUBMOTE-REMOTEINPUTS";
 
 /// Raw ADC values.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

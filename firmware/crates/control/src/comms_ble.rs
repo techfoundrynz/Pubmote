@@ -45,7 +45,7 @@ use trouble_host::{
     },
 };
 
-const TAG: &CStr = c"PUBREMOTE-BLE-DRV";
+const TAG: &CStr = c"PUBMOTE-BLE-DRV";
 
 const RECONNECT_FAST_DELAY_MS: i64 = 500; // first retry after a link drop
 const RECONNECT_SLOW_DELAY_MS: i64 = 2000; // later retries
@@ -754,7 +754,7 @@ async fn create_connection<'a, 'b>(
 async fn serve(stack: &Stack<'_>, connection: Connection<'_, DefaultPacketPool>) -> u8 {
     // A peer may read the name.
     let mut table: AttributeTable<NoopRawMutex, GAP_SERVICE_ATTRIBUTE_COUNT> = AttributeTable::new();
-    let gap = GapConfig::Central(CentralConfig { name: "PubRemote Client", appearance: &appearance::UNKNOWN });
+    let gap = GapConfig::Central(CentralConfig { name: "Pubmote Client", appearance: &appearance::UNKNOWN });
     let _ = gap.build(&mut table);
     let server = AttributeServer::<_, DefaultPacketPool, GAP_SERVICE_ATTRIBUTE_COUNT, 1>::new(table);
     let Ok(gatt) = connection.clone().with_attribute_server(&server) else { return CONN_ESTABLISHMENT };

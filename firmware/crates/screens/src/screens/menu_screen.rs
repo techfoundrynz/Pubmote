@@ -24,7 +24,7 @@ use pm_services::{
 use pm_settings::{dimming::pose_brightness_mode_supported, records::is_pocket_mode_enabled, state::*, types::*};
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
-const TAG: &CStr = c"PUBREMOTE-MENU_SCREEN";
+const TAG: &CStr = c"PUBMOTE-MENU_SCREEN";
 
 /// The shutdown dialog is open and nothing else will use its answer.
 static PENDING_SHUTDOWN: AtomicBool = AtomicBool::new(false);

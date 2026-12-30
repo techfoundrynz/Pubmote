@@ -2,18 +2,21 @@
 //!
 //! ```text
 //! remote [--new] [--state <directory>] [--script <file>] [--connect <address>] [--woken button|charger] [--console]
+//!        [--games <directory>]
 //! ```
 //! Commands (see `commands.rs`) come from the script and from the connection, which also gets the pictures.
 //! The log goes to the standard output. With `--console` the firmware's console is there too, and it reads the
 //! standard input as the USB port of the remote.
 //!
 //! The first start is that of a calibrated remote that is paired with the simulated board, or with `--new` that
-//! of a remote from the factory. `--state` keeps the settings and the pairing for the next start.
+//! of a remote from the factory. `--state` keeps the settings, high scores and the pairing for the next start.
+//! The games are the ones in `fs/games` of the repository, or in the directory of `--games`.
 use pm_hal::{fake, sleep::DeepSleep, system::Restarted, time::now_ms};
 use pm_simulator::{
     access_point,
     commands::Command,
-    firmware, hardware,
+    firmware::{self, Games},
+    hardware,
     receiver::{Pairing, Receiver},
     simulation::Simulation,
 };
@@ -24,7 +27,7 @@ use std::{
     path::PathBuf,
     process::exit,
     sync::{
-        Mutex,
+        Mutex, MutexGuard,
         atomic::{AtomicI32, Ordering::SeqCst},
         mpsc,
     },
@@ -40,23 +43,29 @@ const FIRST_CODE: i32 = 1234;
 fn state_file(name: &str) -> Option<PathBuf> {
     Some(STATE.lock().unwrap().as_ref()?.join(name))
 }
-/// Address and size of the partition with the games.
-const GAMES: (u32, u32) = (0xDF_0000, 0x20_0000);
+/// The settings of the remote and the code of the board, as they are in the files.
+type Saved = Option<(Vec<u8>, i32)>;
+static SAVED: Mutex<Saved> = Mutex::new(None);
 
-/// Keeps the settings and games of the remote and the pairing of the board for the next start.
-fn save_state() {
+/// Keeps the settings of the remote and the pairing of the board for the next start, if they changed.
+/// Before the program ends, hold the result: then no other thread is in the middle of a file.
+fn save_state() -> MutexGuard<'static, Saved> {
+    let mut saved = SAVED.lock().unwrap();
+    let now = (fake::nvs::image(), CODE.load(SeqCst));
+    if saved.as_ref() == Some(&now) {
+        return saved;
+    }
     let write = |name, data: &[u8]| {
         let Some(path) = state_file(name) else { return Ok(()) };
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(path, data)
     };
-    let code = CODE.load(SeqCst).to_string();
-    let result = write("nvs.bin", &fake::nvs::image())
-        .and_then(|()| write("littlefs.bin", &fake::flash::content(GAMES.0, GAMES.1)))
-        .and_then(|()| write("board.txt", code.as_bytes()));
+    let result = write("nvs.bin", &now.0).and_then(|()| write("board.txt", now.1.to_string().as_bytes()));
     if let Err(error) = result {
         eprintln!("cannot save the state: {error}");
     }
+    *saved = Some(now);
+    saved
 }
 fn load_state(new: bool, receiver: &mut Receiver) {
     let read = |name| state_file(name).filter(|_| !new).and_then(|path| std::fs::read(path).ok());
@@ -64,14 +73,10 @@ fn load_state(new: bool, receiver: &mut Receiver) {
         fake::nvs::load_image(&image).expect("nvs.bin is damaged");
         let code = read("board.txt").and_then(|text| String::from_utf8(text).ok()?.trim().parse().ok());
         receiver.secret = code.unwrap_or(-1);
-        if let Some(games) = read("littlefs.bin") {
-            fake::flash::load(GAMES.0, &games);
-        }
     } else if !new {
         receiver.secret = FIRST_CODE;
         firmware::prepare(receiver.mac, receiver.channel, FIRST_CODE as u32, receiver.vehicle)
             .expect("cannot save settings");
-        firmware::install_games().expect("cannot install the games");
     }
     receiver.remote = (receiver.secret >= 0).then_some(hardware::REMOTE_MAC);
 }
@@ -87,7 +92,7 @@ fn end_with_the_firmware() {
             show(info);
             1
         };
-        save_state();
+        let _saved = save_state();
         exit(code);
     }));
 }
@@ -113,10 +118,13 @@ fn save_picture(path: &str) {
 }
 /// 60 pictures a second are enough for a window.
 const PICTURE_MS: i64 = 16;
+/// How often it looks for changed settings and games.
+const FILES_MS: i64 = 500;
 
 fn main() {
     let mut args = std::env::args().skip(1);
     let (mut script, mut connection, mut woken, mut new, mut console) = (None, None, None, false, false);
+    let mut games = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fs/games"));
     while let Some(arg) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| panic!("{arg} needs a value"));
         match arg.as_str() {
@@ -126,12 +134,14 @@ fn main() {
             "--new" => new = true,
             "--woken" => woken = Some(value()),
             "--console" => console = true,
+            "--games" => games = value().into(),
             _ => panic!("unknown argument {arg}"),
         }
     }
     fake::reset();
     let mut simulation = Simulation::default();
     load_state(new, &mut simulation.receiver); // Before the clock runs, so that no executor is needed.
+    let mut games = Games::install(games).expect("cannot install the games");
     fake::time::use_real_clock();
     if let Some(by) = woken {
         hardware::wake(&by, &mut simulation, now_ms());
@@ -157,7 +167,7 @@ fn main() {
         std::thread::spawn(move || {
             read_commands(BufReader::new(stream), sender);
             // The window was closed.
-            save_state();
+            let _saved = save_state();
             exit(0);
         });
     }
@@ -170,7 +180,7 @@ fn main() {
     hardware::drive_pins(&simulation);
     firmware::start();
 
-    let (mut drawn, mut on, mut next_picture, mut script_at) = (0, false, 0, 0);
+    let (mut drawn, mut on, mut next_picture, mut next_files, mut script_at) = (0, false, 0, now_ms() + FILES_MS, 0);
     loop {
         let started = Instant::now();
         let now = now_ms();
@@ -187,6 +197,12 @@ fn main() {
         hardware::exchange_packets(&mut simulation, now);
         let paired = simulation.receiver.remote.is_some() && simulation.receiver.pairing == Pairing::Idle;
         CODE.store(if paired { simulation.receiver.secret } else { -1 }, SeqCst);
+        // Not only at the end: whoever starts the simulator may just kill it.
+        if now >= next_files {
+            next_files = now + FILES_MS;
+            drop(save_state());
+            games.update();
+        }
         let text = fake::console::take_output();
         if console && !text.is_empty() {
             print(&text);
@@ -207,7 +223,7 @@ fn main() {
 fn run(command: &Command, simulation: &mut Simulation, now: i64, wait_until: &mut i64) {
     match command {
         Command::Quit => {
-            save_state();
+            let _saved = save_state();
             exit(0);
         }
         Command::Console(line) => fake::console::send(&format!("{line}\n")),

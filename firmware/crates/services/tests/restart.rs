@@ -19,7 +19,7 @@ fn saves_the_pairing_first() {
     assert_eq!(nvs_read_int("paired_count"), Err(EspErr::NVS_NOT_FOUND));
     restart();
     assert_eq!(nvs_read_int("paired_count"), Ok(0));
-    assert!(!fake::log::lines().iter().any(|line| line.contains("PUBREMOTE-RESTART")));
+    assert!(!fake::log::lines().iter().any(|line| line.contains("PUBMOTE-RESTART")));
 }
 
 /// With the real clock and no `Worker`, the write never starts.

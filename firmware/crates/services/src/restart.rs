@@ -9,7 +9,7 @@ use pm_control::comms::CommsType;
 use pm_hal::{logw, system};
 use pm_settings::records::settings_flush;
 
-const TAG: &CStr = c"PUBREMOTE-RESTART";
+const TAG: &CStr = c"PUBMOTE-RESTART";
 /// A flash write takes far less. A stuck `Worker` must not prevent the restart, which may be the cure.
 const SAVE_TIMEOUT: Duration = Duration::from_secs(2);
 

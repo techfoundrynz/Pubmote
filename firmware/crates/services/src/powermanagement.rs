@@ -53,7 +53,7 @@ use {
     pm_settings::types::InputPinSettings,
 };
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-POWERMANAGEMENT";
+const TAG: &core::ffi::CStr = c"PUBMOTE-POWERMANAGEMENT";
 
 const INT_SETTLE_TIME_MS: i32 = 200;
 const ERROR_NOTE_DURATION: u32 = 500;

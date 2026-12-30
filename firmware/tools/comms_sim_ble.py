@@ -5,7 +5,7 @@ float_accessories. It has a copy of the state machines and timing constants of:
     try again after a failure or a lost link)
   - firmware/crates/core/src/control/connection.rs   (check_link)
   - firmware/crates/core/src/control/transmitter.rs  (when to send)
-  - vesc_express/pubmote.lisp                        (telemetry while activity
+  - lib_pubmote/pubmote.lisp of express_accessories  (telemetry while activity
     <1s; older packages only answer each input)
 
 Run: python firmware/tools/comms_sim_ble.py

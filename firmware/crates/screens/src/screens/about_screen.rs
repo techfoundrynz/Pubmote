@@ -14,7 +14,7 @@ use pm_ui::{
     slint::{Model, ModelRc, VecModel},
 };
 
-const TAG: &CStr = c"PUBREMOTE-ABOUT_SCREEN";
+const TAG: &CStr = c"PUBMOTE-ABOUT_SCREEN";
 
 struct Shown {
     /// The UI retains the outgoing model during its exit animation after our

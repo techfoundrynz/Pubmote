@@ -4,16 +4,19 @@ on:
   workflow_run:
     workflows: ['Simulator previews', 'Publish Release']
     types: [completed]
-  pull_request_target:
+  # Removes the previews of closed PRs: at once after a merge, daily for the rest.
+  # GitHub blocks pull_request_target on public repositories by default.
+  push:
     branches: [master]
-    types: [closed]
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    if: github.repository == 'techfoundrynz/Pubmote' && (github.event_name == 'pull_request_target' || github.event.workflow_run.conclusion == 'success')
+    if: github.repository == 'techfoundrynz/Pubmote' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -57,7 +60,7 @@ jobs:
           script: |
             const publish = require('./.github/scripts/simulator_publish.cjs');
             await publish.validate({github, context, core});
-      - name: Publish or remove preview
+      - name: Publish or remove previews
         id: pages
         if: steps.validated.outputs.publish == 'true'
         uses: ./.github/actions/publish-pages

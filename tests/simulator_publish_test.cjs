@@ -52,11 +52,25 @@ test('rejects forged release payloads and tag SHA mismatches', async () => {
   });
 });
 
-test('closed PR cleanup uses the trusted event number', async () => {
-  const outputs = {};
-  await publish.validate({github: {}, core: core(outputs),
-    context: {eventName: 'pull_request_target', payload: {pull_request: {number: 15}}}});
-  assert.equal(outputs.destination, 'simulator/pr-15'); assert.equal(outputs.remove, true);
+test('cleanup removes the previews of closed PRs and nothing else', async () => {
+  const states = {12: 'closed', 13: 'open', 15: 'closed'};
+  const entries = [...Object.keys(states).map(number => ({name: `pr-${number}`, type: 'dir'})),
+    {name: 'releases', type: 'dir'}, {name: 'pr-12.html', type: 'file'}];
+  const github = {rest: {
+    repos: {getContent: async () => ({data: entries})},
+    pulls: {get: async ({pull_number}) => ({data: {state: states[pull_number]}})},
+  }};
+  for (const eventName of ['push', 'schedule']) {
+    states[12] = states[15] = 'closed';
+    const outputs = {};
+    const cleanup = {...context, eventName, payload: {}};
+    await publish.validate({github, context: cleanup, core: core(outputs)});
+    assert.equal(outputs.destination, 'simulator/pr-12 simulator/pr-15'); assert.equal(outputs.remove, true);
+    states[12] = states[15] = 'open';
+    const idle = {};
+    await publish.validate({github, context: cleanup, core: core(idle)});
+    assert.deepEqual(idle, {});
+  }
 });
 
 test('release reporting preserves existing notes and replaces its own footer', async () => {

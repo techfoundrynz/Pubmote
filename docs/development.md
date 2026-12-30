@@ -3,6 +3,7 @@
 Everything to build, flash and debug the firmware. To see it without a remote, use the [simulator](simulator.md).
 
 - [Tools](#tools)
+- [VS Code](#vs-code): build, flash and log with one click
 - [Build](#build)
 - [Flash](#flash)
 - [Log and console](#log-and-console)
@@ -40,6 +41,12 @@ python -m pip install esptool==5.7.0
 
 - **espup** writes a script that puts the GCC into PATH: `export-esp.sh`, on Windows `export-esp.ps1`, in your home
   folder. Run it in each shell that builds the firmware (`. ~/export-esp.sh`, `. ~\export-esp.ps1`).
+- **esptool:** the Python of Linux and Homebrew may refuse `pip` ("externally managed"). For `remote.py` and the
+  [VS Code](#vs-code) extension you can put it into a folder instead. **Check tools** does the same:
+
+  ```sh
+  python -m pip install --upgrade --target build/remote/python esptool==5.7.0
+  ```
 - **mklittlefs** must be in PATH, or `MKLITTLEFS` must hold the path of the program.
 - **Linux:** the Slint compiler needs `libfontconfig1-dev`. The window of the simulator also needs
   `libxkbcommon-dev` and `libwayland-dev`.
@@ -48,6 +55,55 @@ python -m pip install esptool==5.7.0
 - Tests and simulator need a C compiler for the computer, because the Lua interpreter is C.
 
 ESP-IDF is not needed.
+
+## VS Code
+
+1. Install Rust and Python.
+2. Open the folder of this repository. In **Extensions**, look for **Pubmote** under **Recommended** and choose
+   **Install Workspace Extension**.
+3. Choose **Check tools** in the new **Pubmote** sidebar. It installs the other [tools](#tools) that are missing or have
+   another version. For **Simulator** alone you can skip this.
+
+The extension is in `.vscode/extensions/pubmote`. It needs no build and is not in the marketplace. After you change it,
+use **Developer: Reload Window**.
+
+| Button | |
+| --- | --- |
+| **Board** | The remote you build for |
+| **Port** | Where the remote is connected. **Auto** takes the one that you flashed before |
+| **Build** | Also `Ctrl`+`Shift`+`B` (`Cmd`+`Shift`+`B` on a Mac). Compile errors show in **Problems** |
+| **Flash** | Builds and writes the application. Settings, pairings, Wi-Fi and games stay |
+| **Flash and monitor** | The same, then shows the log |
+| **Monitor** | Shows the log and takes [commands](#log-and-console). `Ctrl`+`C` ends it |
+| **Simulator** | Builds the firmware for your computer and opens it in a window. Click again to restart, or use the stop button next to it. See [below](#simulator) |
+| **Write file system** | Writes the games of `fs/games`. Replaces all games on the remote, also your own |
+| **Erase everything and flash** | [Starts from zero](#start-from-zero) |
+| **Clean** | Deletes what Cargo compiled. The next build takes much longer |
+| **Check tools** | See above |
+
+The status bar shows the board and the port of the remote. Click them to choose others. Next to them are **Build**,
+**Flash**, **Flash and monitor** and **Monitor**. For keys of your own, look for `Pubmote` in **Preferences: Open Keyboard
+Shortcuts**.
+
+- **Keep the vehicle switched off**, see [Flash](#flash).
+- The first time you flash a remote, you choose its port. Later the extension takes this remote by itself. It asks again
+  at another USB socket, for another board, or if two known remotes are connected.
+- A monitor from here closes when you flash. Close other programs that use the port yourself. If the remote restarts or
+  sleeps, the monitor waits until it is back.
+- The extension finds the GCC of espup in your home folder. You do not need to run its script.
+- It also keeps the [live preview of the pages](#live-preview-of-the-pages) up to date.
+
+Without VS Code: `python firmware/tools/remote.py flash monitor`, and `--help` for the other commands.
+
+### Simulator
+
+The [simulator](simulator.md#whole-firmware) runs the whole firmware for the chosen board, without a remote. It needs
+Rust, a C compiler and, on Linux, the libraries [above](#tools), but no tools for the chip. The first build takes a
+few minutes. You can flash and monitor while it runs.
+
+To write a game: open **games** in the list of the second window, start your game, and change its file in `fs/games`. It
+starts again when you save. Errors are on the screen and in the terminal. Settings, pairing and high scores stay for
+the next time.
 
 ## Build
 
@@ -241,8 +297,8 @@ script gets the one of our fork, in the version that the firmware uses:
 python scripts/sync_slint_lsp.py
 ```
 
-In VS Code, the task **Sync Slint LSP** runs it each time you open the folder, if you allow tasks. Reload the window
-afterwards. `--restore` goes back to the server of the extension, and `--help` lists the other options.
+The [Pubmote extension](#vs-code) runs it each time you open the folder, and asks to reload the window if there is a new
+version. `--restore` goes back to the server of the Slint extension, and `--help` lists the other options.
 
 > [!IMPORTANT]
 > The script writes `.vscode/settings.json` new each time, from `.vscode/settings.shared.json`. Put settings for everybody

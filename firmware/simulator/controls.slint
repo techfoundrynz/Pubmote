@@ -1,6 +1,6 @@
 import { Slider, CheckBox, ComboBox, Button } from "std-widgets.slint";
 export component SimulatorControls inherits Window {
-    title: "PubRemote — simulated hardware";
+    title: "Pubmote — simulated hardware";
     width: 420px;
     height: 680px;
     in-out property <float> speed: 18;
@@ -57,6 +57,6 @@ export component SimulatorControls inherits Window {
         Text { text: "Joystick X / Y (calibration input)"; }
         Slider { minimum: -1; maximum: 1; value <=> root.joystick-x; }
         Slider { minimum: -1; maximum: 1; value <=> root.joystick-y; }
-        Text { text: "Click and drag the remote to use touch gestures.\nArrow keys navigate; Enter activates.\nTab / Shift+Tab follows single-axis focus order.\nSettings last until this simulator closes."; wrap: word-wrap; }
+        Text { text: "Click and drag the remote to use touch gestures.\nArrow keys navigate; Enter activates.\nTab / Shift+Tab follows single-axis focus order."; wrap: word-wrap; }
     }
 }

@@ -4,7 +4,7 @@ use crate::{ChargerError, charger_registers::Registers};
 use embedded_hal_async::i2c::I2c;
 use pm_core::{battery::RemotePowerState, telemetry_types::RemoteChargeState};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE_DRIVER_AXP2101";
+const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE_DRIVER_AXP2101";
 
 const ADDRESS: u8 = 0x34;
 const REG_STATUS1: u8 = 0x00;

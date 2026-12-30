@@ -1,5 +1,5 @@
 //! Log lines for each level, in the format of ESP-IDF:
-//! `I (1234) TAG: message`. The tag is a `&CStr`, e.g. `c"PUBREMOTE-IMU"`.
+//! `I (1234) TAG: message`. The tag is a `&CStr`, e.g. `c"PUBMOTE-IMU"`.
 #[macro_export]
 macro_rules! log_at {
     ($level:expr, $tag:expr, $($arg:tt)*) => {

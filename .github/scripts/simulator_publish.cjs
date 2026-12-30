@@ -3,8 +3,21 @@ const fs = require('node:fs');
 const payload = 'build/incoming-preview';
 const read = name => JSON.parse(fs.readFileSync(`${payload}/${name}`, 'utf8'));
 
+// The previews on the site whose PR is closed. Reads only trusted data: the site and the state of its PRs.
+async function closedPreviews({github, context}) {
+  const {data} = await github.rest.repos.getContent({...context.repo, ref: 'gh-pages', path: 'simulator'});
+  const closed = [];
+  for (const entry of data) {
+    const number = entry.type === 'dir' && entry.name.match(/^pr-(\d+)$/)?.[1];
+    if (!number) continue;
+    const pr = (await github.rest.pulls.get({...context.repo, pull_number: Number(number)})).data;
+    if (pr.state === 'closed') closed.push(`simulator/${entry.name}`);
+  }
+  return closed;
+}
+
 async function locate({github, context, core}) {
-  if (context.eventName === 'pull_request_target') return;
+  if (context.eventName !== 'workflow_run') return;
   const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
     ...context.repo, run_id: context.payload.workflow_run.id, per_page: 100,
   });
@@ -12,9 +25,14 @@ async function locate({github, context, core}) {
 }
 
 async function validate({github, context, core}) {
-  if (context.eventName === 'pull_request_target') {
+  if (context.eventName !== 'workflow_run') {
+    const closed = await closedPreviews({github, context});
+    if (!closed.length) {
+      core.info('No previews of closed PRs to remove');
+      return;
+    }
     core.setOutput('publish', true);
-    core.setOutput('destination', `simulator/pr-${context.payload.pull_request.number}`);
+    core.setOutput('destination', closed.join(' '));
     core.setOutput('remove', true);
     return;
   }

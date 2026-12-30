@@ -7,7 +7,7 @@ use pm_hal::{
     logi, logw, poll_time, task,
 };
 
-const TAG: &CStr = c"PUBREMOTE-MEM";
+const TAG: &CStr = c"PUBMOTE-MEM";
 
 /// Internal RAM is the scarce pool: the largest free block is what Bluetooth and
 /// the panel buffers actually run out of.

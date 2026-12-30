@@ -8,7 +8,7 @@ use crate::{display::event_loop::invoke_from_event_loop, ui::ui_local::ui_local,
 use alloc::{boxed::Box, ffi::CString, format, string::String, vec::Vec};
 use core::{cell::RefCell, ffi::CStr, fmt::Write};
 use pm_control::{input_router::*, remoteinputs::remote_data};
-use pm_hal::{EspErr, Pool, exec, heap, sync::Mutex, system, task, time};
+use pm_hal::{EspErr, Pool, exec, heap, loge, sync::Mutex, system, task, time};
 use pm_lua::{Arg, Config, Vm};
 use pm_services::{buzzer::buzzer_stop, game_store::*, sleep_timer::reset_sleep_timer};
 use pm_settings::store::{nvs_read_int, nvs_write_int};
@@ -18,6 +18,7 @@ use pm_ui::{
 };
 use sha2::{Digest, Sha256};
 
+const TAG: &CStr = c"PUBMOTE-GAME_SCREEN";
 const LUA_BUDGET: usize = 256 * 1024;
 const FRAME_TIME_US: i64 = 20_000;
 /// Initialization decodes bounded package textures; frame callbacks retain 20 ms.
@@ -50,6 +51,7 @@ unsafe fn lua_memory(block: *mut u8, old: usize, new: usize) -> *mut u8 {
 
 fn stop_vm(error: Option<&str>) {
     if let Some(error) = error {
+        loge!(TAG, "{error}");
         global(|state| state.set_game_error(error.into()));
     }
     drop(session(|s| s.vm.take()));
@@ -190,7 +192,8 @@ fn start_game(source: Vec<u8>, score: u32) {
     let vm = Vm::new(Config {
         budget: LUA_BUDGET,
         realloc: lua_memory,
-        now_us: time::now_us,
+        // The simulator only counts steps: a busy computer can pause it for longer than a frame.
+        now_us: if cfg!(target_os = "none") { time::now_us } else { || 0 },
         random: system::random,
         stack_end: task::stack_end(),
         functions: API,
@@ -206,10 +209,9 @@ fn start_game(source: Vec<u8>, score: u32) {
     if protected("startup", |vm| vm.bootstrap(FRAME_TIME_US)).is_none() {
         return;
     }
-    let loaded = session(|s| s.vm.as_mut().is_some_and(|vm| vm.load(&source, &name).is_ok()));
+    let loaded = protected("load", |vm| vm.load(&source, &name));
     drop(source);
-    if !loaded {
-        stop_vm(Some("Game script could not be loaded"));
+    if loaded.is_none() {
         return;
     }
     if protected("startup", |vm| vm.run(FRAME_TIME_US)).is_none()

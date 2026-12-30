@@ -19,7 +19,7 @@ use pm_ui::{
     slint::{ComponentHandle, Timer, TimerMode},
 };
 
-const TAG: &CStr = c"PUBREMOTE-IMU_CALIBRATION_SCREEN";
+const TAG: &CStr = c"PUBMOTE-IMU_CALIBRATION_SCREEN";
 const UPDATE_INTERVAL: Duration = Duration::from_millis(50);
 /// One line each second.
 const UPDATES_PER_LOG: u32 = 20;

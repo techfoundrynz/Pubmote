@@ -182,7 +182,7 @@ board -> ESP-NOW or Bluetooth -> queue (10) -> receiver_task -> telemetry -> con
 - **Connection**: without data for 1 s the state is "reconnecting", after 30 s the remote gives up.
 
 Both links implement `CommsDriver` in `control/src/comms.rs`. Packet formats are in `core/src/protocol.rs`. The
-board side is the `vesc_express` package.
+board side is [`lib_pubmote`](https://github.com/techfoundrynz/express_accessories/tree/main/lib_pubmote).
 
 ## Sharing the radio
 
@@ -283,7 +283,7 @@ Neither shows real timing, stack use or radio behaviour. That needs a remote: [H
 | A driver for a chip | A module in `pm-drivers` over the `embedded-hal` traits, and its choice in the service that uses it |
 | A setting | Field and default in `settings/src/types.rs`, reading and saving in `records.rs`, and an entry in `schema.rs` for the web tool. See [Settings console](settings-console.md) |
 | A page | A `.slint` file in `firmware/slint/ui`, a file in `screens/src/screens`, and an entry in `screens/src/ui/navigation.rs`. See [Slint](slint.md) |
-| A packet or command to the board | The format in `core/src/protocol.rs`, sending in `control/src/commands.rs`, receiving in `receiver.rs`, and the package in `vesc_express` |
+| A packet or command to the board | The format in `core/src/protocol.rs`, sending in `control/src/commands.rs`, receiving in `receiver.rs`, and the board side in [`lib_pubmote`](https://github.com/techfoundrynz/express_accessories/tree/main/lib_pubmote) |
 | A console command | `services/src/console.rs`. If it needs a higher crate, pass it in with `ConsoleHooks` |
 | A background task | The `async fn` in the crate it belongs to, and its start in `app/src/tasks.rs` |
 | A function for games | `screens/src/screens/game_api.rs`, see [Installable games](installable-games.md) |

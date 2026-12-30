@@ -7,7 +7,7 @@ use core::{
 use pm_hal::{EspErr, EspResult, WifiCountry, espnow, loge, logi, logw, nvs, sync::Critical, wifi_core};
 use pm_settings::types::Mac;
 
-const TAG: &CStr = c"PUBREMOTE-ESPNOW-DRV";
+const TAG: &CStr = c"PUBMOTE-ESPNOW-DRV";
 
 #[derive(Clone, Copy)]
 struct ChannelConfig {

@@ -208,7 +208,7 @@ class Preview:
         self.last = time.monotonic()
         self.paused = False
         self.touching = False
-        root.title(f"PubRemote — {path.stem}")
+        root.title(f"Pubmote — {path.stem}")
         self.canvas = tk.Canvas(root, width=size, height=size, bg='#071a2b', highlightthickness=0)
         self.canvas.pack()
         ttk.Label(root, text="Enter/Space: action • Arrows: stick • Mouse: touch/swipe\nR: restart • P: pause • Save file: reload • Esc: close").pack()

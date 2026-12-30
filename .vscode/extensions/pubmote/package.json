@@ -1,0 +1,189 @@
+{
+  "name": "pubmote",
+  "displayName": "Pubmote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build, flash and show the log of the remote, or run it in a simulator",
+  "categories": [
+    "Other"
+  ],
+  "publisher": "techfoundrynz",
+  "icon": "logo.svg",
+  "main": "extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "pubmote",
+          "title": "Pubmote",
+          "icon": "icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "pubmote": [
+        {
+          "id": "pubmote.remote",
+          "name": "Remote",
+          "icon": "icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "pubmote.build",
+        "title": "Build",
+        "category": "Pubmote",
+        "icon": "$(check)"
+      },
+      {
+        "command": "pubmote.flash",
+        "title": "Flash",
+        "category": "Pubmote",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "pubmote.flashMonitor",
+        "title": "Flash and Monitor",
+        "category": "Pubmote",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "pubmote.monitor",
+        "title": "Monitor",
+        "category": "Pubmote",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "pubmote.simulator",
+        "title": "Simulator",
+        "category": "Pubmote",
+        "icon": "$(play)"
+      },
+      {
+        "command": "pubmote.stopSimulator",
+        "title": "Stop Simulator",
+        "category": "Pubmote",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "pubmote.fs",
+        "title": "Write File System",
+        "category": "Pubmote",
+        "icon": "$(folder)"
+      },
+      {
+        "command": "pubmote.erase",
+        "title": "Erase Everything and Flash",
+        "category": "Pubmote",
+        "icon": "$(flame)"
+      },
+      {
+        "command": "pubmote.clean",
+        "title": "Clean",
+        "category": "Pubmote",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "pubmote.tools",
+        "title": "Check Tools",
+        "category": "Pubmote",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "pubmote.board",
+        "title": "Choose Board",
+        "category": "Pubmote",
+        "icon": "$(circuit-board)"
+      },
+      {
+        "command": "pubmote.port",
+        "title": "Choose Port",
+        "category": "Pubmote",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "pubmote.refresh",
+        "title": "Refresh",
+        "category": "Pubmote",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "pubmote.refresh",
+          "when": "view == pubmote.remote",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "pubmote.stopSimulator",
+          "when": "viewItem == simulatorRuns",
+          "group": "inline"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "pubmote.build",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "pubmote",
+        "properties": {
+          "command": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "pubmote-rustc",
+        "owner": "rustc",
+        "fileLocation": [
+          "autoDetect",
+          "${workspaceFolder}/firmware/crates/firmware"
+        ],
+        "pattern": [
+          {
+            "regexp": "^(warning|error)(?:\\[(.*?)\\])?: (.*)$",
+            "severity": 1,
+            "code": 2,
+            "message": 3
+          },
+          {
+            "regexp": "^\\s*--> (.*?):(\\d+):(\\d+)$",
+            "file": 1,
+            "line": 2,
+            "column": 3
+          }
+        ]
+      },
+      {
+        "name": "pubmote-rustc-simulator",
+        "base": "$pubmote-rustc",
+        "fileLocation": [
+          "autoDetect",
+          "${workspaceFolder}/firmware/simulator"
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(?!)",
+          "endsPattern": "^\\s*Finished "
+        }
+      }
+    ]
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "vscode": "^1.89.0"
+  }
+}

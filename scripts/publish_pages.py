@@ -98,7 +98,8 @@ def main():
     site = Path(tempfile.mkdtemp(prefix="pubmote-pages-", dir=os.environ.get("RUNNER_TEMP")))
     subprocess.run(["git", "fetch", "origin", "gh-pages:refs/remotes/origin/gh-pages", "--depth=1"], check=True)
     subprocess.run(["git", "worktree", "add", "--detach", str(site), "origin/gh-pages"], check=True)
-    assemble(site, args.source.resolve() if args.source else None, args.destination, args.remove, args.immutable)
+    for destination in args.destination.split() if args.remove else [args.destination]:
+        assemble(site, args.source.resolve() if args.source else None, destination, args.remove, args.immutable)
     for name, value in [("user.name", "github-actions[bot]"), ("user.email", "41898282+github-actions[bot]@users.noreply.github.com")]:
         subprocess.run(["git", "-C", str(site), "config", name, value], check=True)
     subprocess.run(["git", "-C", str(site), "add", "--all"], check=True)

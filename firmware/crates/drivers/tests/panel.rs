@@ -308,7 +308,8 @@ fn drivers_match_the_recording_on_every_board() {
             .iter()
             .map(|l| {
                 let (level, rest) = l.trim_end().split_once(' ').unwrap();
-                format!("log {level} {}", rest.split_once(") ").unwrap().1)
+                // The recording has the old name.
+                format!("log {level} {}", rest.split_once(") ").unwrap().1.replace("PUBMOTE", "PUBREMOTE"))
             })
             .collect();
         assert_eq!(logs, select(&board.lines, of_driver), "{}: log", board.name);
