@@ -94,6 +94,17 @@ class RemoteTest(unittest.TestCase):
             remote.flash(self.settings())
         self.assertEqual(len(self.runs), 1)
 
+    def test_simulator_needs_only_a_board(self):
+        remote.save_settings(self.settings())
+        with mock.patch.object(sys, "argv", ["remote.py", "simulator"]), \
+                mock.patch.object(remote, "tool_problems", side_effect=AssertionError):
+            remote.main()
+            self.assertEqual(self.runs, [[
+                sys.executable, str(ROOT / "firmware/simulator/simulator.py"), "run", "--board", BOARD,
+                "--state", str(ROOT / "build/simulator/state" / BOARD)]])
+            self.results = [1]
+            self.assertRaises(SystemExit, remote.main)
+
     def test_erase_needs_a_word(self):
         self.answers = ["y"]
         with self.assertRaises(SystemExit):

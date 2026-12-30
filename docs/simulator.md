@@ -16,6 +16,10 @@ minutes. All commands start in the main folder of the repository. Results go to 
 python firmware/simulator/simulator.py run
 ```
 
+In VS Code, use **Simulator** in the [Pubmote sidebar](development.md#vs-code). It builds for the chosen board and keeps
+its state in `build/simulator/state/<board>`. Delete this folder to start from the beginning. Without VS Code,
+`python firmware/tools/remote.py simulator` does the same.
+
 | Command | Does |
 | --- | --- |
 | `run` | Opens the remote and a window with controls. This is the default |
@@ -26,7 +30,7 @@ python firmware/simulator/simulator.py run
 | Option | Meaning |
 | --- | --- |
 | `--board <board>` | Another board than the Pingumote: the name of a file in `firmware/boards`, without `.toml` |
-| `--state <folder>` | Keeps settings, games and pairing there for the next start. Without it, they last until you close the window |
+| `--state <folder>` | Keeps settings, high scores and pairing there for the next start. Without it, they last until you close the window |
 | `--new` | Starts as a new remote. Otherwise it is calibrated and paired with the simulated board |
 | `--console` | Connects the [console](settings-console.md) of the remote to your terminal |
 | `--script <file>` | No windows: runs the commands in this file |
@@ -45,7 +49,14 @@ The log of the firmware appears in the terminal.
 When the remote sleeps, Enter or the charger wakes it.
 
 There are three Wi-Fi networks. "Workshop" has the password `pubmote-1234`, "Guest" is open, and "Neighbour" always
-refuses. None leads to the internet, so a search for updates fails. The games of `fs/games` are installed.
+refuses. None leads to the internet, so a search for updates fails.
+
+### Games
+
+All games of `fs/games` are installed at each start. Open them with **games** in the list of the window with controls,
+or on the remote as [described there](installable-games.md). When you save, add or delete a file in `fs/games`, the
+simulator takes it over at once, and a game on the screen starts again. Errors of a game are on the screen and in the log.
+As on the remote, a high score is saved when you leave the game.
 
 ### Scripts
 
@@ -67,7 +78,8 @@ All commands are listed at the top of `firmware/simulator/src/commands.rs`.
 - Drivers, tasks, radio protocol and storage are the real ones. The chips below them are models in
   `firmware/simulator/src`.
 - No Bluetooth board, only ESP-NOW. The tests of the control crate cover Bluetooth.
-- It says nothing about speed, memory or timing on the remote.
+- It says nothing about speed, memory or timing on the remote. A game that is too slow for the remote runs here, only
+  the limit of 200,000 steps stops it.
 - Vibration, sound, LED and brightness only show in the log.
 - It only knows the panel sizes of the boards. For others, use the browser simulator.
 

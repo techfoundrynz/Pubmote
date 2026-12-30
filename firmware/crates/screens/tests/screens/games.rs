@@ -285,7 +285,8 @@ fn a_failed_game_shows_why_and_exits() {
     let runaway = run(0, &handle_game_tick);
     assert_eq!(runaway, "Game stopped (update): Game exceeded execution budget");
     assert_eq!(run(1, &|| {}), "Game is missing a required callback");
-    assert_eq!(run(2, &|| {}), "Game script could not be loaded");
+    let syntax = run(2, &|| {});
+    assert!(syntax.starts_with("Game stopped (load): ") && syntax.contains(":3: "), "{syntax}");
     let long = run(3, &|| {});
     assert!(long.starts_with("Game stopped (startup): ") && long.ends_with("xxx"), "{long}");
     assert_eq!(long.len(), "Game stopped (startup): ".len() + 110);

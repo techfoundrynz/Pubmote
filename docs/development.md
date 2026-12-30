@@ -62,7 +62,7 @@ ESP-IDF is not needed.
 2. Open the folder of this repository. In **Extensions**, look for **Pubmote** under **Recommended** and choose
    **Install Workspace Extension**.
 3. Choose **Check tools** in the new **Pubmote** sidebar. It installs the other [tools](#tools) that are missing or have
-   another version.
+   another version. For **Simulator** alone you can skip this.
 
 The extension is in `.vscode/extensions/pubmote`. It needs no build and is not in the marketplace. After you change it,
 use **Developer: Reload Window**.
@@ -75,6 +75,7 @@ use **Developer: Reload Window**.
 | **Flash** | Builds and writes the application. Settings, pairings, Wi-Fi and games stay |
 | **Flash and monitor** | The same, then shows the log |
 | **Monitor** | Shows the log and takes [commands](#log-and-console). `Ctrl`+`C` ends it |
+| **Simulator** | Builds the firmware for your computer and opens it in a window. Click again to restart, or use the stop button next to it. See [below](#simulator) |
 | **Write file system** | Writes the games of `fs/games`. Replaces all games on the remote, also your own |
 | **Erase everything and flash** | [Starts from zero](#start-from-zero) |
 | **Clean** | Deletes what Cargo compiled. The next build takes much longer |
@@ -93,6 +94,16 @@ Shortcuts**.
 - It also keeps the [live preview of the pages](#live-preview-of-the-pages) up to date.
 
 Without VS Code: `python firmware/tools/remote.py flash monitor`, and `--help` for the other commands.
+
+### Simulator
+
+The [simulator](simulator.md#whole-firmware) runs the whole firmware for the chosen board, without a remote. It needs
+Rust, a C compiler and, on Linux, the libraries [above](#tools), but no tools for the chip. The first build takes a
+few minutes. You can flash and monitor while it runs.
+
+To write a game: open **games** in the list of the second window, start your game, and change its file in `fs/games`. It
+starts again when you save. Errors are on the screen and in the terminal. Settings, pairing and high scores stay for
+the next time.
 
 ## Build
 
