@@ -1,7 +1,7 @@
 //! Slides between two full pages from snapshots in PSRAM, instead of rendering both each frame.
 //!
-//! Only for opaque horizontal page changes on square panels. The two snapshots are composed line by
-//! line into the ordinary DMA chunks.
+//! Only for opaque horizontal page changes. The two snapshots are composed line by line into the ordinary
+//! DMA chunks.
 use crate::display::{
     chunks::{ChunkBuffers, Pixel, TAG},
     event_loop::UiWindowAdapter,
@@ -204,9 +204,6 @@ impl PageCache {
         window: &UiWindowAdapter,
         buffers: &mut ChunkBuffers,
     ) -> bool {
-        if self.width != self.height {
-            return false;
-        }
         if !state.available {
             // Dialogs, games and long operations need the memory too: try again after them.
             self.failed = false;

@@ -173,7 +173,10 @@ fn partial_repaints_and_page_slides_leave_no_stale_pixels() {
         rig.ui.state().set_screen(screen);
         for _ in 0..4 {
             rig.run_ms(40);
-            slides += rig.ui.window().get_native_slide_active() as u32;
+            if rig.ui.window().get_native_slide_active() {
+                slides += 1;
+                assert!(rig.ui.window().get_native_capture_active(), "the slide to {screen:?} is not from snapshots");
+            }
             rig.ui.state().set_version_info(format!("Version {round}").into());
         }
         rig.run_ms(700);
@@ -183,7 +186,6 @@ fn partial_repaints_and_page_slides_leave_no_stale_pixels() {
         rig.run_ms(300);
         rig.assert_panel_is_current(&format!("{screen:?} after a change"));
     }
-    // The UI says so on every panel, but the page cache only works on square ones.
     assert!(slides > 0);
 }
 
@@ -299,6 +301,35 @@ fn partial_repaints_and_page_slides_work_in_every_rotation() {
             }
             rig.run_ms(700);
             rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}"));
+        }
+    }
+}
+
+/// Each frame of a slide, put together from the snapshots, looks as if both pages were drawn at their places.
+#[test]
+fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    rig.run_ms(600);
+    for rotation in ROTATIONS {
+        slint_esp_set_rotation(rotation);
+        rig.run_ms(500);
+        for screen in [Screen::Extras, Screen::Menu] {
+            rig.ui.state().set_screen(screen);
+            let mut composed = 0;
+            for _ in 0..40 {
+                rig.step();
+                if rig.ui.window().get_native_capture_active() {
+                    composed += 1;
+                    // Shows both pages again, as the ordinary drawing does.
+                    rig.ui.window().set_native_capture_active(false);
+                    rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}, frame {composed}"));
+                    rig.ui.window().set_native_capture_active(true);
+                }
+            }
+            assert!(composed > 5, "{rotation:?} {screen:?}: {composed} frames");
+            rig.run_ms(300);
+            rig.assert_panel_is_current(&format!("{rotation:?} {screen:?} at rest"));
         }
     }
 }
