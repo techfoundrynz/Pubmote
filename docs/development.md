@@ -41,6 +41,12 @@ python -m pip install esptool==5.7.0
 
 - **espup** writes a script that puts the GCC into PATH: `export-esp.sh`, on Windows `export-esp.ps1`, in your home
   folder. Run it in each shell that builds the firmware (`. ~/export-esp.sh`, `. ~\export-esp.ps1`).
+- **esptool:** the Python of Linux and Homebrew may refuse `pip` ("externally managed"). For `remote.py` and the
+  [VS Code](#vs-code) extension you can put it into a folder instead. **Check tools** does the same:
+
+  ```sh
+  python -m pip install --upgrade --target build/remote/python esptool==5.7.0
+  ```
 - **mklittlefs** must be in PATH, or `MKLITTLEFS` must hold the path of the program.
 - **Linux:** the Slint compiler needs `libfontconfig1-dev`. The window of the simulator also needs
   `libxkbcommon-dev` and `libwayland-dev`.
@@ -64,7 +70,7 @@ use **Developer: Reload Window**.
 | Button | |
 | --- | --- |
 | **Board** | The remote you build for |
-| **Port** | Where the remote is connected |
+| **Port** | Where the remote is connected. **Auto** takes the one that you flashed before |
 | **Build** | Also `Ctrl`+`Shift`+`B` (`Cmd`+`Shift`+`B` on a Mac). Compile errors show in **Problems** |
 | **Flash** | Builds and writes the application. Settings, pairings, Wi-Fi and games stay |
 | **Flash and monitor** | The same, then shows the log |
@@ -74,8 +80,9 @@ use **Developer: Reload Window**.
 | **Clean** | Deletes what Cargo compiled. The next build takes much longer |
 | **Check tools** | See above |
 
-The status bar has buttons for the board, **Build**, **Flash**, **Flash and monitor** and **Monitor**. For keys of your
-own, look for `Pubmote` in **Preferences: Open Keyboard Shortcuts**.
+The status bar shows the board and the port of the remote. Click them to choose others. Next to them are **Build**,
+**Flash**, **Flash and monitor** and **Monitor**. For keys of your own, look for `Pubmote` in **Preferences: Open Keyboard
+Shortcuts**.
 
 - **Keep the vehicle switched off**, see [Flash](#flash).
 - The first time you flash a remote, you choose its port. Later the extension takes this remote by itself. It asks again

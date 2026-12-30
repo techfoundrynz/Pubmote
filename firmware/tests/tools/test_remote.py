@@ -34,7 +34,9 @@ class RemoteTest(unittest.TestCase):
         # `sorted=list`: the ports of pyserial can be compared, the ones here not.
         for patch in (
                 mock.patch.multiple(remote, STATE=self.state, SETTINGS=self.state / "settings.json",
-                                    OWNER=self.state / "port-owner", MKLITTLEFS=self.state / "mklittlefs.exe", sorted=list, create=True),
+                                    OWNER=self.state / "port-owner", MKLITTLEFS=self.state / "mklittlefs.exe",
+                                    PACKAGES=self.state / "python", sorted=list, create=True),
+                mock.patch.object(sys, "path", list(sys.path)),
                 mock.patch.object(remote.time, "sleep"),
                 mock.patch.object(remote.subprocess, "run", self.run_command),
                 mock.patch("builtins.input", lambda _: self.answers.pop(0)),
@@ -123,19 +125,32 @@ class RemoteTest(unittest.TestCase):
 
     def test_info(self):
         self.ports = [port("COM4"), port("COM5"), port("COM7", 0x1A86)]
-        remote.info(self.settings(COM5=BOARD), tools=False)
-        shown = json.loads(self.output.getvalue())
+        shown = json.loads(remote.info(self.settings(COM5=BOARD)))
         self.assertEqual([(p["device"], p["known"]) for p in shown["ports"]], [("COM4", False), ("COM5", True)])
         self.assertEqual((shown["board"], list(shown["boards"]), shown["tools"]), (BOARD, list(remote.BOARDS), []))
 
     def test_info_without_a_board_or_tools(self):
         with mock.patch.object(remote.subprocess, "run", side_effect=FileNotFoundError):
-            remote.info(self.settings(None), tools=True)
-        shown = json.loads(self.output.getvalue())
+            shown = json.loads(remote.info(self.settings(None), tools=True))
         self.assertEqual((shown["board"], shown["ports"]), (None, []))
         pages = {tool["problem"].split(" is ")[0]: tool["page"] for tool in shown["tools"]}
         self.assertEqual(pages, {"Rust": "https://rustup.rs", "Rust for Xtensa": None, "GCC for Xtensa": None, "esptool": None,
                                  "mklittlefs": None})
+
+    def test_watch_tells_only_changes(self):
+        remote.save_settings(self.settings())
+        steps = [[port("COM4")], [port("COM4")], []]
+
+        def sleep(_):
+            if not steps:
+                raise KeyboardInterrupt
+            self.ports = steps.pop(0)
+
+        remote.time.sleep.side_effect = sleep
+        with mock.patch.object(remote.threading, "Thread"), self.assertRaises(KeyboardInterrupt):
+            remote.watch()
+        shown = [[p["device"] for p in json.loads(line)["ports"]] for line in self.output.getvalue().splitlines()]
+        self.assertEqual(shown, [[], ["COM4"], []])
 
     def test_choose_board(self):
         self.answers = ["0", "x", "1"]
@@ -162,7 +177,8 @@ class RemoteTest(unittest.TestCase):
         with mock.patch.object(remote.subprocess, "run", run):
             self.answers = ["n", "y"]  # Rust for Xtensa, esptool. The others tell no version.
             remote.install_tools(self.state / "none")
-        self.assertEqual(self.runs, [[sys.executable, "-m", "pip", "install", "esptool==5.7.0"]])
+        self.assertEqual(self.runs, [[
+            sys.executable, "-m", "pip", "install", "--upgrade", "--target", "build/remote/python", "esptool==5.7.0"]])
 
     def test_installs_mklittlefs(self):
         data = io.BytesIO()

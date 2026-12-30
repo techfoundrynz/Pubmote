@@ -8,6 +8,7 @@
 import argparse
 import codecs
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -30,12 +31,14 @@ import build  # noqa: E402
 from boards import BOARDS, VERSION  # noqa: E402
 
 STATE = build.ROOT / "build/remote"
-SETTINGS, OWNER = STATE / "settings.json", STATE / "port-owner"
+SETTINGS, OWNER, PACKAGES = STATE / "settings.json", STATE / "port-owner", STATE / "python"
 ESPRESSIF = 0x303A
 XTENSA = "cargo install espup --version 0.19.0 --locked\n" \
          "espup install --targets esp32s3 --toolchain-version 1.100.0.0"
 # Name, version if the command shows it, command, how to install it. The same as in docs/development.md.
-ESPTOOL = ("esptool", "5.7.0", [sys.executable, "-m", "esptool", "version"], "python -m pip install esptool==5.7.0")
+# Into a folder of its own, because the Python of Linux and Homebrew refuses packages.
+ESPTOOL = ("esptool", "5.7.0", [sys.executable, "-m", "esptool", "version"],
+           "python -m pip install --upgrade --target build/remote/python esptool==5.7.0")
 MKLITTLEFS_TOOL = ("mklittlefs", "", ["mklittlefs", "--version"],
                    "https://github.com/earlephilhower/mklittlefs/releases/tag/3.2.0")
 TOOLS = [
@@ -60,7 +63,10 @@ MKLITTLEFS_FILES = {
 
 
 def use_tools(script):
-    """Puts the GCC into PATH, as the script of espup does for a shell. Finds the mklittlefs of `install_mklittlefs`."""
+    """Puts the GCC into PATH, as the script of espup does for a shell. Finds what `install_tools` puts into `STATE`."""
+    if str(PACKAGES) not in sys.path:
+        sys.path.insert(0, str(PACKAGES))
+        os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(PACKAGES), os.environ.get("PYTHONPATH")]))
     if MKLITTLEFS.exists():
         os.environ.setdefault("MKLITTLEFS", str(MKLITTLEFS))
     if script.exists():
@@ -132,7 +138,7 @@ def install_tools(espup_script, yes=False):
             for line in install.splitlines():
                 command = shlex.split(line)
                 command[0] = sys.executable if command[0] == "python" else command[0]
-                if subprocess.run(command).returncode:
+                if subprocess.run(command, cwd=build.ROOT).returncode:
                     sys.exit("That failed. See docs/development.md.")
         use_tools(espup_script)
     problems = [problem for _, problem, _, _ in tool_problems(TOOLS)]
@@ -261,14 +267,15 @@ def flash(settings, what="flash", device=None, yes=False):
         input("Enter tries again, Ctrl+C ends: ")
 
 
-def info(settings, tools):
+def info(settings, tools=False):
     """What the extension shows, as JSON."""
     board = settings["board"] if settings["board"] in BOARDS else None
     try:
         ports = find_ports(board) if board else []
-    except ImportError:  # pyserial comes with esptool.
+    except ImportError:  # pyserial comes with esptool. `watch` finds it once it is there.
         ports = []
-    print(json.dumps({
+        importlib.invalidate_caches()
+    return json.dumps({
         "board": board,
         "boards": {name: BOARDS[name]["description"] for name in BOARDS},
         "ports": [{"device": port.device, "description": port.description,
@@ -276,7 +283,19 @@ def info(settings, tools):
         "clears": CLEARS,
         "tools": [{"problem": problem, "missing": missing, "page": None if download(name) or not install.startswith("https:") else install}
                   for name, problem, install, missing in (tool_problems(TOOLS) if tools else [])],
-    }))
+    })
+
+
+def watch():
+    """Prints `info` each time it changes, until stdin closes."""
+    threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()
+    last = None
+    while True:
+        now = info(load_settings())
+        if now != last:
+            print(now, flush=True)
+        last = now
+        time.sleep(1)
 
 
 def monitor(port):
@@ -326,7 +345,7 @@ def monitor(port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("commands", nargs="+", metavar="command", choices=[
-        "board", "tools", "clean", "build", "flash", "fs", "erase", "monitor", "info"],
+        "board", "tools", "clean", "build", "flash", "fs", "erase", "monitor", "info", "watch"],
         help="one or more of %(choices)s, in this order. `flash` and `erase` build first, `fs` writes the games")
     parser.add_argument("--board", choices=BOARDS, metavar="NAME", help="choose this board")
     parser.add_argument("--port", help="use this port. A failed flash then ends instead of asking")
@@ -341,7 +360,9 @@ def main():
         settings["board"] = args.board
         save_settings(settings)
     if "info" in commands:
-        return info(settings, args.tools)
+        return print(info(settings, args.tools))
+    if "watch" in commands:
+        return watch()
     if "tools" in commands:
         install_tools(espup_script, args.yes)
     if "clean" in commands:

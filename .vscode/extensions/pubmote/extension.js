@@ -1,10 +1,12 @@
 // The buttons of the sidebar and the status bar. firmware/tools/remote.py does the work.
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const path = require('node:path');
+const { createInterface } = require('node:readline');
 const vscode = require('vscode');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const SCRIPT = path.join(ROOT, 'firmware/tools/remote.py');
+const AUTO = 'Auto';
 const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 const { window, commands, tasks } = vscode;
 
@@ -38,9 +40,23 @@ function python(args) {
 }
 
 async function refresh(...options) {
-  state = JSON.parse(await python([SCRIPT, 'info', ...options]));
+  return show(await python([SCRIPT, 'info', ...options]));
+}
+
+/** Takes over the new state. */
+function show(json) {
+  const now = (state = JSON.parse(json));
   if (!state.ports.some((port) => port.device === chosenPort)) chosenPort = undefined;
   changed.fire();
+  return now;
+}
+
+/** Follows what is plugged in. Ends with VS Code, because its stdin closes. */
+function watch() {
+  const child = spawn(PYTHON, [SCRIPT, 'watch'], { cwd: ROOT, windowsHide: true });
+  child.on('error', () => {}); // `refresh` shows why.
+  createInterface(child.stdout).on('line', show);
+  return { dispose: () => child.kill() };
 }
 
 /** Runs remote.py in a terminal. Resolves to its exit code, or undefined if the user closed it. */
@@ -84,8 +100,9 @@ async function work(name, args) {
   try {
     code = await run(name, args);
   } finally {
+    await refresh().catch(() => {});
     busy = undefined;
-    await refresh();
+    changed.fire();
   }
   // 130: ended with Ctrl+C.
   if (code && code !== 130)
@@ -108,7 +125,7 @@ async function chooseBoard() {
   return Boolean(item);
 }
 
-async function choosePort() {
+async function choosePort(auto = false) {
   await refresh();
   if (!state.ports.length) {
     const title =
@@ -117,8 +134,7 @@ async function choosePort() {
       { location: vscode.ProgressLocation.Notification, title, cancellable: true },
       async (_, token) => {
         while (!state.ports.length && !token.isCancellationRequested) {
-          await wait(500);
-          await refresh();
+          await wait(200);
         }
       },
     );
@@ -131,12 +147,13 @@ async function choosePort() {
     description: port.known ? 'flashed before' : '',
     detail: port.description,
   }));
+  if (auto) items.unshift({ label: AUTO, detail: 'The remote that you flashed before' });
   const item = await window.showQuickPick(items, {
     title: `Which one is the remote (${state.board})?`,
     placeHolder: 'A VESC Express can look the same: if in doubt, unplug it.',
     ignoreFocusOut: true,
   });
-  chosenPort = item?.label ?? chosenPort;
+  if (item) chosenPort = item.label === AUTO ? undefined : item.label;
   changed.fire();
   return item?.label;
 }
@@ -147,14 +164,17 @@ function knownPort() {
   return chosenPort ?? (known.length === 1 ? known[0].device : undefined);
 }
 
+function portText() {
+  return knownPort() ?? (state.ports.length ? 'Choose port' : 'No remote');
+}
+
 /** Returns whether the tools are there. */
 async function checkTools(always = false) {
   if (toolsChecked && !always) return true;
-  await window.withProgress(
+  const { tools } = await window.withProgress(
     { location: vscode.ProgressLocation.Window, title: 'Checking the tools' },
     () => refresh('--tools'),
   );
-  const { tools } = state;
   if (!tools.length) {
     toolsChecked = true;
     if (always) window.showInformationMessage('All tools are there.');
@@ -169,7 +189,7 @@ async function checkTools(always = false) {
     ...[install, page && 'Open Download Page', goOn].filter(Boolean),
   );
   if (answer === 'Open Download Page') await vscode.env.openExternal(vscode.Uri.parse(page));
-  if (answer && answer === install) toolsChecked = await work('Install tools', ['tools', '--yes']);
+  if (answer && answer === install) toolsChecked = await work('Check tools', ['tools', '--yes']);
   if (answer && answer === goOn) toolsChecked = true;
   return toolsChecked;
 }
@@ -215,7 +235,7 @@ const ACTIONS = {
   clean: () => work('Clean', ['clean']),
   tools: () => checkTools(true),
   board: chooseBoard,
-  port: async () => (state.board || (await chooseBoard())) && choosePort(),
+  port: async () => (state.board || (await chooseBoard())) && choosePort(true),
   refresh: () => refresh(),
 };
 
@@ -267,10 +287,12 @@ function row([command, label, icon, tooltip], description) {
 }
 
 function rows() {
-  const port = knownPort() ?? (state.ports.length ? 'choose' : 'not connected');
   return [
-    row(['board', 'Board', 'circuit-board', state.boards[state.board]], state.board ?? 'choose'),
-    row(['port', 'Port', 'plug', 'Choose the port of the remote'], port),
+    row(
+      ['board', 'Board', 'circuit-board', state.boards[state.board]],
+      state.board ?? 'Choose board',
+    ),
+    row(['port', 'Port', 'plug', 'Choose the port of the remote'], portText()),
     ...ROWS.map((action) =>
       action[1] === busy
         ? row([action[0], action[1], 'sync~spin', action[3]], 'running')
@@ -306,10 +328,9 @@ function activate(context) {
       getTreeItem: (item) => item,
     },
   });
-  const update = () => view.visible && window.state.focused && !active && refresh().catch(() => {});
-  keep(changed, view, view.onDidChangeVisibility(update), window.onDidChangeWindowState(update));
+  keep(changed, view, watch());
 
-  const bar = ['board', 'build', 'flash', 'flashMonitor', 'monitor'].map((name, index) => {
+  const bar = ['board', 'port', 'build', 'flash', 'flashMonitor', 'monitor'].map((name, index) => {
     const item = window.createStatusBarItem(
       `pubmote.${name}`,
       vscode.StatusBarAlignment.Left,
@@ -317,7 +338,7 @@ function activate(context) {
     );
     const [, label, icon, tooltip] = ROWS.find((action) => action[0] === name) ?? [];
     Object.assign(item, {
-      name: `Pubmote: ${label ?? 'Board'}`,
+      name: `Pubmote: ${label ?? name}`,
       command: `pubmote.${name}`,
       text: `$(${icon})`,
       tooltip: `${label}: ${tooltip}`,
@@ -325,13 +346,15 @@ function activate(context) {
     item.show();
     return item;
   });
-  const showBoard = () => {
+  const showState = () => {
     const board = state.board?.split('_')[0] ?? 'Pubmote';
     bar[0].text = busy ? `$(sync~spin) ${busy}` : `$(circuit-board) ${board}`;
     bar[0].tooltip = state.boards[state.board] ?? 'Choose the board';
+    bar[1].text = `$(plug) ${portText()}`;
+    bar[1].tooltip = `${state.ports.find((port) => port.device === knownPort())?.description ?? 'Remote'}. Click to choose the port`;
   };
-  keep(...bar, changed.event(showBoard));
-  showBoard();
+  keep(...bar, changed.event(showState));
+  showState();
   syncSlint().catch((error) =>
     window.showWarningMessage(`The Slint preview may not work: ${error.message}`),
   );
