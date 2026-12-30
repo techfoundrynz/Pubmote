@@ -309,7 +309,7 @@ const SettingsPage: React.FC<unknown> = () => {
                 aria-describedby={`help-${field.key}`}
                 className="h-10 w-14 cursor-pointer rounded-lg border border-line-strong bg-inset p-1 disabled:cursor-not-allowed disabled:opacity-60"
               />
-              <span className="rounded-md border border-line bg-inset px-2.5 py-1.5 font-mono text-xs uppercase text-dim">
+              <span className="rounded-md border border-line bg-inset px-2.5 py-1.5 text-xs uppercase text-dim">
                 {hex}
               </span>
             </div>

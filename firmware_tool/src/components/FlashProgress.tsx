@@ -21,7 +21,7 @@ export function FlashProgress({ progress }: { progress: FlashProgressType }) {
           <span role="status">{text}</span>
         </div>
         {measured && (
-          <span className="font-display text-3xl font-semibold leading-none tabular-nums text-ink">
+          <span className="text-3xl font-semibold leading-none tabular-nums text-ink">
             {progress.progress}%
           </span>
         )}

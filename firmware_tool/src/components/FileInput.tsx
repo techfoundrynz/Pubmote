@@ -77,7 +77,7 @@ export function FileInput({
           role="status"
           className={cn(
             'mt-1 max-w-full break-all text-xs',
-            isInvalid ? 'font-medium text-bad' : file ? 'font-mono text-ink' : 'text-dim',
+            isInvalid ? 'font-medium text-bad' : file ? 'text-ink' : 'text-dim',
           )}
         >
           {isInvalid
@@ -115,7 +115,7 @@ export function FileInput({
           role="status"
           className={cn(
             'mt-0.5 break-all text-xs',
-            isInvalid ? 'font-medium text-bad' : file ? 'font-mono text-ok' : 'text-muted',
+            isInvalid ? 'font-medium text-bad' : file ? 'text-ok' : 'text-muted',
           )}
         >
           {isInvalid ? `Must be a ${accept} file.` : (file?.name ?? 'Not selected')}

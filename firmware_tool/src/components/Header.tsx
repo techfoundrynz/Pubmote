@@ -25,7 +25,7 @@ const Header = ({ connected, isConnecting, isFlashing, onConnect, onDisconnect }
             className="h-7 w-7 flex-shrink-0 rounded-full ring-1 ring-line"
           />
           <h1 className="flex min-w-0 items-baseline gap-2.5 truncate">
-            <span className="font-display text-xl font-semibold leading-none tracking-tight text-ink">
+            <span className="text-xl font-semibold leading-none tracking-tight text-ink">
               pubmote
             </span>
             <span className="hidden border-l border-line-strong pl-2.5 text-xs font-medium text-dim sm:inline">

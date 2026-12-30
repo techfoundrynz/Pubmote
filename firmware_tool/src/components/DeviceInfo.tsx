@@ -227,7 +227,7 @@ export function DeviceInfo(props: Props) {
                   <dt className="text-[10px] font-medium uppercase tracking-wider text-muted">
                     Chip
                   </dt>
-                  <dd className="mt-0.5 font-mono text-[11px] font-medium text-ink">
+                  <dd className="mt-0.5 text-[11px] font-medium text-ink">
                     {deviceInfo.chipId || 'Unknown'}
                   </dd>
                 </div>
@@ -235,7 +235,7 @@ export function DeviceInfo(props: Props) {
                   <dt className="text-[10px] font-medium uppercase tracking-wider text-muted">
                     MAC
                   </dt>
-                  <dd className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-ink">
+                  <dd className="mt-0.5 text-[11px] font-medium tabular-nums text-ink">
                     {deviceInfo.macAddress || 'Unknown'}
                   </dd>
                 </div>

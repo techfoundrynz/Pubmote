@@ -31,19 +31,6 @@ export default {
           'on-bad',
         ].map((name) => [name, `rgb(var(--${name}) / <alpha-value>)`]),
       ),
-      fontFamily: {
-        sans: [
-          'Inter',
-          'ui-sans-serif',
-          'system-ui',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"Segoe UI"',
-          'Roboto',
-          'sans-serif',
-        ],
-        display: ['Saira', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-      },
       boxShadow: {
         card: 'var(--shadow-card)',
         float: 'var(--shadow-float)',
