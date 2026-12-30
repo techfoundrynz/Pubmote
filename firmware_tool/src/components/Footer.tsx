@@ -1,5 +1,5 @@
 import { BookOpen } from 'lucide-react';
-import { SiDiscord, SiGithub } from '@icons-pack/react-simple-icons';
+import { SiGithub } from '@icons-pack/react-simple-icons';
 import { QUICK_START_URL } from '../utils/links';
 
 const LINKS = [
@@ -10,13 +10,12 @@ const LINKS = [
     label: 'Float Accessories',
     url: 'https://github.com/techfoundrynz/express_accessories',
   },
-  { icon: SiDiscord, label: 'PubWheel Discord', url: 'https://discord.gg/7hTnbgPfKt' },
 ];
 
 export function Footer() {
   return (
     <footer className="mt-10 border-t border-line py-5">
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 text-xs sm:px-6">
+      <div className="mx-auto max-w-[1400px] px-4 text-sm sm:px-6">
         <ul className="flex flex-wrap items-center gap-x-6 gap-y-2">
           {LINKS.map(({ icon: Icon, label, url }) => (
             <li key={url}>
@@ -33,7 +32,6 @@ export function Footer() {
             </li>
           ))}
         </ul>
-        <p className="text-muted">Pubmote open-source remote</p>
       </div>
     </footer>
   );
