@@ -1,5 +1,5 @@
 //! The installed pet in the fake flash.
-use pm_core::pets::*;
+use pm_core::{pet_player::Animation, pets::*};
 use pm_hal::{
     EspErr,
     exec::block_on,
@@ -11,17 +11,16 @@ use pm_storage::fs;
 const LITTLEFS: u32 = 0xDF_0000;
 
 fn install(name: &str, pixel: u8) -> pm_hal::EspResult {
-    let mut bytes = PET_HEADER.to_vec();
-    bytes.resize(PET_BYTES, pixel);
-    block_on(pet_install(name.into(), PetPicture::new(bytes).unwrap()))
+    block_on(pet_install(name.into(), format!("id-{pixel}"), test_file(|_, _| pixel).into()))
 }
 /// Name, whether it is shown, and the value of all pixels.
 fn installed() -> Option<(String, bool, u8)> {
     let pet = pet_installed()?;
     let picture = pet_picture(&pet).unwrap();
-    let pixels = &picture.bytes()[PET_HEADER.len()..];
-    assert!(pixels.iter().all(|pixel| *pixel == pixels[0]));
-    Some((pet.name, pet.enabled, pixels[0]))
+    let [pixel, ..] = picture.frame(Animation::Idle, 0).next()?;
+    assert!(picture.frame(Animation::Review, 5).all(|color| color == [pixel, 200, 0, 255]));
+    assert_eq!(pet.id, format!("id-{pixel}"));
+    Some((pet.name, pet.enabled, pixel))
 }
 /// Forgets what is in RAM and keeps the flash.
 fn reboot() {
@@ -46,8 +45,22 @@ fn installs_replaces_and_hides() {
         reboot();
         assert_eq!(installed(), Some(("Dog".into(), true, pixel)));
     }
-    let used = fs::info().unwrap().1 as usize;
-    assert!(used < 2 * PET_BYTES + 64 * 1024, "{used}");
+    assert_eq!(fs::read_dir("/pets").unwrap().len(), 1, "the old one is gone");
+}
+#[test]
+fn replaces_the_old_pet_first_if_there_is_no_room_for_both() {
+    let _g = fake::start();
+    fs::format().unwrap();
+    let big = |byte: u8| {
+        let mut file = test_file(|_, _| byte);
+        file.resize(PET_FILE_MAX, 0);
+        block_on(pet_install("Big".into(), format!("id-{byte}"), file.into()))
+    };
+    for byte in 1..4 {
+        big(byte).unwrap();
+        reboot();
+        assert_eq!(installed(), Some(("Big".into(), true, byte)));
+    }
 }
 #[test]
 fn a_failure_keeps_the_old_pet() {
@@ -55,7 +68,7 @@ fn a_failure_keeps_the_old_pet() {
     fs::format().unwrap();
     install("Cat", 1).unwrap();
     // The power is lost at some points of the write.
-    for writes in [0, 1, 5, 40, 200] {
+    for writes in [0, 1, 5, 20] {
         flash::fail_after(Some(writes));
         assert_eq!(install("Dog", 2), Err(EspErr::FAIL), "{writes}");
         reboot();
@@ -81,7 +94,7 @@ fn refuses_a_long_name_and_a_flash_without_files() {
     assert_eq!(picture(), None);
     // Too short, and gone.
     let mut file = fs::File::open("/pets/slot0", fs::OpenMode::Write).unwrap();
-    file.write(&PET_HEADER).and_then(|()| file.close()).unwrap();
+    file.write(b"PNG").and_then(|()| file.close()).unwrap();
     assert_eq!(picture(), Some(EspErr::NOT_FOUND));
     fs::remove("/pets/slot0").unwrap();
     assert_eq!(picture(), Some(EspErr::NOT_FOUND));

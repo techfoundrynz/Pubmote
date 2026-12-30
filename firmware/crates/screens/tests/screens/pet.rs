@@ -12,10 +12,9 @@ use pm_ui::Screen;
 
 /// The red of each pixel says which animation and column it is from.
 fn install() {
-    let colors = (0..=255).flat_map(|number| [number, 0, 0, 255]);
-    let pixels = (0..9 * PET_FRAME.1 * 8 * PET_FRAME.0)
-        .map(|i| (i / (PET_FRAME.1 * 8 * PET_FRAME.0) * 8 + i / PET_FRAME.0 % 8) as u8);
-    pet_set_installed(PetPicture::new(PET_HEADER.into_iter().chain(colors).chain(pixels).collect()));
+    let mut decoder = PetDecoder::new().unwrap();
+    decoder.read(&test_file(|animation, column| (animation * 8 + column) as u8)).unwrap();
+    pet_set_installed(decoder.finish());
 }
 fn shown(app: &App) -> Option<(Animation, u8)> {
     let red = app.state().get_pet_image().to_rgba8()?.as_bytes()[0];

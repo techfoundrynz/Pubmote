@@ -28,7 +28,7 @@ export component StatsScreen inherits Rectangle {
     in property <image> pet;
     // Between the connection and the small values, where only the speed is in front of it. The square layout has room
     // for it above the speed.
-    property <length> pet-height: root.square-mode ? root.width * 0.52 : root.width * 0.37;
+    property <length> pet-height: root.pet.height * 1px;
     property <length> pet-y: root.square-mode ? root.height * 0.15 : root.height * 0.29;
     callback pet-tapped();
     callback secondary-stat-left-clicked();
@@ -62,8 +62,6 @@ export component StatsScreen inherits Rectangle {
     if root.pet.width > 0: Pet {
         x: (root.width - self.width) / 2;
         y: root.pet-y;
-        height: root.pet-height;
-        width: self.height * 48 / 52;
         source: root.pet;
         // The speed keeps a contrast of 4.5 to 1 also on a white pet.
         opacity: root.square-mode ? 0.6 : 0.45;

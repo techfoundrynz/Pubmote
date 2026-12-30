@@ -1253,6 +1253,8 @@ fn pets_gallery_by_stick_and_touch() {
     let recorded = log.clone();
     state.on_pets_primary(move || recorded.borrow_mut().push("primary".into()));
     let recorded = log.clone();
+    state.on_pets_find(move || recorded.borrow_mut().push("find".into()));
+    let recorded = log.clone();
     state.on_pets_toggle(move || recorded.borrow_mut().push("toggle".into()));
     let recorded = log.clone();
     state.on_pets_back(move || recorded.borrow_mut().push("back".into()));
@@ -1285,7 +1287,7 @@ fn pets_gallery_by_stick_and_touch() {
     state.set_pets_button_enabled(false);
     settle(&w);
     key(&app, Return);
-    assert_eq!(actions(), ["back"], "Only Back is left while the first pet loads");
+    assert_eq!(actions(), ["find"], "Apply is off while the first pet loads");
     state.set_pets_pages(3);
     settle(&w);
     for direction in [RightArrow, RightArrow, LeftArrow, LeftArrow, LeftArrow] {
@@ -1307,8 +1309,26 @@ fn pets_gallery_by_stick_and_touch() {
     settle(&w);
     key(&app, DownArrow);
     key(&app, Return);
+    key(&app, DownArrow);
+    key(&app, Return);
+    assert_eq!(actions(), ["find", "primary"]);
+    // The keyboard is in front of the page.
+    state.set_wifi_keys(slint::ModelRc::new(slint::VecModel::from(vec!["a".into(); 12])));
+    let recorded = log.clone();
+    state.on_wifi_key(move |index| recorded.borrow_mut().push(format!("key {index}")));
+    let (recorded, weak) = (log.clone(), app.as_weak());
+    state.on_wifi_cancel(move || {
+        recorded.borrow_mut().push("cancel".into());
+        weak.unwrap().global::<UiState>().set_wifi_editing(false);
+    });
+    state.set_wifi_editing(true);
+    settle(&w);
+    key(&app, Return);
     key(&app, Escape);
-    assert_eq!(actions(), ["primary", "back"]);
+    settle(&w);
+    assert_eq!(actions(), ["key 0", "cancel"]);
+    key(&app, Escape);
+    assert_eq!(actions(), ["back"]);
     // A swipe, and a tap on the arrow at the right.
     swipe(&app, &[(300.0, 230.0), (270.0, 230.0), (220.0, 230.0), (150.0, 230.0)]);
     assert_eq!(actions(), ["page 2"]);

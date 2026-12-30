@@ -616,20 +616,22 @@ fn leaving_the_wifi_page_ends_a_scan_or_join() {
 
 /// Each animation has one color, whose red is `red` + the number of the animation.
 fn pet(red: u8) -> Vec<u8> {
-    let colors = (0..=255).flat_map(|number| [number, 0, 0, 255]);
-    let pixels = (0..9).flat_map(|animation| vec![red + animation; 8 * PET_FRAME.0 * PET_FRAME.1]);
-    PET_HEADER.into_iter().chain(colors).chain(pixels).collect()
+    test_file(|animation, _| red + animation as u8)
 }
 fn install(red: u8) {
-    exec::block_on(pet_install("Cat".into(), PetPicture::new(pet(red)).unwrap())).unwrap();
+    exec::block_on(pet_install("Cat".into(), "cat".into(), pet(red).into())).unwrap();
 }
-/// Three pages. The pet on page n has the red 10 * n.
+/// Three pages. The pet on page n has the red 10 * n. A search for "two" finds only the second one.
 fn pets(request: &str) -> Vec<u8> {
     if let Some(rest) = request.strip_prefix("GET /pets/catalog?page=") {
-        let page = &rest[..1];
-        return https::ok(format!(r#"{{"pages":3,"pets":[{{"id":"{page}","name":"Pet {page}"}}]}}"#).as_bytes());
+        let (page, pages) = match rest.split_once("&pageSize=1&q=").unwrap().1.split(' ').next().unwrap() {
+            "" => (&rest[..1], 3),
+            "two" => ("2", 1),
+            _ => return b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}".to_vec(),
+        };
+        return https::ok(format!(r#"{{"pages":{pages},"pets":[{{"id":"{page}","name":"Pet {page}"}}]}}"#).as_bytes());
     }
-    let page = request.strip_prefix("GET /pets/").unwrap().as_bytes()[0] - b'0';
+    let page = request.split_once(".png").unwrap().0.bytes().last().unwrap() - b'0';
     https::ok(&pet(10 * page))
 }
 fn format_files() {
@@ -658,14 +660,22 @@ impl Test {
     }
     #[track_caller]
     fn wait_pet(&self, page: u8) {
-        self.wait("pet", |t| t.pets_state() == (String::new(), "Apply".into(), true));
+        self.wait_pet_of(page, page, 3);
+    }
+    /// This pet on this page of so many.
+    #[track_caller]
+    fn wait_pet_of(&self, pet: u8, page: u8, pages: i32) {
+        self.wait("pet", |t| t.pets_state() == (String::new(), "Apply".into(), true) && !ui_processing_active());
         let state = self.ui.state();
-        assert_eq!((state.get_pets_page(), state.get_pets_pages(), state.get_pets_progress()), (page.into(), 3, -1));
-        assert_eq!(state.get_pets_name(), format!("Pet {page}"));
+        assert_eq!(
+            (state.get_pets_page(), state.get_pets_pages(), state.get_pets_progress()),
+            (page.into(), pages, -1)
+        );
+        assert_eq!(state.get_pets_name(), format!("Pet {pet}"));
         for animation in [8, 0] {
             state.set_pets_animation(animation.into());
             self.ui.advance_ms(100);
-            assert_eq!(self.pet(), Some(10 * page + animation));
+            assert_eq!(self.pet(), Some(10 * pet + animation));
         }
     }
 }
@@ -695,7 +705,8 @@ fn browse_apply_hide_and_leave() {
     t.wait("installed pet", |t| t.pets_state() == installed);
     state.invoke_pets_back();
     t.wait_restored(Screen::Extras);
-    assert_eq!(t.pet(), Some(20));
+    // It had no room in memory while the gallery was open.
+    t.wait("installed pet", |t| t.pet() == Some(20));
     // Without a network.
     t.open(Screen::Pets);
     for (enabled, shown) in [(false, None), (true, Some(20))] {
@@ -737,12 +748,57 @@ fn fast_turns_load_only_the_last_page() {
         t.ui.advance_ms(50);
     }
     t.wait_pet(3);
-    assert_eq!(*requests.borrow(), ["GET /pets/catalog?page=3&pageSize=1 HTTP/1.1", "GET /pets/3.pet HTTP/1.1"]);
+    let picture = format!("GET /pets/{}/3.png HTTP/1.1", PET_FRAME.0);
+    assert_eq!(*requests.borrow(), ["GET /pets/catalog?page=3&pageSize=1&q= HTTP/1.1", &picture]);
     // One that is loading already stops, and its rest is not shown.
     t.ui.state().invoke_pets_browse(1);
     t.wait("name", |t| t.ui.state().get_pets_name() == "Pet 1");
     t.ui.state().invoke_pets_browse(2);
     t.wait_pet(2);
+}
+#[test]
+fn search_in_the_gallery() {
+    let t = start().pets();
+    let state = t.ui.state();
+    let find = |keys: &[(i32, u32)], shown: &str| {
+        state.invoke_pets_find();
+        assert!(state.get_wifi_editing());
+        for (key, presses) in keys {
+            for _ in 0..*presses {
+                state.invoke_wifi_key(*key);
+            }
+            t.ui.advance_ms(1100);
+        }
+        assert_eq!(state.get_wifi_value(), shown);
+        state.invoke_wifi_done();
+        assert!(!state.get_wifi_editing());
+    };
+    t.press_pets();
+    t.wait_pet(1);
+    state.invoke_pets_browse(3);
+    t.wait_pet(3);
+    find(&[(6, 2), (7, 2), (4, 3)], "two");
+    assert_eq!((state.get_pets_search().as_str(), state.get_pets_pages()), ("two", 0));
+    t.wait_pet_of(2, 1, 1);
+    // The same again loads nothing, and neither does Back on the keyboard.
+    find(&[], "two");
+    state.invoke_pets_find();
+    state.invoke_wifi_key(11);
+    state.invoke_wifi_cancel();
+    assert_eq!((t.pets_state().1.as_str(), state.get_pets_search().as_str()), ("Apply", "two"));
+    find(&[(11, 1)], "tw");
+    t.wait("no pets", |t| t.pets_state() == ("No pets found.".into(), "Show all".into(), true));
+    t.press_pets();
+    t.wait_pet(1);
+    assert_eq!(state.get_pets_search(), "");
+    // The next visit starts without a search.
+    find(&[(6, 2), (7, 2), (4, 3)], "two");
+    t.wait_pet_of(2, 1, 1);
+    state.invoke_pets_back();
+    t.wait_restored(Screen::Extras);
+    t.open(Screen::Pets);
+    t.press_pets();
+    t.wait_pet(1);
 }
 #[test]
 fn a_failed_download_keeps_the_installed_pet_and_can_be_repeated() {
@@ -752,7 +808,7 @@ fn a_failed_download_keeps_the_installed_pet_and_can_be_repeated() {
         let mut answer = pets(request);
         // The pixels end too early.
         if answer.len() > 1000 {
-            answer = https::ok(&pet(10)[..PET_BYTES / 2]);
+            answer = https::ok(&pet(10)[..pet(10).len() / 2]);
         }
         answer
     });

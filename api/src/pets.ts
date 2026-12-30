@@ -4,12 +4,15 @@ const SOURCE = 'https://codex-pets.net';
 const ID = /^[a-zA-Z0-9_-]{1,80}$/;
 const MAX_JSON = 128 * 1024;
 const MAX_IMAGE = 1024 * 1024;
+/** Width of the pictures on codex-pets.net. Each has 8 frames side by side. */
+const SHEET = 1536;
 /**
- * Cloudflare Images makes the picture small, which costs no CPU time of the Worker. The free plan
- * has 5000 different transformations a month, so all requests must have the same options. With a
- * quality of 100 the PNG has no palette. "png" may give a JPEG.
+ * Cloudflare Images makes the picture small and finds 256 colors for it, which costs no CPU time of
+ * the Worker. The free plan has 5000 different transformations a month, so all requests for one
+ * width must have the same options. With a quality of 100 the PNG has no palette. "png" may give a
+ * JPEG.
  */
-const IMAGE = { width: 384, format: 'png-force', quality: 99 } as const;
+const IMAGE = { format: 'png-force', quality: 99 } as const;
 
 /** Reads a page of codex-pets.net. Never follows a redirect to another site. */
 async function read(
@@ -52,72 +55,20 @@ async function readJson(path: string): Promise<Record<string, unknown>> {
   );
 }
 
-/** What a PNG filter adds to a pixel, from the ones at the left, above, and above at the left. */
-function predict(filter: number, left: number, up: number, corner: number): number {
-  if (filter < 3) return filter === 0 ? 0 : filter === 1 ? left : up;
-  if (filter === 3) return (left + up) >> 1;
-  const toLeft = Math.abs(up - corner);
-  const toUp = Math.abs(left - corner);
-  const toCorner = Math.abs(left + up - 2 * corner);
-  return toLeft <= toUp && toLeft <= toCorner ? left : toUp <= toCorner ? up : corner;
-}
-
 /**
- * Turns a small PNG with a palette into the format for the remote: a header of 16 bytes, 256
- * colors, then 384x468 pixels with one byte each. That is 9 animations of up to 8 frames with
- * 48x52 pixels. `firmware/crates/core/src/pets.rs` reads it.
+ * `firmware/crates/core/src/pets.rs` reads the PNG. It needs 9 rows of frames, whose height is 13/12
+ * of their width. Version 2 of the sheets has two more rows at the end.
  */
-export async function packPet(png: Uint8Array): Promise<Uint8Array> {
-  const output = new Uint8Array(16 + 1024 + 384 * 468);
-  output.set(new TextEncoder().encode('PMPET02\0'));
-  // Frame size, animations and colors.
-  const header = new DataView(output.buffer);
-  [48, 52, 9, 256].forEach((value, index) => header.setUint16(8 + index * 2, value, true));
-  const colors = output.subarray(16, 16 + 1024);
-  const input = new DataView(png.buffer, png.byteOffset, png.length);
-  const packed: Uint8Array[] = [];
-  let height = 0;
-  for (let at = 8; at < png.length;) {
-    const data = png.subarray(at + 8, at + 8 + input.getUint32(at));
-    const type = new TextDecoder().decode(png.subarray(at + 4, at + 8));
-    if (type === 'IHDR') {
-      height = input.getUint32(at + 12);
-      // Version 2 of the sheets has two more rows at the end. The rest is: 8 bits, a palette, and
-      // not interlaced.
-      if (input.getUint32(at + 8) !== 384 || ![468, 572].includes(height))
-        throw new Error('Unsupported pet sheet dimensions');
-      if (data.subarray(8).join() !== '8,3,0,0,0') throw new Error('Pet has no palette');
-    } else if (type === 'PLTE') {
-      for (let i = 0; i < data.length / 3; i++)
-        colors.set([data[i * 3], data[i * 3 + 1], data[i * 3 + 2], 255], i * 4);
-    } else if (type === 'tRNS') {
-      // The remote wants colors that are multiplied with their alpha.
-      data.forEach((alpha, i) => {
-        for (let c = i * 4; c < i * 4 + 4; c++) colors[c] = Math.round((colors[c] * alpha) / 255);
-      });
-    } else if (type === 'IDAT') packed.push(data);
-    at += 12 + data.length;
-  }
-  const unpacked = new Blob(packed).stream().pipeThrough(new DecompressionStream('deflate'));
-  const rows = new Uint8Array(await new Response(unpacked).arrayBuffer());
-  if (!height || rows.length !== 385 * height) throw new Error('Invalid pet picture');
-  for (let y = 0; y < 468; y++) {
-    const [filter] = rows.subarray(y * 385);
-    // Cloudflare writes no filters today, so this costs nothing.
-    if (filter > 0)
-      for (let at = y * 385 + 1; at < (y + 1) * 385; at++) {
-        const left = at > y * 385 + 1;
-        const up = y > 0;
-        rows[at] += predict(
-          filter,
-          left ? rows[at - 1] : 0,
-          up ? rows[at - 385] : 0,
-          left && up ? rows[at - 386] : 0,
-        );
-      }
-    output.set(rows.subarray(y * 385 + 1, (y + 1) * 385), 16 + 1024 + y * 384);
-  }
-  return output;
+function checkPicture(png: Uint8Array, width: number): void {
+  const header = new DataView(png.buffer, png.byteOffset, png.length);
+  const row = (width * 13) / 12;
+  // 8 bits, a palette, and not interlaced.
+  if (
+    header.getUint32(16) !== width * 8 ||
+    ![row * 9, row * 11].includes(header.getUint32(20)) ||
+    png.subarray(24, 29).join() !== '8,3,0,0,0'
+  )
+    throw new Error('Unsupported pet picture');
 }
 
 /** The fonts of the remote only have ASCII. */
@@ -137,10 +88,14 @@ async function catalog(url: URL): Promise<Response> {
     url.searchParams.get('pageSize') !== '1'
   )
     return Response.json({ error: 'Invalid page' }, { status: 400 });
-  const data = await readJson(`/api/pets?page=${page}&pageSize=1`);
+  const query = new URLSearchParams({ page: String(page), pageSize: '1', sort: 'popular' });
+  const search = url.searchParams.get('q')?.trim().slice(0, 64);
+  if (search) query.set('q', search);
+  const data = await readJson(`/api/pets?${query}`);
   const pages = data.totalPages;
   if (!Array.isArray(data.pets) || !Number.isInteger(pages) || (pages as number) < 0)
     throw new Error('Invalid catalog');
+  if (pages === 0) return Response.json({ error: 'No pets found' }, { status: 404 });
   const pets = data.pets
     .slice(0, 1)
     .map(record)
@@ -149,13 +104,16 @@ async function catalog(url: URL): Promise<Response> {
   return Response.json({ page, pages: Math.min(pages as number, 10000), pets });
 }
 
-async function convert(id: string): Promise<Uint8Array> {
+async function picture(id: string, width: number): Promise<Uint8Array> {
   const pet = record((await readJson(`/api/pets/${id}`)).pet);
   if (typeof pet.spritesheetUrl !== 'string') throw new Error('Missing sprite source');
   const sheet = new URL(pet.spritesheetUrl, SOURCE);
   if (sheet.origin !== SOURCE || !sheet.pathname.startsWith('/assets/pets/'))
     throw new Error('Invalid sprite source');
-  return packPet(await read(sheet, MAX_IMAGE, 'image/png', { image: IMAGE }));
+  const image = { ...IMAGE, width: width * 8 };
+  const png = await read(sheet, MAX_IMAGE, 'image/png', { image });
+  checkPicture(png, width);
+  return png;
 }
 
 export async function petsResponse(
@@ -166,8 +124,12 @@ export async function petsResponse(
   if (request.method !== 'GET')
     return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
   const url = new URL(request.url);
-  const id = /^\/pets\/([a-zA-Z0-9_-]{1,80})\.pet$/.exec(url.pathname)?.[1];
-  if (!id && url.pathname !== '/pets/catalog') return new Response('Not found', { status: 404 });
+  // The width of one frame, and the pet.
+  const [, size, id] = /^\/pets\/(\d{2,3})\/([a-zA-Z0-9_-]{1,80})\.png$/.exec(url.pathname) ?? [];
+  const width = Number(size);
+  // Only these widths give frames with a whole number of rows.
+  const valid = width > 0 && width <= SHEET / 8 && width % 12 === 0;
+  if (!valid && url.pathname !== '/pets/catalog') return new Response('Not found', { status: 404 });
   try {
     const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
     // A separate key, so looking at pets does not use up a remote's update checks.
@@ -181,9 +143,9 @@ export async function petsResponse(
     const key = new Request(new URL(url.pathname, url.origin).toString());
     const cached = await cache.match(key);
     if (cached) return cached;
-    const response = new Response(await convert(id), {
+    const response = new Response(await picture(id, width), {
       headers: {
-        'Content-Type': 'application/octet-stream',
+        'Content-Type': 'image/png',
         'Cache-Control': 'public, max-age=86400',
       },
     });

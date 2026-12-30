@@ -20,6 +20,7 @@ import { AboutScreen, StatEntry } from "ui/about.slint";
 import { ImuCalibrationScreen } from "ui/imu-calibration.slint";
 import { UpdateScreen } from "ui/update.slint";
 import { WifiScreen, WifiNetwork } from "ui/wifi.slint";
+import { Keyboard } from "ui/keyboard.slint";
 import { ChargeScreen } from "ui/charge.slint";
 import { FpsOverlay } from "ui/fps-overlay.slint";
 import { ColorSliderGenerator } from "ui/color-slider.slint";
@@ -211,6 +212,7 @@ export global UiState {
     in property <string> wifi-status: "Scanning pauses the board connection.";
     in property <string> wifi-saved: "";
     in property <bool> wifi-busy: false;
+    // The keyboard, on the Pets page too.
     in property <bool> wifi-editing: false;
     in property <[string]> wifi-keys: [];
     in property <string> wifi-value: "";
@@ -241,6 +243,7 @@ export global UiState {
     // The page of the gallery, from 1. 0 until the user looks into it.
     in property <int> pets-page: 0;
     in property <int> pets-pages: 0;
+    in property <string> pets-search: "";
     // The row of the picture that the Pets page shows.
     in-out property <int> pets-animation: 0;
     in property <int> pets-progress: -1;
@@ -251,6 +254,7 @@ export global UiState {
     callback open-pets();
     callback pets-back();
     callback pets-browse(int);
+    callback pets-find();
     callback pets-toggle();
     callback pets-primary();
 
@@ -572,10 +576,8 @@ export component AppWindow inherits Window {
         else if (UiState.screen == Screen.games) { UiState.games-back(); }
         else if (UiState.screen == Screen.game) { UiState.game-back(); }
         else if (UiState.screen == Screen.update) { UiState.update-secondary(); }
-        else if (UiState.screen == Screen.wifi) {
-            if (UiState.wifi-editing) { UiState.wifi-cancel(); }
-            else { UiState.wifi-back(); }
-        }
+        else if (UiState.wifi-editing) { UiState.wifi-cancel(); }
+        else if (UiState.screen == Screen.wifi) { UiState.wifi-back(); }
         else if (UiState.screen == Screen.pets) { UiState.pets-back(); }
         else if (UiState.screen == Screen.charge) { UiState.charge-tapped(); }
         else if (UiState.screen == Screen.stats && UiState.double-press-index == 1) { UiState.stats-swiped-down(); }
@@ -923,7 +925,7 @@ export component AppWindow inherits Window {
 
     if UiState.screen == Screen.pets || root.previous-screen == Screen.pets: PetsScreen {
         visible: !root.native-capture-active || root.native-capture-screen == Screen.pets;
-        navigation-active: UiState.screen == Screen.pets;
+        navigation-active: UiState.screen == Screen.pets && !UiState.wifi-editing;
         width: 100%; height: 100%;
         x: root.page-x(Screen.pets);
         y: root.native-capture-active ? 0px : (screen-y(Screen.pets) - root.view-y) * self.height;
@@ -932,6 +934,7 @@ export component AppWindow inherits Window {
         installed-enabled: UiState.pet-enabled;
         current: UiState.pets-page;
         pages: UiState.pets-pages;
+        search: UiState.pets-search;
         animation <=> UiState.pets-animation;
         progress: UiState.pets-progress;
         name: UiState.pets-name;
@@ -940,8 +943,19 @@ export component AppWindow inherits Window {
         button-enabled: UiState.pets-button-enabled;
         back => { UiState.pets-back(); }
         browse(page) => { UiState.pets-browse(page); }
+        find => { UiState.pets-find(); }
         toggle => { UiState.pets-toggle(); }
         primary => { UiState.pets-primary(); }
+    }
+    if UiState.screen == Screen.pets && UiState.wifi-editing: Keyboard {
+        keys: UiState.wifi-keys;
+        value: UiState.wifi-value;
+        heading: UiState.wifi-heading;
+        mode-label: UiState.wifi-mode-label;
+        key(index) => { UiState.wifi-key(index); }
+        mode => { UiState.wifi-mode(); }
+        done => { UiState.wifi-done(); }
+        cancel => { UiState.wifi-cancel(); }
     }
 
     if UiState.screen == Screen.charge || root.previous-screen == Screen.charge: ChargeScreen {

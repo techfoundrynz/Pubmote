@@ -53,7 +53,7 @@ If the LED is off in the settings, it stays off.
 
 ## Time left
 
-The page can show **About ... min remaining**, in steps of five minutes. The remote learns this from complete
+The page can show **~... min left**, in steps of five minutes. The remote learns this from complete
 charges, so it shows nothing at first. You do not enter a battery size.
 
 - It needs a chip that measures the charging current, so today only the Pingumote shows it.

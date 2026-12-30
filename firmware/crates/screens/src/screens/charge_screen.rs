@@ -113,14 +113,14 @@ pub fn teardown_charge_properties() {
     led_set_effect_charging(LedChargingState::None);
 }
 
-/// "About 25 min remaining", or nothing for 0. Deliberately coarse: this is a
+/// "~25 min left", or nothing for 0. Deliberately coarse: this is a
 /// learned approximation, not a countdown.
 pub fn charge_time_label(seconds: u32) -> alloc::string::String {
     if seconds == 0 {
         return Default::default();
     }
     let minutes = (seconds.wrapping_add(299) / 300) * 5;
-    format!("About {minutes} min remaining")
+    format!("~{minutes} min left")
 }
 
 /// UI task only, including the initial boot sample.

@@ -50,9 +50,9 @@ export component ChargeScreen inherits Rectangle {
     // Text
     VerticalLayout {
         alignment: center;
-        if root.pet.width > 0: Pet {
-            height: Math.min(root.width, root.height) * 0.3;
-            source: root.pet;
+        if root.pet.width > 0: HorizontalLayout {
+            alignment: center;
+            Pet { source: root.pet; }
         }
         Text {
             text: root.charge-label;
@@ -78,12 +78,6 @@ export component ChargeScreen inherits Rectangle {
         }
         if root.time-estimate != "": Text {
             text: root.time-estimate;
-            color: Theme.text-dim;
-            font-size: Theme.font-11;
-            horizontal-alignment: center;
-        }
-        Text {
-            text: "Tap or click to dismiss";
             color: Theme.text-dim;
             font-size: Theme.font-11;
             horizontal-alignment: center;

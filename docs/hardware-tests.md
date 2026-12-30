@@ -362,8 +362,8 @@ the Rust firmware yet. For ESP-NOW and then for Bluetooth:
 7. Play each game for five minutes: speed, sound, vibration, high score. Start and leave each game ten times, then
    compare `diagnostics`.
 8. [Pets](pets.md), with ESP-NOW and with Bluetooth:
-   - Browse, turn ten pages slowly and ten fast, tap through the animations. Leave during a download. The board
-     connects again each time.
+   - Browse, turn ten pages slowly and ten fast, tap through the animations. Search for a word, and for one without a
+     pet. Leave during a download. The board connects again each time.
    - Apply a pet, then another one, and restart: the second one is there. Turn the power off during Apply: the old one
      or the new one is there, and nothing restarts by itself.
    - Main screen with `--perf-log`, without a pet and with one, standing and moving: note `render` and `dirty`. The

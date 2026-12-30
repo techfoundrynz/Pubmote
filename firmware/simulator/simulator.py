@@ -35,7 +35,7 @@ def main():
     parser.add_argument("--console", action="store_true",
                         help="Connect the remote's USB console to this terminal")
     parser.add_argument("--script", type=Path, help="run: commands for the remote (see src/commands.rs), without windows")
-    parser.add_argument("--pet", type=Path, help="Install this .pet file, see docs/pets.md")
+    parser.add_argument("--pet", type=Path, help="Install this PNG of a pet, see docs/pets.md")
     parser.add_argument("--cargo", default="cargo", help="Cargo command")
     args = parser.parse_args()
     # The version that the crates need, see docs/development.md. The default of the computer may be older.

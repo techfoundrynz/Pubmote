@@ -19,7 +19,7 @@ pub enum Animation {
 impl Animation {
     pub const ALL: [Animation; 9] = [Idle, RunRight, RunLeft, Wave, Jump, Failed, Waiting, Working, Review];
     /// Not every row is full.
-    pub fn frames(self) -> usize {
+    pub const fn frames(self) -> usize {
         match self {
             RunRight | RunLeft | Failed => 8,
             Wave => 4,

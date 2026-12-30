@@ -1,12 +1,15 @@
 //! The catalog of the pets, as the server sends it.
-use pm_core::pets::*;
+use pm_core::{pet_player::Animation, pets::*};
 
 #[test]
 fn reads_the_first_pet() {
     let text = r#"{"page":2,"pages":37,"pets":[{"id":"byte-cat_1","name":"Byte Cat"},{"id":"b","name":"B"}]}"#;
     assert_eq!(parse_catalog(text), Some(Pet { id: "byte-cat_1".into(), name: "Byte Cat".into(), pages: 37 }));
-    assert_eq!(catalog_url("https://api.pubmote.com", 2), "https://api.pubmote.com/pets/catalog?page=2&pageSize=1");
-    assert_eq!(pet_url("https://api.pubmote.com", "byte-cat_1"), "https://api.pubmote.com/pets/byte-cat_1.pet");
+    let url = |search| catalog_url("https://api.pubmote.com", search, 2);
+    assert_eq!(url(""), "https://api.pubmote.com/pets/catalog?page=2&pageSize=1&q=");
+    assert_eq!(url("a &#%/9"), "https://api.pubmote.com/pets/catalog?page=2&pageSize=1&q=a%20%26%23%25%2F9");
+    let url = pet_url("https://api.pubmote.com", "byte-cat_1");
+    assert_eq!(url, format!("https://api.pubmote.com/pets/{}/byte-cat_1.png", PET_FRAME.0));
 }
 #[test]
 fn refuses_everything_else() {
@@ -32,21 +35,71 @@ fn refuses_everything_else() {
         assert_eq!(parse_catalog(text), None);
     }
 }
+/// Reads the file in pieces of this size.
+fn decode(file: &[u8], piece: usize) -> Option<PetPicture> {
+    let mut decoder = PetDecoder::new().unwrap();
+    for end in (0..file.len()).step_by(piece).chain([file.len()]) {
+        decoder.read(&file[..end])?;
+    }
+    decoder.finish()
+}
+fn color(animation: usize, column: usize) -> u8 {
+    (animation * 10 + column) as u8
+}
+#[track_caller]
+fn check(picture: &PetPicture, animation: Animation, column: usize, color: [u8; 4]) {
+    assert!(picture.frame(animation, column).eq([color; PET_FRAME.0 * PET_FRAME.1]), "{animation:?} {column}");
+}
 #[test]
-fn a_frame_gets_its_colors() {
-    let mut bytes = PET_HEADER.to_vec();
-    bytes.extend((0..=255).flat_map(|n| [n, 1, 2, 255]));
-    // The color of each pixel is its animation and frame.
-    for (row, _y) in (0..9u8).flat_map(|row| (0..PET_FRAME.1).map(move |y| (row, y))) {
-        bytes.extend((0..8).flat_map(|column| [row * 10 + column; PET_FRAME.0]));
+fn unpacks_all_frames_in_pieces_of_any_size() {
+    let file = test_file(color);
+    for piece in [97, 4096, file.len()] {
+        let picture = decode(&file, piece).unwrap();
+        for animation in Animation::ALL {
+            for column in 0..animation.frames() {
+                check(&picture, animation, column, [color(animation as usize, column), 200, 0, 255]);
+            }
+        }
     }
-    assert_eq!(bytes.len(), PET_BYTES);
-    let pet = PetPicture::new(bytes.clone()).unwrap();
-    for (row, column) in [(0, 0), (1, 7), (8, 0), (8, 7)] {
-        let pixels: Vec<_> = pet.frame(row, column).collect();
-        assert_eq!(pixels, vec![[(row * 10 + column) as u8, 1, 2, 255]; PET_FRAME.0 * PET_FRAME.1]);
+    // The colors are multiplied with their alpha.
+    let picture = decode(&test_file(|_, column| 255 - column as u8), 4096).unwrap();
+    check(&picture, Animation::Idle, 0, [0; 4]);
+    check(&picture, Animation::Idle, 1, [51, 40, 0, 51]);
+}
+#[test]
+fn shows_the_first_animation_before_the_rest() {
+    let file = test_file(color);
+    let mut decoder = PetDecoder::new().unwrap();
+    let end = (0..file.len()).step_by(100).find(|end| {
+        decoder.read(&file[..*end]).unwrap();
+        decoder.has(Animation::Idle)
+    });
+    assert!(end.unwrap() < file.len() / 8);
+    let picture = decoder.preview().unwrap();
+    check(&picture, Animation::Idle, 5, [5, 200, 0, 255]);
+    check(&picture, Animation::Wave, 1, [0, 200, 0, 255]);
+    assert!(decoder.finish().is_none());
+}
+#[test]
+fn refuses_other_files() {
+    let file = test_file(color);
+    let with = |at: usize, byte: u8| {
+        let mut file = file.clone();
+        file[at] = byte;
+        file
+    };
+    let pixels = file.windows(4).position(|w| w == b"IDAT").unwrap() + 4;
+    for bad in [
+        vec![],
+        file[..file.len() / 2].to_vec(),
+        // Another width, more bits, a chunk that is too long, no zlib.
+        with(19, 1),
+        with(24, 16),
+        with(33, 1),
+        with(pixels, 0),
+        vec![0; 100_000],
+        vec![255; 100_000],
+    ] {
+        assert!(decode(&bad, 4096).is_none());
     }
-    assert!(PetPicture::new(bytes[..PET_BYTES - 1].to_vec()).is_none());
-    bytes[6] = b'1';
-    assert!(PetPicture::new(bytes).is_none());
 }

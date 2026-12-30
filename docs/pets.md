@@ -4,13 +4,16 @@ A pet is a small animated figure that reacts to the remote and the vehicle. **Pe
 [Extras](charging.md#extras-and-shipping-mode), has a gallery with all pets of [codex-pets.net](https://codex-pets.net).
 Nothing is installed from the start.
 
-- **Browse** opens the gallery. It needs the network that is saved in the [Wi-Fi menu](wifi-menu.md).
+- **Browse** opens the gallery, with the most popular pets first. It needs the network that is saved in the
+  [Wi-Fi menu](wifi-menu.md).
+- **Search** in the gallery only shows the pets that fit to a word. Without a word, or with **Show all** if there is no
+  such pet, all are there again.
 - Swipe or use the arrows at the sides for the next pet. A tap on the pet shows its next animation: idle, run right,
   run left, wave, jump, failed, waiting, working, review.
-- While a pet loads, a bar shows how much of it is there.
+- While a pet loads, a bar shows how much of it is there. The first animation shows as soon as it is there.
 - **Apply** puts the pet on the main screen. Until then the old one stays, also when a download or the save fails. For
   the pet that is on the main screen, the button says **Installed**.
-- **Hide** and **Show** are for the installed pet, and its state is below the title. They need no Wi-Fi and keep the link
+- **Hide** and **Show** are for the installed pet. Its name is below the title, or "Hidden". They need no Wi-Fi and keep the link
   to the board.
 
 ## What it does
@@ -49,38 +52,37 @@ wanted stops after at most 4 KB.
 ## Server
 
 The [Worker](ota.md) at `api.pubmote.com` gets the pictures from codex-pets.net, because the remote has no decoder for
-them. [Cloudflare Images](https://developers.cloudflare.com/images/optimization/transformations/transform-via-workers/)
-makes them small and finds 256 colors for each. The Worker only unpacks that PNG. A new pet takes about 3 ms, and the free
-plan of Cloudflare [allows](https://developers.cloudflare.com/workers/platform/limits/) 10 ms.
+them, only for PNG. [Cloudflare Images](https://developers.cloudflare.com/images/optimization/transformations/transform-via-workers/)
+makes them as large as the remote shows them, and finds 256 colors for each. The Worker only checks that PNG, because the
+free plan of Cloudflare [allows](https://developers.cloudflare.com/workers/platform/limits/) 10 ms.
 
 | Address | Answer |
 | --- | --- |
-| `/pets/catalog?page=1&pageSize=1` | `{"page":1,"pages":3781,"pets":[{"id":"...","name":"..."}]}`, one pet on each page |
-| `/pets/<id>.pet` | The pet, 180,752 bytes, kept for a day in the cache of Cloudflare |
+| `/pets/catalog?page=1&pageSize=1&q=cat` | `{"page":1,"pages":351,"pets":[{"id":"...","name":"..."}]}`, one pet on each page, or 404 if there is none. Without `q` it has all |
+| `/pets/<width>/<id>.png` | The pet with frames of this width, 200 to 800 KB, kept for a day in the cache of Cloudflare |
 
-A `.pet` file has a header of 16 bytes, then 256 colors, then 384 x 468 pixels with one byte each, the number of the
-color. A color is red, green, blue and alpha, one byte each. The first three are already multiplied with alpha.
+The PNG has 8 bits, a palette, and is not interlaced. Each of its 9 rows is one animation of up to 8 frames. Newer sheets
+have two more rows, which the remote leaves out. A frame has the size that it has on the screen, so nothing is enlarged:
 
-| Offset | Value |
+| Screen | Frame |
 | --- | --- |
-| 0 | `PMPET02` and a zero |
-| 8, 10 | Width and height of a frame: 48, 52 |
-| 12 | Rows: 9. Each is one animation of up to 8 frames |
-| 14 | Colors: 256 |
+| 240 x 240, round | 72 x 78 |
+| 466 x 466, round | 156 x 169 |
+| 410 x 502 | 168 x 182 |
 
-Numbers have two bytes, the low one first. The two extra rows of newer sheets are left out. A name that is not ASCII
-is replaced with the id, because the fonts of the remote have no other characters.
+The server has all widths that are a multiple of 12, up to the 192 x 208 of codex-pets.net. `PET_FRAME` in
+`crates/core/src/pets.rs` chooses one for the screen. A name that is not ASCII is replaced with the id, because the fonts
+of the remote have no other characters.
 
 - Changes in `api` go to the server when they are merged to `master`. **The Worker must be there before a firmware with
   this page is released.**
 - The free plan of Cloudflare Images has
   [5,000 new pictures](https://developers.cloudflare.com/images/pricing/) a month, and codex-pets.net about 3,800 pets.
-  After that, new pets answer 503 until the next month, and nothing is charged. A second size of the pictures would
-  double the count.
+  Each size of a pet counts. After that, new pets answer 503 until the next month, and nothing is charged.
 - If Cloudflare does not convert a picture, the answer is 502, and the reason is in the logs of the Worker. The
   [numbers](https://developers.cloudflare.com/images/reference/troubleshooting/) are Cloudflare's. No failure is kept
   in the cache.
-- `wrangler dev` does not convert pictures, so a `.pet` file only comes from a deployed Worker.
+- `wrangler dev` does not convert pictures, so a picture only comes from a deployed Worker.
 - To try another server, build with the environment variable `API_BASE_URL`. It must have `https` and a certificate that
   the remote trusts.
 
@@ -89,13 +91,15 @@ is replaced with the id, because the fonts of the remote have no other character
 | When | PSRAM |
 | --- | --- |
 | No pet, or hidden | nothing |
-| Pet installed | 181 KB, and 10 KB for the shown frame |
-| Gallery | 181 KB more. Another 181 KB for a moment during Apply |
+| Pet installed, 466 x 466 | 1.5 MB, and 105 KB for the shown frame. While it is read after the start, its file too |
+| Gallery | The same for its pet, and the file. The installed one is not in memory until the gallery closes |
 
-The file stays in memory as it is, and only the shown frame gets its colors. Its place in flash is the partition
-`littlefs`, in `/pets/slot0` or `/pets/slot1`, together 362 KB. A new pet goes into the file that is not in use. The
-value `pet` in NVS then selects it, and has the name and whether it is shown. So a power loss leaves the old pet. The
-remote never formats the partition. If it is empty or broken, Apply fails: write `littlefs.bin` as in
+The pixels are in memory without the frames that no animation uses, and only the shown frame gets its colors. The PNG is
+in the partition `littlefs`, in `/pets/slot0` or `/pets/slot1`. A new pet goes into the file that is not in use. The value
+`pet` in NVS then selects it, and has the name, the id and whether it is shown. Then the other file is deleted. So a power
+loss leaves the old pet. Only if both do not fit next to the games, the old one is deleted first.
+
+The remote never formats the partition. If it is empty or broken, Apply fails: write `littlefs.bin` as in
 [Installable games](installable-games.md#install).
 
 ## In the code
@@ -110,7 +114,7 @@ remote never formats the partition. If it is empty or broken, Apply fails: write
 | Installed pet | `crates/services/src/pet_store.rs` |
 | Worker | `../api/src/pets.ts` |
 
-To see a `.pet` file in the [simulator](simulator.md): `python firmware/simulator/simulator.py --new --pet <file>`.
+To see such a PNG in the [simulator](simulator.md): `python firmware/simulator/simulator.py --new --pet <file>`.
 
 Tests: `crates/core/tests/pet_player_test.rs`, `crates/core/tests/pets_test.rs`, `crates/screens/tests/screens/pet.rs`,
 `crates/screens/tests/network_screens.rs`, `crates/net/tests/pets.rs`, `crates/services/tests/pet_store.rs` and

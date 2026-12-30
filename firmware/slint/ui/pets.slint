@@ -39,6 +39,8 @@ export component PetsScreen inherits Page {
     // The page of the gallery, from 1. 0 shows the installed pet.
     in property <int> current: 0;
     in property <int> pages: 0;
+    // What the user has searched for.
+    in property <string> search;
     in-out property <int> animation;
     // Percent of the download. -1 if nothing loads.
     in property <int> progress: -1;
@@ -47,10 +49,10 @@ export component PetsScreen inherits Page {
     in property <string> button;
     in property <bool> button-enabled;
     callback browse(int);
+    callback find;
     callback toggle;
     callback primary;
 
-    property <[string]> animations: ["Idle", "Run right", "Run left", "Wave", "Jump", "Failed", "Waiting", "Working", "Review"];
     property <bool> gallery: root.pages > 0;
     property <bool> can-toggle: root.current == 0 && root.installed-name != "";
     property <bool> has-picture: root.pet.width > 0;
@@ -62,10 +64,10 @@ export component PetsScreen inherits Page {
     }
 
     title: "PETS";
-    subtitle: root.gallery ? root.current + " / " + root.pages : root.current > 0 ? "Gallery"
-        : !root.can-toggle ? "" : root.installed-enabled ? "Installed" : "Hidden";
+    subtitle: root.gallery ? root.current + " / " + root.pages + (root.search != "" ? " for " + root.search : "") : root.current > 0 ? "Gallery"
+        : !root.can-toggle ? "" : root.installed-enabled ? root.installed-name : "Hidden";
     show-back: true;
-    back-is-only: !root.button-enabled && !root.gallery && !root.can-toggle;
+    back-is-only: !root.button-enabled && root.current == 0 && !root.can-toggle;
     footer-inset: footer.height;
     // The control with the focus may be gone or off now. The pet stays, and so does turning pages with the stick.
     changed gallery => { root.restore-focus(); }
@@ -80,12 +82,11 @@ export component PetsScreen inherits Page {
                 adjustable: true;
                 horizontal-adjusts: true;
                 horizontal-adjustment: -1;
-                last-in-group: !root.button-enabled;
                 adjusted(direction) => { root.turn(-direction); }
             }
             GestureArea {
                 h-drag-end(d) => { root.turn(d < 0px ? 1 : -1); }
-                tapped => { root.animation = Math.mod(root.animation + 1, root.animations.length); }
+                tapped => { root.animation = Math.mod(root.animation + 1, 9); }
             }
             VerticalLayout {
                 padding-left: Theme.page-padding-horizontal;
@@ -94,7 +95,11 @@ export component PetsScreen inherits Page {
                 // Without a picture the texts stand together in the middle.
                 alignment: root.has-picture || root.loading ? LayoutAlignment.stretch : LayoutAlignment.center;
                 if root.has-picture: Rectangle {
-                    Pet { width: 100%; height: 100%; source: root.pet; }
+                    Pet {
+                        x: (parent.width - self.width) / 2;
+                        height: Math.min(parent.height, self.source.height * 1px);
+                        source: root.pet;
+                    }
                 }
                 if root.loading: Rectangle {
                     Rectangle {
@@ -117,15 +122,16 @@ export component PetsScreen inherits Page {
                     color: Theme.accent;
                     horizontal-alignment: center;
                 }
-                Text {
+                // Below a picture there is only room for one line.
+                if !root.has-picture || root.current > 0: Text {
                     text: root.current > 0 ? root.name : root.installed-name != "" ? root.installed-name : "No pet installed";
                     color: Theme.text;
                     font-size: Theme.font-14;
                     horizontal-alignment: center;
                     overflow: elide;
                 }
-                Text {
-                    text: root.status != "" ? root.status : root.animations[root.animation];
+                if !root.has-picture || root.current == 0: Text {
+                    text: root.status;
                     color: Theme.text-dim;
                     font-size: Theme.font-10;
                     horizontal-alignment: center;
@@ -155,6 +161,12 @@ export component PetsScreen inherits Page {
                 variant: "secondary";
                 last-in-group: !root.button-enabled;
                 clicked => { root.toggle(); }
+            }
+            if root.current > 0: AppButton {
+                text: "Search";
+                variant: "secondary";
+                last-in-group: !root.button-enabled;
+                clicked => { root.find(); }
             }
             AppButton {
                 text: root.button;

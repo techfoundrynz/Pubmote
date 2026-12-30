@@ -1,7 +1,7 @@
 //! The download of a pet against scripted servers.
 mod common;
 use common::*;
-use pm_core::pets::*;
+use pm_core::{pet_player::Animation, pets::*};
 use pm_hal::{EspErr, EspResult};
 use pm_net::pets::*;
 use std::cell::RefCell;
@@ -17,9 +17,7 @@ fn catalog() -> Step {
     answer("200 OK", br#"{"page":3,"pages":9,"pets":[{"id":"cat","name":"Cat"}]}"#)
 }
 fn pet() -> Vec<u8> {
-    let mut bytes = PET_HEADER.to_vec();
-    bytes.extend((PET_HEADER.len()..PET_BYTES).map(|n| (n % 251) as u8));
-    bytes
+    test_file(|animation, column| (animation * 10 + column) as u8)
 }
 /// The result, and what the page got.
 fn run(script: &Script, wanted: impl Fn(usize) -> bool) -> (EspResult, Vec<String>) {
@@ -27,23 +25,28 @@ fn run(script: &Script, wanted: impl Fn(usize) -> bool) -> (EspResult, Vec<Strin
     let result = block_on(download_pet(
         script,
         SERVER,
-        3,
+        &catalog_url(SERVER, "a cat", 3),
         || wanted(shown.borrow().len()),
         |part| {
             shown.borrow_mut().push(match part {
                 Part::Progress(percent) => return progress.borrow_mut().push(percent),
                 Part::Info(pet) => format!("{} {}", pet.name, pet.pages),
-                Part::Picture(picture) => {
-                    assert!(picture.bytes() == pet());
+                Part::Preview(picture) => {
+                    assert!(picture.frame(Animation::Idle, 5).all(|color| color == [5, 200, 0, 255]));
+                    "preview".into()
+                }
+                Part::Picture(picture, file) => {
+                    assert!(picture.frame(Animation::Review, 5).all(|color| color == [85, 200, 0, 255]));
+                    assert!(*file == pet());
                     "picture".into()
                 }
             });
         },
     ));
     assert_eq!(script.log.borrow().open, 0, "the connection is closed");
-    let steps = [0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90, 99];
-    assert!(steps.starts_with(&progress.borrow()), "{progress:?}");
-    assert!(result.is_err() || progress.borrow().len() == steps.len());
+    let progress = progress.into_inner();
+    assert!(progress.is_sorted() && progress.iter().all(|percent| percent % 5 == 0 && *percent < 100), "{progress:?}");
+    assert!(result.is_err() || progress.len() > 2);
     (result, shown.into_inner())
 }
 
@@ -52,10 +55,11 @@ fn downloads_a_pet_over_one_connection() {
     let script = Script::new([Ok(vec![catalog(), answer("200 OK", &pet())])]);
     let (result, shown) = run(&script, |_| true);
     assert_eq!(result, Ok(()));
-    assert_eq!(shown, ["Cat 9", "picture"]);
+    assert_eq!(shown, ["Cat 9", "preview", "picture"]);
     let log = script.log.borrow();
     let requests: Vec<&str> = log.requests[0].2.lines().filter(|line| line.starts_with("GET")).collect();
-    assert_eq!(requests, ["GET /pets/catalog?page=3&pageSize=1 HTTP/1.1", "GET /pets/cat.pet HTTP/1.1"]);
+    let picture = format!("GET /pets/{}/cat.png HTTP/1.1", PET_FRAME.0);
+    assert_eq!(requests, ["GET /pets/catalog?page=3&pageSize=1&q=a%20cat HTTP/1.1", &picture]);
 }
 #[test]
 fn stops_when_the_user_wants_something_else() {
@@ -67,21 +71,22 @@ fn stops_when_the_user_wants_something_else() {
 }
 #[test]
 fn refuses_bad_answers() {
-    let mut wrong_header = pet();
-    wrong_header[8] = 47;
-    let mut too_long = pet();
-    too_long.push(0);
+    let mut wrong_width = pet();
+    wrong_width[19] += 1;
     for (pet, error) in [
-        (answer("404 Not Found", b"{}"), EspErr::INVALID_RESPONSE),
-        (answer("200 OK", &wrong_header), EspErr::INVALID_RESPONSE),
-        (answer("200 OK", &pet()[..PET_BYTES / 2]), EspErr::INVALID_SIZE),
-        (answer("200 OK", &too_long), EspErr::INVALID_SIZE),
+        (answer("502 Bad Gateway", b"{}"), EspErr::INVALID_RESPONSE),
+        (answer("200 OK", &wrong_width), EspErr::INVALID_RESPONSE),
+        (answer("200 OK", &pet()[..pet().len() / 2]), EspErr::INVALID_RESPONSE),
+        (answer("200 OK", b""), EspErr::INVALID_SIZE),
+        (answer("200 OK", &vec![0; PET_FILE_MAX + 1]), EspErr::INVALID_SIZE),
+        (Step::Data(b"HTTP/1.1 200 OK\r\nContent-Length: 9000\r\n\r\nshort".to_vec()), EspErr::INVALID_SIZE),
         (Step::Stall, EspErr::HTTP_EAGAIN),
         (Step::Reset, EspErr::FAIL),
     ] {
         assert_eq!(run(&Script::new([Ok(vec![catalog(), pet])]), |_| true).0, Err(error));
     }
     for (catalog, error) in [
+        (answer("404 Not Found", b"{}"), EspErr::NOT_FOUND),
         (answer("503 Busy", b"{}"), EspErr::INVALID_RESPONSE),
         (answer("200 OK", b"{}"), EspErr::INVALID_RESPONSE),
         (answer("200 OK", &[b' '; 2000]), EspErr::INVALID_RESPONSE),

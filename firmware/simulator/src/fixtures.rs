@@ -4,6 +4,7 @@
 //! `handle`, `capture_scenarios`), so that a picture from here and one from the browser
 //! simulator show the same thing. No firmware logic runs; `tests/tools/compare_ui.py` compares both.
 use pm_board::{HOR_RES, VER_RES};
+use pm_core::pets::PET_FRAME;
 use pm_screens::{
     display::event_loop::fake::{Frame, Ui},
     ui::color_utils::generate_color_slider_track,
@@ -111,12 +112,14 @@ pub fn boards(ui: &Ui, paired: bool) {
 }
 /// A made-up pet: a round face. The other version is in `browser/main.rs`.
 fn pet() -> Image {
-    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(48, 52);
+    let (width, height) = (PET_FRAME.0 as i32, PET_FRAME.1 as i32);
+    let r = width * 2 / 5;
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(width as u32, height as u32);
     for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
-        let (x, y) = ((i % 48) as i32 - 24, (i / 48) as i32 - 26);
-        let eye = (x.abs() - 8).pow(2) + (y + 4).pow(2) < 9;
+        let (x, y) = (i as i32 % width - width / 2, i as i32 / width - height / 2);
+        let eye = (x.abs() - r * 2 / 5).pow(2) + (y + r / 5).pow(2) < (r / 7).pow(2);
         let face = if eye { Rgba8Pixel::new(0, 0, 0, 255) } else { Rgba8Pixel::new(80, 200, 240, 255) };
-        *pixel = if x * x + y * y < 400 { face } else { Default::default() };
+        *pixel = if x * x + y * y < r * r { face } else { Default::default() };
     }
     Image::from_rgba8(pixels)
 }
@@ -294,7 +297,7 @@ pub fn render(name: &str) -> Frame {
     let state = ui.state();
     match name {
         "charge-full" => state.set_charge_label("Charged".into()),
-        "charge-estimate" => state.set_charge_time_estimate("About 40 min remaining".into()),
+        "charge-estimate" => state.set_charge_time_estimate("~40 min left".into()),
         "switch-focus" => state.set_show_invert_switch(true),
         "boards-empty" => boards(&ui, false),
         "wifi-keyboard" | "keyboard-focus" => {
@@ -303,7 +306,7 @@ pub fn render(name: &str) -> Frame {
             state.set_wifi_masked_value("******".into());
         }
         "charge-pet" => {
-            state.set_charge_time_estimate("About 40 min remaining".into());
+            state.set_charge_time_estimate("~40 min left".into());
             state.set_pet_image(pet());
         }
         "stats-pet" => state.set_pet_image(pet()),

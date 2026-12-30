@@ -4371,6 +4371,7 @@ name = "pm-core"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "miniz_oxide 0.9.1",
  "pm-board",
 ]
 

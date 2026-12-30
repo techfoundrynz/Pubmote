@@ -54,22 +54,6 @@ pub fn pet_set_installed(picture: Option<PetPicture>) {
 pub fn pet_set_gallery(picture: Option<PetPicture>) {
     change(|pet| pet.gallery = picture);
 }
-/// The file of the pet in the gallery, if there is memory for a copy.
-pub fn pet_copy_gallery() -> Option<PetPicture> {
-    PET.with(|pet| {
-        let (pet, mut copy) = (pet.borrow(), alloc::vec::Vec::new());
-        copy.try_reserve_exact(PET_BYTES).ok()?;
-        copy.extend_from_slice(pet.gallery.as_ref()?.bytes());
-        PetPicture::new(copy)
-    })
-}
-/// The pet in the gallery is the one on the main screen.
-pub fn pet_gallery_is_installed() -> bool {
-    PET.with(|pet| {
-        let pet = pet.borrow();
-        matches!((&pet.gallery, &pet.installed), (Some(a), Some(b)) if a.bytes() == b.bytes())
-    })
-}
 pub fn handle_pet_tapped() {
     PET.with(|pet| {
         let pet = &mut *pet.borrow_mut();
@@ -130,9 +114,7 @@ pub fn pet_update() {
         pet.shown = shown;
         state.set_pet_image(shown.map_or_else(Image::default, |(animation, column)| {
             let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(PET_FRAME.0 as u32, PET_FRAME.1 as u32);
-            for (pixel, [r, g, b, a]) in
-                pixels.make_mut_slice().iter_mut().zip(picture.frame(animation as usize, column))
-            {
+            for (pixel, [r, g, b, a]) in pixels.make_mut_slice().iter_mut().zip(picture.frame(animation, column)) {
                 *pixel = Rgba8Pixel::new(r, g, b, a);
             }
             Image::from_rgba8_premultiplied(pixels)
