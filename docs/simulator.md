@@ -131,8 +131,8 @@ simulator previews** then puts the result on GitHub Pages:
 | Release | `https://pubmote.com/simulator/releases/<tag>/` |
 
 A comment on the pull request links to the preview and to the comparison, and so do the notes of a release. The
-preview of a pull request only has its newest version, and goes away when the pull request is closed. That of a
-release stays as it is.
+preview of a pull request only has its newest version. It goes away at the next push to `master` after the pull
+request is closed, or within a day. That of a release stays as it is.
 
 - The first workflow has no rights to write, also for pull requests from forks. The second only runs code from the
   default branch, checks to which pull request or tag the result belongs, and copies static files.
