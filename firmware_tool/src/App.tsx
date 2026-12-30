@@ -2,15 +2,32 @@ import React, { useRef, useState } from 'react';
 import Header from './components/Header';
 import { ESPService } from './services/espService';
 import { TerminalService } from './services/terminal';
-import { DeviceInfoData, FlashProgress as FlashProgressType, ReleaseType } from './types';
+import {
+  ConnectionError,
+  DeviceInfoData,
+  FlashProgress as FlashProgressType,
+  ReleaseType,
+} from './types';
 import SettingsPage from './components/SettingsPage';
 import FirmwarePage from './components/FirmwarePage';
-import DeviceInfoPage from './components/DeviceInfoPage';
+import { FloatAccessoriesSelector } from './components/FloatAccessoriesSelector';
+import { Footer } from './components/Footer';
+import { Terminal } from './components/Terminal';
 import { DeviceToolsProvider } from './context/DeviceToolsContext';
 import { DeviceInfo } from './components/DeviceInfo';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { Dialog } from './components/ui/Dialog';
 import { fetchFirmwareReleases, otaUrl } from './utils/ota';
+import { cn } from './utils/cn';
+import { describeConnectionError } from './utils/connectionError';
+
+const TABS = [
+  { id: 'flash', label: 'Flash' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'console', label: 'Console' },
+  { id: 'accessories', label: 'Float Accessories' },
+] as const;
+type TabId = (typeof TABS)[number]['id'];
 
 // Helper function to compare semantic versions
 const compareVersions = (v1: string, v2: string): number => {
@@ -34,7 +51,8 @@ const AppContent = () => {
   const { toast } = useToast();
   const [isConnecting, setIsConnecting] = useState(false);
   const [downloadingDiagnostics, setDownloadingDiagnostics] = useState(false);
-  const [activeTab, setActiveTab] = useState(0);
+  const [connectionError, setConnectionError] = useState<ConnectionError | null>(null);
+  const [activeTab, setActiveTab] = useState<TabId>('flash');
   const [flashProgress, setFlashProgress] = useState<FlashProgressType>({
     status: 'idle',
     progress: 0,
@@ -44,7 +62,6 @@ const AppContent = () => {
   });
   const [isElfLoaded, setIsElfLoaded] = useState(false);
   const [errorDialog, setErrorDialog] = useState<{
-    isOpen: boolean;
     title: string;
     message: string;
   } | null>(null);
@@ -137,6 +154,7 @@ const AppContent = () => {
 
   const handleConnect = async () => {
     setIsConnecting(true);
+    setConnectionError(null);
     try {
       setDeviceInfo({ connected: false });
       const info = await espService.connect();
@@ -144,7 +162,6 @@ const AppContent = () => {
         ...info,
         connected: true,
       });
-      toast.success('Device connected');
       // Check for updates after successful connection
       checkForUpdates();
 
@@ -161,8 +178,7 @@ const AppContent = () => {
     } catch (error) {
       console.error('Connection error:', error);
       setDeviceInfo({ connected: false });
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      toast.error(`Connection failed: ${errorMessage}`);
+      setConnectionError(describeConnectionError(error));
     } finally {
       setIsConnecting(false);
     }
@@ -171,7 +187,6 @@ const AppContent = () => {
   const handleDisconnect = () => {
     espService.disconnect();
     setDeviceInfo({ connected: false });
-    toast.info('Device disconnected');
   };
 
   const handleDownloadDiagnostics = async () => {
@@ -197,6 +212,7 @@ const AppContent = () => {
   };
 
   const handleViewCoredump = async () => {
+    setActiveTab('console');
     try {
       await espService.sendCommand('coredump_print');
     } catch (e) {
@@ -272,7 +288,6 @@ const AppContent = () => {
         console.warn('Debug symbol download failed:', downloadError);
         if (isManual) {
           setErrorDialog({
-            isOpen: true,
             title: 'Download Failed',
             message: 'Auto-download failed. Opening browser to download manually.',
           });
@@ -283,7 +298,6 @@ const AppContent = () => {
       console.error('Failed to fetch release info:', error);
       if (isManual) {
         setErrorDialog({
-          isOpen: true,
           title: 'Error Checking Releases',
           message: error instanceof Error ? error.message : 'Unknown error occurred',
         });
@@ -295,43 +309,39 @@ const AppContent = () => {
   React.useEffect(() => {
     espService.onDisconnect = () => {
       handleDisconnect();
-      toast.error('Device disconnected unexpectedly');
+      toast.error('The remote was disconnected');
     };
     return () => {
       espService.onDisconnect = undefined;
     };
   }, [espService, handleDisconnect, toast]);
 
-  const tabs = [
-    {
-      label: 'Firmware',
-      content: <FirmwarePage onLoadElf={handleLoadElf} />,
-    },
-    {
-      label: 'Settings',
-      content: <SettingsPage />,
-    },
-    {
-      label: 'Float Accessories',
-      content: <DeviceInfoPage />,
-    },
-  ];
+  // Arrow keys move between tabs, as the tab pattern of ARIA asks for
+  const handleTabKey = (event: React.KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = TABS.findIndex(({ id }) => id === activeTab);
+    const next = TABS[(index + step + TABS.length) % TABS.length].id;
+    setActiveTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+
+  const panel = (id: TabId) => ({
+    id: `panel-${id}`,
+    role: 'tabpanel',
+    'aria-labelledby': `tab-${id}`,
+    hidden: activeTab !== id,
+  });
+
+  const hasUpdate =
+    latestVersion && deviceInfo.version && compareVersions(latestVersion, deviceInfo.version) > 0;
 
   return (
-    <div className="h-screen flex flex-col bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] overflow-hidden">
-      <Header
-        isConnected={deviceInfo.connected}
-        isConnecting={isConnecting}
-        onConnect={handleConnect}
-        onDisconnect={handleDisconnect}
-      />
-      <Dialog
-        isOpen={!!errorDialog?.isOpen}
-        onClose={() => setErrorDialog(null)}
-        title={errorDialog?.title || ''}
-        message={errorDialog?.message || ''}
-      />
-      <main className="flex-1 min-h-0 px-4 pb-8 max-w-screen-2xl mx-auto w-full">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <Header />
+      {errorDialog && <Dialog {...errorDialog} onClose={() => setErrorDialog(null)} />}
+      <main className="grid gap-x-14 gap-y-6 pt-2 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <DeviceToolsProvider
           terminal={terminal}
           espService={espService}
@@ -342,58 +352,75 @@ const AppContent = () => {
           sendTerminalCommand={handleSendTerminalCommand}
           disconnect={handleDisconnect}
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-            {/* Sidebar */}
-            <div className="lg:col-span-6 flex flex-col min-h-0">
-              <DeviceInfo
-                deviceInfo={deviceInfo}
-                onSendCommand={handleSendTerminalCommand}
-                terminal={terminal}
-                onViewCoredump={handleViewCoredump}
-                onDownloadDiagnostics={handleDownloadDiagnostics}
-                downloadingDiagnostics={downloadingDiagnostics}
-                onClearCoredump={handleClearCoredump}
+          <DeviceInfo
+            deviceInfo={deviceInfo}
+            flashProgress={flashProgress}
+            isConnecting={isConnecting}
+            connectionError={connectionError}
+            onConnect={handleConnect}
+            onDisconnect={handleDisconnect}
+            onViewCoredump={handleViewCoredump}
+            onClearCoredump={handleClearCoredump}
+            onDownloadDiagnostics={handleDownloadDiagnostics}
+            downloadingDiagnostics={downloadingDiagnostics}
+            update={hasUpdate ? latestVersion : null}
+          />
+
+          <div className="min-w-0">
+            <div
+              role="tablist"
+              aria-label="Pages"
+              onKeyDown={handleTabKey}
+              className="mb-6 flex gap-x-4 sm:gap-x-6 overflow-x-auto border-b border-line"
+            >
+              {TABS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  id={`tab-${id}`}
+                  role="tab"
+                  aria-selected={activeTab === id}
+                  aria-controls={`panel-${id}`}
+                  tabIndex={activeTab === id ? 0 : -1}
+                  onClick={() => setActiveTab(id)}
+                  className={cn(
+                    'whitespace-nowrap border-b-2 border-transparent py-3 font-display text-base font-semibold text-dim -outline-offset-2 hover:text-ink',
+                    activeTab === id && 'border-accent text-ink',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* These two stay mounted: one keeps the chosen firmware, the other collects the log */}
+            <div {...panel('flash')}>
+              <FirmwarePage
                 onLoadElf={handleLoadElf}
-                onDownloadElf={(isManual) => handleDownloadElf(undefined, undefined, isManual)}
+                onOpenSettings={() => setActiveTab('settings')}
+              />
+            </div>
+            <div {...panel('console')}>
+              <Terminal
+                terminal={terminal}
+                onSendCommand={handleSendTerminalCommand}
+                visible={activeTab === 'console'}
+                disabled={!deviceInfo.connected}
+                deviceInfo={deviceInfo}
+                onLoadElf={handleLoadElf}
+                onDownloadElf={() => handleDownloadElf(undefined, undefined, true)}
                 isElfLoaded={isElfLoaded}
-                updateAvailable={
-                  !!(
-                    latestVersion &&
-                    deviceInfo.version &&
-                    compareVersions(latestVersion, deviceInfo.version) > 0
-                  )
-                }
-                flashProgress={flashProgress}
                 getCompletions={espService.getCompletions}
               />
             </div>
-
-            {/* Main Content */}
-            <div className="lg:col-span-6 flex flex-col min-h-0">
-              <div className="mb-6 border-b border-gray-800 flex-shrink-0">
-                <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-                  {tabs.map((tab, index) => (
-                    <button
-                      key={index}
-                      onClick={() => setActiveTab(index)}
-                      className={`py-2 px-1 border-b-2 font-medium text-sm transition-colors duration-200 ${
-                        activeTab === index
-                          ? 'border-blue-500 text-blue-500'
-                          : 'border-transparent text-gray-400 hover:text-gray-300 hover:border-gray-700'
-                      }`}
-                      aria-selected={activeTab === index}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </nav>
-              </div>
-
-              <div className="min-h-0 overflow-y-auto space-y-6">{tabs[activeTab].content}</div>
+            <div {...panel('settings')}>{activeTab === 'settings' && <SettingsPage />}</div>
+            <div {...panel('accessories')}>
+              {activeTab === 'accessories' && <FloatAccessoriesSelector />}
             </div>
           </div>
         </DeviceToolsProvider>
       </main>
+      <Footer />
     </div>
   );
 };

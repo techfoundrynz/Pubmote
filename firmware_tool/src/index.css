@@ -2,87 +2,163 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The font of the remote: firmware/slint/fonts/Saira-SemiBold.ttf as woff2. Basic Latin only. */
+@font-face {
+  font-family: Saira;
+  src: url('./assets/saira-semibold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    /* Light mode colors */
-    --color-bg-primary: #ffffff;
-    --color-bg-secondary: #e5e5e5;
-    --color-bg-tertiary: #d4d4d4;
-    --color-bg-hover: #c4c4c4;
-    --color-bg-disabled: #d4d4d4;
-    --color-text-primary: #000000;
-    --color-text-secondary: #262626;
-    --color-text-tertiary: #525252;
-    --color-text-disabled: #737373;
-    --color-border: #d4d4d4;
-    --color-scrollbar-track: #f5f5f5;
-    --color-scrollbar-thumb: #d4d4d4;
-    --color-scrollbar-thumb-hover: #a3a3a3;
-
-    /* Badge colors - light backgrounds in light mode */
-    --badge-green-bg: #dcfce7;
-    --badge-green-text: #15803d;
-    --badge-green-border: #16a34a;
-    --badge-red-bg: #fee2e2;
-    --badge-red-text: #b91c1c;
-    --badge-red-border: #dc2626;
-    --badge-blue-bg: #dbeafe;
-    --badge-blue-text: #1d4ed8;
-    --badge-blue-border: #2563eb;
-
-    /* Danger color - red-600 in light mode */
-    --color-danger: #dc2626;
+    color-scheme: light;
+    --page: #f3f5f6;
+    --surface: #ffffff;
+    --raised: #e4e9eb;
+    --line: #cdd5d9;
+    --control: #76838a;
+    --ink: #12181b;
+    --dim: #525f66;
+    --accent: #0b63b8;
+    --accent-hover: #084e93;
+    --on-accent: #ffffff;
+    --ok: #1d7318;
+    --warn: #855000;
+    --bad: #b3261e;
+    --on-bad: #ffffff;
+    --brand: #389631;
   }
 
+  /* Follows firmware/slint/ui/theme.slint */
   .dark {
-    /* Dark mode colors */
-    --color-bg-primary: #0a0a0a;
-    --color-bg-secondary: #171717;
-    --color-bg-tertiary: #1f1f1f;
-    --color-bg-hover: #2a2a2a;
-    --color-bg-disabled: #2a2a2a;
-    --color-text-primary: #d4d4d4;
-    --color-text-secondary: #a3a3a3;
-    --color-text-tertiary: #737373;
-    --color-text-disabled: #525252;
-    --color-border: #404040;
-    --color-scrollbar-track: #0a0a0a;
-    --color-scrollbar-thumb: #2a2a2a;
-    --color-scrollbar-thumb-hover: #3a3a3a;
+    color-scheme: dark;
+    --page: #0b0d0e;
+    --surface: #15191b;
+    --raised: #22292c;
+    --line: #2e373b;
+    --control: #6c7a81;
+    --ink: #f2f5f6;
+    --dim: #9da9af;
+    --accent: #2196f3;
+    --accent-hover: #55b0f7;
+    --on-accent: #00131f;
+    --ok: #55c74e;
+    --warn: #ffc145;
+    --bad: #ff6369;
+    --on-bad: #240003;
+    --brand: #4bb043;
+  }
 
-    /* Badge colors - dark backgrounds in dark mode */
-    --badge-green-bg: #14532d;
-    --badge-green-text: #86efac;
-    --badge-green-border: #22c55e;
-    --badge-red-bg: #7f1d1d;
-    --badge-red-text: #fca5a5;
-    --badge-red-border: #ef4444;
-    --badge-blue-bg: #1e3a8a;
-    --badge-blue-text: #93c5fd;
-    --badge-blue-border: #3b82f6;
+  body {
+    @apply bg-page text-ink antialiased;
+  }
 
-    /* Danger color - red-700 in dark mode (one shade darker) */
-    --color-danger: #b91c1c;
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--accent);
   }
 }
 
-body {
-  @apply antialiased;
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-control px-4 py-1.5 text-center font-display text-sm font-semibold transition-colors;
+  }
+
+  .btn:hover {
+    @apply bg-raised;
+  }
+
+  .btn-primary {
+    @apply border-transparent bg-accent text-on-accent;
+  }
+
+  .btn-primary:hover {
+    @apply bg-accent-hover;
+  }
+
+  .btn-danger {
+    @apply border-bad text-bad;
+  }
+
+  .btn-danger:hover {
+    @apply bg-bad text-on-bad;
+  }
+
+  .btn:disabled {
+    @apply cursor-not-allowed border-line bg-transparent text-dim;
+  }
+
+  .field {
+    @apply min-h-10 w-full rounded-md border border-control bg-surface px-3 py-1.5 text-sm text-ink;
+  }
+
+  .field:disabled {
+    @apply cursor-not-allowed border-line bg-transparent text-dim;
+  }
+
+  .link {
+    @apply text-accent underline underline-offset-2;
+  }
+
+  .link:hover {
+    @apply text-accent-hover;
+  }
+
+  summary {
+    @apply cursor-pointer;
+  }
 }
 
-::-webkit-scrollbar {
-  @apply w-2;
+/* Something happens, but nobody knows how long it takes */
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
 }
 
-::-webkit-scrollbar-track {
-  background-color: var(--color-scrollbar-track);
+.sweep {
+  width: 33%;
+  animation: sweep 1.4s ease-in-out infinite;
 }
 
-::-webkit-scrollbar-thumb {
-  background-color: var(--color-scrollbar-thumb);
-  border-radius: 4px;
+@keyframes dial {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -84;
+  }
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-scrollbar-thumb-hover);
+.dial-busy {
+  animation: dial 1.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .sweep {
+    width: 100%;
+    opacity: 0.4;
+  }
 }

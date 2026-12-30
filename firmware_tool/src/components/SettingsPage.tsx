@@ -2,7 +2,9 @@ import React from 'react';
 import { Download, Eraser, Eye, EyeOff, RefreshCcw, Save, Upload } from 'lucide-react';
 import useDeviceTools from '../hooks/useDeviceTools';
 import { useToast } from '../context/ToastContext';
-import { Dropdown } from './ui/Dropdown';
+import { cn } from '../utils/cn';
+import { Dialog } from './ui/Dialog';
+import { Notice } from './ui/Notice';
 import {
   parseSettings,
   requestSettingsJson,
@@ -17,9 +19,7 @@ import {
   type SettingsValues,
 } from '../services/settingsProtocol';
 import { createSettingsBackup, mergeSettingsBackup } from '../services/settingsBackup';
-
-const INPUT_CLASSES =
-  'w-full rounded-lg border border-gray-600 bg-[var(--color-bg-tertiary)] px-3 py-1.5 text-sm text-[var(--color-text-primary)] focus:ring-2 focus:ring-blue-500 disabled:opacity-50';
+import { isFlashing } from '../utils/flash';
 
 function listCell(item: ListItemField, value: string | number | undefined) {
   if (item.secret) return '••••••';
@@ -35,6 +35,7 @@ const SettingsPage: React.FC<unknown> = () => {
   const [values, setValues] = React.useState<SettingsValues>({});
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [confirmReset, setConfirmReset] = React.useState(false);
   const [visible, setVisible] = React.useState<Record<string, boolean>>({});
   const backupInput = React.useRef<HTMLInputElement | null>(null);
   const [restoreSummary, setRestoreSummary] = React.useState('');
@@ -133,7 +134,7 @@ const SettingsPage: React.FC<unknown> = () => {
           setValues(merged.values);
           let summary = 'No compatible settings found. Current device values were kept.';
           if (merged.restored)
-            summary = `Loaded ${merged.restored} compatible settings. Review the values and press Save to apply.`;
+            summary = `Loaded ${merged.restored} compatible settings. Review the values and press “Save to remote” to apply.`;
           if (merged.skipped.length)
             summary += ` Skipped unknown or incompatible fields: ${merged.skipped.join(', ')}.`;
           if (merged.newer)
@@ -188,7 +189,7 @@ const SettingsPage: React.FC<unknown> = () => {
         const rows = (values[field.key] as ListValue | undefined) ?? [];
         if (!rows.length)
           return (
-            <p id={`setting-${field.key}`} className="text-sm">
+            <p id={`setting-${field.key}`} className="text-sm text-dim">
               None
             </p>
           );
@@ -198,10 +199,7 @@ const SettingsPage: React.FC<unknown> = () => {
               <thead>
                 <tr>
                   {field.items.map((item) => (
-                    <th
-                      key={item.key}
-                      className="pr-3 text-left font-normal text-[var(--color-text-secondary)]"
-                    >
+                    <th key={item.key} className="pb-1 pr-4 text-left font-normal text-dim">
                       {item.label}
                     </th>
                   ))}
@@ -211,7 +209,7 @@ const SettingsPage: React.FC<unknown> = () => {
                 {rows.map((row, index) => (
                   <tr key={index}>
                     {field.items.map((item) => (
-                      <td key={item.key} className="pr-3">
+                      <td key={item.key} className="py-1 pr-4">
                         {listCell(item, row[item.key])}
                       </td>
                     ))}
@@ -224,25 +222,25 @@ const SettingsPage: React.FC<unknown> = () => {
       }
       case 'integer':
         return (
-          <Dropdown
+          <select
             id={`setting-${field.key}`}
-            label={
-              field.options.find((option) => option.value === values[field.key])?.label ||
-              'Choose a value'
-            }
+            aria-describedby={`help-${field.key}`}
             disabled={locked}
             value={String(values[field.key])}
-            options={field.options.map((option) => ({
-              ...option,
-              value: String(option.value),
-            }))}
-            onChange={(value) =>
+            onChange={(event) =>
               setValues((previous) => ({
                 ...previous,
-                [field.key]: Number(value),
+                [field.key]: Number(event.target.value),
               }))
             }
-          />
+            className="field"
+          >
+            {field.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         );
       case 'range':
         return (
@@ -264,7 +262,8 @@ const SettingsPage: React.FC<unknown> = () => {
               else if (value !== '') value = event.target.valueAsNumber;
               setValues((previous) => ({ ...previous, [field.key]: value }));
             }}
-            className={INPUT_CLASSES}
+            aria-describedby={`help-${field.key}`}
+            className={cn('field', field.color && 'h-10 w-20 p-1')}
           />
         );
       case 'string':
@@ -282,13 +281,14 @@ const SettingsPage: React.FC<unknown> = () => {
                   [field.key]: event.target.value,
                 }))
               }
-              className={`${INPUT_CLASSES} ${field.secret ? 'pr-10' : ''}`}
+              aria-describedby={`help-${field.key}`}
+              className={cn('field', field.secret && 'pr-11')}
             />
             {field.secret && (
               <button
                 type="button"
                 aria-label={visible[field.key] ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex items-center pr-3"
+                className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-dim hover:text-ink"
                 onClick={() =>
                   setVisible((previous) => ({
                     ...previous,
@@ -310,41 +310,68 @@ const SettingsPage: React.FC<unknown> = () => {
   );
   const groups = [...new Set(metadata?.fields.map((field) => field.group) || [])];
 
+  if (!available)
+    return (
+      <div className="space-y-4">
+        <h2 className="text-2xl">Settings</h2>
+        <p className="max-w-prose leading-relaxed text-dim">
+          {isFlashing(flashProgress)
+            ? 'The settings come back when flashing has finished and you connect again.'
+            : deviceInfo.connected && deviceInfo.hasFirmware === false
+              ? 'This remote has no settings yet. Flash a firmware first.'
+              : 'Connect your remote to see and change its settings, or to save a backup of them.'}
+        </p>
+      </div>
+    );
+
   return (
-    <div className="rounded-lg bg-[var(--color-bg-secondary)] p-6">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold">Remote Settings</h2>
+    <div className="space-y-8">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl">Settings</h2>
         <button
+          type="button"
           onClick={() => void run()}
           disabled={disabled}
           title="Reload settings"
           aria-label="Reload settings"
-          className="disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn w-10 px-0"
         >
-          <RefreshCcw className="h-5 w-5" />
+          <RefreshCcw aria-hidden className={cn('h-4 w-4', busy && 'animate-spin')} />
         </button>
       </div>
-      {busy && <p role="status">Loading settings...</p>}
-      {error && (
-        <p role="alert" className="my-3 text-red-400">
-          {error}
+      {busy && !metadata && (
+        <p role="status" className="text-sm text-dim">
+          Loading settings…
         </p>
       )}
-      <div className="mb-6 space-y-2">
+      {error && (
+        <Notice tone="bad" title="That did not work" role="alert">
+          <p className="break-words">{error}</p>
+        </Notice>
+      )}
+      {metadata?.warning && (
+        <Notice tone="warn" title="Check the input pins">
+          <p>{metadata.warning}</p>
+        </Notice>
+      )}
+
+      <div className="space-y-3">
         <div className="flex flex-wrap gap-3">
           <button
+            type="button"
             disabled={disabled || !metadata}
             onClick={() => void run('backup')}
-            className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm bg-[var(--color-bg-tertiary)] disabled:opacity-50"
+            className="btn"
           >
-            <Download className="h-4 w-4" /> Save config backup
+            <Download aria-hidden className="h-4 w-4" /> Save backup
           </button>
           <button
+            type="button"
             disabled={disabled || !metadata}
             onClick={() => backupInput.current?.click()}
-            className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm bg-[var(--color-bg-tertiary)] disabled:opacity-50"
+            className="btn"
           >
-            <Upload className="h-4 w-4" /> Restore config backup
+            <Upload aria-hidden className="h-4 w-4" /> Restore backup
           </button>
           <input
             ref={backupInput}
@@ -359,59 +386,92 @@ const SettingsPage: React.FC<unknown> = () => {
             }}
           />
         </div>
-        <p className="text-sm text-[var(--color-text-secondary)]">
-          Backups contain saved device settings, including Wi-Fi credentials.
+        <p className="text-sm text-dim">
+          A backup is a file with everything on this page, including your Wi-Fi password. Keep it
+          private.
         </p>
         {restoreSummary && (
-          <p role="status" className="text-sm">
-            {restoreSummary}
-          </p>
+          <Notice tone="info" title="Backup opened" role="status">
+            <p>{restoreSummary}</p>
+          </Notice>
         )}
       </div>
-      <div className="space-y-6">
-        {groups.map((group) => (
-          <section key={group}>
-            <h3 className="font-medium mb-3">{group}</h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {metadata?.fields
-                .filter((field) => field.group === group)
-                .map((field) => (
-                  <div key={field.key} className={field.type === 'list' ? 'sm:col-span-2' : ''}>
-                    <label htmlFor={`setting-${field.key}`} className="block text-sm mb-1">
-                      {field.label}
-                    </label>
-                    {renderField(field)}
-                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                      {field.description}
-                    </p>
-                  </div>
-                ))}
-            </div>
-          </section>
-        ))}
-        {metadata?.warning && <p className="text-sm text-yellow-300">{metadata.warning}</p>}
-        {validation && !validation.success && (
-          <p role="alert" className="text-sm text-red-400">
-            {validation.error.issues.map((issue) => issue.message).join('. ')}
-          </p>
+
+      {groups.map((group) => (
+        <section key={group} className="border-t border-line pt-6">
+          <h3 className="mb-4 text-lg">{group}</h3>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            {metadata?.fields
+              .filter((field) => field.group === group)
+              .map((field) => (
+                <div
+                  key={field.key}
+                  className={cn('min-w-0', field.type === 'list' && 'sm:col-span-2')}
+                >
+                  <label
+                    htmlFor={`setting-${field.key}`}
+                    className="mb-1.5 block text-sm font-medium"
+                  >
+                    {field.label}
+                  </label>
+                  {renderField(field)}
+                  <p id={`help-${field.key}`} className="mt-1.5 text-sm text-dim">
+                    {field.description}
+                  </p>
+                </div>
+              ))}
+          </div>
+        </section>
+      ))}
+
+      <section className="space-y-3 border-t border-line pt-6">
+        <h3 className="text-lg">Factory reset</h3>
+        <p className="max-w-prose text-sm text-dim">
+          Sets everything on this page back to the start. The firmware stays.
+        </p>
+        <button
+          type="button"
+          disabled={disabled}
+          className="btn btn-danger"
+          onClick={() => setConfirmReset(true)}
+        >
+          <Eraser aria-hidden className="h-4 w-4" /> Factory reset
+        </button>
+        {confirmReset && (
+          <Dialog
+            title="Reset this remote?"
+            message="This deletes its Wi-Fi details, paired boards, calibration and all other settings. It cannot be undone. A saved backup can bring them back."
+            confirm="Reset remote"
+            onConfirm={() => {
+              setConfirmReset(false);
+              void run('reset');
+            }}
+            onClose={() => setConfirmReset(false)}
+          />
         )}
-        <div className="border-t pt-4 flex items-center justify-between gap-4">
+      </section>
+
+      {metadata && (
+        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-page px-1 py-4">
+          {validation && !validation.success ? (
+            <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
+              {validation.error.issues.map((issue) => issue.message).join('. ')}
+            </p>
+          ) : (
+            <p role="status" className="text-sm text-dim">
+              {changed ? 'You have changes that are not saved.' : 'Everything is saved.'}
+            </p>
+          )}
           <button
-            disabled={disabled}
-            className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm bg-[var(--color-danger)]"
-            onClick={() => void run('reset')}
-          >
-            <Eraser className="h-4 w-4" /> Factory Reset
-          </button>
-          <button
+            type="button"
             onClick={() => void run('save')}
             disabled={disabled || !changed || !validation?.success}
-            className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm bg-blue-600 disabled:opacity-50"
+            className="btn btn-primary"
           >
-            <Save className="h-4 w-4" /> Save
+            <Save aria-hidden className="h-4 w-4" /> Save to remote
           </button>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,21 +1,34 @@
 import React from 'react';
+import { AlertTriangle, CheckCircle, Zap } from 'lucide-react';
 import { FirmwareSelector } from './FirmwareSelector';
 import useDeviceTools from '../hooks/useDeviceTools';
 import { FlashProgress } from './FlashProgress';
+import { Notice } from './ui/Notice';
 import { FirmwareFiles } from '../types';
-import { Usb, Sparkles } from 'lucide-react';
+import { hasWebSerial } from '../utils/connectionError';
+import { isFlashing } from '../utils/flash';
+import { QUICK_START_URL } from '../utils/links';
 
-const FirmwarePage: React.FC<{ onLoadElf?: (file: File) => void }> = ({ onLoadElf }) => {
+interface FirmwarePageProps {
+  onLoadElf: (file: File) => void;
+  onOpenSettings: () => void;
+}
+
+const FirmwarePage: React.FC<FirmwarePageProps> = ({ onLoadElf, onOpenSettings }) => {
   const { deviceInfo, espService, flashProgress, disconnect, setFlashProgress } = useDeviceTools();
   const [selectedFirmware, setSelectedFirmware] = React.useState<FirmwareFiles | null>(null);
+  const [firmwareName, setFirmwareName] = React.useState('');
   const [eraseFlash, setEraseFlash] = React.useState<boolean>(false);
+
+  const handleSelectFirmware = React.useCallback((files: FirmwareFiles | null, name = '') => {
+    setSelectedFirmware(files);
+    setFirmwareName(name);
+  }, []);
 
   React.useEffect(() => {
     if (selectedFirmware?.elf) {
       // Only update the isElfLoaded state, handleLoadElf already calls espService.setElf
-      if (onLoadElf) {
-        onLoadElf(selectedFirmware.elf);
-      }
+      onLoadElf(selectedFirmware.elf);
     } else {
       espService.setElf(null);
     }
@@ -25,20 +38,18 @@ const FirmwarePage: React.FC<{ onLoadElf?: (file: File) => void }> = ({ onLoadEl
     if (!selectedFirmware) return;
 
     try {
-      if (eraseFlash) {
-        setFlashProgress({ status: 'erasing', progress: 20 });
-      }
+      setFlashProgress({ status: eraseFlash ? 'erasing' : 'connecting', progress: 0 });
 
-      const currentProgress = 20;
-
-      await espService.flash(selectedFirmware, eraseFlash, (status) => {
+      await espService.flash(selectedFirmware, eraseFlash, ({ status, progress }) => {
         setFlashProgress({
           status: 'flashing',
-          progress: Math.round(currentProgress + status.progress * (100 - currentProgress)),
+          progress: Math.round(progress * 100),
+          detail: status,
         });
       });
 
       setFlashProgress({ status: 'complete', progress: 100 });
+      setEraseFlash(false);
       disconnect();
     } catch (error) {
       console.error('Flash error:', error);
@@ -50,59 +61,144 @@ const FirmwarePage: React.FC<{ onLoadElf?: (file: File) => void }> = ({ onLoadEl
     }
   };
 
-  const isFirstTimeInstall = deviceInfo.connected && deviceInfo.hasFirmware === false;
+  const handleStartAgain = () => {
+    if (deviceInfo.connected) disconnect();
+    setFlashProgress({ status: 'idle', progress: 0 });
+  };
+
+  const { status } = flashProgress;
+  const flashing = isFlashing(flashProgress);
+  const choose = deviceInfo.hardware ? 'choose a version' : 'choose your hardware and a version';
+  const steps = [
+    !deviceInfo.connected && 'connect your remote',
+    !selectedFirmware && choose,
+  ].filter(Boolean);
+  const missing = !hasWebSerial
+    ? 'This browser cannot flash. Use Chrome or Edge on a computer.'
+    : steps.length > 0 && `First ${steps.join(', and ')}.`;
 
   return (
     <>
-      {isFirstTimeInstall && (
-        <div className="flex items-start gap-3 rounded-lg border border-blue-500/40 bg-blue-900/20 p-4 text-sm text-blue-100">
-          <Sparkles className="h-5 w-5 flex-shrink-0 text-blue-400" />
-          <div>
-            <p className="font-medium">Fresh chip detected — first-time install</p>
-            <p className="mt-1 text-blue-200/80">
-              No firmware was found on this device. It's connected in bootloader mode and ready to
-              flash. Select the firmware package for your hardware below, then click Flash Device.
-            </p>
+      {/* Stays mounted while it is hidden, so that the choice is still there after a flash */}
+      <div hidden={status !== 'idle'}>
+        <FirmwareSelector onSelectFirmware={handleSelectFirmware} deviceInfo={deviceInfo} />
+      </div>
+
+      {status === 'idle' && (
+        <section className="mt-6 space-y-4 border-t border-line pt-6">
+          <h2 className="text-2xl">Flash it</h2>
+          <div className="space-y-3">
+            <label className="flex w-fit cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={eraseFlash}
+                onChange={(e) => setEraseFlash(e.target.checked)}
+                aria-describedby="erase-help"
+                className="mt-1 h-4 w-4 flex-shrink-0"
+              />
+              <span className="font-medium">Erase everything on the remote first</span>
+            </label>
+            <div id="erase-help" className="pl-7">
+              {eraseFlash ? (
+                <Notice tone="warn" title="This cannot be undone">
+                  <p>
+                    It deletes all settings, paired boards, calibration, Wi-Fi details, high scores
+                    and your own games. To keep the settings,{' '}
+                    <button type="button" onClick={onOpenSettings} className="link">
+                      save a backup
+                    </button>{' '}
+                    before you flash.
+                  </p>
+                </Notice>
+              ) : (
+                <p className="max-w-prose text-sm text-dim">
+                  Leave this off for an update. Settings and paired boards stay. The games are
+                  replaced by those of the package.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button
+              type="button"
+              onClick={handleFlash}
+              disabled={!!missing}
+              aria-describedby={missing ? 'flash-missing' : undefined}
+              className="btn btn-primary min-h-12 max-w-full px-6 text-base"
+            >
+              <Zap aria-hidden className="h-4 w-4 flex-shrink-0" />
+              <span className="min-w-0 break-words">
+                {eraseFlash ? 'Erase and flash' : 'Flash'} {firmwareName}
+              </span>
+            </button>
+            {missing && (
+              <p id="flash-missing" className="text-sm text-dim">
+                {missing}
+              </p>
+            )}
+          </div>
+        </section>
       )}
-      <div className="rounded-lg bg-[var(--color-bg-secondary)] p-6">
-        <FirmwareSelector onSelectFirmware={setSelectedFirmware} deviceInfo={deviceInfo} />
-      </div>
 
-      <div className="rounded-lg bg-[var(--color-bg-secondary)] p-6">
-        <h2 className="mb-6 text-xl font-semibold">Flash Firmware</h2>
+      {flashing && (
+        <section className="space-y-5">
+          <h2 className="text-2xl">Flashing {firmwareName}</h2>
+          <FlashProgress progress={flashProgress} />
+        </section>
+      )}
 
-        <div className="flex items-center justify-between mb-6">
+      {status === 'complete' && (
+        <section role="status" className="max-w-prose space-y-4 leading-relaxed">
+          <h2 className="flex items-center gap-3 text-2xl">
+            <CheckCircle aria-hidden className="h-6 w-6 flex-shrink-0 text-ok" />
+            Done. {firmwareName} is on your remote
+          </h2>
           <p>
-            Finally, flash your selected firmware to the connected device. Enable erase flash if you
-            want to clear the device's existing data before flashing the new firmware.
+            The remote restarts by itself. You can unplug it now, or connect again to change its
+            settings.
           </p>
-        </div>
-
-        <div className="space-y-4">
-          <FlashProgress
-            progress={flashProgress}
-            isDeviceConnected={deviceInfo.connected}
-            eraseFlash={eraseFlash}
-            onEraseFlashChange={setEraseFlash}
-            hasFirmwareFiles={!!selectedFirmware}
-          />
-
-          <button
-            onClick={handleFlash}
-            disabled={
-              !selectedFirmware ||
-              !deviceInfo.connected ||
-              !['complete', 'idle'].includes(flashProgress.status)
-            }
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-[var(--color-bg-disabled)] disabled:text-[var(--color-text-disabled)]"
-          >
-            <Usb className="h-5 w-5" />
-            Flash Device
+          <ul className="list-disc space-y-2 pl-5 marker:text-dim">
+            <li>
+              <strong>New or erased?</strong> Calibrate the stick and pair your board. The{' '}
+              <a href={QUICK_START_URL} target="_blank" rel="noopener noreferrer" className="link">
+                quick start guide
+              </a>{' '}
+              shows how.
+            </li>
+            <li>
+              <strong>Still on the old version?</strong> Then the remote was updated over Wi-Fi
+              before and keeps starting that copy. Connect, save a settings backup, and flash again
+              with the erase option.
+            </li>
+          </ul>
+          <button type="button" onClick={handleStartAgain} className="btn">
+            Flash again
           </button>
-        </div>
-      </div>
+        </section>
+      )}
+
+      {status === 'error' && (
+        <section role="alert" className="max-w-prose space-y-4 leading-relaxed">
+          <h2 className="flex items-center gap-3 text-2xl">
+            <AlertTriangle aria-hidden className="h-6 w-6 flex-shrink-0 text-bad" />
+            Flashing did not finish
+          </h2>
+          <p className="break-words font-mono text-sm text-bad">{flashProgress.error}</p>
+          <p>
+            The remote may not start now, but you can flash it again. The loader inside its chip
+            cannot be erased.
+          </p>
+          <ol className="list-decimal space-y-2 pl-5 marker:text-dim">
+            <li>Unplug the remote and plug it in again. Use another cable if you have one.</li>
+            <li>Start over and connect. Your firmware is still chosen.</li>
+            <li>If it fails again, save the log in the console and ask on Discord.</li>
+          </ol>
+          <button type="button" onClick={handleStartAgain} className="btn btn-primary">
+            Start over
+          </button>
+        </section>
+      )}
     </>
   );
 };

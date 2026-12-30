@@ -1,49 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Terminal as TerminalIcon,
-  Send,
-  Trash2,
-  Filter,
-  Download,
-  ArrowDownCircle,
-  FileCode,
-  Upload,
-  Cloud,
-  Search,
-  X,
-} from 'lucide-react';
-import { Dropdown } from './ui/Dropdown';
-import { DeviceInfoData, FlashProgress } from '../types';
+import { Download, Send, Trash2, Upload } from 'lucide-react';
+import { DeviceInfoData } from '../types';
 import { LogEntry, TerminalService } from '../services/terminal';
-
-import { CoredumpBanner } from './CoredumpBanner';
 import { cn } from '../utils/cn';
+
+const LOG_TYPES: Array<{ value: LogEntry['type']; label: string; mark: string; color: string }> = [
+  { value: 'info', label: 'Info', mark: '·', color: '' },
+  { value: 'success', label: 'Success', mark: '✓', color: 'text-ok' },
+  { value: 'error', label: 'Errors', mark: '✕', color: 'text-bad' },
+];
 
 interface Props {
   terminal: TerminalService;
   onSendCommand: (command: string) => void;
-  disabled?: boolean;
-  deviceInfo?: DeviceInfoData;
-  onViewCoredump?: () => Promise<void>;
-  onClearCoredump?: () => Promise<void>;
-  onLoadElf?: (file: File) => Promise<void>;
-  onDownloadElf?: (isManual?: boolean) => Promise<void>;
-  isElfLoaded?: boolean;
-  flashProgress?: FlashProgress;
-  getCompletions?: (prefix: string) => Promise<string[]>;
+  /** The page of the console is open. Hidden elements forget their scroll position. */
+  visible: boolean;
+  disabled: boolean;
+  deviceInfo: DeviceInfoData;
+  onLoadElf: (file: File) => Promise<void>;
+  onDownloadElf: () => Promise<void>;
+  isElfLoaded: boolean;
+  getCompletions: (prefix: string) => Promise<string[]>;
 }
 
 export function Terminal({
   terminal,
   onSendCommand,
-  disabled = false,
+  visible,
+  disabled,
   deviceInfo,
-  onViewCoredump,
-  onClearCoredump,
   onLoadElf,
   onDownloadElf,
   isElfLoaded,
-  flashProgress,
   getCompletions,
 }: Props) {
   const [command, setCommand] = React.useState('');
@@ -52,13 +40,8 @@ export function Terminal({
   const commandBufferIndex = React.useRef<number>(0);
   const [logs, setLogs] = React.useState<LogEntry[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [isSearchExpanded, setIsSearchExpanded] = React.useState(false);
   const [autoScroll, setAutoScroll] = React.useState(true);
-  const [enabledLogTypes, setEnabledLogTypes] = React.useState<string[]>([
-    'info',
-    'error',
-    'success',
-  ]);
+  const [enabledLogTypes, setEnabledLogTypes] = React.useState(LOG_TYPES.map(({ value }) => value));
   const terminalRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -85,7 +68,7 @@ export function Terminal({
     if (autoScroll && terminalRef.current) {
       terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
     }
-  }, [logs, autoScroll]);
+  }, [logs, autoScroll, visible]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +77,7 @@ export function Terminal({
       commandBuffer.current.push(finalCommand);
       commandBufferIndex.current = commandBuffer.current.length; // Reset index to the end
       onSendCommand(finalCommand);
-      setCommand('');
+      handleCommandChange('');
     }
   };
 
@@ -104,7 +87,7 @@ export function Terminal({
   };
 
   const downloadLogs = () => {
-    const deviceInfoText = deviceInfo?.connected
+    const deviceInfoText = deviceInfo.connected
       ? `Device Information:
 - Chip Type: ${deviceInfo.chipId || 'N/A'}
 - MAC Address: ${deviceInfo.macAddress || 'N/A'}
@@ -133,7 +116,7 @@ export function Terminal({
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0 && onLoadElf) {
+    if (e.target.files && e.target.files.length > 0) {
       onLoadElf(e.target.files[0]);
     }
     // Reset input so same file can be selected again
@@ -149,28 +132,6 @@ export function Terminal({
       : true;
     return matchesType && matchesSearch;
   });
-
-  const logLevelOptions = [
-    { value: 'info', label: 'Info', color: 'text-blue-500' },
-    { value: 'error', label: 'Errors', color: 'text-red-500' },
-    { value: 'success', label: 'Success', color: 'text-green-500' },
-  ];
-
-  const elfOptions = [
-    {
-      value: 'pick',
-      label: 'Pick file',
-      icon: <Upload className="h-4 w-4" />,
-      onClick: () => fileInputRef.current?.click(),
-    },
-    {
-      value: 'download',
-      label: 'Download from release',
-      icon: <Cloud className="h-4 w-4" />,
-      onClick: () => onDownloadElf && onDownloadElf(true),
-      disabled: !onDownloadElf,
-    },
-  ];
 
   // Debounce ref
   const debounceTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -193,7 +154,7 @@ export function Terminal({
 
     if (val.trim()) {
       debounceTimer.current = setTimeout(() => {
-        getCompletions?.(val).then((completions) => {
+        getCompletions(val).then((completions) => {
           if (completions && completions.length > 0) {
             setCandidates(completions);
             const match = completions.find((c) => c.startsWith(val));
@@ -205,182 +166,100 @@ export function Terminal({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 rounded-lg bg-[var(--color-bg-tertiary)] p-4">
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileSelect}
-        accept=".elf"
-        className="hidden"
-      />
-      {/* ... header ... */}
-      <div className="flex items-center justify-end mb-2 flex-shrink-0 relative h-8">
-        {/* ... (keep header content) ... */}
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-2 text-[var(--color-text-secondary)] z-0 pointer-events-none">
-          <TerminalIcon className="h-4 w-4" />
-          <span className="text-sm font-medium">Terminal Monitor</span>
-        </div>
-        <div className="flex items-center gap-4 relative z-10 bg-[var(--color-bg-tertiary)] pl-4 transition-all">
-          <Dropdown
-            options={logLevelOptions}
-            value={enabledLogTypes}
-            onChange={(value) => setEnabledLogTypes(value as LogEntry['type'][])}
-            multiple
-            label="Log Levels"
-            multipleLabel="Select log levels"
-            icon={<Filter className="h-4 w-4" />}
-            width="auto"
-            dropdownWidth="auto"
-            disabled={disabled}
-          />
-          <button
-            onClick={() => setAutoScroll(!autoScroll)}
-            className={`p-1 transition-colors ${
-              autoScroll
-                ? 'text-blue-400 hover:text-blue-300'
-                : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
-            }`}
-            title={autoScroll ? 'Disable autoscroll' : 'Enable autoscroll'}
-          >
-            <ArrowDownCircle className="h-4 w-4" />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl">Console</h2>
+        <div className="flex gap-2">
+          <button type="button" onClick={downloadLogs} className="btn">
+            <Download aria-hidden className="h-4 w-4" />
+            Save log
           </button>
+          <button type="button" onClick={clearLogs} className="btn">
+            <Trash2 aria-hidden className="h-4 w-4" />
+            Clear
+          </button>
+        </div>
+      </div>
 
-          {(onLoadElf || onDownloadElf) && (
-            <Dropdown
-              options={elfOptions.map((opt) => ({
-                value: opt.value,
-                label: opt.label,
-                icon: opt.icon,
-                onClick: opt.onClick,
-                disabled: opt.disabled,
-              }))}
-              value={[]}
-              onChange={() => {}}
-              label="Load debug symbols"
-              icon={
-                <FileCode
-                  className={cn(
-                    'h-4 w-4',
-                    !disabled && (isElfLoaded ? 'text-green-500' : 'text-yellow-500'),
-                  )}
-                />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search the log"
+          aria-label="Search the log"
+          className="field w-full sm:w-52"
+        />
+        {LOG_TYPES.map(({ value, label }) => (
+          <label key={value} className="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={enabledLogTypes.includes(value)}
+              onChange={() =>
+                setEnabledLogTypes((types) =>
+                  types.includes(value)
+                    ? types.filter((type) => type !== value)
+                    : [...types, value],
+                )
               }
-              variant="icon"
-              dropdownWidth="auto"
-              disabled={disabled}
             />
-          )}
-
-          <button
-            onClick={downloadLogs}
-            className="p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
-            title="Download logs"
-          >
-            <Download className="h-4 w-4" />
-          </button>
-          <button
-            onClick={clearLogs}
-            className="p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
-            title="Clear logs"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-
-          <div
-            className={`relative flex items-center transition-all duration-300 ease-in-out ${
-              isSearchExpanded || searchQuery ? 'w-48' : 'w-6'
-            }`}
-          >
-            {isSearchExpanded || searchQuery ? (
-              <div className="relative w-full">
-                <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-tertiary)]" />
-                <input
-                  autoFocus
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onBlur={() => !searchQuery && setIsSearchExpanded(false)}
-                  placeholder="Search..."
-                  className="h-8 w-full rounded-md bg-[var(--color-bg-secondary)] pl-8 pr-7 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] border border-[var(--color-border-primary)] focus:border-blue-500 focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setSearchQuery('');
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-            ) : (
-              <button
-                onClick={() => setIsSearchExpanded(true)}
-                className="p-1 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
-                title="Search logs"
-              >
-                <Search className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </div>
+            {label}
+          </label>
+        ))}
+        <label className="flex cursor-pointer items-center gap-2 sm:ml-auto">
+          <input
+            type="checkbox"
+            checked={autoScroll}
+            onChange={(e) => setAutoScroll(e.target.checked)}
+          />
+          Follow new lines
+        </label>
       </div>
 
-      <div className="flex-1 min-h-0 flex flex-col bg-[var(--color-bg-primary)] rounded overflow-hidden">
-        {deviceInfo?.hasCoredump &&
-          onViewCoredump &&
-          onClearCoredump &&
-          !['erasing', 'flashing', 'verifying'].includes(flashProgress?.status || '') && (
-            <CoredumpBanner onView={onViewCoredump} onClear={onClearCoredump} />
-          )}
-        <div
-          ref={terminalRef}
-          className="flex-1 min-h-0 font-mono text-sm overflow-y-auto text-[var(--color-text-secondary)] scroll-smooth"
-        >
-          <div className="p-3 space-y-1">
-            {filteredLogs.length > 0 ? (
-              filteredLogs.map((log, index) => (
-                <div key={index} className="leading-relaxed flex gap-2">
-                  <div className="text-[var(--color-text-secondary)] flex-shrink-0">
-                    [{log.timestamp}]{' '}
-                    {log.type === 'error' ? '❌' : log.type === 'success' ? '✅' : 'ℹ️'}
-                  </div>
-                  <div
-                    className={`whitespace-pre-wrap break-all flex-1 ${
-                      log.type === 'error'
-                        ? 'text-red-400'
-                        : log.type === 'success'
-                          ? 'text-green-400'
-                          : 'text-[var(--color-text-secondary)]'
-                    }`}
-                  >
-                    {log.message}
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-gray-500 italic">
-                {disabled ? 'Connect a device to see terminal output...' : 'No logs to display'}
-              </div>
-            )}
-          </div>
-        </div>
+      <div
+        ref={terminalRef}
+        role="log"
+        aria-label="Log of the remote"
+        // Every line of a busy device would be read out
+        aria-live="off"
+        tabIndex={0}
+        className="h-[55vh] min-h-64 space-y-1 overflow-y-auto rounded-md border border-line bg-surface p-3 font-mono text-[0.8125rem] leading-relaxed"
+      >
+        {filteredLogs.map((log, index) => {
+          const type = LOG_TYPES.find(({ value }) => value === log.type);
+          return (
+            <div key={index} className="flex gap-2">
+              <span className="hidden flex-shrink-0 text-dim sm:inline">{log.timestamp}</span>
+              <span aria-hidden className={cn('w-3 flex-shrink-0 text-center', type?.color)}>
+                {type?.mark}
+              </span>
+              <span className={cn('min-w-0 flex-1 whitespace-pre-wrap break-words', type?.color)}>
+                {log.message}
+              </span>
+            </div>
+          );
+        })}
+        {filteredLogs.length === 0 && (
+          <p className="text-dim">
+            {logs.length > 0
+              ? 'No line matches the search and filters.'
+              : disabled
+                ? 'Connect your remote to see what it reports.'
+                : 'Nothing yet.'}
+          </p>
+        )}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
-        <div className="relative flex-1 bg-[var(--color-bg-secondary)] rounded-lg focus-within:ring-2 focus-within:ring-blue-500">
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <div className="relative flex-1 rounded-md bg-surface">
           {/* Ghost input for suggestion */}
-          <div className="absolute inset-0 px-3 py-2 text-sm font-mono pointer-events-none text-transparent">
+          <div className="absolute inset-0 overflow-hidden whitespace-pre border border-transparent px-3 py-2 font-mono text-sm pointer-events-none text-transparent">
             <span className="invisible">{command}</span>
             {suggestion &&
               command.trim().length > 0 &&
               (() => {
                 const suffix = suggestion.slice(command.length);
-                return (
-                  <span className="text-[var(--color-text-tertiary)] opacity-50">{suffix}</span>
-                );
+                return <span className="text-dim">{suffix}</span>;
               })()}
           </div>
 
@@ -404,10 +283,10 @@ export function Terminal({
                   commandBufferIndex.current = commandBuffer.current.length; // Reset to end
                   setCommand('');
                 }
-              } else if (e.key === 'Tab') {
-                e.preventDefault();
-
+              } else if (e.key === 'Tab' && !e.shiftKey) {
+                // Without a completion, Tab moves on as everywhere else
                 if (candidates.length > 0) {
+                  e.preventDefault();
                   // Cycle through candidates
                   const nextIndex = (candidateIndex + 1) % candidates.length;
                   setCandidateIndex(nextIndex);
@@ -418,25 +297,64 @@ export function Terminal({
                   setSuggestion(null); // Clear ghost text as we are filling it in
                 } else if (suggestion && command.trim().length > 0) {
                   // Fallback to old behavior if somehow candidates missing but suggestion present
+                  e.preventDefault();
                   setCommand(suggestion + ' ');
                   setSuggestion(null);
                 }
               }
             }}
             disabled={disabled}
-            placeholder={disabled ? 'Connect device to send commands...' : 'Enter command...'}
-            className="w-full px-3 py-2 text-sm font-mono text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none bg-transparent relative z-10 disabled:opacity-50 disabled:cursor-not-allowed"
+            aria-label="Command for the remote"
+            placeholder={disabled ? 'Connect to send commands' : 'Type a command, such as help'}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="field relative bg-transparent px-3 py-2 font-mono"
           />
         </div>
-        <button
-          type="submit"
-          disabled={disabled || !command.trim()}
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:bg-[var(--color-bg-disabled)] disabled:text-[var(--color-text-disabled)] disabled:cursor-not-allowed"
-        >
-          <Send className="h-4 w-4" />
+        <button type="submit" disabled={disabled || !command.trim()} className="btn btn-primary">
+          <Send aria-hidden className="h-4 w-4" />
           Send
         </button>
       </form>
+      <p className="text-sm text-dim">Tab completes a command. The arrow keys repeat older ones.</p>
+
+      <section className="space-y-3 border-t border-line pt-6">
+        <h3 className="text-lg">Reading a crash</h3>
+        <p className="max-w-prose text-sm text-dim">
+          {isElfLoaded
+            ? 'Debug symbols are loaded. When a crash appears in the log, the console adds the places in the code.'
+            : 'With the debug symbols of your firmware, the console can show where in the code a crash happened. Release versions load them by themselves.'}
+        </p>
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileSelect}
+          accept=".elf"
+          aria-label="Choose debug symbols"
+          className="hidden"
+        />
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => void onDownloadElf()}
+            className="btn"
+          >
+            <Download aria-hidden className="h-4 w-4" />
+            Load for this version
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+            className="btn"
+          >
+            <Upload aria-hidden className="h-4 w-4" />
+            Choose .elf file
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
