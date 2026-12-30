@@ -13,7 +13,7 @@ local function near(a, b) if math.abs(a - b) > 1e-5 then eq(a, b) end end
 #[test]
 fn packages_run_and_render_with_bounded_memory() {
     let _g = pm_hal::fake::start();
-    for name in ["flappy", "tetris", "whack"] {
+    for name in ["flappy", "garage", "tetris", "whack"] {
         let mut game = Game::new(name, "");
         game.draw();
         game.event(0);
@@ -177,10 +177,84 @@ fn whack_escape_game_over_guard_and_stick_target() {
     game.call("playing", &[]);
 }
 
+// `tests/test_games.py` checks all rules of Garage Rider. These two depend on the numbers of the firmware.
+#[test]
+fn garage_jump_height_and_time() {
+    let _g = pm_hal::fake::start();
+    let extra = format!(
+        "{CHECKS}
+        local ticks, top = 0, 74
+        function falling() ticks = ticks + 1; top = math.min(top, inspect().y); return not inspect().grounded end
+        function check()
+            eq(inspect().y, 74)
+            if ticks < 84 or ticks > 98 then eq(ticks, 'about 91', 'ticks of 1/120 s') end
+            if 74 - top < 21 or 74 - top > 23 then eq(74 - top, 'about 22', 'height') end
+        end"
+    );
+    let mut game = Game::new("garage", &extra);
+    game.event(0);
+    game.event(2);
+    game.event(0);
+    let tick = 1.0001 / 120.0;
+    game.update(tick, 0.0, false);
+    while game.call("falling", &[]) {
+        game.update(tick, 0.0, false);
+    }
+    game.call("check", &[]);
+}
+
+#[test]
+fn garage_trails_can_be_ridden_also_at_full_speed() {
+    let _g = pm_hal::fake::start();
+    // A simple rider that brakes and jumps, without drones and power-ups.
+    let extra = format!(
+        "{CHECKS}
+        function late() inspect().ride_seconds = 120 end
+        function clear() for _, o in ipairs(inspect().objects) do if o.kind == 3 or o.kind >= 6 then o.active = false end end end
+        function steer()
+            local s, jump = inspect(), false
+            s.direction = s.vx > 38 and 0 or 1
+            for _, o in ipairs(s.objects) do
+                if o.kind == 1 and o.x > s.x and o.x - s.x < 15 and o.y < s.y and o.y + o.h > s.y - 14
+                    or o.kind == 0 and o.y == s.y and s.x >= o.x and o.x + o.w > s.x and o.x + o.w - s.x < 6 then jump = true end
+            end
+            if s.grounded and jump then event(0, 0, 0) end
+            return s.state == 1
+        end
+        local trail = 0
+        function cleared()
+            trail = trail + 1
+            local s = inspect()
+            eq(s.state, trail == 3 and 4 or 3, 'state'); eq(s.stage_crashes, 0, 'falls'); eq(s.checkpoint, true, 'flag')
+        end
+        function next_lap() local s = inspect(); eq(s.state, 1); eq(s.level, 0); eq(s.lap, 1); eq(s.lives, 3) end"
+    );
+    for late in [false, true] {
+        let mut game = Game::new("garage", &extra);
+        game.event(0);
+        if late {
+            game.call("late", &[]);
+        }
+        for _ in 0..3 {
+            game.call("clear", &[]);
+            for _ in 0..6000 {
+                if !game.call("steer", &[]) {
+                    break;
+                }
+                game.update(1.0 / 60.0, 0.0, false);
+            }
+            game.call("cleared", &[]);
+            game.event(0);
+        }
+        game.call("next_lap", &[]);
+        assert!(SAVED.with_borrow(|s| s.last().is_some_and(|score| *score >= 300)));
+    }
+}
+
 #[test]
 fn idle_and_ignored_events_do_not_request_redraw() {
     let _g = pm_hal::fake::start();
-    for name in ["flappy", "whack", "tetris"] {
+    for name in ["flappy", "garage", "whack", "tetris"] {
         let mut game = Game::new(name, "");
         assert!(!game.update(0.033, 0.0, true), "{name}");
         assert!(!game.event(7), "{name}");

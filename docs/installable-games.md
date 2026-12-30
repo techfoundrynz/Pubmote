@@ -1,15 +1,38 @@
 # Installable games
 
-The games on the remote are Lua files in `fs/games`: Tetris, Flappy Penguin and Whack-a-Baguette. You can write your
-own and install it without building the firmware. On the remote, they are under **Menu > About**, five taps on the
-version, **Arcade**.
+The games on the remote are Lua files in `fs/games`: Tetris, Flappy Penguin, Whack-a-Baguette and
+[Garage Rider](#garage-rider). You can write your own and install it without building the firmware. On the remote, they
+are under **Menu > About**, five taps on the version, **Arcade**.
 
+- [Garage Rider](#garage-rider)
 - [Play and develop on a computer](#play-and-develop-on-a-computer)
 - [Install](#install)
 - [Writing a game](#writing-a-game)
 - [Functions](#functions)
 - [Limits](#limits)
 - [In the code](#in-the-code)
+
+## Garage Rider
+
+Mario from TheBoardGarage rides a Onewheel over three trails: Park Hops, Rooftop Run and Bot Alley. After them the next
+lap starts, faster and with more bots.
+
+| Input | Does |
+| --- | --- |
+| Button, tap, stick up | Jump. Also starts and goes on after a message |
+| Stick left and right, `<` and `>` | Direction. The rider then rolls by itself |
+| Stick down, `Stop` | Brakes. Stick down again rolls on, because most sticks only know up and down |
+
+- **Points**: a battery gives 10, and up to 40 if the next one follows within 2.5 seconds. A bot gives 25: land on it.
+  The garage at the end gives 100, and 50 more for each star after the first.
+- **Stars**: one for the garage, one for five batteries, one for no crash.
+- **Lives**: three. A pit or a bot costs one, and the ride goes on at the start or at the flag. The fifth battery of a
+  trail gives one back, or 50 points if none is missing.
+- **S**: a shield for 4 seconds. **T**: faster for 2.5 seconds. Both burst bots, but do not help in a pit. **M**:
+  attracts batteries for 8 seconds.
+
+The best score is kept at a crash, at the garage and when a life comes back. If you leave in the middle of a trail, the
+points since then are lost.
 
 ## Play and develop on a computer
 
@@ -20,8 +43,8 @@ python -m pip install -r fs/games/requirements-dev.txt
 python scripts/play_game.py whack
 ```
 
-The name is `tetris`, `flappy`, `whack`, or the path of your file. `--size 600` makes the window larger. The game
-starts again when you save the file. Below it you see the memory of Lua and the number of drawing commands.
+The name is `tetris`, `flappy`, `whack`, `garage`, or the path of your file. `--size 600` makes the window larger.
+The game starts again when you save the file. Below it you see the memory of Lua and the number of drawing commands.
 
 | Key | Does |
 | --- | --- |
@@ -33,6 +56,7 @@ starts again when you save the file. Below it you see the memory of Lua and the 
 - **Tetris**: swipe down in the middle to drop, up to hold, tap to turn.
 - **Whack**: turn on the analog stick, choose a hole with the slider, and hit with Space.
 - **Flappy**: button, stick or touch.
+- **Garage**: Space jumps, the arrows steer.
 
 This preview is not the remote. It uses Lua 5.4 with larger numbers, draws a little differently, and shows sound and
 vibration as text. The [simulator](simulator.md) runs games with the Lua of the firmware. Speed only shows on a
@@ -175,7 +199,7 @@ A game that breaks a limit stops with a message. The firmware goes on.
 | Lua and its limits | `crates/lua` |
 | Files, installing | `crates/storage/src/game_store.rs`, `crates/services/src/game_store.rs` |
 
-The background of Whack is packed into the game as textures. After a change of the pictures in `fs/games/assets`,
-run `python scripts/pack_game_assets.py`. It needs
+The background of Whack and the rider of Garage Rider are packed into the games as textures. After a change of the
+pictures in `fs/games/assets`, run `python scripts/pack_game_assets.py whack` or `garage`. For `whack` it needs
 [Slint viewer](https://github.com/slint-ui/slint/releases/tag/v1.18.1) 1.18.1, in PATH or with its path in
 `SLINT_VIEWER`.
