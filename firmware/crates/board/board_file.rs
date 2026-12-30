@@ -72,6 +72,8 @@ struct Display {
     clock: i32,
     select: i32,
     reset: Option<i32>,
+    /// Output of the panel that marks the start of a new picture (tearing effect). Not used yet.
+    te: Option<i32>,
     /// The four wires of an AMOLED.
     data: Option<[i32; 4]>,
     /// Data and command wires of an LCD.
@@ -292,6 +294,7 @@ impl Board {
             ("display.clock", Some(d.clock)),
             ("display.select", Some(d.select)),
             ("display.reset", d.reset),
+            ("display.te", d.te),
             ("display.data[0]", data[0]),
             ("display.data[1]", data[1]),
             ("display.data[2]", data[2]),
@@ -412,6 +415,7 @@ impl Board {
             ("DISP_SDIO1", data[1]),
             ("DISP_SDIO2", data[2]),
             ("DISP_SDIO3", data[3]),
+            ("DISP_TE", d.te),
             ("HAPTIC_EN", self.haptic.as_ref().and_then(|h| h.enable)),
             ("IMU_INT", imu.and_then(|i| i.interrupt)),
             ("JOYSTICK_X", i.joystick_x),
