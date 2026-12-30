@@ -3,6 +3,7 @@
 import { Theme } from "theme.slint";
 import { ArcGauge } from "arc-gauge.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Pet } from "pet.slint";
 
 export component ChargeScreen inherits Rectangle {
     in property <bool> active: true;
@@ -10,6 +11,7 @@ export component ChargeScreen inherits Rectangle {
     in property <string> charge-label: "Charging";
     in property <string> charge-current: "";
     in property <string> time-estimate: "";
+    in property <image> pet;
     callback dismissed();
     background: Theme.bg;
     property <bool> focus-pending: true;
@@ -48,6 +50,10 @@ export component ChargeScreen inherits Rectangle {
     // Text
     VerticalLayout {
         alignment: center;
+        if root.pet.width > 0: Pet {
+            height: Math.min(root.width, root.height) * 0.3;
+            source: root.pet;
+        }
         Text {
             text: root.charge-label;
             color: Theme.text;

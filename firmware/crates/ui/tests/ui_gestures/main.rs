@@ -1185,6 +1185,54 @@ fn dropdown_drag_does_not_select_and_next_tap_still_works() {
     }
 }
 
+#[test]
+fn a_tap_on_the_pet_takes_no_other_touch() {
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let note = |text: &'static str| {
+        let log = log.clone();
+        move || log.borrow_mut().push(text)
+    };
+    state.on_pet_tapped(note("pet"));
+    state.on_secondary_stat_left_clicked(note("stat"));
+    state.on_board_battery_clicked(note("battery"));
+    state.on_stats_swiped_down(note("menu"));
+    state.set_secondary_stat_left_value("42%".into());
+    state.set_board_battery("77%".into());
+    state.set_is_connected(true);
+    state.set_screen(Screen::Stats);
+    app.show().unwrap();
+    settle(&w);
+    // All places of the page, first without a pet.
+    let touch = || {
+        let mut taken = Vec::new();
+        for y in (0..466).step_by(12) {
+            for x in (0..466).step_by(12) {
+                swipe(&app, &[(x as f32, y as f32), (x as f32, y as f32)]);
+                let calls = std::mem::take(&mut *log.borrow_mut());
+                assert!(calls.len() <= 1, "{calls:?}");
+                taken.push(calls.first().copied());
+            }
+        }
+        taken
+    };
+    let before = touch();
+    assert!(before.contains(&Some("stat")) && before.contains(&Some("battery")) && !before.contains(&Some("pet")));
+    state.set_pet_image(slint::Image::from_rgba8(slint::SharedPixelBuffer::new(48, 52)));
+    settle(&w);
+    let after = touch();
+    assert!(after.contains(&Some("pet")));
+    for (before, after) in before.iter().zip(&after) {
+        assert!(before == after || (*before, *after) == (None, Some("pet")), "{before:?} is {after:?} now");
+    }
+    // A swipe that starts on the pet still opens the menu.
+    swipe(&app, &[(233.0, 200.0), (233.0, 230.0), (233.0, 300.0), (233.0, 420.0), (233.0, 420.0)]);
+    assert_eq!(*log.borrow(), ["menu"]);
+}
+
 #[path = "ui_cache.rs"]
 mod ui_cache;
 

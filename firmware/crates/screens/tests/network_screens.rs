@@ -13,7 +13,7 @@ use pm_control::{
 };
 use pm_core::pets::*;
 use pm_hal::{
-    ApRecord, EspErr, Pool, StationEvent,
+    ApRecord, EspErr, StationEvent,
     fake::{self, exec, flash, nvs, wifi_core, wifi_sta, wifi_sta::Call},
     time::now_ms,
 };
@@ -29,10 +29,7 @@ use pm_screens::{
 };
 use pm_services::{game_store::game_command, pet_store::*, radio_session::*};
 use pm_settings::{records::*, state::*};
-use pm_ui::{
-    Screen,
-    slint::{Image, Model, ModelRc},
-};
+use pm_ui::{Screen, slint::Model};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -617,22 +614,26 @@ fn leaving_the_wifi_page_ends_a_scan_or_join() {
 
 // ---- Pets screen ------------------------------------------------------------------------
 
-/// Three pages. The pixels of each row of the pet on page n are 10 * n + row.
+/// Each animation has one color, whose red is `red` + the number of the animation.
+fn pet(red: u8) -> Vec<u8> {
+    let colors = (0..=255).flat_map(|number| [number, 0, 0, 255]);
+    let pixels = (0..9).flat_map(|animation| vec![red + animation; 8 * PET_FRAME.0 * PET_FRAME.1]);
+    PET_HEADER.into_iter().chain(colors).chain(pixels).collect()
+}
+fn install(red: u8) {
+    exec::block_on(pet_install("Cat".into(), PetPicture::new(pet(red)).unwrap())).unwrap();
+}
+/// Three pages. The pet on page n has the red 10 * n.
 fn pets(request: &str) -> Vec<u8> {
     if let Some(rest) = request.strip_prefix("GET /pets/catalog?page=") {
         let page = &rest[..1];
         return https::ok(format!(r#"{{"pages":3,"pets":[{{"id":"{page}","name":"Pet {page}"}}]}}"#).as_bytes());
     }
     let page = request.strip_prefix("GET /pets/").unwrap().as_bytes()[0] - b'0';
-    let rows = (0..PET_ROWS as u8).flat_map(|row| vec![10 * page + row; PET_ROW_BYTES]);
-    https::ok(&PET_HEADER.into_iter().chain(rows).collect::<Vec<_>>())
+    https::ok(&pet(10 * page))
 }
 fn format_files() {
     game_command(&["game", "format", "ERASE_LITTLEFS"]).unwrap();
-}
-/// The first pixel of each row.
-fn rows(rows: ModelRc<Image>) -> Vec<u8> {
-    rows.iter().map(|row| row.to_rgba8().unwrap().as_bytes()[0]).collect()
 }
 impl Test {
     fn pets(self) -> Test {
@@ -647,6 +648,10 @@ impl Test {
         let state = self.ui.state();
         (state.get_pets_status().into(), state.get_pets_button().into(), state.get_pets_button_enabled())
     }
+    /// The red of the pet on the page.
+    fn pet(&self) -> Option<u8> {
+        self.ui.state().get_pet_image().to_rgba8().map(|pixels| pixels.as_bytes()[0])
+    }
     fn press_pets(&self) {
         self.ui.state().invoke_pets_primary();
         self.ui.run_pending();
@@ -657,7 +662,11 @@ impl Test {
         let state = self.ui.state();
         assert_eq!((state.get_pets_page(), state.get_pets_pages()), (page.into(), 3));
         assert_eq!(state.get_pets_name(), format!("Pet {page}"));
-        assert_eq!(rows(state.get_pets_rows()), (0..PET_ROWS as u8).map(|row| 10 * page + row).collect::<Vec<_>>());
+        for animation in [8, 0] {
+            state.set_pets_animation(animation.into());
+            self.ui.advance_ms(100);
+            assert_eq!(self.pet(), Some(10 * page + animation));
+        }
     }
 }
 #[test]
@@ -677,17 +686,19 @@ fn browse_apply_hide_and_leave() {
     t.wait("install", |_| !ui_processing_active());
     assert_eq!(t.pets_state().0, "Your pet is on the main screen now.");
     assert_eq!((state.get_pet_name().as_str(), state.get_pet_enabled()), ("Pet 2", true));
-    assert_eq!(rows(state.get_pet_rows()), [20, 21]);
+    // Another one in the gallery is not the installed one.
+    state.invoke_pets_browse(3);
+    t.wait_pet(3);
     state.invoke_pets_back();
     t.wait_restored(Screen::Menu);
-    assert_eq!(state.get_pets_rows().row_count(), 0, "the gallery needs no memory any more");
-    assert_eq!(rows(state.get_pet_rows()), [20, 21]);
+    assert_eq!(t.pet(), Some(20));
     // Without a network.
     t.open(Screen::Pets);
-    for (enabled, rows_shown) in [(false, vec![]), (true, vec![20, 21])] {
+    for (enabled, shown) in [(false, None), (true, Some(20))] {
         state.invoke_pets_toggle();
         t.wait("toggle", |_| !ui_processing_active());
-        assert_eq!((state.get_pet_enabled(), rows(state.get_pet_rows())), (enabled, rows_shown));
+        t.ui.advance_ms(100);
+        assert_eq!((state.get_pet_enabled(), t.pet()), (enabled, shown));
         assert_eq!(pet_installed().unwrap().enabled, enabled);
     }
     assert!(comms_is_initialized());
@@ -699,11 +710,11 @@ fn browse_apply_hide_and_leave() {
 fn the_installed_pet_is_there_after_a_start() {
     let t = start_with(|| {
         format_files();
-        exec::block_on(pet_install("Cat".into(), vec![7; PET_KEPT_ROWS * PET_ROW_BYTES])).unwrap();
+        install(70);
     });
     t.wait("start", |t| t.ui.state().get_pet_enabled());
     let state = t.ui.state();
-    assert_eq!((state.get_pet_name().as_str(), rows(state.get_pet_rows())), ("Cat", vec![7, 7]));
+    assert_eq!((state.get_pet_name().as_str(), t.pet()), ("Cat", Some(70)));
 }
 #[test]
 fn fast_turns_load_only_the_last_page() {
@@ -725,25 +736,25 @@ fn fast_turns_load_only_the_last_page() {
     assert_eq!(*requests.borrow(), ["GET /pets/catalog?page=3&pageSize=1 HTTP/1.1", "GET /pets/3.pet HTTP/1.1"]);
     // One that is loading already stops, and its rest is not shown.
     t.ui.state().invoke_pets_browse(1);
-    t.wait("first row", |t| t.ui.state().get_pets_rows().row_count() > 0);
+    t.wait("name", |t| t.ui.state().get_pets_name() == "Pet 1");
     t.ui.state().invoke_pets_browse(2);
     t.wait_pet(2);
 }
 #[test]
 fn a_failed_download_keeps_the_installed_pet_and_can_be_repeated() {
     let t = start().pets();
-    exec::block_on(pet_install("Cat".into(), vec![7; 2 * PET_ROW_BYTES])).unwrap();
+    install(70);
     *t.server.borrow_mut() = Rc::new(|request| {
         let mut answer = pets(request);
         // The pixels end too early.
         if answer.len() > 1000 {
-            answer = https::ok(&answer[answer.len() - PET_ROW_BYTES * 9 - 16..][..PET_ROW_BYTES * 4]);
+            answer = https::ok(&pet(10)[..PET_BYTES / 2]);
         }
         answer
     });
     t.press_pets();
     t.wait("failure", |t| t.pets_state() == ("Could not load this pet.".into(), "Retry".into(), true));
-    assert_eq!(t.ui.state().get_pets_rows().row_count(), 0);
+    assert_eq!(t.pet(), None);
     assert_eq!(pet_installed().unwrap().name, "Cat");
     *t.server.borrow_mut() = Rc::new(pets);
     t.press_pets();
@@ -773,18 +784,18 @@ fn leaving_the_gallery_while_it_loads() {
     t.joins.set(Join::Accepted);
     t.open(Screen::Pets);
     t.press_pets();
-    t.wait("first row", |t| t.ui.state().get_pets_rows().row_count() > 0);
-    t.ui.state().invoke_pets_back();
+    t.wait("name", |t| t.ui.state().get_pets_name() == "Pet 1");
+    assert!(pets_screen_prepare_exit(Screen::Menu as i32));
     t.wait_restored(Screen::Menu);
-    assert_eq!(t.ui.state().get_pets_rows().row_count(), 0);
+    assert_eq!(t.pet(), None);
     t.open(Screen::Pets);
     assert_eq!(t.pets_state().1, "Browse");
 }
 #[test]
-fn gallery_without_wifi_or_memory() {
+fn gallery_without_wifi() {
     let t = start();
     t.open(Screen::Pets);
-    assert_eq!(t.pets_state(), ("The gallery needs Wi-Fi.".into(), "Set up Wi-Fi".into(), true));
+    assert_eq!(t.pets_state(), ("The gallery needs Wi-Fi.".into(), "Set up".into(), true));
     t.press_pets();
     assert_eq!(t.screen(), Screen::Wifi);
     save_wifi_ssid("home").unwrap();
@@ -792,10 +803,6 @@ fn gallery_without_wifi_or_memory() {
     t.ui.state().invoke_wifi_back();
     t.ui.run_pending();
     assert_eq!((t.screen(), t.pets_state().1.as_str()), (Screen::Pets, "Browse"));
-    fake::heap::set_sizes(Pool::Psram, 100_000, PET_ROW_BYTES);
-    t.press_pets();
-    t.wait("failure", |t| t.pets_state().1 == "Retry");
-    fake::heap::reset();
     t.press_pets();
     t.wait_pet(1);
     t.ui.state().invoke_pets_back();

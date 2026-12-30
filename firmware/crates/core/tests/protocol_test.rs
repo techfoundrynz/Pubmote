@@ -47,7 +47,8 @@ fn board_data() {
     for speed in i16::MIN..=i16::MAX {
         packet[15..17].copy_from_slice(&speed.to_be_bytes());
         let old_speed = (speed as f64 / 10.0) as f32;
-        assert_eq!(decode(&packet).speed, ((old_speed as f64).abs() * 3.6) as f32);
+        let out = decode(&packet);
+        assert_eq!((out.speed, out.backwards), (((old_speed as f64).abs() * 3.6) as f32, speed < 0));
     }
 }
 #[test]

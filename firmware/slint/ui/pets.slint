@@ -25,13 +25,13 @@ component Chevron inherits Rectangle {
 }
 
 export component PetsScreen inherits Page {
-    in property <[image]> installed-rows;
+    in property <image> pet;
     in property <string> installed-name;
     in property <bool> installed-enabled;
     // The page of the gallery, from 1. 0 shows the installed pet.
     in property <int> current: 0;
     in property <int> pages: 0;
-    in property <[image]> rows;
+    in-out property <int> animation;
     in property <string> name;
     in property <string> status;
     in property <string> button;
@@ -41,9 +41,6 @@ export component PetsScreen inherits Page {
     callback primary;
 
     property <[string]> animations: ["Idle", "Run right", "Run left", "Wave", "Jump", "Failed", "Waiting", "Working", "Review"];
-    property <int> animation: 0;
-    // The rows arrive one after the other.
-    property <int> shown-row: root.animation < root.rows.length ? root.animation : 0;
     property <bool> gallery: root.pages > 0;
     property <bool> can-toggle: root.current == 0 && root.installed-name != "";
 
@@ -57,7 +54,6 @@ export component PetsScreen inherits Page {
     show-back: true;
     back-is-only: !root.button-enabled && !root.gallery && !root.can-toggle;
     footer-inset: footer.height;
-    changed current => { root.animation = 0; }
     // The control with the focus may be gone or off now.
     changed gallery => { root.restore-focus(); }
     changed button => { root.restore-focus(); }
@@ -76,26 +72,14 @@ export component PetsScreen inherits Page {
             }
             GestureArea {
                 h-drag-end(d) => { root.turn(d < 0px ? 1 : -1); }
-                tapped => {
-                    if (root.rows.length > 0) { root.animation = Math.mod(root.animation + 1, root.rows.length); }
-                }
+                tapped => { root.animation = Math.mod(root.animation + 1, root.animations.length); }
             }
             VerticalLayout {
                 padding-left: Theme.page-padding-horizontal;
                 padding-right: Theme.page-padding-horizontal;
                 padding-bottom: 4px * Theme.scale;
                 Rectangle {
-                    if root.rows.length > 0: Pet {
-                        width: 100%; height: 100%;
-                        rows: root.rows;
-                        animation: root.shown-row;
-                        running: root.navigation-active;
-                    }
-                    if root.current == 0 && root.installed-rows.length > 0: Pet {
-                        width: 100%; height: 100%;
-                        rows: root.installed-rows;
-                        running: root.navigation-active;
-                    }
+                    Pet { width: 100%; height: 100%; source: root.pet; }
                 }
                 Text {
                     text: root.current > 0 ? root.name : root.installed-name != "" ? root.installed-name : "No pet installed";
@@ -105,7 +89,7 @@ export component PetsScreen inherits Page {
                     overflow: elide;
                 }
                 Text {
-                    text: root.status != "" ? root.status : root.animations[root.shown-row];
+                    text: root.status != "" ? root.status : root.animations[root.animation];
                     color: Theme.text-dim;
                     font-size: Theme.font-10;
                     horizontal-alignment: center;

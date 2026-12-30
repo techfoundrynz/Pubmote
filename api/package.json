@@ -14,7 +14,6 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@cf-wasm/photon": "0.4.0",
     "@octokit/graphql": "^9.0.5"
   },
   "devDependencies": {

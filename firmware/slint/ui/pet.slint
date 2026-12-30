@@ -1,21 +1,5 @@
-// An animated pet. Each row of the picture is one animation with frames of 48 by 52 pixels side by side.
+// The animated pet: one frame of 48 by 52 pixels, which the firmware changes.
 export component Pet inherits Image {
-    in property <[image]> rows;
-    in property <int> animation: 0;
-    in property <bool> running: true;
-    // Not every animation uses all eight frames.
-    property <int> frames: root.animation == 1 || root.animation == 2 || root.animation == 5 ? 8 : root.animation == 3 ? 4 : root.animation == 4 ? 5 : 6;
-    property <int> frame: 0;
-    changed animation => { root.frame = 0; }
-    source: root.rows[root.animation];
-    source-clip-x: Math.mod(root.frame, root.frames) * 48;
-    source-clip-width: 48;
-    source-clip-height: 52;
     image-fit: contain;
     image-rendering: pixelated;
-    Timer {
-        interval: 260ms;
-        running: root.running;
-        triggered => { root.frame = Math.mod(root.frame + 1, root.frames); }
-    }
 }

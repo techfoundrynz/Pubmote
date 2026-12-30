@@ -9,16 +9,18 @@ use pm_services::pet_store::*;
 use pm_storage::fs;
 
 const LITTLEFS: u32 = 0xDF_0000;
-const BYTES: usize = PET_KEPT_ROWS * PET_ROW_BYTES;
 
 fn install(name: &str, pixel: u8) -> pm_hal::EspResult {
-    block_on(pet_install(name.into(), vec![pixel; BYTES]))
+    let mut bytes = PET_HEADER.to_vec();
+    bytes.resize(PET_BYTES, pixel);
+    block_on(pet_install(name.into(), PetPicture::new(bytes).unwrap()))
 }
 /// Name, whether it is shown, and the value of all pixels.
 fn installed() -> Option<(String, bool, u8)> {
     let pet = pet_installed()?;
-    let pixels = pet_pixels(&pet).unwrap();
-    assert!(pixels.len() == BYTES && pixels.iter().all(|pixel| *pixel == pixels[0]));
+    let picture = pet_picture(&pet).unwrap();
+    let pixels = &picture.bytes()[PET_HEADER.len()..];
+    assert!(pixels.iter().all(|pixel| *pixel == pixels[0]));
     Some((pet.name, pet.enabled, pixels[0]))
 }
 /// Forgets what is in RAM and keeps the flash.
@@ -45,7 +47,7 @@ fn installs_replaces_and_hides() {
         assert_eq!(installed(), Some(("Dog".into(), true, pixel)));
     }
     let used = fs::info().unwrap().1 as usize;
-    assert!(used < 2 * BYTES + 64 * 1024, "{used}");
+    assert!(used < 2 * PET_BYTES + 64 * 1024, "{used}");
 }
 #[test]
 fn a_failure_keeps_the_old_pet() {
@@ -67,15 +69,20 @@ fn a_failure_keeps_the_old_pet() {
     assert_eq!(installed(), Some(("Dog".into(), true, 2)));
 }
 #[test]
-fn refuses_wrong_sizes_and_a_flash_without_files() {
+fn refuses_a_long_name_and_a_flash_without_files() {
     let _g = fake::start();
     // Never formats: the user could have games in a damaged partition.
     assert_eq!(install("Cat", 1), Err(EspErr::NOT_FOUND));
     fs::format().unwrap();
-    assert_eq!(block_on(pet_install("Cat".into(), vec![0; BYTES - 1])), Err(EspErr::INVALID_ARG));
     assert_eq!(install(&"a".repeat(PET_NAME_MAX + 1), 1), Err(EspErr::INVALID_ARG));
     assert_eq!(pet_installed(), None);
     install("Cat", 1).unwrap();
+    let picture = || pet_picture(&pet_installed().unwrap()).err();
+    assert_eq!(picture(), None);
+    // Too short, and gone.
+    let mut file = fs::File::open("/pets/slot0", fs::OpenMode::Write).unwrap();
+    file.write(&PET_HEADER).and_then(|()| file.close()).unwrap();
+    assert_eq!(picture(), Some(EspErr::NOT_FOUND));
     fs::remove("/pets/slot0").unwrap();
-    assert_eq!(pet_pixels(&pet_installed().unwrap()), Err(EspErr::NOT_FOUND));
+    assert_eq!(picture(), Some(EspErr::NOT_FOUND));
 }

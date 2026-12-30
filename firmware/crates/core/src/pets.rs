@@ -1,18 +1,18 @@
 //! Pets: animated pictures from the Pubmote server, in the form that `api/src/pets.ts` sends.
 use crate::{json::Json, update::nesting};
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 
 /// Size of one frame in pixels.
-pub const PET_FRAME: (u32, u32) = (48, 52);
+pub const PET_FRAME: (usize, usize) = (48, 52);
 /// Each animation is one row of frames. A short one leaves the last columns empty.
-pub const PET_COLUMNS: u32 = 8;
-pub const PET_ROWS: usize = 9;
-/// Pixels are red, green, blue and alpha.
-pub const PET_ROW_BYTES: usize = (PET_FRAME.0 * PET_COLUMNS * PET_FRAME.1 * 4) as usize;
-/// The remote only keeps the first rows: standing still and running to the right.
-pub const PET_KEPT_ROWS: usize = 2;
-/// In front of the pixels: the version, then width and height of a frame, rows, and milliseconds for each frame.
-pub const PET_HEADER: [u8; 16] = *b"PMPET01\0\x30\0\x34\0\x09\0\x04\x01";
+const COLUMNS: usize = 8;
+const ROWS: usize = 9;
+/// The version, then width and height of a frame, rows, and colors.
+pub const PET_HEADER: [u8; 16] = *b"PMPET02\0\x30\0\x34\0\x09\0\0\x01";
+/// Behind the header: 256 colors of red, green, blue and alpha, multiplied with their alpha.
+const PIXELS: usize = PET_HEADER.len() + 256 * 4;
+/// A whole pet. Each pixel has the number of its color.
+pub const PET_BYTES: usize = PIXELS + PET_FRAME.0 * COLUMNS * PET_FRAME.1 * ROWS;
 /// Longest name in bytes.
 pub const PET_NAME_MAX: usize = 64;
 
@@ -45,4 +45,22 @@ pub fn parse_catalog(text: &str) -> Option<Pet> {
     // The fonts have no other characters.
     let shown = (1..=PET_NAME_MAX).contains(&name.len()) && name.bytes().all(|c| (b' '..=b'~').contains(&c));
     (valid && shown).then(|| Pet { id: id.into(), name: name.into(), pages: pages as u32 })
+}
+
+/// All animations of a pet, as the server sends them and as they are in the flash.
+pub struct PetPicture(Vec<u8>);
+impl PetPicture {
+    pub fn new(bytes: Vec<u8>) -> Option<PetPicture> {
+        (bytes.len() == PET_BYTES && bytes.starts_with(&PET_HEADER)).then_some(PetPicture(bytes))
+    }
+    pub fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+    /// The colors of one frame, line by line.
+    pub fn frame(&self, animation: usize, column: usize) -> impl Iterator<Item = [u8; 4]> {
+        let ((width, height), line) = (PET_FRAME, PET_FRAME.0 * COLUMNS);
+        let (first, colors) = (PIXELS + animation * height * line + column * width, &self.0[PET_HEADER.len()..PIXELS]);
+        let lines = (0..height).map(move |y| &self.0[first + y * line..][..width]);
+        lines.flatten().map(|color| colors.as_chunks().0[usize::from(*color)])
+    }
 }

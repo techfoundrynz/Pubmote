@@ -15,8 +15,7 @@ const CATALOG_MAX: usize = 1024;
 pub enum Part {
     /// Comes first.
     Info(Pet),
-    /// The pixels of the next row. A row at a time, so that no large block of memory is needed.
-    Row(Vec<u8>),
+    Picture(PetPicture),
 }
 
 /// Gives all parts of the pet on this page of the catalog to `show`, on another thread. Stops early if it is no longer
@@ -60,30 +59,25 @@ async fn download<C: Connector>(
     client.set_url(&pet_url(server, &pet.id)).await?;
     show(Part::Info(pet));
     request(client).await?;
-    let mut header = [0; PET_HEADER.len()];
-    read(client, &mut header).await?;
-    if header != PET_HEADER {
-        return Err(EspErr::INVALID_RESPONSE);
-    }
-    for _ in 0..PET_ROWS {
-        let mut row = Vec::new();
-        row.try_reserve_exact(PET_ROW_BYTES).map_err(|_| EspErr::NO_MEM)?;
-        row.resize(PET_ROW_BYTES, 0);
-        for piece in row.chunks_mut(PIECE) {
-            check()?;
-            read(client, piece).await?;
-            // Leaves time for the rest of core 0.
-            task::delay_ms(1);
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(PET_BYTES).map_err(|_| EspErr::NO_MEM)?;
+    bytes.resize(PET_BYTES, 0);
+    for piece in bytes.chunks_mut(PIECE) {
+        check()?;
+        if client.read(piece).await? != piece.len() {
+            return Err(EspErr::INVALID_SIZE);
         }
-        show(Part::Row(row));
+        // Leaves time for the rest of core 0.
+        task::delay_ms(1);
     }
-    if client.is_complete_data_received() { Ok(()) } else { Err(EspErr::INVALID_SIZE) }
+    if !client.is_complete_data_received() {
+        return Err(EspErr::INVALID_SIZE);
+    }
+    show(Part::Picture(PetPicture::new(bytes).ok_or(EspErr::INVALID_RESPONSE)?));
+    Ok(())
 }
 async fn request<C: Connector>(client: &mut Client<'_, C>) -> EspResult {
     client.open().await?;
     client.fetch_headers().await?;
     if client.status_code() == 200 { Ok(()) } else { Err(EspErr::INVALID_RESPONSE) }
-}
-async fn read<C: Connector>(client: &mut Client<'_, C>, data: &mut [u8]) -> EspResult {
-    if client.read(data).await? == data.len() { Ok(()) } else { Err(EspErr::INVALID_SIZE) }
 }

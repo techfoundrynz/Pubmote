@@ -368,6 +368,9 @@ the Rust firmware yet. For ESP-NOW and then for Bluetooth:
      or the new one is there, and nothing restarts by itself.
    - Main screen with `--perf-log`, without a pet and with one, standing and moving: note `render` and `dirty`. The
      numbers and dials must move as smoothly as without it.
+   - It does what the [tables](pets.md#what-it-does) say: connect, turn the wheel slowly in both directions, tap it, turn
+     the board off, charge. With a warning the text is there at once, and the pet goes away.
+   - Tap the values and swipe down over the pet: they work as without it. In pocket mode it stands still.
    - Hide and show the pet while the board is connected: `diagnostics` shows no longer gaps than before.
    - `diagnostics` before, with a pet on the main screen, in the gallery and afterwards. Internal memory stays the same.
 

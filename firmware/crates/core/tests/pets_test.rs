@@ -32,3 +32,21 @@ fn refuses_everything_else() {
         assert_eq!(parse_catalog(text), None);
     }
 }
+#[test]
+fn a_frame_gets_its_colors() {
+    let mut bytes = PET_HEADER.to_vec();
+    bytes.extend((0..=255).flat_map(|n| [n, 1, 2, 255]));
+    // The color of each pixel is its animation and frame.
+    for (row, _y) in (0..9u8).flat_map(|row| (0..PET_FRAME.1).map(move |y| (row, y))) {
+        bytes.extend((0..8).flat_map(|column| [row * 10 + column; PET_FRAME.0]));
+    }
+    assert_eq!(bytes.len(), PET_BYTES);
+    let pet = PetPicture::new(bytes.clone()).unwrap();
+    for (row, column) in [(0, 0), (1, 7), (8, 0), (8, 7)] {
+        let pixels: Vec<_> = pet.frame(row, column).collect();
+        assert_eq!(pixels, vec![[(row * 10 + column) as u8, 1, 2, 255]; PET_FRAME.0 * PET_FRAME.1]);
+    }
+    assert!(PetPicture::new(bytes[..PET_BYTES - 1].to_vec()).is_none());
+    bytes[6] = b'1';
+    assert!(PetPicture::new(bytes).is_none());
+}

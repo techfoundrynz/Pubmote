@@ -41,6 +41,7 @@ pub fn protocol_decode_board(data: &[u8], expected_secret: u32) -> Option<BoardT
     let duty = (data[19] as f64 / 100.0 - 0.5) as f32;
     Some(BoardTelemetry {
         speed: (libm::fabs(speed as f64) * 3.6) as f32,
+        backwards: speed < 0.0,
         battery_voltage: (read_be16(&data[11..]) as f64 / 10.0) as f32,
         battery_percentage: data[32] / 2,
         duty_cycle: (libm::fabs(duty as f64) * 100.0) as u8,

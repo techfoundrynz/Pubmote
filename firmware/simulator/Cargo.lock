@@ -4517,6 +4517,7 @@ dependencies = [
  "pm-app",
  "pm-board",
  "pm-control",
+ "pm-core",
  "pm-hal",
  "pm-screens",
  "pm-services",

@@ -7,6 +7,7 @@ mod extras;
 mod games;
 mod menu;
 mod pairing;
+mod pet;
 mod settings;
 mod stats;
 mod support;

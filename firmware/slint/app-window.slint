@@ -232,14 +232,17 @@ export global UiState {
     callback wifi-cancel();
 
     // --- Pets ---
-    // The installed pet, which the Stats page shows. No rows if it is hidden.
-    in property <[image]> pet-rows: [];
+    // The current frame of the pet. Empty if there is none, or if it is hidden.
+    in property <image> pet-image;
+    callback pet-tapped();
+    // The installed pet.
     in property <string> pet-name: "";
     in property <bool> pet-enabled: false;
     // The page of the gallery, from 1. 0 until the user looks into it.
     in property <int> pets-page: 0;
     in property <int> pets-pages: 0;
-    in property <[image]> pets-rows: [];
+    // The row of the picture that the Pets page shows.
+    in-out property <int> pets-animation: 0;
     in property <string> pets-name: "";
     in property <string> pets-status: "";
     in property <string> pets-button: "Browse";
@@ -369,6 +372,9 @@ export component AppWindow inherits Window {
     property <Screen> previous-screen: Screen.splash;
     property <bool> is-animating: false;
     property <bool> screen-loaded: true;
+    // A moving page is redrawn as a whole, without time for a pet.
+    property <image> no-pet;
+    property <image> pet: root.is-animating || root.view-dragging ? root.no-pet : UiState.pet-image;
 
     // Animated viewport position in screen units. Screens are positioned
     // relative to this, so during a transition both the incoming and the
@@ -611,9 +617,8 @@ export component AppWindow inherits Window {
         lights-on: UiState.lights-on;
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
-        pet-rows: UiState.pet-rows;
-        // A moving page is redrawn as a whole, without time for more.
-        pet-visible: !root.is-animating && !root.view-dragging;
+        pet: root.pet;
+        pet-tapped => { UiState.pet-tapped(); }
         menu-drag(d) => {
             if (root.active-screen == Screen.stats) {
                 root.view-dragging = true;
@@ -921,12 +926,12 @@ export component AppWindow inherits Window {
         width: 100%; height: 100%;
         x: root.page-x(Screen.pets);
         y: root.native-capture-active ? 0px : (screen-y(Screen.pets) - root.view-y) * self.height;
-        installed-rows: UiState.pet-rows;
+        pet: UiState.pet-image;
         installed-name: UiState.pet-name;
         installed-enabled: UiState.pet-enabled;
         current: UiState.pets-page;
         pages: UiState.pets-pages;
-        rows: UiState.pets-rows;
+        animation <=> UiState.pets-animation;
         name: UiState.pets-name;
         status: UiState.pets-status;
         button: UiState.pets-button;
@@ -948,6 +953,7 @@ export component AppWindow inherits Window {
         charge-label: UiState.charge-label;
         charge-current: UiState.charge-current;
         time-estimate: UiState.charge-time-estimate;
+        pet: UiState.pet-image;
         dismissed => { UiState.charge-tapped(); }
     }
 

@@ -5,8 +5,9 @@ pm_core::c_enum! { pub enum VehicleType { Unspecified = 0, Onewheel = 1, Eskate 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct RemoteStats {
     pub last_updated: i64,
-    /// Board readings. Speed is km/h.
+    /// Board readings. Speed is km/h, and never negative.
     pub speed: f32,
+    pub backwards: bool,
     pub max_speed: f32,
     pub duty_cycle: u8,
     pub phase_utilization: i8,
@@ -33,6 +34,7 @@ pub struct RemoteStats {
 const INITIAL: RemoteStats = RemoteStats {
     last_updated: 0,
     speed: 0.0,
+    backwards: false,
     max_speed: 0.0,
     duty_cycle: 0,
     phase_utilization: 0,
@@ -66,6 +68,7 @@ pub fn stats_publish_board(reading: &BoardTelemetry, timestamp: i64) {
     STATE.with(|state| {
         state.last_updated = timestamp;
         state.speed = reading.speed;
+        state.backwards = reading.backwards;
         state.duty_cycle = reading.duty_cycle;
         state.phase_utilization = reading.phase_utilization;
         state.battery_utilization = reading.battery_utilization;

@@ -8,28 +8,24 @@ use crate::screens::{
     update_screen::connect,
     wifi_screen::wifi_return_to,
 };
-use crate::ui_operation::*;
-use alloc::{boxed::Box, string::String, vec::Vec};
+use crate::{ui::pet::*, ui_operation::*};
+use alloc::{boxed::Box, string::String};
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
-use pm_core::pets::*;
-use pm_hal::{EspErr, EspResult, Pool, exec, heap, loge};
+use pm_hal::{EspResult, exec, loge};
 use pm_net::pets::{Part, fetch_pet};
 use pm_services::{
     pet_store::*,
     radio_session::{radio_session_begin, radio_session_end},
 };
 use pm_settings::records::{get_wifi_password, get_wifi_ssid};
-use pm_ui::{
-    Screen, UiState,
-    slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer},
-};
+use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
-const TAG: &CStr = c"PUBREMOTE-PETS_SCREEN";
+const TAG: &CStr = c"PUBMOTE-PETS_SCREEN";
 /// The user turns the pages faster than they load. Only a page that stays this long is loaded.
 const QUIET: Duration = Duration::from_millis(150);
 
@@ -53,7 +49,7 @@ static CHANGED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 // The button at the bottom, which says what comes next.
 const BROWSE: &str = "Browse";
-const SET_UP_WIFI: &str = "Set up Wi-Fi";
+const SET_UP_WIFI: &str = "Set up";
 const RETRY: &str = "Retry";
 const APPLY: &str = "Apply";
 
@@ -72,34 +68,22 @@ fn show(request: u32, f: impl FnOnce(UiState) + Send + 'static) {
         }
     });
 }
-/// `None` without memory for it. Slint itself would stop the firmware.
-fn image(row: &[u8]) -> Option<Image> {
-    if heap::largest_block(Pool::Psram) < row.len() + 1024 {
-        return None;
-    }
-    let pixels: SharedPixelBuffer<Rgba8Pixel> =
-        SharedPixelBuffer::clone_from_slice(row, PET_FRAME.0 * PET_COLUMNS, PET_FRAME.1);
-    Some(Image::from_rgba8(pixels))
-}
 
 // ---- Installed pet -------------------------------------------------------------------
 
 /// Changes the installed pet, then shows what is stored.
 async fn change_installed(change: impl Future<Output = EspResult>) -> EspResult {
     change.await?;
-    let (pet, pixels) = exec::on_worker(|| {
+    let (pet, picture) = exec::on_worker(|| {
         let pet = pet_installed();
         let shown = pet.as_ref().filter(|pet| pet.enabled);
-        let pixels = shown.and_then(|pet| pet_pixels(pet).inspect_err(|e| loge!(TAG, "No pet: {e}")).ok());
-        (pet, pixels.unwrap_or_default())
+        let picture = shown.and_then(|pet| pet_picture(pet).inspect_err(|e| loge!(TAG, "No pet: {e}")).ok());
+        (pet, picture)
     })
     .await;
     on_ui(move |ui| {
         let state = ui.global::<UiState>();
-        // The old pictures go first, so both are never in memory.
-        state.set_pet_rows(Default::default());
-        let rows: Vec<Image> = pixels.chunks(PET_ROW_BYTES).map_while(image).collect();
-        state.set_pet_rows(rows.as_slice().into());
+        pet_set_installed(picture);
         state.set_pet_enabled(pet.as_ref().is_some_and(|pet| pet.enabled));
         state.set_pet_name(pet.map_or(String::new(), |pet| pet.name).into());
     });
@@ -111,14 +95,10 @@ pub fn handle_pets_toggle() {
     ui_operation_start("Saving pet...", Box::pin(change_installed(change)), None);
 }
 fn apply(state: &UiState) {
-    let mut pixels = Vec::new();
-    if pixels.try_reserve_exact(PET_KEPT_ROWS * PET_ROW_BYTES).is_err() {
+    let Some(picture) = pet_copy_gallery() else {
         return state.set_pets_status("Not enough memory.".into());
-    }
-    for row in state.get_pets_rows().iter().take(PET_KEPT_ROWS).filter_map(|row| row.to_rgba8()) {
-        pixels.extend_from_slice(row.as_bytes());
-    }
-    let work = change_installed(pet_install(state.get_pets_name().into(), pixels));
+    };
+    let work = change_installed(pet_install(state.get_pets_name().into(), picture));
     let done = || {
         global(|state| state.set_pets_status("Your pet is on the main screen now.".into()));
     };
@@ -150,12 +130,8 @@ async fn session() {
         done = Some(request);
         let result = load(request).await;
         show(request, move |state| {
-            // A row is missing if there was no memory for it.
-            let result =
-                result.and(if state.get_pets_rows().row_count() == PET_ROWS { Ok(()) } else { Err(EspErr::NO_MEM) });
             if let Err(error) = result {
                 loge!(TAG, "Loading failed: {error}");
-                state.set_pets_rows(Default::default());
                 state.set_pets_status("Could not load this pet.".into());
                 show_button(&state, RETRY, true);
             } else {
@@ -186,10 +162,7 @@ fn show_part(state: &UiState, part: Part) {
             state.set_pets_pages(pet.pages as i32);
             state.set_pets_name(pet.name.into());
         }
-        Part::Row(row) => {
-            let rows: Vec<Image> = state.get_pets_rows().iter().chain(image(&row)).collect();
-            state.set_pets_rows(rows.as_slice().into());
-        }
+        Part::Picture(picture) => pet_set_gallery(Some(picture)),
     }
 }
 
@@ -254,8 +227,9 @@ pub fn handle_pets_browse(page: i32) {
     CHANGED.signal(());
     global(|state| {
         state.set_pets_page(page);
+        state.set_pets_animation(0);
         state.set_pets_name("".into());
-        state.set_pets_rows(Default::default());
+        pet_set_gallery(None);
         state.set_pets_status("Loading...".into());
         show_button(&state, APPLY, false);
     });
@@ -278,6 +252,7 @@ pub fn setup_pets_properties() {
     ACTIVE.store(true, SeqCst);
     LEAVING.store(false, SeqCst);
     global(|state| {
+        state.set_pets_animation(0);
         state.set_pets_page(0);
         state.set_pets_pages(0);
         if get_wifi_ssid().is_empty() {
@@ -290,7 +265,7 @@ pub fn setup_pets_properties() {
     });
 }
 pub fn teardown_pets_properties() {
-    global(|state| state.set_pets_rows(Default::default()));
+    pet_set_gallery(None);
 }
 /// True if the page must stay for now. It then changes the screen by itself, once the radio is restored.
 pub fn pets_screen_prepare_exit(destination: i32) -> bool {

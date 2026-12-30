@@ -16,7 +16,7 @@ use pm_ui::{
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 38] = [
+pub const SCENARIOS: [&str; 39] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
@@ -36,6 +36,7 @@ pub const SCENARIOS: [&str; 38] = [
     "charge-full",
     "charge-estimate",
     "charge-no-current",
+    "charge-pet",
     "extras",
     "display-test",
     "display-test-multi-touch",
@@ -108,17 +109,14 @@ pub fn boards(ui: &Ui, paired: bool) {
     ui.state().set_paired_boards(model(if paired { vec![board] } else { vec![] }));
     ui.state().set_menu_show_connect(paired);
 }
-/// One animation of a made-up pet: a round face. It hops late, so that pictures do not depend on the time.
-/// The other version is in `browser/main.rs`.
-fn pet_row(row: usize) -> Image {
-    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(384, 52);
+/// A made-up pet: a round face. The other version is in `browser/main.rs`.
+fn pet() -> Image {
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(48, 52);
     for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
-        let (frame, x, y) = ((i % 384) / 48, (i % 48) as i32, (i / 384) as i32);
-        let (x, y) = (x - 24, y - 26 - [0, 0, 0, 0, 2, 4, 2, 0][frame]);
+        let (x, y) = ((i % 48) as i32 - 24, (i / 48) as i32 - 26);
         let eye = (x.abs() - 8).pow(2) + (y + 4).pow(2) < 9;
-        let color = if eye { [0, 0, 0] } else { [80 + 20 * row as u8, 200 - 20 * row as u8, 240] };
-        *pixel =
-            if x * x + y * y < 400 { Rgba8Pixel::new(color[0], color[1], color[2], 255) } else { Default::default() };
+        let face = if eye { Rgba8Pixel::new(0, 0, 0, 255) } else { Rgba8Pixel::new(80, 200, 240, 255) };
+        *pixel = if x * x + y * y < 400 { face } else { Default::default() };
     }
     Image::from_rgba8(pixels)
 }
@@ -249,7 +247,7 @@ fn target(name: &str) -> Screen {
         "imu-calibration" => Screen::ImuCalibration,
         "about" => Screen::About,
         "update" => Screen::Update,
-        "charge" | "charge-full" | "charge-estimate" | "charge-no-current" => Screen::Charge,
+        "charge" | "charge-full" | "charge-estimate" | "charge-no-current" | "charge-pet" => Screen::Charge,
         "extras" => Screen::Extras,
         "display-test" | "display-test-multi-touch" => Screen::DisplayTest,
         "games" => Screen::Games,
@@ -284,7 +282,7 @@ fn open_with(controls: Controls) -> Ui {
 /// Draws one scenario on a new window. Needs the guard of `pm_hal::fake::start()`.
 pub fn render(name: &str) -> Frame {
     let mut controls = CONTROLS;
-    controls.charging = matches!(name, "charge" | "charge-estimate" | "charge-no-current");
+    controls.charging = matches!(name, "charge" | "charge-estimate" | "charge-no-current" | "charge-pet");
     match name {
         "stats-disconnected" => controls.connected = false,
         "stats-low-battery" => (controls.battery, controls.remote_battery, controls.rssi) = (8.0, 12, -92),
@@ -304,11 +302,15 @@ pub fn render(name: &str) -> Frame {
             state.set_wifi_value("secret".into());
             state.set_wifi_masked_value("******".into());
         }
-        "stats-pet" => state.set_pet_rows(model((0..2).map(pet_row).collect())),
+        "charge-pet" => {
+            state.set_charge_time_estimate("About 40 min remaining".into());
+            state.set_pet_image(pet());
+        }
+        "stats-pet" => state.set_pet_image(pet()),
         "pets" => {
             state.set_pets_page(2);
             state.set_pets_pages(3);
-            state.set_pets_rows(model((0..9).map(pet_row).collect()));
+            state.set_pet_image(pet());
             state.set_pets_name("Simulated pet 2".into());
             state.set_pets_button("Apply".into());
         }

@@ -1,13 +1,14 @@
 //! Starts the firmware and reaches into it where the controls need more than hardware.
 use crate::receiver::Mac;
 use pm_control::boards::save_pairing_data;
+use pm_core::pets::PetPicture;
 use pm_hal::EspResult;
 use pm_screens::{
     display::event_loop::invoke_from_event_loop,
     screens::game_screen::{game_refresh_catalog, setup_game_properties, teardown_game_properties},
     ui::slint_window::get_slint_window,
 };
-use pm_services::settings_console::CHECKS;
+use pm_services::{pet_store::pet_install, settings_console::CHECKS};
 use pm_settings::{
     input_state::settings_store_input_state,
     records::{settings_flush, settings_init},
@@ -19,7 +20,11 @@ use pm_storage::{
     game_store::{game_store_metadata, game_store_mount},
 };
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
-use std::{collections::BTreeMap, io, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    io,
+    path::{Path, PathBuf},
+};
 
 /// The task that ESP-IDF calls `main`. It starts all others and ends.
 pub fn start() {
@@ -53,6 +58,12 @@ pub fn prepare(mac: Mac, channel: u8, secret: u32, vehicle: u8) -> EspResult {
     save_pairing_data();
     pm_hal::exec::block_on(settings_flush());
     Ok(())
+}
+/// Installs a pet as the server sends it. Call it after [`Games::install`] and before [`start`].
+pub fn install_pet(file: &Path) -> io::Result<()> {
+    let picture = PetPicture::new(std::fs::read(file)?).ok_or(io::ErrorKind::InvalidData)?;
+    let name = file.file_stem().unwrap_or_default().to_string_lossy().into();
+    pm_hal::exec::block_on(pet_install(name, picture)).map_err(|e| io::Error::other(e.to_string()))
 }
 /// The games of the remote, which follow the Lua files in a folder.
 pub struct Games {

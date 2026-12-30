@@ -33,6 +33,7 @@ its state in `build/simulator/state/<board>`. Delete this folder to start from t
 | `--state <folder>` | Keeps settings, high scores and pairing there for the next start. Without it, they last until you close the window |
 | `--new` | Starts as a new remote. Otherwise it is calibrated and paired with the simulated board |
 | `--console` | Connects the [console](settings-console.md) of the remote to your terminal |
+| `--pet <file>` | Installs this [pet](pets.md#server), a `.pet` file |
 | `--script <file>` | No windows: runs the commands in this file |
 
 The log of the firmware appears in the terminal.

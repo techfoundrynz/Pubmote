@@ -25,8 +25,9 @@ export component StatsScreen inherits Rectangle {
     in property <bool> lights-on: false;
     in property <string> board-state-message: "";
     in property <int> vehicle-type: 0;
-    in property <[image]> pet-rows: [];
-    in property <bool> pet-visible: true;
+    in property <image> pet;
+    property <length> pet-height: Math.min(root.width, root.height) * 0.55;
+    callback pet-tapped();
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
 
@@ -46,17 +47,22 @@ export component StatsScreen inherits Rectangle {
         v-drag(d) => { root.menu-drag(d); }
         v-drag-end(d) => { root.menu-drag-end(d); }
         drag-cancelled => { root.menu-drag-cancel(); }
+        // Only what no other control took.
+        tapped => {
+            if (root.pet.width > 0 && Math.abs(self.mouse-x - self.width / 2) < root.pet-height / 2
+                && Math.abs(self.mouse-y - self.height / 2) < root.pet-height / 2) {
+                root.pet-tapped();
+            }
+        }
     }
 
-    // Behind the numbers. It runs while the vehicle moves.
-    if root.pet-visible && root.pet-rows.length > 1 && root.board-state-message == "": Pet {
+    // Behind the numbers.
+    if root.pet.width > 0: Pet {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        height: Math.min(root.width, root.height) * 0.55;
+        height: root.pet-height;
         width: self.height * 48 / 52;
-        rows: root.pet-rows;
-        animation: root.is-connected && root.speed-fraction > 0.01 ? 1 : 0;
-        running: !root.pocket-mode-active;
+        source: root.pet;
         opacity: 0.6;
     }
 
