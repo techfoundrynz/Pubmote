@@ -1,55 +1,61 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { cn } from '../../utils/cn';
 
 interface DialogProps {
-  isOpen: boolean;
   onClose: () => void;
   title: string;
   message: string;
-  type?: 'error' | 'info' | 'warning';
+  /** Label of the destructive action button. Without it, the dialog only informs. */
+  confirm?: string;
+  onConfirm?: () => void;
 }
 
-export const Dialog: React.FC<DialogProps> = ({
-  isOpen,
-  onClose,
-  title,
-  message,
-  type = 'error',
-}) => {
-  if (!isOpen) return null;
+export const Dialog: React.FC<DialogProps> = ({ onClose, title, message, confirm, onConfirm }) => {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  const id = React.useId();
+
+  React.useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[var(--color-bg-secondary)] rounded-xl shadow-2xl border border-gray-800 max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="p-6">
-          <div className="flex items-start gap-4">
-            <div
-              className={cn(
-                'p-3 rounded-full flex-shrink-0',
-                type === 'error' ? 'bg-red-900/30 text-red-500' : 'bg-blue-900/30 text-blue-500',
-              )}
-            >
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold text-[var(--color-text-primary)] mb-2">
-                {title}
-              </h3>
-              <p className="text-[var(--color-text-secondary)] leading-relaxed">{message}</p>
-            </div>
+    <dialog
+      ref={ref}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-message`}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="!m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line-strong bg-surface p-6 text-ink shadow-float backdrop:bg-black/65 backdrop:backdrop-blur-sm"
+    >
+      <div className="flex items-start gap-3.5">
+        {confirm && (
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-bad-soft text-bad">
+            <AlertTriangle aria-hidden className="h-5 w-5" />
           </div>
-        </div>
-
-        <div className="bg-[var(--color-bg-tertiary)] p-4 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors font-medium text-sm"
-          >
-            Close
-          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 id={`${id}-title`} className="text-base font-semibold text-ink">
+            {title}
+          </h2>
+          <p id={`${id}-message`} className="mt-1.5 text-sm leading-relaxed text-dim">
+            {message}
+          </p>
         </div>
       </div>
-    </div>
+      <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+        <button type="button" onClick={onClose} className="btn">
+          {confirm ? 'Cancel' : 'Close'}
+        </button>
+        {confirm && (
+          <button type="button" onClick={onConfirm} className="btn btn-danger-solid">
+            {confirm}
+          </button>
+        )}
+      </div>
+    </dialog>
   );
 };

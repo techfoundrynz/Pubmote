@@ -2,7 +2,40 @@
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
-    extend: {},
+    extend: {
+      // RGB channel triplets in src/index.css so Tailwind opacity modifiers (/25, /90) work.
+      colors: Object.fromEntries(
+        [
+          'page',
+          'surface',
+          'inset',
+          'raised',
+          'terminal',
+          'line',
+          'line-strong',
+          'control',
+          'ink',
+          'dim',
+          'muted',
+          'accent',
+          'accent-hover',
+          'accent-soft',
+          'accent-text',
+          'on-accent',
+          'ok',
+          'ok-soft',
+          'warn',
+          'warn-soft',
+          'bad',
+          'bad-soft',
+          'on-bad',
+        ].map((name) => [name, `rgb(var(--${name}) / <alpha-value>)`]),
+      ),
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        float: 'var(--shadow-float)',
+      },
+    },
   },
   plugins: [],
 };

@@ -1,413 +1,482 @@
 import React from 'react';
-import { Upload, Check, HardDrive, Table, Cpu, Archive, Tag, X } from 'lucide-react';
+import { Check, ChevronDown, Download, FolderOpen, Loader2 } from 'lucide-react';
 import { DeviceInfoData, FirmwareFiles, ReleaseType } from '../types';
 import { useFirmware } from '../hooks/useFirmware';
-import { Dropdown } from './ui/Dropdown';
-import { Badge } from './ui/Badge';
+import { boardLabel } from '../utils/boards';
 import { cn } from '../utils/cn';
 import JSZip from 'jszip';
-import { useToast } from '../context/ToastContext';
-import { Dialog } from '../components/ui/Dialog';
+import { FileInput } from './FileInput';
+import { ReleaseBadge } from './ui/Badge';
+import { Notice } from './ui/Notice';
 
-interface FileUploadProps {
-  label: string;
-  icon: React.ReactNode;
-  file: File | null;
-  onChange: (file: File) => void;
-  accept?: string;
-}
+const NO_FILES: FirmwareFiles & { zip: File | null } = {
+  bootloader: null,
+  partitionTable: null,
+  application: null,
+  elf: null,
+  littlefs: null,
+  zip: null,
+};
 
-function FileUpload({ label, icon, file, onChange, accept = '.bin' }: FileUploadProps) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = React.useState(false);
-  const [isInvalid, setIsInvalid] = React.useState(false);
+const RELEASE_HINTS = {
+  [ReleaseType.Release]: 'Recommended for daily riding',
+  [ReleaseType.Prerelease]: 'Preview build for testing',
+  [ReleaseType.Nightly]: 'Latest dev build, may be unstable',
+};
 
-  const handleDragEnter = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
+const INDIVIDUAL_FILES = [
+  ['bootloader', 'Bootloader'],
+  ['partitionTable', 'Partition table'],
+  ['application', 'Application'],
+  ['littlefs', 'Games (LittleFS)'],
+] as const;
 
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    setIsInvalid(false);
-  };
+const sameVersion = (a: string, b?: string) => a.replace(/^v/, '') === b?.replace(/^v/, '');
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
+const extractFirmwareFiles = async (file: File): Promise<FirmwareFiles> => {
+  try {
+    const zip = new JSZip();
+    const contents = await zip.loadAsync(file);
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
+    const bootloaderFile = contents.file('bootloader.bin');
+    const partitionsFile = contents.file('partitions.bin');
+    const firmwareFile = contents.file('firmware.bin');
+    const elfFile = contents.file('firmware.elf');
+    const littlefsFile = contents.file('littlefs.bin');
 
-    const droppedFile = e.dataTransfer.files[0];
-    if (!droppedFile) return;
-
-    const extension = accept.split(',')[0].replace('*', '');
-    if (!droppedFile.name.endsWith(extension)) {
-      setIsInvalid(true);
-      setTimeout(() => setIsInvalid(false), 2000);
-      return;
+    if (!bootloaderFile || !partitionsFile || !firmwareFile) {
+      throw new Error('Invalid firmware package - missing required files');
     }
 
-    onChange(droppedFile);
-  };
+    const promises: Promise<Blob>[] = [
+      bootloaderFile.async('blob'),
+      partitionsFile.async('blob'),
+      firmwareFile.async('blob'),
+    ];
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      onChange(selectedFile);
+    if (elfFile) {
+      promises.push(elfFile.async('blob'));
     }
-  };
 
-  return (
-    <div
-      onDragEnter={handleDragEnter}
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
-      className={cn(
-        'flex flex-col items-center gap-4 rounded-lg p-6 transition-colors duration-200 border-2 border-dashed',
-        file ? 'border-gray-600' : 'border-gray-700',
-        isDragging && !isInvalid && 'bg-blue-900/20 border-blue-500',
-        isInvalid && 'bg-red-900/20 border-red-500',
-        'relative',
-      )}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        onChange={handleFileChange}
-        className="hidden"
-      />
+    const blobs = await Promise.all(promises);
 
-      {isInvalid ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--color-bg-secondary)]/95 rounded-lg">
-          <X className="h-8 w-8 text-red-500 mb-2" />
-          <p className="text-sm text-red-400">Invalid file type</p>
-        </div>
-      ) : file ? (
-        <Check className="h-8 w-8 text-blue-500" />
-      ) : isDragging ? (
-        <Upload className="h-8 w-8 text-blue-500" />
-      ) : (
-        <div className="h-8 w-8 text-gray-600">{icon}</div>
-      )}
+    const [bootloaderBlob, partitionsBlob, firmwareBlob] = blobs;
+    const elfBlob = elfFile ? blobs[3] : null;
 
-      <div className="text-center">
-        {file ? (
-          <>
-            <p className="text-sm text-gray-200">{file.name}</p>
-            <button
-              onClick={() => inputRef.current?.click()}
-              className="text-blue-500 hover:text-blue-400"
-            >
-              Choose different file
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-[var(--color-text-secondary)]">{label}</p>
-            <button
-              onClick={() => inputRef.current?.click()}
-              className="text-blue-500 hover:text-blue-400"
-            >
-              Select file
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
+    const littlefsBlob = littlefsFile ? await littlefsFile.async('blob') : null;
+
+    return {
+      littlefs: littlefsBlob ? new File([littlefsBlob], 'littlefs.bin') : null,
+      bootloader: new File([bootloaderBlob], 'bootloader.bin', {
+        type: 'application/octet-stream',
+      }),
+      partitionTable: new File([partitionsBlob], 'partitions.bin', {
+        type: 'application/octet-stream',
+      }),
+      application: new File([firmwareBlob], 'firmware.bin', {
+        type: 'application/octet-stream',
+      }),
+      elf: elfBlob
+        ? new File([elfBlob], 'firmware.elf', {
+            type: 'application/octet-stream',
+          })
+        : null,
+    };
+  } catch (error) {
+    console.error('Failed to extract firmware files:', error);
+    throw new Error('Invalid firmware package');
+  }
+};
+
+interface FirmwareSelectorProps {
+  /** `name` is what the user chose, shown on the Flash button. */
+  onSelectFirmware: (files: FirmwareFiles | null, name?: string) => void;
+  deviceInfo: DeviceInfoData;
 }
 
-export const FirmwareSelector: React.FC<FirmwareSelectorProps> = (props) => {
-  const { onSelectFirmware, deviceInfo } = props;
+export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
+  onSelectFirmware,
+  deviceInfo,
+}) => {
   const { versions, loading, error: fetchError } = useFirmware();
-  const { toast } = useToast();
-  const [isDownloading, setIsDownloading] = React.useState(false);
-  const [errorDialog, setErrorDialog] = React.useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-  } | null>(null);
-  const [files, setFiles] = React.useState<FirmwareFiles & { zip: File | null }>({
-    bootloader: null,
-    partitionTable: null,
-    application: null,
-    elf: null,
-    zip: null,
-  });
-  const [uploadMode, setUploadMode] = React.useState<'individual' | 'package'>('package');
+  const [sourceMode, setSourceMode] = React.useState<'releases' | 'local'>('releases');
+  const [showIndividual, setShowIndividual] = React.useState(false);
+  const [files, setFiles] = React.useState(NO_FILES);
+  const [board, setBoard] = React.useState('');
+  const [release, setRelease] = React.useState<{ url: string; state: 'loading' | 'ready' }>();
+  const [error, setError] = React.useState<{ title: string; url?: string } | null>(null);
+  // Only the last choice counts, regardless of download completion order
+  const choice = React.useRef(0);
+  const detected = deviceInfo.hardware;
 
-  const extractFirmwareFiles = async (file: File): Promise<FirmwareFiles> => {
-    try {
-      const zip = new JSZip();
-      const contents = await zip.loadAsync(file);
+  const clear = React.useCallback(() => {
+    ++choice.current;
+    setFiles(NO_FILES);
+    setRelease(undefined);
+    setError(null);
+    onSelectFirmware(null);
+  }, [onSelectFirmware]);
 
-      const bootloaderFile = contents.file('bootloader.bin');
-      const partitionsFile = contents.file('partitions.bin');
-      const firmwareFile = contents.file('firmware.bin');
-      const elfFile = contents.file('firmware.elf');
-      const littlefsFile = contents.file('littlefs.bin');
+  const handleBoardChange = (next: string) => {
+    setBoard(next);
+    // Never keep a release belonging to different hardware
+    if (release) clear();
+  };
 
-      if (!bootloaderFile || !partitionsFile || !firmwareFile) {
-        throw new Error('Invalid firmware package - missing required files');
-      }
+  React.useEffect(() => {
+    if (!detected || detected === board) return;
+    setBoard(detected);
+    if (release) clear();
+    // Auto-select once when the remote reports its hardware; user can override afterward.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [detected]);
 
-      const promises: Promise<Blob>[] = [
-        bootloaderFile.async('blob'),
-        partitionsFile.async('blob'),
-        firmwareFile.async('blob'),
-      ];
-
-      if (elfFile) {
-        promises.push(elfFile.async('blob'));
-      }
-
-      const blobs = await Promise.all(promises);
-
-      const [bootloaderBlob, partitionsBlob, firmwareBlob] = blobs;
-      const elfBlob = elfFile ? blobs[3] : null;
-
-      const littlefsBlob = littlefsFile ? await littlefsFile.async('blob') : null;
-
-      return {
-        littlefs: littlefsBlob ? new File([littlefsBlob], 'littlefs.bin') : null,
-        bootloader: new File([bootloaderBlob], 'bootloader.bin', {
-          type: 'application/octet-stream',
-        }),
-        partitionTable: new File([partitionsBlob], 'partitions.bin', {
-          type: 'application/octet-stream',
-        }),
-        application: new File([firmwareBlob], 'firmware.bin', {
-          type: 'application/octet-stream',
-        }),
-        elf: elfBlob
-          ? new File([elfBlob], 'firmware.elf', {
-              type: 'application/octet-stream',
-            })
-          : null,
-      };
-    } catch (error) {
-      console.error('Failed to extract firmware files:', error);
-      throw new Error('Invalid firmware package');
-    }
+  const loadPackage = async (file: File, name: string, current: number) => {
+    const extracted = await extractFirmwareFiles(file);
+    if (current !== choice.current) return false;
+    setFiles({ ...extracted, zip: file });
+    onSelectFirmware(extracted, name);
+    return true;
   };
 
   const handleIndividualFileChange = (type: keyof FirmwareFiles) => (file: File) => {
-    const newFiles = { ...files, [type]: file };
+    ++choice.current;
+    const newFiles = { ...files, [type]: file, zip: null };
     setFiles(newFiles);
-    onSelectFirmware(newFiles);
+    setRelease(undefined);
+    setError(null);
+    onSelectFirmware(newFiles, 'local files');
   };
 
   const handlePackageFileChange = async (file: File) => {
+    clear();
     try {
-      const extractedFiles = await extractFirmwareFiles(file);
-      setFiles({
-        bootloader: extractedFiles.bootloader,
-        partitionTable: extractedFiles.partitionTable,
-        application: extractedFiles.application,
-        elf: extractedFiles.elf,
-        littlefs: extractedFiles.littlefs,
-        zip: file,
-      });
-      onSelectFirmware(extractedFiles);
-      toast.success(`Loaded firmware package: ${file.name}`);
-    } catch (error) {
-      setFiles({
-        bootloader: null,
-        partitionTable: null,
-        application: null,
-        elf: null,
-        zip: null,
-      });
-      onSelectFirmware(null);
-      throw error;
+      await loadPackage(file, file.name, choice.current);
+    } catch {
+      setError({ title: `${file.name} is not a valid firmware package` });
     }
   };
 
-  const versionOptions = versions.flatMap((version) =>
-    version.variants
-      .filter((v) => (deviceInfo?.hardware ? v.variant === deviceInfo.hardware : true))
-      .map((variant) => ({
-        value: variant.zipUrl,
-        tooltip: `Version ${version.version} (${variant.variant}) - ${new Date(
-          version.date,
-        ).toLocaleDateString()}`,
-        label: (
-          <div className="flex items-center justify-between w-full">
-            <div className="flex-1 truncate">
-              <span className="mr-2">{version.version}</span>
-              <span className="text-gray-400">{variant.variant}</span>
-              <span className="ml-2 text-gray-400 text-xs">
-                {new Date(version.date).toLocaleDateString()}
-              </span>
-            </div>
-            {version.releaseType === ReleaseType.Release && (
-              <Badge variant="default" className="ml-2 flex-shrink-0">
-                Stable
-              </Badge>
-            )}
-            {version.releaseType === ReleaseType.Prerelease && (
-              <Badge variant="warning" className="ml-2 flex-shrink-0">
-                Prerelease
-              </Badge>
-            )}
-            {version.releaseType === ReleaseType.Nightly && (
-              <Badge variant="destructive" className="ml-2 flex-shrink-0">
-                Nightly
-              </Badge>
-            )}
-          </div>
-        ),
-      })),
-  );
-
-  const handleVersionSelect = async (url: string) => {
-    let toastId: string | undefined;
+  const handleReleaseSelect = async (url: string, version: string) => {
+    clear();
+    const current = choice.current;
+    setRelease({ url, state: 'loading' });
     try {
-      setIsDownloading(true);
-      toastId = toast.info('Downloading firmware package...', 0);
-
       const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
 
       const blob = await response.blob();
-      // Extract filename from URL or default
       const filename = new URL(url).searchParams.get('asset') || 'firmware.zip';
       const file = new File([blob], filename, { type: 'application/zip' });
 
-      await handlePackageFileChange(file);
+      if (await loadPackage(file, version, current)) setRelease({ url, state: 'ready' });
     } catch (err) {
       console.error('Failed to download firmware package:', err);
-      setErrorDialog({
-        isOpen: true,
-        title: 'Download Failed',
-        message: 'Auto-download failed. Opening browser to download manually.',
-      });
-      // Open the package endpoint for a manual download
-      window.open(url, '_blank');
-    } finally {
-      if (toastId) toast.dismiss(toastId);
-      setIsDownloading(false);
+      if (current !== choice.current) return;
+      setRelease(undefined);
+      setError({ title: `Could not download ${version}`, url });
     }
   };
 
+  const boards = [
+    ...new Set([
+      ...(detected ? [detected] : []),
+      ...versions.flatMap((version) => version.variants.map((variant) => variant.variant)),
+    ]),
+  ].sort();
+
+  const releases = versions.flatMap((version) =>
+    version.variants
+      .filter((variant) => variant.variant === board)
+      .map((variant) => ({ ...version, url: variant.zipUrl })),
+  );
+
+  const localFileCount = release
+    ? 0
+    : (files.zip ? 1 : 0) +
+      (!files.zip ? INDIVIDUAL_FILES.filter(([type]) => Boolean(files[type])).length : 0);
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Select Firmware Files</h2>
-        <Dropdown
-          options={versionOptions}
-          value=""
-          onChange={(value) => handleVersionSelect(value as string)}
-          label={
-            loading
-              ? 'Loading...'
-              : isDownloading
-                ? 'Downloading...'
-                : versions.length === 0
-                  ? 'No releases available'
-                  : 'Download Release'
-          }
-          icon={<Tag className="h-4 w-4" />}
-          disabled={loading || versions.length === 0 || isDownloading}
-          width="fixed"
-          dropdownWidth={400}
-        />
-      </div>
+    <div className="space-y-4">
+      {/* Header + source mode toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Select firmware</h2>
+          <p className="mt-0.5 text-sm text-dim">
+            Download an official build or flash a local package.
+          </p>
+        </div>
 
-      <div className="flex items-center justify-between mb-6">
-        <p>
-          Upload your desired firmware files here. You can either upload a complete firmware package
-          (ZIP file) or individual files.
-        </p>
-      </div>
-
-      <div className="flex justify-center">
-        <div className="flex rounded-lg bg-[var(--color-bg-tertiary)] p-1">
+        <div
+          role="group"
+          aria-label="Firmware source"
+          className="inline-flex rounded-lg border border-line bg-inset p-0.5 text-sm font-medium"
+        >
           <button
-            onClick={() => setUploadMode('package')}
+            type="button"
+            aria-pressed={sourceMode === 'releases'}
+            onClick={() => setSourceMode('releases')}
             className={cn(
-              'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
-              uploadMode === 'package'
-                ? 'bg-blue-600 text-white'
-                : 'text-gray-400 hover:text-[var(--color-text-primary)]',
+              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors',
+              sourceMode === 'releases'
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-dim hover:text-ink',
             )}
           >
-            Package
+            <Download aria-hidden className="h-3.5 w-3.5" />
+            <span>Releases</span>
           </button>
           <button
-            onClick={() => setUploadMode('individual')}
+            type="button"
+            aria-pressed={sourceMode === 'local'}
+            onClick={() => setSourceMode('local')}
             className={cn(
-              'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
-              uploadMode === 'individual'
-                ? 'bg-blue-600 text-white'
-                : 'text-gray-400 hover:text-[var(--color-text-primary)]',
+              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors',
+              sourceMode === 'local' ? 'bg-surface text-ink shadow-sm' : 'text-dim hover:text-ink',
             )}
           >
-            Individual Files
+            <FolderOpen aria-hidden className="h-3.5 w-3.5" />
+            <span>Local files</span>
+            {localFileCount > 0 && (
+              <span className="rounded-full bg-ok-soft px-1.5 text-xs font-semibold text-ok">
+                {localFileCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
-      {fetchError && <div className="p-3 rounded-lg bg-red-900/50 text-red-200">{fetchError}</div>}
 
-      <Dialog
-        isOpen={!!errorDialog?.isOpen}
-        onClose={() => setErrorDialog(null)}
-        title={errorDialog?.title || ''}
-        message={errorDialog?.message || ''}
-      />
+      {sourceMode === 'releases' ? (
+        <div className="space-y-3.5">
+          {/* Hardware model selector */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="board" className="text-sm font-semibold text-ink">
+                Hardware model
+              </label>
+              {board && board === detected && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
+                  <Check aria-hidden className="h-3 w-3" />
+                  Auto-detected
+                </span>
+              )}
+            </div>
+            <select
+              id="board"
+              value={board}
+              onChange={(e) => handleBoardChange(e.target.value)}
+              disabled={boards.length === 0}
+              aria-describedby="board-help"
+              className="field"
+            >
+              <option value="" disabled>
+                {loading ? 'Loading hardware models…' : 'Choose your hardware model'}
+              </option>
+              {boards.map((id) => (
+                <option key={id} value={id}>
+                  {boardLabel(id)}
+                </option>
+              ))}
+            </select>
+            <p id="board-help" className="text-sm leading-relaxed text-dim">
+              {board && board === detected
+                ? 'Matched automatically from your connected remote.'
+                : !detected && !board
+                  ? deviceInfo.hasFirmware === false
+                    ? 'A fresh chip cannot report its model — select your hardware manually.'
+                    : 'Connect a remote with firmware to auto-detect, or pick your model here.'
+                  : 'Make sure this matches your board, otherwise the screen may stay blank.'}
+              {board.startsWith('leafblaster') &&
+                board !== detected &&
+                ' Leafblaster uses two display variants; if the screen is dark or shifted, flash the other driver.'}
+            </p>
+            {detected && board !== detected && (
+              <Notice
+                tone="warn"
+                title={`Remote reported ${boardLabel(detected)}`}
+                className="mt-2"
+              >
+                <p>
+                  Only flash a different hardware build if you’re sure the reported model is wrong.
+                </p>
+              </Notice>
+            )}
+          </div>
 
-      {uploadMode === 'individual' ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          <FileUpload
-            label="Select Bootloader"
-            icon={<HardDrive className="h-full w-full" />}
-            file={files.bootloader}
-            onChange={handleIndividualFileChange('bootloader')}
-          />
+          {fetchError && (
+            <Notice tone="bad" title="Could not load firmware releases" role="alert">
+              <p>
+                {fetchError}. Reload to try again, or download a package from{' '}
+                <a
+                  href="https://github.com/techfoundrynz/Pubmote/releases"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link"
+                >
+                  GitHub Releases
+                </a>{' '}
+                and flash it via{' '}
+                <button type="button" onClick={() => setSourceMode('local')} className="link">
+                  Local files
+                </button>
+                .
+              </p>
+            </Notice>
+          )}
 
-          <FileUpload
-            label="Select Partition Table"
-            icon={<Table className="h-full w-full" />}
-            file={files.partitionTable}
-            onChange={handleIndividualFileChange('partitionTable')}
-          />
-          <FileUpload
-            label="Select Application"
-            icon={<Cpu className="h-full w-full" />}
-            file={files.application}
-            onChange={handleIndividualFileChange('application')}
-          />
-          <FileUpload
-            label="Select LittleFS"
-            icon={<HardDrive className="h-full w-full" />}
-            file={files.littlefs ?? null}
-            onChange={handleIndividualFileChange('littlefs')}
-          />
+          {/* Version picker */}
+          {board && !loading && !fetchError && (
+            <div role="radiogroup" aria-label="Firmware version" className="space-y-1.5">
+              <p aria-hidden className="text-sm font-semibold text-ink">
+                Version
+              </p>
+              {releases.length === 0 ? (
+                <p className="rounded-lg border border-line bg-inset px-3.5 py-3 text-sm text-dim">
+                  No official builds are available for this hardware model yet.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {releases.map(({ url, version, date, releaseType }) => {
+                    const selected = release?.url === url;
+                    const installed = sameVersion(version, deviceInfo.version);
+                    return (
+                      <label
+                        key={url}
+                        className={cn(
+                          'flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors',
+                          selected
+                            ? 'border-accent-text/60 bg-accent-soft/65'
+                            : 'border-line bg-inset/50 hover:border-line-strong hover:bg-raised/60',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="release"
+                          checked={selected}
+                          onChange={() => void handleReleaseSelect(url, version)}
+                          className="h-4 w-4 flex-shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-semibold tabular-nums text-ink">
+                              {version}
+                            </span>
+                            <ReleaseBadge type={releaseType} />
+                            {installed && (
+                              <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs font-medium text-dim">
+                                Installed
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-sm text-dim">
+                            {installed
+                              ? 'Currently running on your remote'
+                              : RELEASE_HINTS[releaseType]}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-shrink-0 items-center gap-1.5 text-sm tabular-nums">
+                          {selected && release.state === 'loading' ? (
+                            <span className="inline-flex items-center gap-1.5 font-medium text-accent-text">
+                              <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+                              <span className="hidden sm:inline">Downloading…</span>
+                            </span>
+                          ) : selected && release.state === 'ready' ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-ok">
+                              <Check aria-hidden className="h-3.5 w-3.5" />
+                              <span>Ready</span>
+                            </span>
+                          ) : (
+                            <span className="whitespace-nowrap text-muted">
+                              {new Date(date).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {error && (
+            <Notice tone="bad" title={error.title} role="alert">
+              {error.url ? (
+                <p>
+                  Select the version again to retry, or{' '}
+                  <a href={error.url} target="_blank" rel="noopener noreferrer" className="link">
+                    download the package manually
+                  </a>{' '}
+                  and open it under{' '}
+                  <button type="button" onClick={() => setSourceMode('local')} className="link">
+                    Local files
+                  </button>
+                  .
+                </p>
+              ) : (
+                <p>
+                  Select a release .zip containing bootloader.bin, partitions.bin, and firmware.bin.
+                </p>
+              )}
+            </Notice>
+          )}
         </div>
       ) : (
-        <FileUpload
-          label="Select or drop firmware package"
-          icon={<Archive className="h-full w-full" />}
-          file={files.zip}
-          onChange={handlePackageFileChange}
-          accept=".zip"
-        />
+        <div className="space-y-4">
+          <FileInput
+            featured
+            label="Firmware package (.zip)"
+            file={files.zip}
+            onChange={(file) => void handlePackageFileChange(file)}
+            accept=".zip"
+          />
+
+          {error && (
+            <Notice tone="bad" title={error.title} role="alert">
+              <p>
+                A release package (.zip) must contain bootloader.bin, partitions.bin, and
+                firmware.bin.
+              </p>
+            </Notice>
+          )}
+
+          <div className="rounded-xl border border-line bg-inset/40">
+            <button
+              type="button"
+              onClick={() => setShowIndividual((open) => !open)}
+              aria-expanded={showIndividual}
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm font-medium text-dim transition-colors hover:text-ink"
+            >
+              <span>Flash individual .bin partitions (development)</span>
+              <ChevronDown
+                aria-hidden
+                className={cn(
+                  'h-4 w-4 flex-shrink-0 transition-transform duration-150',
+                  showIndividual && 'rotate-180',
+                )}
+              />
+            </button>
+            {showIndividual && (
+              <div className="border-t border-line px-1.5 py-1.5">
+                <div className="divide-y divide-line">
+                  {INDIVIDUAL_FILES.map(([type, label]) => (
+                    <FileInput
+                      key={type}
+                      label={label}
+                      file={files[type] ?? null}
+                      onChange={handleIndividualFileChange(type)}
+                    />
+                  ))}
+                </div>
+                <p className="px-3 pb-2 pt-1.5 text-xs text-muted">
+                  Only the partition files chosen above will be written to flash.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
 };
-
-interface FirmwareSelectorProps {
-  onSelectFirmware: (files: FirmwareFiles | null) => void;
-  deviceInfo?: DeviceInfoData;
-}

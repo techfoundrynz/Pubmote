@@ -1,95 +1,51 @@
+import { Loader2 } from 'lucide-react';
 import { FlashProgress as FlashProgressType } from '../types';
-import { CheckCircle, AlertCircle, Loader2, CircleDot } from 'lucide-react';
 
-interface Props {
-  progress: FlashProgressType;
-  isDeviceConnected?: boolean;
-  eraseFlash: boolean;
-  onEraseFlashChange: (value: boolean) => void;
-  hasFirmwareFiles?: boolean;
-}
+const STATUS_TEXT: Partial<Record<FlashProgressType['status'], string>> = {
+  connecting: 'Entering bootloader mode…',
+  erasing: 'Erasing flash memory…',
+  flashing: 'Writing firmware…',
+  verifying: 'Verifying flash…',
+};
 
-export function FlashProgress({
-  progress,
-  isDeviceConnected = false,
-  eraseFlash,
-  onEraseFlashChange,
-  hasFirmwareFiles = false,
-}: Props) {
-  const getStatusIcon = () => {
-    switch (progress.status) {
-      case 'idle':
-        return <CircleDot className="h-6 w-6 text-gray-500" />;
-      case 'complete':
-        return <CheckCircle className="h-6 w-6 text-green-500" />;
-      case 'error':
-        return <AlertCircle className="h-6 w-6 text-red-500" />;
-      default:
-        return <Loader2 className="h-6 w-6 animate-spin text-blue-500" />;
-    }
-  };
-
-  const getStatusText = () => {
-    if (progress.status === 'idle' && !isDeviceConnected) {
-      return 'Connect a device to begin flashing';
-    }
-
-    switch (progress.status) {
-      case 'idle':
-        return hasFirmwareFiles
-          ? 'Device connected - Ready to flash'
-          : 'Device connected - No files selected';
-      case 'connecting':
-        return 'Connecting to device...';
-      case 'erasing':
-        return 'Erasing flash...';
-      case 'flashing':
-        return 'Writing firmware...';
-      case 'verifying':
-        return 'Verifying flash...';
-      case 'complete':
-        return 'Flash complete!';
-      case 'error':
-        return progress.error || 'An error occurred';
-      default:
-        return 'Ready to flash';
-    }
-  };
+export function FlashProgress({ progress }: { progress: FlashProgressType }) {
+  const measured = progress.status === 'flashing' || progress.status === 'verifying';
+  const text = progress.detail || STATUS_TEXT[progress.status];
+  const isErasing = progress.status === 'erasing';
 
   return (
-    <div className="space-y-4 rounded-lg bg-[var(--color-bg-tertiary)] p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {getStatusIcon()}
-          <span className="text-sm font-medium text-[var(--color-text-primary)]">
-            {getStatusText()}
-          </span>
+    <div className="space-y-4">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex items-center gap-2 text-sm font-medium text-ink">
+          <Loader2 aria-hidden className="h-4 w-4 animate-spin text-accent-text" />
+          <span role="status">{text}</span>
         </div>
-        <label className="flex items-center gap-2 text-sm text-[var(--color-text-primary)]">
-          <input
-            type="checkbox"
-            checked={eraseFlash}
-            onChange={(e) => onEraseFlashChange(e.target.checked)}
-            disabled={!['complete', 'idle'].includes(progress.status)}
-            className="rounded border-gray-600 text-blue-500 focus:ring-blue-500 focus:ring-offset-gray-900"
-          />
-          Erase flash
-        </label>
+        {measured && (
+          <span className="text-3xl font-semibold leading-none tabular-nums text-ink">
+            {progress.progress}%
+          </span>
+        )}
       </div>
 
-      {progress.status !== 'idle' &&
-        progress.status !== 'complete' &&
-        progress.status !== 'error' && (
-          <div className="space-y-2">
-            <div className="h-2 overflow-hidden rounded-full bg-[var(--color-bg-primary)]">
-              <div
-                className="h-full bg-blue-500 transition-all duration-300"
-                style={{ width: `${progress.progress}%` }}
-              />
-            </div>
-            <div className="text-right text-sm text-gray-500">{Math.round(progress.progress)}%</div>
-          </div>
-        )}
+      <div
+        role="progressbar"
+        aria-label="Flashing progress"
+        aria-valuenow={measured ? progress.progress : undefined}
+        className="h-3 overflow-hidden rounded-full bg-raised"
+      >
+        <div
+          className={
+            measured
+              ? 'h-full rounded-full bg-accent transition-all duration-300'
+              : `sweep h-full rounded-full ${isErasing ? 'bg-warn' : 'bg-accent'}`
+          }
+          style={measured ? { width: `${progress.progress}%` } : undefined}
+        />
+      </div>
+
+      <p className="text-sm leading-relaxed text-dim">
+        Keep the USB cable plugged in and leave this tab open until flashing finishes.
+      </p>
     </div>
   );
 }

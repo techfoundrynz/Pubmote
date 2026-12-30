@@ -13,7 +13,6 @@ interface ToastContextType {
     success: (message: string, duration?: number) => string;
     error: (message: string, duration?: number) => string;
     info: (message: string, duration?: number) => string;
-    warning: (message: string, duration?: number) => string;
     dismiss: (id: string) => void;
   };
 }
@@ -38,7 +37,6 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       success: (msg: string, duration?: number) => addToast(msg, 'success', duration),
       error: (msg: string, duration?: number) => addToast(msg, 'error', duration),
       info: (msg: string, duration?: number) => addToast(msg, 'info', duration),
-      warning: (msg: string, duration?: number) => addToast(msg, 'warning', duration),
       dismiss: removeToast,
     },
   };
@@ -46,7 +44,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+      <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-96">
         {toasts.map((t) => (
           <Toast key={t.id} {...t} onDismiss={removeToast} />
         ))}
