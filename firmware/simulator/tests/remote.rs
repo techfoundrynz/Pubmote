@@ -3,9 +3,11 @@ use pm_board as board;
 use pm_simulator_link::{ASLEEP, Picture, RESTART};
 use std::{
     io::Write,
+    net::TcpStream,
     path::PathBuf,
-    process::Command,
-    sync::{PoisonError, RwLock, RwLockReadGuard},
+    process::{Child, Command},
+    sync::{PoisonError, RwLock, RwLockReadGuard, mpsc},
+    time::Duration,
 };
 
 /// The tests share the computer. One that needs all of it, because it draws a lot, takes the lock for writing.
@@ -160,26 +162,87 @@ fn a_game_runs() {
     assert!(game.iter().any(|picture| *picture != game[2] && *picture != list), "the game stands still");
 }
 
+/// A remote with a window: its process, the connection, and its pictures.
+fn connect(remote: &Remote, options: &[&str]) -> (Child, TcpStream, mpsc::Receiver<Picture>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_remote"));
+    command.args(["--state", "state", "--connect", &address]).args(options).current_dir(&remote.0);
+    let child = command.spawn().unwrap();
+    let (stream, _) = listener.accept().unwrap();
+    let mut input = std::io::BufReader::new(stream.try_clone().unwrap());
+    // Always read: a remote that cannot send its pictures takes no commands.
+    let (sender, pictures) = mpsc::channel();
+    std::thread::spawn(move || {
+        while let Ok(picture) = Picture::read(&mut input)
+            && sender.send(picture).is_ok()
+        {}
+    });
+    (child, stream, pictures)
+}
+
+/// The next picture that fits.
+fn next(pictures: &mpsc::Receiver<Picture>, wanted: fn(&Picture) -> bool) -> Picture {
+    let read = || pictures.recv_timeout(Duration::from_secs(20)).expect("no picture");
+    std::iter::repeat_with(read).find(wanted).unwrap()
+}
+
+fn mostly(picture: &Picture, color: u16) -> bool {
+    picture.pixels.iter().filter(|pixel| **pixel == color).count() > picture.pixels.len() / 2
+}
+
+#[test]
+fn a_changed_game_starts_again_and_a_killed_remote_keeps_the_high_score() {
+    let remote = Remote::new("changed-game");
+    let games = remote.0.join("games");
+    std::fs::create_dir(&games).unwrap();
+    let write = |color: &str| {
+        let game = format!(
+            "-- pubmote-game {{\"api\":1,\"id\":\"probe\",\"title\":\"Probe\",\"version\":\"1\"}}\n\
+             local color = {color}\n\
+             function init(best) if best == 7 then color = 0x0000FF end game.save_score(7) end\n\
+             function update() end function event() end\n\
+             function draw() game.rect(0, 0, 100, 100, color) end\n"
+        );
+        std::fs::write(games.join("probe.lua"), game).unwrap();
+    };
+    let start = |stream: &mut TcpStream| {
+        std::thread::sleep(Duration::from_millis(1500));
+        writeln!(stream, "screen games").unwrap();
+        std::thread::sleep(Duration::from_millis(1500));
+        writeln!(stream, "touch {} {}", board::HOR_RES / 2, 13 * board::VER_RES / 47).unwrap();
+        std::thread::sleep(Duration::from_millis(120));
+        writeln!(stream, "release").unwrap();
+    };
+    write("0xFF0000");
+    let (mut child, mut stream, pictures) = connect(&remote, &["--games", "games"]);
+    start(&mut stream);
+    next(&pictures, |p| mostly(p, 0xF800));
+    write("0x00FF00");
+    next(&pictures, |p| mostly(p, 0x07E0));
+    writeln!(stream, "screen games").unwrap();
+    next(&pictures, |p| !mostly(p, 0x07E0));
+    std::thread::sleep(Duration::from_secs(2));
+    child.kill().unwrap();
+    child.wait().unwrap();
+
+    let (mut child, mut stream, pictures) = connect(&remote, &["--games", "games"]);
+    start(&mut stream);
+    next(&pictures, |p| mostly(p, 0x001F));
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
 /// What the window does: commands in one direction, pictures in the other.
 #[test]
 fn a_connected_window_gets_pictures_and_sends_commands() {
     let remote = Remote::new("window");
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap().to_string();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_remote"));
-    let mut child = command.args(["--state", "state", "--connect", &address]).current_dir(&remote.0).spawn().unwrap();
-    let (mut stream, _) = listener.accept().unwrap();
-    stream.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
-    let mut input = std::io::BufReader::new(stream.try_clone().unwrap());
-    let mut next = move |wanted: fn(&Picture) -> bool| {
-        let read = || Picture::read(&mut input).expect("no picture");
-        std::iter::repeat_with(read).find(wanted).unwrap()
-    };
-    let picture = next(|p| p.on && p.pixels.iter().any(|pixel| *pixel != 0));
+    let (mut child, mut stream, pictures) = connect(&remote, &[]);
+    let picture = next(&pictures, |p| p.on && p.pixels.iter().any(|pixel| *pixel != 0));
     assert_eq!((picture.width as i32, picture.height as i32), (board::HOR_RES, board::VER_RES));
     // The first picture of the test page is all red.
     writeln!(stream, "screen display-test").unwrap();
-    next(|p| p.pixels.iter().filter(|pixel| **pixel == 0xF800).count() > p.pixels.len() / 2);
+    next(&pictures, |p| mostly(p, 0xF800));
     stream.shutdown(std::net::Shutdown::Both).unwrap();
     assert_eq!(child.wait().unwrap().code(), Some(0));
     assert!(remote.0.join("state/nvs.bin").exists());

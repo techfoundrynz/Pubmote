@@ -30,7 +30,7 @@ use pm_services::{
 };
 use pm_settings::records::settings_init;
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-MAIN";
+const TAG: &core::ffi::CStr = c"PUBMOTE-MAIN";
 /// Rails and sensors need this long after the accessory power is on.
 const PERIPHERAL_POWER_MS: i64 = 50;
 
@@ -40,11 +40,11 @@ fn configure_log_levels() {
         set_level(tag, Level::None);
     }
     for tag in [
-        c"PUBREMOTE-IMU",
-        c"PUBREMOTE-IMU_DRIVER_QMI8658",
-        c"PUBREMOTE-PANEL",
-        c"PUBREMOTE-SLINT-DISPLAY",
-        c"PUBREMOTE-DISPLAY-DRIVER",
+        c"PUBMOTE-IMU",
+        c"PUBMOTE-IMU_DRIVER_QMI8658",
+        c"PUBMOTE-PANEL",
+        c"PUBMOTE-SLINT-DISPLAY",
+        c"PUBMOTE-DISPLAY-DRIVER",
     ] {
         set_level(tag, Level::Error);
     }

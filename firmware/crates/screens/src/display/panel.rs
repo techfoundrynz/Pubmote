@@ -11,7 +11,7 @@ use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal}
 use embassy_time::{Duration, with_timeout};
 use pm_drivers::panel::{LcdPanel, PANEL};
 
-const TAG: &CStr = c"PUBREMOTE-PANEL";
+const TAG: &CStr = c"PUBMOTE-PANEL";
 /// Longest wait for the panel.
 const OFF_TIMEOUT: Duration = Duration::from_secs(1);
 

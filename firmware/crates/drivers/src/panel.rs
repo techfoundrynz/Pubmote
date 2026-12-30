@@ -14,10 +14,10 @@ use pm_hal::{
     pwm,
 };
 
-const TAG: &CStr = c"PUBREMOTE-PANEL";
-const DRIVER_TAG: &CStr = c"PUBREMOTE-DISPLAY-DRIVER";
-const GC9A01_TAG: &CStr = c"PUBREMOTE-GC9A01";
-const SH8601_TAG: &CStr = c"PUBREMOTE-SH8601";
+const TAG: &CStr = c"PUBMOTE-PANEL";
+const DRIVER_TAG: &CStr = c"PUBMOTE-DISPLAY-DRIVER";
+const GC9A01_TAG: &CStr = c"PUBMOTE-GC9A01";
+const SH8601_TAG: &CStr = c"PUBMOTE-SH8601";
 /// LEDC timer and channel of the GC9A01 backlight.
 const BACKLIGHT: u8 = 0;
 

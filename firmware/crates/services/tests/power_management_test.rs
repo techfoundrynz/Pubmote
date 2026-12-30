@@ -546,10 +546,7 @@ fn a_button_held_for_10_s_forces_the_shutdown() {
     assert_eq!(end_of(power_management_task()), End::Slept);
     // The time counts from the first look that is not at time 0.
     let lines = fake::log::lines();
-    assert!(
-        lines.iter().any(|l| l.contains("W (10200) PUBREMOTE-POWERMANAGEMENT: Button held for 10 s.")),
-        "{lines:?}"
-    );
+    assert!(lines.iter().any(|l| l.contains("W (10200) PUBMOTE-POWERMANAGEMENT: Button held for 10 s.")), "{lines:?}");
     assert_eq!(count("vibrate"), 1);
 }
 /// Holds the button for 40 s while the board says "running". Returns when that turned the remote off.
@@ -589,7 +586,7 @@ fn the_power_task_samples_every_second_and_shuts_down_on_request() {
     // At 1.1, 2.2, 3.3 and 4.4 s, and once during the shutdown.
     assert_eq!(count("power"), 5);
     // The request ends the pause of 100 ms.
-    assert!(fake::log::lines()[0].starts_with("I (5050) PUBREMOTE-POWERMANAGEMENT: Shutdown initiated."));
+    assert!(fake::log::lines()[0].starts_with("I (5050) PUBMOTE-POWERMANAGEMENT: Shutdown initiated."));
 }
 #[test]
 fn a_new_cable_is_read_within_100_ms_and_once_for_each_change() {

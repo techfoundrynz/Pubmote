@@ -12,7 +12,7 @@ use pm_hal::{EspErr, EspResult};
 use pm_services::restart::pair_after_restart;
 use pm_ui::{PairedBoard, Screen, UiState, slint::ComponentHandle};
 
-const TAG: &CStr = c"PUBREMOTE-BOARDS_SCREEN";
+const TAG: &CStr = c"PUBMOTE-BOARDS_SCREEN";
 
 /// The protocol of the active board. Without one, the radio stays as it is.
 pub(super) fn active_board_protocol() -> CommsType {

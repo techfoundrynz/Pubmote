@@ -4,7 +4,7 @@ use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use pm_board as board;
 use pm_hal::{EspErr, EspResult, i2c, loge, logi, sync::Mutex};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-I2C";
+const TAG: &core::ffi::CStr = c"PUBMOTE-I2C";
 const MAX_DEVICES: usize = 8;
 
 static READY: AtomicBool = AtomicBool::new(false);

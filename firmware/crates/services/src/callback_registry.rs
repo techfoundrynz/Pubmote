@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 use core::ffi::CStr;
 use pm_hal::{loge, logw};
 
-const TAG: &CStr = c"PUBREMOTE-CALLBACK_REGISTRY";
+const TAG: &CStr = c"PUBMOTE-CALLBACK_REGISTRY";
 pub type Callback = fn();
 /// An ordered list of callbacks. The same one can be in it twice.
 #[derive(Default)]

@@ -1,4 +1,4 @@
-[![Publish Release](https://github.com/techfoundrynz/PubRemote/actions/workflows/release.yml/badge.svg)](https://github.com/techfoundrynz/PubRemote/actions/workflows/release.yml)
+[![Publish Release](https://github.com/techfoundrynz/Pubmote/actions/workflows/release.yml/badge.svg)](https://github.com/techfoundrynz/Pubmote/actions/workflows/release.yml)
 
 # Pubmote
 

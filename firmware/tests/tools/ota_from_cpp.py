@@ -78,9 +78,9 @@ def main():
         # The bootloader of the Pingumote prints to USB, which QEMU does not have. Only the old firmware prints
         # `app_init`.
         assert "Loaded app from partition at offset 0x10000" not in log and "app_init:" not in log, "the old firmware started"
-        assert "PUBREMOTE-SETTINGS: Initializing settings" in log, "the new firmware did not start"
+        assert "PUBMOTE-SETTINGS: Initializing settings" in log, "the new firmware did not start"
         quad = b"qio_mode" in release.read("bootloader.bin")
-        brightness = "PUBREMOTE-SETTINGS-STORE: Read done, value = 77"
+        brightness = "PUBMOTE-SETTINGS-STORE: Read done, value = 77"
         assert quad or brightness in log, "the new firmware did not read the settings"
         for name, start, end in [("the settings", NVS, NVS + NVS_SIZE), ("otadata", OTADATA, OTADATA + 0x2000), ("the first slot", SLOT0, SLOT1),
                                  ("the games", GAMES, 0xFF0000)]:

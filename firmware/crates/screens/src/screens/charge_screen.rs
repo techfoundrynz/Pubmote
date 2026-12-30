@@ -24,7 +24,7 @@ use pm_services::{
 use pm_settings::{state::settings_get_device, types::DimmingMode};
 use pm_ui::{Screen, UiState, slint, slint::ComponentHandle};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE_SCREEN";
+const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE_SCREEN";
 
 /// UI task only.
 struct State {

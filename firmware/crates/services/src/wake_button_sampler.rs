@@ -12,7 +12,7 @@ use pm_hal::{
     ulp_fsm::{R0, R3, RTC_GPIO_IN_NEXT_S, RTC_GPIO_IN_REG, addi, bl, bx, end, halt, ld, movi, rd_reg, st, subi},
 };
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-WAKE";
+const TAG: &core::ffi::CStr = c"PUBMOTE-WAKE";
 
 pm_core::c_enum! { pub enum WakeButtonSample { Unavailable = 0, Pending = 1, Confirmed = 2, Cancelled = 3, } }
 

@@ -9,7 +9,7 @@ use pm_hal::{EspErr, EspResult, logi};
 use pm_settings::records::*;
 use pm_settings::{state::*, types::*};
 
-const TAG: &CStr = c"PUBREMOTE-SETTINGS";
+const TAG: &CStr = c"PUBMOTE-SETTINGS";
 
 /// Shows the type of the active board. Call it once the settings are loaded.
 pub fn boards_init() {

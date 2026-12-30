@@ -25,7 +25,7 @@ use pm_ui::{
     slint::{Color, ComponentHandle, ModelRc, SharedString},
 };
 
-const TAG: &CStr = c"PUBREMOTE-SETTINGS_SCREEN";
+const TAG: &CStr = c"PUBMOTE-SETTINGS_SCREEN";
 
 fn build_options_model(options: SettingOptions) -> ModelRc<SharedString> {
     let labels: Vec<SharedString> = options.iter().map(|label| SharedString::from(*label)).collect();

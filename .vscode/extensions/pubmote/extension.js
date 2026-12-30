@@ -19,7 +19,6 @@ let toolsChecked = false;
 let active = false;
 /** The name of the task that builds or writes. */
 let busy;
-let monitorTask;
 const changed = new vscode.EventEmitter();
 const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
 
@@ -59,16 +58,39 @@ function watch() {
   return { dispose: () => child.kill() };
 }
 
+/** Our task with this name, if it runs. */
+function running(name) {
+  return tasks.taskExecutions.find(
+    ({ task }) => task.source === 'Pubmote' && task.name === name,
+  );
+}
+
+/** Ends a task. One that still runs does not start again. */
+async function stop(name) {
+  const execution = running(name);
+  if (!execution) return;
+  await new Promise((resolve) => {
+    const listener = tasks.onDidEndTask((event) => {
+      if (event.execution !== execution) return;
+      listener.dispose();
+      resolve();
+    });
+    execution.terminate();
+  });
+}
+
 /** Runs remote.py in a terminal. Resolves to its exit code, or undefined if the user closed it. */
-async function run(name, args, focus = false) {
+async function run(name, args, focus = false, background = false) {
   const task = new vscode.Task(
     { type: 'pubmote', command: args.join(' ') },
     vscode.workspace.getWorkspaceFolder(vscode.Uri.file(ROOT)) ?? vscode.TaskScope.Workspace,
     name,
     'Pubmote',
     new vscode.ProcessExecution(PYTHON, [SCRIPT, ...args], { cwd: ROOT }),
-    '$pubmote-rustc',
+    background ? '$pubmote-rustc-simulator' : '$pubmote-rustc',
   );
+  // Then a build that worked clears the Problems panel, although the task goes on.
+  task.isBackground = background;
   task.presentationOptions = {
     focus,
     clear: true,
@@ -88,8 +110,15 @@ async function run(name, args, focus = false) {
     };
   });
   execution = await tasks.executeTask(task);
-  if (focus) monitorTask = execution;
   return ended;
+}
+
+/** Returns whether it worked. False if the user ended it. */
+function check(name, code) {
+  // 130: ended with Ctrl+C.
+  if (code && code !== 130)
+    throw Object.assign(new Error(`${name} failed. The terminal shows why.`), { again: true });
+  return code === 0;
 }
 
 /** Like `run`, and shows that it is busy. Returns whether it worked. False if the user ended it. */
@@ -104,10 +133,7 @@ async function work(name, args) {
     busy = undefined;
     changed.fire();
   }
-  // 130: ended with Ctrl+C.
-  if (code && code !== 130)
-    throw Object.assign(new Error(`${name} failed. The terminal shows why.`), { again: true });
-  return code === 0;
+  return check(name, code);
 }
 
 async function chooseBoard() {
@@ -216,10 +242,19 @@ async function monitor(port) {
     port = knownPort() ?? (await choosePort());
     if (!port) return undefined;
   }
-  // A task that still runs does not start again.
-  if (monitorTask && tasks.taskExecutions.includes(monitorTask)) monitorTask.terminate();
+  await stop('Monitor');
   // Not awaited: it runs until the user ends it.
   run('Monitor', ['monitor', '--port', port], true);
+}
+
+async function simulator() {
+  await refresh();
+  if (!state.board && !(await chooseBoard())) return;
+  await stop('Simulator');
+  // Not awaited: it runs until the user closes its window.
+  run('Simulator', ['simulator'], false, true)
+    .then((code) => check('Simulator', code))
+    .catch((error) => showError(error, 'simulator'));
 }
 
 const ACTIONS = {
@@ -230,6 +265,7 @@ const ACTIONS = {
     if (port) await monitor(port);
   },
   monitor: () => monitor(),
+  simulator,
   fs: () => start('Write file system', 'fs'),
   erase: () => start('Erase everything and flash', 'erase'),
   clean: () => work('Clean', ['clean']),
@@ -238,6 +274,13 @@ const ACTIONS = {
   port: async () => (state.board || (await chooseBoard())) && choosePort(true),
   refresh: () => refresh(),
 };
+
+/** Not awaited: the message can stay open for long. */
+function showError(error, name) {
+  window
+    .showErrorMessage(`Pubmote: ${error.message}`, ...(error.again ? ['Try Again'] : []))
+    .then((answer) => answer && perform(name));
+}
 
 /** Runs one action at a time. */
 async function perform(name) {
@@ -249,10 +292,7 @@ async function perform(name) {
   try {
     await ACTIONS[name]();
   } catch (error) {
-    // Not awaited: the message can stay open for long.
-    window
-      .showErrorMessage(`Pubmote: ${error.message}`, ...(error.again ? ['Try Again'] : []))
-      .then((answer) => answer && perform(name));
+    showError(error, name);
   } finally {
     active = false;
   }
@@ -264,6 +304,12 @@ const ROWS = [
   ['flash', 'Flash', 'arrow-right', 'Builds first. Settings, pairings, Wi-Fi and games stay'],
   ['flashMonitor', 'Flash and monitor', 'rocket', 'The same, then shows the log'],
   ['monitor', 'Monitor', 'terminal', 'Shows the log and takes commands'],
+  [
+    'simulator',
+    'Simulator',
+    'play',
+    'Builds the firmware for this computer and opens it in a window, with the games of fs/games. Click again to restart',
+  ],
   [
     'fs',
     'Write file system',
@@ -293,11 +339,11 @@ function rows() {
       state.board ?? 'Choose board',
     ),
     row(['port', 'Port', 'plug', 'Choose the port of the remote'], portText()),
-    ...ROWS.map((action) =>
-      action[1] === busy
-        ? row([action[0], action[1], 'sync~spin', action[3]], 'running')
-        : row(action),
-    ),
+    ...ROWS.map((action) => {
+      if (action[1] === busy) return row([action[0], action[1], 'sync~spin', action[3]], 'running');
+      if (action[0] !== 'simulator' || !running('Simulator')) return row(action);
+      return Object.assign(row(action, 'running'), { contextValue: 'simulatorRuns' });
+    }),
   ];
 }
 
@@ -320,6 +366,9 @@ function activate(context) {
   const keep = (...things) => context.subscriptions.push(...things);
   for (const name of Object.keys(ACTIONS))
     keep(commands.registerCommand(`pubmote.${name}`, () => perform(name)));
+  // Also while another action works.
+  keep(commands.registerCommand('pubmote.stopSimulator', () => stop('Simulator')));
+  keep(tasks.onDidStartTask(() => changed.fire()), tasks.onDidEndTask(() => changed.fire()));
 
   const view = window.createTreeView('pubmote.remote', {
     treeDataProvider: {

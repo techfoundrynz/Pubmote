@@ -8,7 +8,7 @@ use pm_hal::{
     time::{self, delay_ticks},
 };
 
-const TAG: &CStr = c"PUBREMOTE-IMU_DRIVER_QMI8658";
+const TAG: &CStr = c"PUBMOTE-IMU_DRIVER_QMI8658";
 const SENSORLIB_TAG: &CStr = c"SensorLib";
 
 const WHO_AM_I_VALUE: u8 = 0x05;

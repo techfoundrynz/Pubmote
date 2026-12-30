@@ -20,7 +20,7 @@ pub fn process_board_data(data: &[u8]) -> bool {
             // Without telemetry the link never comes up, so nobody asks this board for its version.
             handle_receiver_api_version_too_low(1);
         }
-        logd!(c"PUBREMOTE-COMMANDS", "Ignoring invalid board telemetry");
+        logd!(c"PUBMOTE-COMMANDS", "Ignoring invalid board telemetry");
         return false;
     };
     events::activity();

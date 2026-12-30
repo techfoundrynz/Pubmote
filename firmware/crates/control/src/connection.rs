@@ -21,7 +21,7 @@ use pm_settings::{
     types::{DEFAULT_PAIRING_SECRET_CODE, Mac},
 };
 
-const TAG: &CStr = c"PUBREMOTE-CONNECTION";
+const TAG: &CStr = c"PUBMOTE-CONNECTION";
 
 static SERVICE: Service = Service::new();
 static LAST_SAVED_CHANNEL: AtomicU8 = AtomicU8::new(0);

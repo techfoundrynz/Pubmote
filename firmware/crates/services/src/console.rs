@@ -25,7 +25,7 @@ use pm_hal::{
     time::{self, delay_ticks},
 };
 
-const TAG: &CStr = c"PUBREMOTE-CONSOLE";
+const TAG: &CStr = c"PUBMOTE-CONSOLE";
 const SMART_PROMPT: &str = "\x1b[0;32mpubconsole> \x1b[0m";
 const DUMB_PROMPT: &str = "pubconsole> ";
 /// How often the console looks for a USB host.

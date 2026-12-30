@@ -46,7 +46,7 @@ static APP_DESC: AppDesc = AppDesc {
     secure_version: 0,
     reserved1: [0; 2],
     version: text(env!("PUBMOTE_GIT_VERSION")),
-    project_name: text("PubRemote"),
+    project_name: text("Pubmote"),
     time: text(BUILD_DATE.split_at(12).1),
     date: text(BUILD_DATE.split_at(11).0),
     idf_version: text(IDF_VERSION),

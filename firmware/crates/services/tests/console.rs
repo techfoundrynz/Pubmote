@@ -44,7 +44,7 @@ fn output() -> String {
 fn logged() -> Vec<String> {
     let lines = fake::log::lines();
     fake::log::reset();
-    lines.iter().filter_map(|line| Some(line.split_once("PUBREMOTE-CONSOLE: ")?.1.trim_end().into())).collect()
+    lines.iter().filter_map(|line| Some(line.split_once("PUBMOTE-CONSOLE: ")?.1.trim_end().into())).collect()
 }
 /// Starts the console as at boot with a host attached, and skips the banner.
 fn open() {

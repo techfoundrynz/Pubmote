@@ -21,7 +21,7 @@ use pm_settings::{state::settings_get_imu, types::ImuCalibrationSettings};
 
 pub use pm_core::imu::gestures::ImuGesture;
 
-const TAG: &CStr = c"PUBREMOTE-IMU";
+const TAG: &CStr = c"PUBMOTE-IMU";
 /// Set it to `true` to log every sample as CSV for `raise_trace_replay`.
 const DEBUG_IMU: bool = false;
 
@@ -171,7 +171,7 @@ fn log_trace(now_ms: u64, data: &ImuData, raised: bool) {
     );
 }
 async fn retry() {
-    const TAG: &CStr = c"PUBREMOTE-IMU_CALIBRATION_SCREEN";
+    const TAG: &CStr = c"PUBMOTE-IMU_CALIBRATION_SCREEN";
     if imu_driver_is_initialized() {
         return;
     }

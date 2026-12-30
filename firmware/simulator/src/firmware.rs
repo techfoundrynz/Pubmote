@@ -2,7 +2,11 @@
 use crate::receiver::Mac;
 use pm_control::boards::save_pairing_data;
 use pm_hal::EspResult;
-use pm_screens::{display::event_loop::invoke_from_event_loop, ui::slint_window::get_slint_window};
+use pm_screens::{
+    display::event_loop::invoke_from_event_loop,
+    screens::game_screen::{game_refresh_catalog, setup_game_properties, teardown_game_properties},
+    ui::slint_window::get_slint_window,
+};
 use pm_services::settings_console::CHECKS;
 use pm_settings::{
     input_state::settings_store_input_state,
@@ -11,10 +15,11 @@ use pm_settings::{
     types::{CalibrationSettings, PairedDevice, PairingSettings},
 };
 use pm_storage::{
-    fs::{self, File, OpenMode},
-    game_store::game_store_mount,
+    fs::{self, File, FsResult, OpenMode},
+    game_store::{game_store_metadata, game_store_mount},
 };
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
+use std::{collections::BTreeMap, io, path::PathBuf};
 
 /// The task that ESP-IDF calls `main`. It starts all others and ends.
 pub fn start() {
@@ -49,22 +54,69 @@ pub fn prepare(mac: Mac, channel: u8, secret: u32, vehicle: u8) -> EspResult {
     pm_hal::exec::block_on(settings_flush());
     Ok(())
 }
-/// Formats the file system and copies the games of the repository into it. Call it before [`start`].
-pub fn install_games() -> std::io::Result<()> {
-    fs::format().map_err(|e| std::io::Error::other(e.to_string()))?;
-    let failed = |e| std::io::Error::other(format!("{e:?}"));
-    if !game_store_mount() {
-        return Err(std::io::Error::other("cannot mount"));
-    }
-    for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fs/games"))? {
-        let path = entry?.path();
-        if path.extension().is_some_and(|e| e == "lua") {
-            let to = format!("/games/{}", path.file_name().unwrap().display());
-            let mut file = File::open(&to, OpenMode::Write).map_err(failed)?;
-            file.write(&std::fs::read(path)?).and_then(|()| file.close()).map_err(failed)?;
+/// The games of the remote, which follow the Lua files in a folder.
+pub struct Games {
+    folder: PathBuf,
+    /// Source code by file name.
+    installed: BTreeMap<String, Vec<u8>>,
+}
+impl Games {
+    /// Formats the file system and copies all games into it. Call it before [`start`].
+    pub fn install(folder: PathBuf) -> io::Result<Games> {
+        fs::format().map_err(|e| io::Error::other(e.to_string()))?;
+        if !game_store_mount() {
+            return Err(io::Error::other("cannot mount"));
         }
+        let mut games = Games { folder, installed: BTreeMap::new() };
+        let files = games.read()?;
+        games.write(files).map_err(|e| io::Error::other(format!("{e:?}")))?;
+        Ok(games)
     }
-    Ok(())
+    fn read(&self) -> io::Result<BTreeMap<String, Vec<u8>>> {
+        let mut files = BTreeMap::new();
+        for entry in std::fs::read_dir(&self.folder)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|e| e == "lua") {
+                files.insert(path.file_name().unwrap().display().to_string(), std::fs::read(path)?);
+            }
+        }
+        Ok(files)
+    }
+    fn write(&mut self, files: BTreeMap<String, Vec<u8>>) -> FsResult {
+        let old = std::mem::replace(&mut self.installed, files);
+        for (name, source) in self.installed.iter().filter(|(name, source)| old.get(*name) != Some(source)) {
+            if game_store_metadata(source).is_none_or(|game| format!("{}.lua", game.id) != *name) {
+                eprintln!("{name} is not in the Arcade: its first line is wrong, see docs/installable-games.md");
+            }
+            let mut file = File::open(&format!("/games/{name}"), OpenMode::Write)?;
+            file.write(source)?;
+            file.close()?;
+        }
+        for name in old.keys().filter(|name| !self.installed.contains_key(*name)) {
+            fs::remove(&format!("/games/{name}"))?;
+        }
+        Ok(())
+    }
+    /// Copies the games that changed. A game on the screen starts again.
+    pub fn update(&mut self) {
+        // An editor that saves may lock or empty the file for a moment. The next call gets it.
+        let Ok(files) = self.read() else { return };
+        if files == self.installed || files.values().any(Vec::is_empty) {
+            return;
+        }
+        match self.write(files) {
+            Ok(()) => println!("The games were loaded again."),
+            Err(error) => eprintln!("cannot copy the games: {error:?}"),
+        }
+        invoke_from_event_loop(|| match get_slint_window().map(|ui| ui.global::<UiState>().get_screen()) {
+            Some(Screen::Game) => {
+                teardown_game_properties();
+                setup_game_properties();
+            }
+            Some(Screen::Games) => game_refresh_catalog(),
+            _ => {}
+        });
+    }
 }
 /// The names in the controls window.
 fn screen(name: &str) -> Option<Screen> {

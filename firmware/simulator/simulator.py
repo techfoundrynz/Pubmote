@@ -29,7 +29,7 @@ def main():
     parser.add_argument("command", choices=("build", "run", "test", "capture"), nargs="?", default="run")
     parser.add_argument("--board", choices=BOARDS, default=DEFAULT, metavar="BOARD", help="name of a file in firmware/boards")
     parser.add_argument("--snapshot-dir", type=Path, help="Capture output directory")
-    parser.add_argument("--state", type=Path, help="Keep the remote's settings here. Default: until the simulator closes")
+    parser.add_argument("--state", type=Path, help="Keep the remote's settings and high scores here. Default: until the simulator closes")
     parser.add_argument("--new", action="store_true",
                         help="Start as a remote from the factory. Default: calibrated and paired with the simulated board")
     parser.add_argument("--console", action="store_true",
@@ -75,4 +75,9 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except subprocess.CalledProcessError:  # Cargo said why.
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
