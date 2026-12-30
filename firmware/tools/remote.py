@@ -39,8 +39,7 @@ XTENSA = "cargo install espup --version 0.19.0 --locked\n" \
 # Into a folder of its own, because the Python of Linux and Homebrew refuses packages.
 ESPTOOL = ("esptool", "5.7.0", [sys.executable, "-m", "esptool", "version"],
            "python -m pip install --upgrade --target build/remote/python esptool==5.7.0")
-# Its `--version` prints the version and then crashes on macOS.
-MKLITTLEFS_TOOL = ("mklittlefs", "", ["mklittlefs", "--help"],
+MKLITTLEFS_TOOL = ("mklittlefs", "", ["mklittlefs", "--version"],
                    "https://github.com/earlephilhower/mklittlefs/releases/tag/3.2.0")
 TOOLS = [
     ("Rust", "", ["rustup", "--version"], "https://rustup.rs"),
@@ -82,7 +81,8 @@ def tool_problems(tools):
             command = [os.environ.get("MKLITTLEFS", name), *command[1:]]
         try:
             done = subprocess.run(command, capture_output=True, text=True)
-            found = done.returncode == 0
+            # On macOS mklittlefs prints its version and then crashes. It works otherwise.
+            found = done.returncode == 0 or done.stdout.startswith("mklittlefs ver")
         except OSError:
             found = False
         if not found:

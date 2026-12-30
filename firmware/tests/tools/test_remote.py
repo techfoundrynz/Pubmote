@@ -48,7 +48,7 @@ class RemoteTest(unittest.TestCase):
             self.addCleanup(patch.__exit__, None, None, None)
 
     def run_command(self, command, **_):
-        if command[-1] in ("--version", "--help", "version"):
+        if command[-1] in ("--version", "version"):
             return SimpleNamespace(returncode=0, stdout="1.100.0 5.7.0 3.2.0")
         self.runs.append(command)
         return SimpleNamespace(returncode=self.results.pop(0) if self.results else 0)
@@ -167,9 +167,15 @@ class RemoteTest(unittest.TestCase):
             remote.check_tools([remote.ESPTOOL])
         self.assertIn("esptool is missing", self.output.getvalue())
 
+    def test_mklittlefs_that_crashes_after_its_version(self):
+        for printed, missing in (("mklittlefs ver. 0.2.3", 0), ("", 1)):
+            crashed = SimpleNamespace(returncode=134, stdout=printed)
+            with mock.patch.object(remote.subprocess, "run", return_value=crashed):
+                self.assertEqual(len(list(remote.tool_problems([remote.MKLITTLEFS_TOOL]))), missing)
+
     def test_installs_only_what_the_user_wants(self):
         def run(command, **_):
-            if command[-1] in ("--version", "--help", "version"):
+            if command[-1] in ("--version", "version"):
                 return SimpleNamespace(returncode=0, stdout="0.0.0")
             self.runs.append(command)
             return SimpleNamespace(returncode=0)
