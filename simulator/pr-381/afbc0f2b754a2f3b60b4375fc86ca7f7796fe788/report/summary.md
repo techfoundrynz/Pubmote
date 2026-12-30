@@ -1,6 +1,6 @@
 ## Simulator visual comparison
 
-117 scenarios: 39 added, 9 changed, 69 identical
+117 scenarios: 39 added, 10 changed, 68 identical
 
 Visual differences are advisory. Rendering and browser interaction errors fail the check.
 
@@ -26,7 +26,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-240/menu-focus.png | added | — |
 | round-240/menu.png | identical | 0.000% |
 | round-240/pairing.png | identical | 0.000% |
-| round-240/pets.png | changed | 14.312% |
+| round-240/pets.png | changed | 15.944% |
 | round-240/settings-color-edit.png | added | — |
 | round-240/settings-color-focus.png | added | — |
 | round-240/settings-edit.png | added | — |
@@ -65,7 +65,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-466/menu-focus.png | added | — |
 | round-466/menu.png | identical | 0.000% |
 | round-466/pairing.png | identical | 0.000% |
-| round-466/pets.png | changed | 14.010% |
+| round-466/pets.png | changed | 15.699% |
 | round-466/settings-color-edit.png | added | — |
 | round-466/settings-color-focus.png | added | — |
 | round-466/settings-edit.png | added | — |
@@ -95,7 +95,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | square-410x502/charge.png | identical | 0.000% |
 | square-410x502/display-test-multi-touch.png | identical | 0.000% |
 | square-410x502/display-test.png | identical | 0.000% |
-| square-410x502/extras.png | identical | 0.000% |
+| square-410x502/extras.png | changed | 11.280% |
 | square-410x502/games.png | identical | 0.000% |
 | square-410x502/header-focus.png | added | — |
 | square-410x502/imu-calibration.png | identical | 0.000% |
@@ -104,7 +104,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | square-410x502/menu-focus.png | added | — |
 | square-410x502/menu.png | identical | 0.000% |
 | square-410x502/pairing.png | identical | 0.000% |
-| square-410x502/pets.png | changed | 23.693% |
+| square-410x502/pets.png | changed | 24.908% |
 | square-410x502/settings-color-edit.png | added | — |
 | square-410x502/settings-color-focus.png | added | — |
 | square-410x502/settings-edit.png | added | — |

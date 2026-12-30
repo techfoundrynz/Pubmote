@@ -8,6 +8,7 @@ export component ExtrasScreen inherits Page {
     callback factory-reset;
     callback shipping-mode;
     callback arcade;
+    callback pets;
     callback display-test;
     title: "EXTRAS";
     show-back: true;
@@ -44,9 +45,14 @@ export component ExtrasScreen inherits Page {
             }
             MenuButton {
                 text: "Arcade";
-                last-in-group: true;
                 right-text: "\u{203a}";
                 clicked => { root.arcade(); }
+            }
+            MenuButton {
+                text: "Pets";
+                last-in-group: true;
+                right-text: "\u{203a}";
+                clicked => { root.pets(); }
             }
         }
     }

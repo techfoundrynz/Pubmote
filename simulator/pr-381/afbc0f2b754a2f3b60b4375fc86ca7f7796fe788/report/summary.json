@@ -2,9 +2,9 @@
   "label": "Simulator visual comparison",
   "total": 117,
   "counts": {
-    "identical": 69,
+    "identical": 68,
     "added": 39,
-    "changed": 9
+    "changed": 10
   },
   "pixel_threshold": 2,
   "screens": [
@@ -259,8 +259,8 @@
     {
       "name": "round-240/pets.png",
       "status": "changed",
-      "changed_pixels": 8244,
-      "percent": 14.3125,
+      "changed_pixels": 9184,
+      "percent": 15.944444444444445,
       "before_size": [
         240,
         240
@@ -701,8 +701,8 @@
     {
       "name": "round-466/pets.png",
       "status": "changed",
-      "changed_pixels": 30424,
-      "percent": 14.010204645508297,
+      "changed_pixels": 34091,
+      "percent": 15.69885243787876,
       "before_size": [
         466,
         466
@@ -1040,9 +1040,9 @@
     },
     {
       "name": "square-410x502/extras.png",
-      "status": "identical",
-      "changed_pixels": 0,
-      "percent": 0.0,
+      "status": "changed",
+      "changed_pixels": 23216,
+      "percent": 11.279759012729569,
       "before_size": [
         410,
         502
@@ -1143,8 +1143,8 @@
     {
       "name": "square-410x502/pets.png",
       "status": "changed",
-      "changed_pixels": 48765,
-      "percent": 23.69303274706054,
+      "changed_pixels": 51265,
+      "percent": 24.907686327859295,
       "before_size": [
         410,
         502
