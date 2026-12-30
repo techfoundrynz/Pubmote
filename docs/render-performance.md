@@ -92,6 +92,26 @@ Slint [60f avg]: ... us/frame (... fps) = prepare ... + render ... + copy 0 + wa
 
 The code is in `perf.rs`. The self-test image also measures one full redraw, see [Hardware tests](hardware-tests.md).
 
+## The TE signal is not used
+
+Most of these panels have an output called TE (tearing effect). It gives a pulse each time the panel starts to show
+the next picture. A program that waits for it, and then sends a finished picture faster than the panel shows it,
+never lets the panel show half of a new picture. Boards that have the pin connected name it in their board file
+(`te`), so that nothing else uses it. The firmware does not switch the signal on.
+
+It would not help the way pictures are drawn today:
+
+- There is no finished picture to send. The lines are drawn while others are sent, and a full redraw takes 33 ms, but
+  the panel shows a new picture about every 17 to 20 ms. So it would still overtake the drawing, also after a wait.
+- Each frame would first wait for the next pulse. By calculation, scrolling the menu would drop from 48.7 to about
+  25 to 30 FPS. This has not been measured.
+- Finished pictures need PSRAM, and on the ESP32-S3 that cost almost half of the speed (see below).
+
+Nobody has reported visible tearing so far. It is worth another look
+
+- on a chip with faster PSRAM, such as the ESP32-S31, where whole pictures can be drawn first,
+- or for slides between pages, if tearing is ever seen there. Their frames take the least time.
+
 ## What did not help
 
 Measured with the older firmware. The design is the same, so think twice before you try one of these again.
