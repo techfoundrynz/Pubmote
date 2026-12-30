@@ -3,7 +3,7 @@
 //!
 //! There are two files. A new pet goes into the one that is not in use, and NVS selects it at the end. So the old pet
 //! stays when anything goes wrong before that, also after a power loss. Only if there is no room for both, it goes first.
-use alloc::{format, string::String, sync::Arc, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 use pm_core::pets::{PET_FILE_MAX, PET_ID_MAX, PET_NAME_MAX, PetDecoder, PetPicture};
 use pm_hal::{EspErr, EspResult, exec, task};
 use pm_settings::store::{nvs_read_blob, nvs_write_blob};
@@ -62,7 +62,7 @@ pub fn pet_picture(pet: &InstalledPet) -> EspResult<PetPicture> {
 }
 /// Replaces the installed pet and shows the new one. `file` is as from the server. Any task: every piece is a job of its
 /// own on `Worker`, because the whole file takes seconds.
-pub async fn pet_install(name: String, id: String, file: Arc<Vec<u8>>) -> EspResult {
+pub async fn pet_install(name: String, id: String, file: &[u8]) -> EspResult {
     if name.len() > PET_NAME_MAX || id.len() > PET_ID_MAX {
         return Err(EspErr::INVALID_ARG);
     }
@@ -84,12 +84,9 @@ pub async fn pet_install(name: String, id: String, file: Arc<Vec<u8>>) -> EspRes
     })
     .await?;
     for start in (0..size).step_by(PIECE) {
-        let file = file.clone();
+        let piece = file[start..size.min(start + PIECE)].to_vec();
         // An error closes the file, which must happen on `Worker` too.
-        target = exec::on_worker(move || {
-            target.write(&file[start..size.min(start + PIECE)]).map(|()| target).map_err(failed)
-        })
-        .await?;
+        target = exec::on_worker(move || target.write(&piece).map(|()| target).map_err(failed)).await?;
     }
     exec::on_worker(move || {
         target.close().map_err(failed)?;

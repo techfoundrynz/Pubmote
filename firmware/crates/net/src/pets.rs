@@ -4,7 +4,7 @@ use crate::{
     stream::Connector,
     update::{Network, on_tls_thread},
 };
-use alloc::{string::String, sync::Arc, vec::Vec};
+use alloc::{string::String, vec::Vec};
 use pm_core::{pet_player::Animation, pets::*};
 use pm_hal::{EspErr, EspResult, exec, task};
 
@@ -20,7 +20,7 @@ pub enum Part {
     /// Only has the first animation.
     Preview(PetPicture),
     /// The last part, with the file.
-    Picture(PetPicture, Arc<Vec<u8>>),
+    Picture(PetPicture, Vec<u8>),
 }
 
 /// Gives all parts of the pet on this page of the catalog to `show`, on another thread. Stops early if it is no longer
@@ -95,7 +95,7 @@ async fn download<C: Connector>(
         task::delay_ms(1);
     }
     let picture = decoder.finish().ok_or(EspErr::INVALID_RESPONSE)?;
-    show(Part::Picture(picture, Arc::new(file)));
+    show(Part::Picture(picture, file));
     Ok(())
 }
 /// Returns the length of the answer.

@@ -11,7 +11,7 @@ use pm_storage::fs;
 const LITTLEFS: u32 = 0xDF_0000;
 
 fn install(name: &str, pixel: u8) -> pm_hal::EspResult {
-    block_on(pet_install(name.into(), format!("id-{pixel}"), test_file(|_, _| pixel).into()))
+    block_on(pet_install(name.into(), format!("id-{pixel}"), &test_file(|_, _| pixel)))
 }
 /// Name, whether it is shown, and the value of all pixels.
 fn installed() -> Option<(String, bool, u8)> {
@@ -54,7 +54,7 @@ fn replaces_the_old_pet_first_if_there_is_no_room_for_both() {
     let big = |byte: u8| {
         let mut file = test_file(|_, _| byte);
         file.resize(PET_FILE_MAX, 0);
-        block_on(pet_install("Big".into(), format!("id-{byte}"), file.into()))
+        block_on(pet_install("Big".into(), format!("id-{byte}"), &file))
     };
     for byte in 1..4 {
         big(byte).unwrap();

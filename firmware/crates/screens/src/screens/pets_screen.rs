@@ -12,7 +12,7 @@ use crate::{
     ui::{pet::*, ui_local::ui_local},
     ui_operation::*,
 };
-use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 use core::{
     cell::RefCell,
     ffi::CStr,
@@ -42,6 +42,8 @@ static OWNED: AtomicBool = AtomicBool::new(false);
 static LEAVING: AtomicBool = AtomicBool::new(false);
 /// The search and the number of the wanted page.
 static PAGE: Mutex<(String, u32)> = Mutex::new((String::new(), 0));
+/// The file of the pet in the gallery, once it is complete.
+static FILE: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 /// Counts what the user has asked for, so that a late result of something older is not shown.
 static REQUEST: AtomicU32 = AtomicU32::new(0);
 /// Where to go once the radio is restored: a `Screen`.
@@ -56,8 +58,8 @@ static CLOSED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 ui_local! {
     /// The id of the installed pet.
     static INSTALLED_ID: RefCell<String> = RefCell::default();
-    /// Id and file of the pet in the gallery. The file is empty until it is complete.
-    static GALLERY: RefCell<(String, Arc<Vec<u8>>)> = RefCell::default();
+    /// The id of the pet in the gallery.
+    static GALLERY_ID: RefCell<String> = RefCell::default();
 }
 
 const SEARCH_MAX: usize = 24;
@@ -119,8 +121,16 @@ pub fn handle_pets_toggle() {
     ui_operation_start("Saving pet...", Box::pin(change_installed(change)), None);
 }
 fn apply(state: &UiState) {
-    let (id, file) = GALLERY.with(|gallery| gallery.borrow().clone());
-    let work = change_installed(pet_install(state.get_pets_name().into(), id, file));
+    let (name, id) = (state.get_pets_name().into(), GALLERY_ID.with(|id| id.borrow().clone()));
+    let work = change_installed(async move {
+        let file = core::mem::take(&mut *FILE.lock());
+        let result = pet_install(name, id, &file).await;
+        if result.is_err() {
+            // For another try. The page cannot change while this runs.
+            *FILE.lock() = file;
+        }
+        result
+    });
     let done = || {
         global(|state| show_installed(&state));
     };
@@ -165,7 +175,7 @@ async fn session() {
                 drop_gallery();
                 state.set_pets_status("Could not load this pet.".into());
                 show_button(&state, RETRY, true);
-            } else if GALLERY.with(|gallery| INSTALLED_ID.with(|id| gallery.borrow().0 == *id.borrow())) {
+            } else if GALLERY_ID.with(|shown| INSTALLED_ID.with(|id| *shown.borrow() == *id.borrow())) {
                 show_installed(&state);
             } else {
                 state.set_pets_status("".into());
@@ -191,13 +201,13 @@ fn show_part(state: &UiState, part: Part) {
         Part::Info(pet) => {
             state.set_pets_pages(pet.pages as i32);
             state.set_pets_name(pet.name.into());
-            GALLERY.with(|gallery| gallery.borrow_mut().0 = pet.id);
+            GALLERY_ID.with(|id| *id.borrow_mut() = pet.id);
         }
         Part::Progress(percent) => state.set_pets_progress(percent as i32),
         Part::Preview(picture) => pet_set_gallery(Some(picture)),
         Part::Picture(picture, file) => {
             pet_set_gallery(Some(picture));
-            GALLERY.with(|gallery| gallery.borrow_mut().1 = file);
+            *FILE.lock() = file;
         }
     }
 }
@@ -278,7 +288,8 @@ pub fn handle_pets_browse(page: i32) {
 }
 fn drop_gallery() {
     pet_set_gallery(None);
-    GALLERY.with(|gallery| gallery.take());
+    GALLERY_ID.with(|id| id.take());
+    *FILE.lock() = Vec::new();
 }
 /// Shows the pets that fit to this text.
 fn search(state: &UiState, text: String) {
