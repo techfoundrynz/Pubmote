@@ -1,4 +1,4 @@
-/* @ts-self-types="./pubmote_web.d.ts" */
+/* @ts-self-types="./pubremote_web.d.ts" */
 
 export class WebSimulator {
     static __wrap(ptr) {
@@ -1964,7 +1964,7 @@ function __wbg_get_imports() {
     };
     return {
         __proto__: null,
-        "./pubmote_web_bg.js": import0,
+        "./pubremote_web_bg.js": import0,
     };
 }
 
@@ -2505,7 +2505,7 @@ async function __wbg_init(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('pubmote_web_bg.wasm', import.meta.url);
+        module_or_path = new URL('pubremote_web_bg.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 

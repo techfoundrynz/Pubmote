@@ -1,4 +1,4 @@
-import init, { start } from "./pkg/pubmote_web.js";
+import init, { start } from "./pkg/pubremote_web.js";
 
 const status = document.querySelector("#status");
 const panel = document.querySelector("#panel");
