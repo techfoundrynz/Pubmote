@@ -44,6 +44,7 @@ pub fn reserved_mask() -> u64 {
         board::DISP_SDIO1,
         board::DISP_SDIO2,
         board::DISP_SDIO3,
+        board::DISP_TE,
         board::TP_INT,
         board::TP_RST,
         board::IMU_INT,
