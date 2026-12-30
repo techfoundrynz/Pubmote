@@ -147,7 +147,7 @@ fn result_and_finish() {
     fake::ulp::start(&[(RESULT, 0xabcd0002), (COUNT, 0xabcd0032)]);
     wake_button_sampler_finish(&Wdt::new(c"test"));
     assert_eq!(pm_hal::time::now_us(), 100);
-    assert!(fake::log::lines().last().unwrap().ends_with("PUBREMOTE-WAKE: ULP hold result=2 samples=50\n"));
+    assert!(fake::log::lines().last().unwrap().ends_with("PUBMOTE-WAKE: ULP hold result=2 samples=50\n"));
     fake::time::set_us(0);
     fake::ulp::start(&[(RESULT, 1), (COUNT, 7)]);
     wake_button_sampler_finish(&Wdt::new(c"test"));

@@ -18,7 +18,7 @@ use pm_ui::{
     slint::{Timer, TimerMode},
 };
 
-const TAG: &CStr = c"PUBREMOTE-INPUT_CALIBRATION_SCREEN";
+const TAG: &CStr = c"PUBMOTE-INPUT_CALIBRATION_SCREEN";
 const UPDATE_INTERVAL: Duration = Duration::from_millis(30);
 
 pm_core::c_enum! { pub enum Step { Start = 0, Center = 1, MinMax = 2, Deadband = 3, Expo = 4, StickFlags = 5, Done = 6, } }

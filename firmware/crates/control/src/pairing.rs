@@ -17,7 +17,7 @@ use pm_core::protocol::*;
 use pm_hal::{EspErr, loge, logi, logw};
 use pm_settings::state::{settings_get_pairing, settings_set_pairing_secret, settings_set_peer};
 
-const TAG: &CStr = c"PUBREMOTE-PAIRING";
+const TAG: &CStr = c"PUBMOTE-PAIRING";
 
 /// A board is only paired while the user has the pairing screen open.
 static SCREEN_OPEN: AtomicBool = AtomicBool::new(false);

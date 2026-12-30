@@ -10,7 +10,7 @@ use pm_hal::{
     time::delay_ticks,
 };
 
-const TAG: &CStr = c"PUBREMOTE-PANEL";
+const TAG: &CStr = c"PUBMOTE-PANEL";
 /// A report with more fingers than this is not valid.
 pub const MAX_POINTS: usize = 5;
 /// A transfer waits for the bus without a limit.

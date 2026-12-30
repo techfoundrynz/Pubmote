@@ -11,7 +11,7 @@ use pm_settings::{state::settings_get_device, types::StartupSound};
 
 pub use pm_core::buzzer::{BuzzerNote, BuzzerPattern, MAX_NOTES};
 
-const TAG: &CStr = c"PUBREMOTE-BUZZER";
+const TAG: &CStr = c"PUBMOTE-BUZZER";
 const CHANNEL: u8 = 1;
 const TIMER: u8 = 1;
 const RESOLUTION_BITS: u8 = 10;

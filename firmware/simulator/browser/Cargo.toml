@@ -1,5 +1,5 @@
 [package]
-name = "pubremote-simulator"
+name = "pubmote-simulator"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -8,11 +8,11 @@ publish = false
 [workspace]
 
 [[bin]]
-name = "pubremote-simulator"
+name = "pubmote-simulator"
 path = "main.rs"
 
 [lib]
-name = "pubremote_web"
+name = "pubmote_web"
 path = "web.rs"
 crate-type = ["cdylib"]
 

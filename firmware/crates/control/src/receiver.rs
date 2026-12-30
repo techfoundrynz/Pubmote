@@ -31,7 +31,7 @@ pub const RSSI_POOR: i32 = -95;
 pub const RSSI_FAIR: i32 = -85;
 pub const RSSI_GOOD: i32 = -75;
 
-const TAG: &CStr = c"PUBREMOTE-RECEIVER";
+const TAG: &CStr = c"PUBMOTE-RECEIVER";
 const RX_QUEUE_SIZE: usize = 10;
 /// `COMM_LISP_PRINT` of the VESC.
 const VESC_LISP_PRINT: u8 = 135;

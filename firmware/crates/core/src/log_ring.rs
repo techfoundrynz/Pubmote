@@ -55,16 +55,16 @@ const TRUNCATED: &[u8] = b" [truncated]";
 
 /// Capture known connectivity tags only; settings/console logs may contain secrets.
 const TAGS: [&[u8]; 10] = [
-    b"PUBREMOTE-BLE-DRV:",
+    b"PUBMOTE-BLE-DRV:",
     b"PUBMOTE-WIFI:",
     b"PUBMOTE-OTA:",
-    b"PUBREMOTE-UPDATE_SCREEN:",
-    b"PUBREMOTE-CONNECTION:",
-    b"PUBREMOTE-TRANSMITTER:",
-    b"PUBREMOTE-RECEIVER:",
-    b"PUBREMOTE-MEM:",
-    b"PUBREMOTE-CHARGE_DRIVER_SY6970:",
-    b"PUBREMOTE-POWERMANAGEMENT:",
+    b"PUBMOTE-UPDATE_SCREEN:",
+    b"PUBMOTE-CONNECTION:",
+    b"PUBMOTE-TRANSMITTER:",
+    b"PUBMOTE-RECEIVER:",
+    b"PUBMOTE-MEM:",
+    b"PUBMOTE-CHARGE_DRIVER_SY6970:",
+    b"PUBMOTE-POWERMANAGEMENT:",
 ];
 
 fn capture_tag(line: &[u8]) -> bool {

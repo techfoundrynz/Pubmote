@@ -9,7 +9,7 @@ use pm_hal::sync::Mutex;
 use pm_hal::{EspErr, EspResult};
 use pm_settings::store::{nvs_read_blob, nvs_write_blob};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE_TIME";
+const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE_TIME";
 const KEY: &str = "charge_profile";
 
 struct Estimator {

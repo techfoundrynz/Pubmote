@@ -5,7 +5,7 @@ use embassy_time::Instant;
 use embedded_hal_async::i2c::I2c;
 use pm_core::{battery::RemotePowerState, telemetry_types::RemoteChargeState};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE_DRIVER_SY6970";
+const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE_DRIVER_SY6970";
 
 const ADDRESS: u8 = 0x6A;
 const REG_INPUT_LIMIT: u8 = 0x00;

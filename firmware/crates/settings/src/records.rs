@@ -8,7 +8,7 @@ use pm_board as board;
 use pm_core::stick::STICK_EXPO;
 use pm_hal::{EspErr, EspResult, exec, loge, logi, nvs, sync::Mutex};
 
-const TAG: &CStr = c"PUBREMOTE-SETTINGS";
+const TAG: &CStr = c"PUBMOTE-SETTINGS";
 
 /// NVS rejects keys longer than 15 characters. Before 0.11.7 this key was too long, so it was never saved.
 const SETTINGS_VERSION_KEY: &str = "settings_ver";

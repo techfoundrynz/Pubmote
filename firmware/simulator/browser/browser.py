@@ -45,7 +45,7 @@ def main():
     environ.setdefault("CARGO_TARGET_DIR", str(HERE / "target"))
     if args.command in ("build", "serve"):
         return build_web(environ, args)
-    command = ["cargo", "run", "--locked", "--bin", "pubremote-simulator", "--", "--root", str(ROOT),
+    command = ["cargo", "run", "--locked", "--bin", "pubmote-simulator", "--", "--root", str(ROOT),
                "--ui-root", str((args.ui_root or ROOT).resolve()), "--snapshot-dir", str(args.snapshot_dir.resolve()),
                "--width", str(args.width), "--height", str(args.height)]
     command += [flag for flag, on in (("--square", args.square), ("--smoke-test", args.command == "test"),
@@ -69,7 +69,7 @@ def build_web(environ, args):
     dist.mkdir(parents=True)
     target = Path(environ["CARGO_TARGET_DIR"])
     subprocess.check_call([str(bindgen), "--target", "web", "--out-dir", str(dist / "pkg"),
-                           str(target / "wasm32-unknown-unknown/release/pubremote_web.wasm")])
+                           str(target / "wasm32-unknown-unknown/release/pubmote_web.wasm")])
     shutil.copytree(HERE / "web", dist, dirs_exist_ok=True)
     shutil.copy2(HERE.parent / "controls.slint", dist)
     shutil.copytree(ROOT / "firmware/slint", dist / "firmware/slint", ignore=shutil.ignore_patterns("*.py"))
