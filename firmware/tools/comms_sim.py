@@ -6,7 +6,7 @@ float_accessories. It has a copy of the state machines and timing constants of:
   - firmware/crates/core/src/control/transmitter.rs  (when to send, with less
     traffic for unchanged input on a settled link)
   - firmware/crates/core/src/control/receiver.rs     (channel sweep, grace)
-  - vesc_express/pubmote.lisp                        (loop, 1s activity window)
+  - lib_pubmote/pubmote.lisp of express_accessories  (loop, 1s activity window)
 The tasks around them are in firmware/crates/control/src.
 
 Time base: 5ms steps (gcd of all task periods).

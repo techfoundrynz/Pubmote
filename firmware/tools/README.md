@@ -13,8 +13,8 @@ Software-in-the-loop simulation of both endpoints' state machines, mirroring
 the logic and timing constants of `connection.rs` (state machine),
 `transmitter.rs` (send cadence: hunting vs settled dedupe) and `receiver.rs`
 (channel-hop sweep, grace period) in `firmware/crates/core/src/control`, and
-the board's `vesc_express/pubmote.lisp` loop (telemetry push, here at 20Hz, and
-1s activity window).
+the board's `lib_pubmote/pubmote.lisp` loop in the `express_accessories`
+repository (telemetry push, here at 20Hz, and 1s activity window).
 
 ```
 python firmware/tools/comms_sim.py
