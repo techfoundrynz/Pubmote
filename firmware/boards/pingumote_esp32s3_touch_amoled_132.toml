@@ -11,3 +11,15 @@ x_gap = 8
 
 [touch]
 driver = "ft3168"
+
+[imu]
+swap_xy = true
+invert_z = true
+
+[leds]
+pin = 42
+count = 4
+
+[acc2]
+pin = 46 # The light in the power button
+on_level = 0

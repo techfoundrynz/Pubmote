@@ -397,11 +397,13 @@ fn a_rotation_under_a_finger_presses_nothing() {
     }
     let _g = fake::start();
     let mut rig = menu_rig();
+    // As far from the top in every direction, so that it is the same button.
+    let top = W.min(H) * 3 / 10;
     let at = |rotation| {
-        let (w, h) = if W != H && rotation != ROTATIONS[1] { (H, W) } else { (W, H) };
-        finger_at(rotation, (w as f32 * 0.5, h as f32 * 0.3))
+        let w = if W != H && rotation != ROTATIONS[1] { H } else { W };
+        finger_at(rotation, (w as f32 * 0.5, top as f32))
     };
-    let upright = (W as u16 / 2, H as u16 * 3 / 10);
+    let upright = (W as u16 / 2, top as u16);
     rig.touch(Some(upright));
     rig.touch(None);
     let button = pressed();
