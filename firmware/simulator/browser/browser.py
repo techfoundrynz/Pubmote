@@ -72,7 +72,7 @@ def build_web(environ, args):
                            str(target / "wasm32-unknown-unknown/release/pubremote_web.wasm")])
     shutil.copytree(HERE / "web", dist, dirs_exist_ok=True)
     shutil.copy2(HERE.parent / "controls.slint", dist)
-    shutil.copytree(ROOT / "firmware/slint", dist / "firmware/slint")
+    shutil.copytree(ROOT / "firmware/slint", dist / "firmware/slint", ignore=shutil.ignore_patterns("*.py"))
     report = BUILD / "visual-report/report"
     if report.exists():
         shutil.copytree(report, dist / "report")
