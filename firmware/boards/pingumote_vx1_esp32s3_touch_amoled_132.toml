@@ -8,6 +8,7 @@ shape = "round"
 width = 466
 height = 466
 x_gap = 8
+te = 47
 
 [touch]
 driver = "ft3168"

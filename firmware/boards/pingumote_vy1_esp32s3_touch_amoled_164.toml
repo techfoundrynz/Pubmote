@@ -8,6 +8,7 @@ shape = "square"
 width = 280
 height = 456
 x_gap = 20
+te = 47
 rotation = 180 # The panel is mounted upside down
 
 [touch]

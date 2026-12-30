@@ -81,6 +81,7 @@ rotation = 0             # Optional. 90, 180 or 270 if the panel is mounted turn
 clock = 10
 select = 9
 reset = 21               # Optional
+te = 41                  # Optional. TE of the panel: it marks the start of a new picture. Not used yet
 data = [11, 12, 13, 14]  # AMOLED only: SDIO0 to SDIO3
 # mosi = 11              # LCD only, in place of `data`
 # dc = 8                 # LCD only

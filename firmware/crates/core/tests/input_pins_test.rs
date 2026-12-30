@@ -15,6 +15,9 @@ fn a_board_starts_with_pins_that_its_user_may_choose() {
     for pin in [pm_board::I2C_SDA, pm_board::I2C_SCL, pm_board::DISP_CLK.unwrap(), pm_board::DISP_CS.unwrap()] {
         assert!(validate(&Pins { button: pin as i8, ..board }).is_err(), "GPIO {pin} belongs to the board");
     }
+    if let Some(te) = pm_board::DISP_TE {
+        assert_ne!(reserved_mask() & 1 << te, 0, "GPIO {te} belongs to the display");
+    }
 }
 
 #[test]
