@@ -89,7 +89,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
     }
     init();
     let d = settings_get_device();
-    assert_eq!((d.screen_rotation, d.auto_off_time), (ScreenRotation::R0, AutoOff::Disabled));
+    assert_eq!((d.screen_rotation as i32 * 90, d.auto_off_time), (pm_board::DISP_ROTATION, AutoOff::Disabled));
     assert_eq!((d.temp_units, d.distance_units), (TempUnits::Celsius, DistanceUnits::Metric));
     assert_eq!((d.startup_sound, d.battery_display), (StartupSound::Disabled, BatteryDisplay::Percent));
     assert_eq!((d.secondary_stat_display, d.pocket_mode), (SecondaryStat::Duty, PocketMode::Enabled));

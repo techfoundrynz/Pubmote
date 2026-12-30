@@ -76,6 +76,7 @@ fn entries_become_constants() {
         "pub const TP_CST816S: bool = false;",
         "pub const ACC2_POWER_DEFAULT_LEVEL: i32 = 20;",
         "pub const CONSOLE_UART: bool = false;",
+        "pub const DISP_ROTATION: i32 = 0;",
     ] {
         assert!(constants.lines().any(|l| l == line), "{line}");
     }
@@ -98,6 +99,7 @@ fn a_board_can_extend_a_base() {
     // Entries that the board names win, and the others of the section stay.
     assert_eq!(constants("[i2c]\nsda = 11", base()), good("sda = 1", "sda = 11"));
     assert_eq!(constants("[display]\nx_gap = 6", base()), good("height = 466", "height = 466\nx_gap = 6"));
+    assert_eq!(constants("[display]\nrotation = 180", base()), good("height = 466", "height = 466\nrotation = 180"));
     assert_eq!(constants("[leds]\npin = 12", base()), good("[input]", "[leds]\npin = 12\n[input]"));
     let with_leds = base() + "[leds]\npin = 12\n";
     assert_eq!(constants("leds = false", with_leds), good("", ""));
@@ -144,6 +146,7 @@ fn unknown_and_missing_entries_fail() {
 fn impossible_boards_fail() {
     for (from, to, message) in [
         ("sda = 1", "sda = 22", "i2c.sda: GPIO 22 does not exist"),
+        ("clock = 4", "clock = 4\nrotation = 45", "`rotation` must be 0, 90, 180 or 270"),
         ("sda = 1", "sda = 49", "i2c.sda: GPIO 49 does not exist"),
         ("sda = 1", "sda = -1", "i2c.sda: GPIO -1 does not exist"),
         ("sda = 1", "sda = 27", "i2c.sda: GPIO 27 belongs to the flash"),

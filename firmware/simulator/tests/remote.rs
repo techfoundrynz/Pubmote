@@ -132,7 +132,9 @@ fn the_console_changes_settings_that_survive_a_restart() {
 fn wi_fi_takes_the_radio_and_gives_it_back() {
     let remote = Remote::new("wi-fi");
     let save = r#"console save_settings "{\"wifi_ssid\":\"Workshop\",\"wifi_password\":\"pubmote-1234\"}" a1"#;
-    let next = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, board::VER_RES * 85 / 100);
+    // The button at the bottom. Its size follows the width of the panel.
+    let button = board::VER_RES - board::HOR_RES * 12 / 100;
+    let next = format!("touch {} {button}\nwait 120\nrelease", board::HOR_RES / 2);
     let script = format!(
         "wait 2500\n{save}\nwait 500\nscreen update\nwait 1000\n{next}\nwait 5000\nstatus\nscreenshot update.png\n\
          screen stats\nwait 3000\nstatus"

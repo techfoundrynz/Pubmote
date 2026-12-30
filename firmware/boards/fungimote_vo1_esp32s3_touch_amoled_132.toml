@@ -1,0 +1,21 @@
+extends = "cowesp_esp32s3"
+description = "Fungimote VO1, round 1.32 inch AMOLED, thumbwheel"
+release = false
+
+[display]
+driver = "co5300"
+shape = "round"
+width = 466
+height = 466
+x_gap = 8
+
+[touch]
+driver = "ft3168"
+
+[imu] # From the drawing of the board, not tested
+invert_y = true
+invert_z = true
+
+[leds]
+pin = 42
+count = 4
