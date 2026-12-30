@@ -77,8 +77,8 @@ export component InputCalibrationScreen inherits Page {
             // One row per axis the remote actually has
             if root.show-invert-switch: Rectangle {
                 width: 100%;
-                height: root.dial;
-                VerticalLayout {
+                height: max(root.dial, switches.preferred-height); // Two rows are taller than the dial.
+                switches := VerticalLayout {
                     alignment: center;
                     spacing: 6px * Theme.scale;
 
