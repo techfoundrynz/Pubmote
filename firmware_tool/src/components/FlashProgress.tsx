@@ -1,39 +1,50 @@
+import { Loader2 } from 'lucide-react';
 import { FlashProgress as FlashProgressType } from '../types';
 
 const STATUS_TEXT: Partial<Record<FlashProgressType['status'], string>> = {
-  connecting: 'Getting the remote ready…',
-  erasing: 'Erasing the remote…',
+  connecting: 'Entering bootloader mode…',
+  erasing: 'Erasing flash memory…',
   flashing: 'Writing firmware…',
-  verifying: 'Checking what was written…',
+  verifying: 'Verifying flash…',
 };
 
 export function FlashProgress({ progress }: { progress: FlashProgressType }) {
   const measured = progress.status === 'flashing' || progress.status === 'verifying';
   const text = progress.detail || STATUS_TEXT[progress.status];
+  const isErasing = progress.status === 'erasing';
 
   return (
-    <div className="space-y-2">
-      <div className="flex justify-between gap-4 text-sm font-medium">
-        <span role="status">{text}</span>
-        {measured && <span className="tabular-nums">{progress.progress}%</span>}
+    <div className="space-y-4">
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex items-center gap-2 text-sm font-medium text-ink">
+          <Loader2 aria-hidden className="h-4 w-4 animate-spin text-accent-text" />
+          <span role="status">{text}</span>
+        </div>
+        {measured && (
+          <span className="font-display text-3xl font-semibold leading-none tabular-nums text-ink">
+            {progress.progress}%
+          </span>
+        )}
       </div>
+
       <div
         role="progressbar"
-        aria-label="Flashing"
+        aria-label="Flashing progress"
         aria-valuenow={measured ? progress.progress : undefined}
-        className="h-2.5 overflow-hidden rounded-full bg-raised"
+        className="h-3 overflow-hidden rounded-full bg-raised"
       >
         <div
           className={
             measured
               ? 'h-full rounded-full bg-accent transition-all duration-300'
-              : 'sweep h-full rounded-full bg-accent'
+              : `sweep h-full rounded-full ${isErasing ? 'bg-warn' : 'bg-accent'}`
           }
           style={measured ? { width: `${progress.progress}%` } : undefined}
         />
       </div>
-      <p className="text-sm text-dim">
-        Keep the cable connected and this page open. The console shows every step.
+
+      <p className="text-xs leading-relaxed text-dim">
+        Keep the USB cable plugged in and leave this tab open until flashing finishes.
       </p>
     </div>
   );

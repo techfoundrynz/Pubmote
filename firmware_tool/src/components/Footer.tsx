@@ -10,28 +10,31 @@ const LINKS = [
     label: 'Float Accessories',
     url: 'https://github.com/techfoundrynz/express_accessories',
   },
-  { icon: SiDiscord, label: 'Pubmote on PubWheel Discord', url: 'https://discord.gg/7hTnbgPfKt' },
+  { icon: SiDiscord, label: 'PubWheel Discord', url: 'https://discord.gg/7hTnbgPfKt' },
 ];
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-line py-6">
-      <ul className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
-        {LINKS.map(({ icon: Icon, label, url }) => (
-          <li key={url}>
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-dim hover:text-ink hover:underline"
-            >
-              <Icon aria-hidden className="h-4 w-4" />
-              {label}
-              {Icon === SiGithub && <span className="sr-only"> on GitHub</span>}
-            </a>
-          </li>
-        ))}
-      </ul>
+    <footer className="mt-10 border-t border-line py-5">
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 text-xs sm:px-6">
+        <ul className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {LINKS.map(({ icon: Icon, label, url }) => (
+            <li key={url}>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-dim transition-colors hover:text-ink"
+              >
+                <Icon aria-hidden className="h-3.5 w-3.5" />
+                <span>{label}</span>
+                {Icon === SiGithub && <span className="sr-only"> on GitHub</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="text-muted">Pubmote open-source remote</p>
+      </div>
     </footer>
   );
 }

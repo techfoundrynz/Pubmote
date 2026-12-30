@@ -1,10 +1,11 @@
 import React from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 interface DialogProps {
   onClose: () => void;
   title: string;
   message: string;
-  /** Label of the button for a step that cannot be undone. Without it, the dialog only informs. */
+  /** Label of the destructive action button. Without it, the dialog only informs. */
   confirm?: string;
   onConfirm?: () => void;
 }
@@ -28,20 +29,29 @@ export const Dialog: React.FC<DialogProps> = ({ onClose, title, message, confirm
         event.preventDefault();
         onClose();
       }}
-      className="!m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-surface p-6 text-ink backdrop:bg-black/60"
+      className="!m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line-strong bg-surface p-6 text-ink shadow-float backdrop:bg-black/65 backdrop:backdrop-blur-sm"
     >
-      <h2 id={`${id}-title`} className="text-lg">
-        {title}
-      </h2>
-      <p id={`${id}-message`} className="mt-2 text-sm leading-relaxed text-dim">
-        {message}
-      </p>
-      <div className="mt-6 flex flex-wrap justify-end gap-3">
+      <div className="flex items-start gap-3.5">
+        {confirm && (
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-bad-soft text-bad">
+            <AlertTriangle aria-hidden className="h-5 w-5" />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 id={`${id}-title`} className="text-base font-semibold text-ink">
+            {title}
+          </h2>
+          <p id={`${id}-message`} className="mt-1.5 text-sm leading-relaxed text-dim">
+            {message}
+          </p>
+        </div>
+      </div>
+      <div className="mt-6 flex flex-wrap justify-end gap-2.5">
         <button type="button" onClick={onClose} className="btn">
           {confirm ? 'Cancel' : 'Close'}
         </button>
         {confirm && (
-          <button type="button" onClick={onConfirm} className="btn btn-danger">
+          <button type="button" onClick={onConfirm} className="btn btn-danger-solid">
             {confirm}
           </button>
         )}

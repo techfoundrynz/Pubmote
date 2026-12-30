@@ -1,5 +1,15 @@
 import React from 'react';
-import { Download, Eraser, Eye, EyeOff, RefreshCcw, Save, Upload } from 'lucide-react';
+import {
+  Download,
+  Eraser,
+  Eye,
+  EyeOff,
+  Loader2,
+  RefreshCcw,
+  Save,
+  SlidersHorizontal,
+  Upload,
+} from 'lucide-react';
 import useDeviceTools from '../hooks/useDeviceTools';
 import { useToast } from '../context/ToastContext';
 import { cn } from '../utils/cn';
@@ -132,16 +142,16 @@ const SettingsPage: React.FC<unknown> = () => {
           const merged = mergeSettingsBackup(loaded, backup);
           setMetadata(loaded);
           setValues(merged.values);
-          let summary = 'No compatible settings found. Current device values were kept.';
+          let summary = 'No compatible settings found. Current remote values were kept.';
           if (merged.restored)
-            summary = `Loaded ${merged.restored} compatible settings. Review the values and press “Save to remote” to apply.`;
+            summary = `Loaded ${merged.restored} compatible settings. Review the values below and click “Save to remote” to apply.`;
           if (merged.skipped.length)
             summary += ` Skipped unknown or incompatible fields: ${merged.skipped.join(', ')}.`;
           if (merged.newer)
             summary += ' This backup is from newer firmware, so some settings may not restore.';
           setRestoreSummary(summary);
         }
-        if (save && !controller.signal.aborted) toast.success('Settings saved', 4000);
+        if (save && !controller.signal.aborted) toast.success('Settings saved to remote', 4000);
       } catch (failure) {
         if (!controller.signal.aborted) {
           const message = failure instanceof Error ? failure.message : 'Unable to load settings';
@@ -189,34 +199,70 @@ const SettingsPage: React.FC<unknown> = () => {
         const rows = (values[field.key] as ListValue | undefined) ?? [];
         if (!rows.length)
           return (
-            <p id={`setting-${field.key}`} className="text-sm text-dim">
-              None
+            <p
+              id={`setting-${field.key}`}
+              className="rounded-lg border border-line bg-inset px-3 py-2.5 text-xs text-dim"
+            >
+              None configured
             </p>
           );
         return (
-          <div className="overflow-x-auto">
-            <table id={`setting-${field.key}`} className="w-full text-sm">
-              <thead>
-                <tr>
-                  {field.items.map((item) => (
-                    <th key={item.key} className="pb-1 pr-4 text-left font-normal text-dim">
-                      {item.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  <tr key={index}>
+          <div id={`setting-${field.key}`}>
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto rounded-lg border border-line bg-inset sm:block">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-line text-left text-[11px] font-medium text-muted">
                     {field.items.map((item) => (
-                      <td key={item.key} className="py-1 pr-4">
-                        {listCell(item, row[item.key])}
-                      </td>
+                      <th key={item.key} className="px-3 py-2 font-medium">
+                        {item.label}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((row, index) => (
+                    <tr key={index}>
+                      {field.items.map((item) => (
+                        <td
+                          key={item.key}
+                          className={cn(
+                            'px-3 py-2 text-ink',
+                            item.key.includes('mac') && 'font-mono tabular-nums',
+                          )}
+                        >
+                          {listCell(item, row[item.key])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile stacked cards so nothing clips horizontally */}
+            <div className="space-y-2 sm:hidden">
+              {rows.map((row, index) => (
+                <dl
+                  key={index}
+                  className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-line bg-inset p-3 text-xs"
+                >
+                  {field.items.map((item) => (
+                    <div key={item.key} className="min-w-0">
+                      <dt className="text-[11px] text-muted">{item.label}</dt>
+                      <dd
+                        className={cn(
+                          'mt-0.5 break-all font-medium text-ink',
+                          item.key.includes('mac') && 'font-mono text-[11px]',
+                        )}
+                      >
+                        {listCell(item, row[item.key])}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ))}
+            </div>
           </div>
         );
       }
@@ -242,30 +288,52 @@ const SettingsPage: React.FC<unknown> = () => {
             ))}
           </select>
         );
-      case 'range':
+      case 'range': {
+        if (field.color) {
+          const hex = `#${Number(values[field.key] ?? 0)
+            .toString(16)
+            .padStart(6, '0')}`;
+          return (
+            <div className="flex items-center gap-2.5">
+              <input
+                id={`setting-${field.key}`}
+                type="color"
+                disabled={locked}
+                value={hex}
+                onChange={(event) =>
+                  setValues((previous) => ({
+                    ...previous,
+                    [field.key]: parseInt(event.target.value.slice(1), 16),
+                  }))
+                }
+                aria-describedby={`help-${field.key}`}
+                className="h-10 w-14 cursor-pointer rounded-lg border border-line-strong bg-inset p-1 disabled:cursor-not-allowed disabled:opacity-60"
+              />
+              <span className="rounded-md border border-line bg-inset px-2.5 py-1.5 font-mono text-xs uppercase text-dim">
+                {hex}
+              </span>
+            </div>
+          );
+        }
         return (
           <input
             id={`setting-${field.key}`}
-            type={field.color ? 'color' : 'number'}
+            type="number"
             min={field.min}
             max={field.max}
             step={1}
             disabled={locked}
-            value={
-              field.color
-                ? `#${Number(values[field.key]).toString(16).padStart(6, '0')}`
-                : ((values[field.key] as number | string | undefined) ?? '')
-            }
+            value={(values[field.key] as number | string | undefined) ?? ''}
             onChange={(event) => {
               let value: string | number = event.target.value;
-              if (field.color) value = parseInt(value.slice(1), 16);
-              else if (value !== '') value = event.target.valueAsNumber;
+              if (value !== '') value = event.target.valueAsNumber;
               setValues((previous) => ({ ...previous, [field.key]: value }));
             }}
             aria-describedby={`help-${field.key}`}
-            className={cn('field', field.color && 'h-10 w-20 p-1')}
+            className="field tabular-nums"
           />
         );
+      }
       case 'string':
         return (
           <div className="relative">
@@ -282,13 +350,13 @@ const SettingsPage: React.FC<unknown> = () => {
                 }))
               }
               aria-describedby={`help-${field.key}`}
-              className={cn('field', field.secret && 'pr-11')}
+              className={cn('field', field.secret && 'pr-10')}
             />
             {field.secret && (
               <button
                 type="button"
                 aria-label={visible[field.key] ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-dim hover:text-ink"
+                className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-dim transition-colors hover:text-ink"
                 onClick={() =>
                   setVisible((previous) => ({
                     ...previous,
@@ -310,165 +378,193 @@ const SettingsPage: React.FC<unknown> = () => {
   );
   const groups = [...new Set(metadata?.fields.map((field) => field.group) || [])];
 
-  if (!available)
+  if (!available) {
     return (
-      <div className="space-y-4">
-        <h2 className="text-2xl">Settings</h2>
-        <p className="max-w-prose leading-relaxed text-dim">
+      <div className="card flex flex-col items-center justify-center px-6 py-12 text-center">
+        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-raised text-dim">
+          <SlidersHorizontal aria-hidden className="h-5 w-5" />
+        </div>
+        <h2 className="mt-3 text-base font-semibold text-ink">Remote settings</h2>
+        <p className="mt-1 max-w-sm text-xs leading-relaxed text-dim">
           {isFlashing(flashProgress)
-            ? 'The settings come back when flashing has finished and you connect again.'
+            ? 'Settings will be available once flashing finishes and you reconnect.'
             : deviceInfo.connected && deviceInfo.hasFirmware === false
-              ? 'This remote has no settings yet. Flash a firmware first.'
-              : 'Connect your remote to see and change its settings, or to save a backup of them.'}
+              ? 'This remote has no firmware installed yet. Flash a release first to configure settings.'
+              : 'Connect your remote over USB to view, edit, or back up its settings.'}
         </p>
       </div>
     );
+  }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl">Settings</h2>
-        <button
-          type="button"
-          onClick={() => void run()}
-          disabled={disabled}
-          title="Reload settings"
-          aria-label="Reload settings"
-          className="btn w-10 px-0"
-        >
-          <RefreshCcw aria-hidden className={cn('h-4 w-4', busy && 'animate-spin')} />
-        </button>
-      </div>
-      {busy && !metadata && (
-        <p role="status" className="text-sm text-dim">
-          Loading settings…
-        </p>
-      )}
-      {error && (
-        <Notice tone="bad" title="That did not work" role="alert">
-          <p className="break-words">{error}</p>
-        </Notice>
-      )}
-      {metadata?.warning && (
-        <Notice tone="warn" title="Check the input pins">
-          <p>{metadata.warning}</p>
-        </Notice>
-      )}
-
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            disabled={disabled || !metadata}
-            onClick={() => void run('backup')}
-            className="btn"
-          >
-            <Download aria-hidden className="h-4 w-4" /> Save backup
-          </button>
-          <button
-            type="button"
-            disabled={disabled || !metadata}
-            onClick={() => backupInput.current?.click()}
-            className="btn"
-          >
-            <Upload aria-hidden className="h-4 w-4" /> Restore backup
-          </button>
-          <input
-            ref={backupInput}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            aria-label="Choose settings backup"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              if (file) void run('restore', file);
-            }}
-          />
+    <div className="card overflow-clip">
+      <div className="space-y-6 p-5 sm:p-6">
+        {/* Header + backup/reload toolbar */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-ink">Remote settings</h2>
+            <p className="mt-0.5 text-xs text-dim">
+              Backups include Wi-Fi credentials — store them privately.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={disabled || !metadata}
+              onClick={() => void run('backup')}
+              className="btn btn-sm"
+            >
+              <Download aria-hidden className="h-3.5 w-3.5" />
+              <span>Save backup</span>
+            </button>
+            <button
+              type="button"
+              disabled={disabled || !metadata}
+              onClick={() => backupInput.current?.click()}
+              className="btn btn-sm"
+            >
+              <Upload aria-hidden className="h-3.5 w-3.5" />
+              <span>Restore</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={disabled}
+              title="Reload settings from remote"
+              aria-label="Reload settings from remote"
+              className="btn btn-sm h-8 w-8 px-0"
+            >
+              <RefreshCcw aria-hidden className={cn('h-3.5 w-3.5', busy && 'animate-spin')} />
+            </button>
+            <input
+              ref={backupInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              aria-label="Choose settings backup"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void run('restore', file);
+              }}
+            />
+          </div>
         </div>
-        <p className="text-sm text-dim">
-          A backup is a file with everything on this page, including your Wi-Fi password. Keep it
-          private.
-        </p>
+
+        {busy && !metadata && (
+          <div role="status" className="flex items-center gap-2 py-6 text-sm text-dim">
+            <Loader2 aria-hidden className="h-4 w-4 animate-spin text-accent-text" />
+            <span>Reading settings from remote…</span>
+          </div>
+        )}
+
+        {error && (
+          <Notice tone="bad" title="Settings error" role="alert">
+            <p className="break-words">{error}</p>
+          </Notice>
+        )}
+
+        {metadata?.warning && (
+          <Notice tone="warn" title="Check your input pins">
+            <p>{metadata.warning}</p>
+          </Notice>
+        )}
+
         {restoreSummary && (
-          <Notice tone="info" title="Backup opened" role="status">
+          <Notice tone="info" title="Backup loaded" role="status">
             <p>{restoreSummary}</p>
           </Notice>
         )}
+
+        {/* Settings groups */}
+        {groups.map((group) => (
+          <section key={group} className="border-t border-line pt-5">
+            <h3 className="mb-3.5 text-sm font-semibold text-ink">{group}</h3>
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              {metadata?.fields
+                .filter((field) => field.group === group)
+                .map((field) => (
+                  <div
+                    key={field.key}
+                    className={cn('min-w-0', field.type === 'list' && 'sm:col-span-2')}
+                  >
+                    <label
+                      htmlFor={`setting-${field.key}`}
+                      className="mb-1.5 block text-xs font-medium text-ink"
+                    >
+                      {field.label}
+                    </label>
+                    {renderField(field)}
+                    {field.description && (
+                      <p id={`help-${field.key}`} className="mt-1 text-xs leading-relaxed text-dim">
+                        {field.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </section>
+        ))}
+
+        {/* Factory reset danger zone */}
+        <section className="rounded-xl border border-bad/25 bg-bad-soft/45 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-ink">Factory reset</h3>
+              <p className="mt-0.5 text-xs text-dim">
+                Resets all settings to defaults. Installed firmware is not removed.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={disabled}
+              className="btn btn-danger btn-sm"
+              onClick={() => setConfirmReset(true)}
+            >
+              <Eraser aria-hidden className="h-3.5 w-3.5" />
+              <span>Factory reset</span>
+            </button>
+          </div>
+
+          {confirmReset && (
+            <Dialog
+              title="Reset remote settings?"
+              message="This deletes Wi-Fi details, paired boards, joystick calibration, and all other settings. It cannot be undone, though a saved backup can restore them."
+              confirm="Reset remote"
+              onConfirm={() => {
+                setConfirmReset(false);
+                void run('reset');
+              }}
+              onClose={() => setConfirmReset(false)}
+            />
+          )}
+        </section>
       </div>
 
-      {groups.map((group) => (
-        <section key={group} className="border-t border-line pt-6">
-          <h3 className="mb-4 text-lg">{group}</h3>
-          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-            {metadata?.fields
-              .filter((field) => field.group === group)
-              .map((field) => (
-                <div
-                  key={field.key}
-                  className={cn('min-w-0', field.type === 'list' && 'sm:col-span-2')}
-                >
-                  <label
-                    htmlFor={`setting-${field.key}`}
-                    className="mb-1.5 block text-sm font-medium"
-                  >
-                    {field.label}
-                  </label>
-                  {renderField(field)}
-                  <p id={`help-${field.key}`} className="mt-1.5 text-sm text-dim">
-                    {field.description}
-                  </p>
-                </div>
-              ))}
-          </div>
-        </section>
-      ))}
-
-      <section className="space-y-3 border-t border-line pt-6">
-        <h3 className="text-lg">Factory reset</h3>
-        <p className="max-w-prose text-sm text-dim">
-          Sets everything on this page back to the start. The firmware stays.
-        </p>
-        <button
-          type="button"
-          disabled={disabled}
-          className="btn btn-danger"
-          onClick={() => setConfirmReset(true)}
-        >
-          <Eraser aria-hidden className="h-4 w-4" /> Factory reset
-        </button>
-        {confirmReset && (
-          <Dialog
-            title="Reset this remote?"
-            message="This deletes its Wi-Fi details, paired boards, calibration and all other settings. It cannot be undone. A saved backup can bring them back."
-            confirm="Reset remote"
-            onConfirm={() => {
-              setConfirmReset(false);
-              void run('reset');
-            }}
-            onClose={() => setConfirmReset(false)}
-          />
-        )}
-      </section>
-
+      {/* Sticky save bar */}
       {metadata && (
-        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-page px-1 py-4">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/95 px-5 py-3.5 backdrop-blur-sm sm:px-6">
           {validation && !validation.success ? (
-            <p role="alert" className="min-w-0 flex-1 text-sm text-bad">
+            <p role="alert" className="min-w-0 flex-1 text-xs font-medium text-bad">
               {validation.error.issues.map((issue) => issue.message).join('. ')}
             </p>
           ) : (
-            <p role="status" className="text-sm text-dim">
-              {changed ? 'You have changes that are not saved.' : 'Everything is saved.'}
+            <p role="status" className="flex items-center gap-2 text-xs text-dim">
+              <span
+                aria-hidden
+                className={cn('h-2 w-2 rounded-full', changed ? 'bg-warn' : 'bg-ok')}
+              />
+              <span>{changed ? 'Unsaved changes' : 'All changes saved'}</span>
             </p>
           )}
           <button
             type="button"
             onClick={() => void run('save')}
             disabled={disabled || !changed || !validation?.success}
-            className="btn btn-primary"
+            className="btn btn-primary btn-sm px-4"
           >
-            <Save aria-hidden className="h-4 w-4" /> Save to remote
+            <Save aria-hidden className="h-3.5 w-3.5" />
+            <span>Save to remote</span>
           </button>
         </div>
       )}

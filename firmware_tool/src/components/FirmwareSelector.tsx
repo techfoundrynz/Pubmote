@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, Download, FolderOpen, Loader2 } from 'lucide-react';
 import { DeviceInfoData, FirmwareFiles, ReleaseType } from '../types';
 import { useFirmware } from '../hooks/useFirmware';
 import { boardLabel } from '../utils/boards';
@@ -19,9 +19,9 @@ const NO_FILES: FirmwareFiles & { zip: File | null } = {
 };
 
 const RELEASE_HINTS = {
-  [ReleaseType.Release]: 'For everyone',
-  [ReleaseType.Prerelease]: 'New, still being tried out',
-  [ReleaseType.Nightly]: 'The latest code, may not work',
+  [ReleaseType.Release]: 'Recommended for daily riding',
+  [ReleaseType.Prerelease]: 'Preview build for testing',
+  [ReleaseType.Nightly]: 'Latest dev build, may be unstable',
 };
 
 const INDIVIDUAL_FILES = [
@@ -89,7 +89,7 @@ const extractFirmwareFiles = async (file: File): Promise<FirmwareFiles> => {
 };
 
 interface FirmwareSelectorProps {
-  /** `name` is what the user chose, for the button that flashes it. */
+  /** `name` is what the user chose, shown on the Flash button. */
   onSelectFirmware: (files: FirmwareFiles | null, name?: string) => void;
   deviceInfo: DeviceInfoData;
 }
@@ -99,11 +99,13 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
   deviceInfo,
 }) => {
   const { versions, loading, error: fetchError } = useFirmware();
+  const [sourceMode, setSourceMode] = React.useState<'releases' | 'local'>('releases');
+  const [showIndividual, setShowIndividual] = React.useState(false);
   const [files, setFiles] = React.useState(NO_FILES);
   const [board, setBoard] = React.useState('');
   const [release, setRelease] = React.useState<{ url: string; state: 'loading' | 'ready' }>();
   const [error, setError] = React.useState<{ title: string; url?: string } | null>(null);
-  // Only the last choice counts, whatever order the downloads finish in
+  // Only the last choice counts, regardless of download completion order
   const choice = React.useRef(0);
   const detected = deviceInfo.hardware;
 
@@ -117,7 +119,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
 
   const handleBoardChange = (next: string) => {
     setBoard(next);
-    // Never keep a release of other hardware
+    // Never keep a release belonging to different hardware
     if (release) clear();
   };
 
@@ -125,7 +127,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
     if (!detected || detected === board) return;
     setBoard(detected);
     if (release) clear();
-    // Only when a remote reports its hardware. After that, the user can choose another.
+    // Auto-select once when the remote reports its hardware; user can override afterward.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [detected]);
 
@@ -143,7 +145,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
     setFiles(newFiles);
     setRelease(undefined);
     setError(null);
-    onSelectFirmware(newFiles, 'your files');
+    onSelectFirmware(newFiles, 'local files');
   };
 
   const handlePackageFileChange = async (file: File) => {
@@ -151,7 +153,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
     try {
       await loadPackage(file, file.name, choice.current);
     } catch {
-      setError({ title: `${file.name} is not a firmware package` });
+      setError({ title: `${file.name} is not a valid firmware package` });
     }
   };
 
@@ -164,7 +166,6 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
       if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
 
       const blob = await response.blob();
-      // Extract filename from URL or default
       const filename = new URL(url).searchParams.get('asset') || 'firmware.zip';
       const file = new File([blob], filename, { type: 'application/zip' });
 
@@ -173,7 +174,7 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
       console.error('Failed to download firmware package:', err);
       if (current !== choice.current) return;
       setRelease(undefined);
-      setError({ title: `${version} could not be downloaded`, url });
+      setError({ title: `Could not download ${version}`, url });
     }
   };
 
@@ -183,174 +184,299 @@ export const FirmwareSelector: React.FC<FirmwareSelectorProps> = ({
       ...versions.flatMap((version) => version.variants.map((variant) => variant.variant)),
     ]),
   ].sort();
+
   const releases = versions.flatMap((version) =>
     version.variants
       .filter((variant) => variant.variant === board)
       .map((variant) => ({ ...version, url: variant.zipUrl })),
   );
 
-  return (
-    <section className="space-y-5">
-      <h2 className="text-2xl">Choose the firmware</h2>
+  const localFileCount = release
+    ? 0
+    : (files.zip ? 1 : 0) +
+      (!files.zip ? INDIVIDUAL_FILES.filter(([type]) => Boolean(files[type])).length : 0);
 
-      <div className="space-y-1.5">
-        <label htmlFor="board" className="block text-sm font-medium">
-          Hardware
-        </label>
-        <select
-          id="board"
-          value={board}
-          onChange={(e) => handleBoardChange(e.target.value)}
-          disabled={boards.length === 0}
-          aria-describedby="board-help"
-          className="field max-w-md"
+  return (
+    <div className="space-y-4">
+      {/* Header + source mode toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Select firmware</h2>
+          <p className="mt-0.5 text-xs text-dim">
+            Download an official build or flash a local package.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Firmware source"
+          className="inline-flex rounded-lg border border-line bg-inset p-0.5 text-xs font-medium"
         >
-          <option value="" disabled>
-            {loading ? 'Loading…' : 'Choose your hardware'}
-          </option>
-          {boards.map((id) => (
-            <option key={id} value={id}>
-              {boardLabel(id)}
-            </option>
-          ))}
-        </select>
-        <p id="board-help" className="max-w-prose text-sm text-dim">
-          {board && board === detected
-            ? 'Your remote reported this.'
-            : !detected && !board
-              ? deviceInfo.hasFirmware === false
-                ? 'An empty remote cannot report this, so choose it yourself.'
-                : 'A connected remote that has firmware reports this by itself.'
-              : 'It must match your remote, or the screen may stay dark.'}
-          {board.startsWith('leafblaster') &&
-            board !== detected &&
-            ' This one comes with two kinds of display. If the picture is dark or shifted, flash the other one.'}
-        </p>
-        {detected && board !== detected && (
-          <div className="pt-2">
-            <Notice tone="warn" title={`Your remote reported ${boardLabel(detected)}`}>
-              <p>Only go on if you know that this is wrong.</p>
-            </Notice>
-          </div>
-        )}
+          <button
+            type="button"
+            aria-pressed={sourceMode === 'releases'}
+            onClick={() => setSourceMode('releases')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors',
+              sourceMode === 'releases'
+                ? 'bg-surface text-ink shadow-sm'
+                : 'text-dim hover:text-ink',
+            )}
+          >
+            <Download aria-hidden className="h-3.5 w-3.5" />
+            <span>Releases</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={sourceMode === 'local'}
+            onClick={() => setSourceMode('local')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors',
+              sourceMode === 'local' ? 'bg-surface text-ink shadow-sm' : 'text-dim hover:text-ink',
+            )}
+          >
+            <FolderOpen aria-hidden className="h-3.5 w-3.5" />
+            <span>Local files</span>
+            {localFileCount > 0 && (
+              <span className="rounded-full bg-ok-soft px-1.5 text-[10px] font-semibold text-ok">
+                {localFileCount}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      {fetchError && (
-        <Notice tone="bad" title="The list of versions could not be loaded" role="alert">
-          <p>
-            {fetchError}. Reload the page to try again, or use a file from the{' '}
-            <a
-              href="https://github.com/techfoundrynz/Pubmote/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link"
+      {sourceMode === 'releases' ? (
+        <div className="space-y-3.5">
+          {/* Hardware model selector */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="board" className="text-xs font-semibold text-ink">
+                Hardware model
+              </label>
+              {board && board === detected && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok">
+                  <Check aria-hidden className="h-3 w-3" />
+                  Auto-detected
+                </span>
+              )}
+            </div>
+            <select
+              id="board"
+              value={board}
+              onChange={(e) => handleBoardChange(e.target.value)}
+              disabled={boards.length === 0}
+              aria-describedby="board-help"
+              className="field"
             >
-              GitHub releases
-            </a>
-            .
-          </p>
-        </Notice>
-      )}
+              <option value="" disabled>
+                {loading ? 'Loading hardware models…' : 'Choose your hardware model'}
+              </option>
+              {boards.map((id) => (
+                <option key={id} value={id}>
+                  {boardLabel(id)}
+                </option>
+              ))}
+            </select>
+            <p id="board-help" className="text-xs leading-relaxed text-dim">
+              {board && board === detected
+                ? 'Matched automatically from your connected remote.'
+                : !detected && !board
+                  ? deviceInfo.hasFirmware === false
+                    ? 'A fresh chip cannot report its model — select your hardware manually.'
+                    : 'Connect a remote with firmware to auto-detect, or pick your model here.'
+                  : 'Make sure this matches your board, otherwise the screen may stay blank.'}
+              {board.startsWith('leafblaster') &&
+                board !== detected &&
+                ' Leafblaster uses two display variants; if the screen is dark or shifted, flash the other driver.'}
+            </p>
+            {detected && board !== detected && (
+              <Notice
+                tone="warn"
+                title={`Remote reported ${boardLabel(detected)}`}
+                className="mt-2"
+              >
+                <p>
+                  Only flash a different hardware build if you’re sure the reported model is wrong.
+                </p>
+              </Notice>
+            )}
+          </div>
 
-      {board && !loading && !fetchError && (
-        <div role="radiogroup" aria-label="Version" className="space-y-1.5">
-          <p aria-hidden className="text-sm font-medium">
-            Version
-          </p>
-          {releases.length === 0 && (
-            <p className="text-sm text-dim">There is no release for this hardware.</p>
+          {fetchError && (
+            <Notice tone="bad" title="Could not load firmware releases" role="alert">
+              <p>
+                {fetchError}. Reload to try again, or download a package from{' '}
+                <a
+                  href="https://github.com/techfoundrynz/Pubmote/releases"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link"
+                >
+                  GitHub Releases
+                </a>{' '}
+                and flash it via{' '}
+                <button type="button" onClick={() => setSourceMode('local')} className="link">
+                  Local files
+                </button>
+                .
+              </p>
+            </Notice>
           )}
-          {releases.length > 0 && (
-            <div className="divide-y divide-line overflow-hidden rounded-md border border-line bg-surface">
-              {releases.map(({ url, version, date, releaseType }) => {
-                const selected = release?.url === url;
-                return (
-                  <label
-                    key={url}
-                    className={cn(
-                      'flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm hover:bg-raised',
-                      selected && 'bg-raised',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="release"
-                      checked={selected}
-                      onChange={() => void handleReleaseSelect(url, version)}
-                      className="h-4 w-4"
-                    />
-                    <span className="min-w-16 font-display text-base font-semibold">{version}</span>
-                    <ReleaseBadge type={releaseType} />
-                    <span className="text-dim">
-                      {sameVersion(version, deviceInfo.version)
-                        ? 'On your remote now'
-                        : RELEASE_HINTS[releaseType]}
-                    </span>
-                    <span className="ml-auto flex items-center gap-2 text-dim">
-                      {selected && release.state === 'loading' && (
-                        <>
-                          <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-                          Downloading…
-                        </>
-                      )}
-                      {selected && release.state === 'ready' && (
-                        <>
-                          <Check aria-hidden className="h-4 w-4 text-ok" />
-                          Ready
-                        </>
-                      )}
-                      {!selected && new Date(date).toLocaleDateString()}
-                    </span>
-                  </label>
-                );
-              })}
+
+          {/* Version picker */}
+          {board && !loading && !fetchError && (
+            <div role="radiogroup" aria-label="Firmware version" className="space-y-1.5">
+              <p aria-hidden className="text-xs font-semibold text-ink">
+                Version
+              </p>
+              {releases.length === 0 ? (
+                <p className="rounded-lg border border-line bg-inset px-3.5 py-3 text-xs text-dim">
+                  No official builds are available for this hardware model yet.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {releases.map(({ url, version, date, releaseType }) => {
+                    const selected = release?.url === url;
+                    const installed = sameVersion(version, deviceInfo.version);
+                    return (
+                      <label
+                        key={url}
+                        className={cn(
+                          'flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors',
+                          selected
+                            ? 'border-accent-text/60 bg-accent-soft/65'
+                            : 'border-line bg-inset/50 hover:border-line-strong hover:bg-raised/60',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="release"
+                          checked={selected}
+                          onChange={() => void handleReleaseSelect(url, version)}
+                          className="h-4 w-4 flex-shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-semibold tabular-nums text-ink">
+                              {version}
+                            </span>
+                            <ReleaseBadge type={releaseType} />
+                            {installed && (
+                              <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-dim">
+                                Installed
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-dim">
+                            {installed
+                              ? 'Currently running on your remote'
+                              : RELEASE_HINTS[releaseType]}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-shrink-0 items-center gap-1.5 text-xs tabular-nums">
+                          {selected && release.state === 'loading' ? (
+                            <span className="inline-flex items-center gap-1.5 font-medium text-accent-text">
+                              <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+                              <span className="hidden sm:inline">Downloading…</span>
+                            </span>
+                          ) : selected && release.state === 'ready' ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-ok">
+                              <Check aria-hidden className="h-3.5 w-3.5" />
+                              <span>Ready</span>
+                            </span>
+                          ) : (
+                            <span className="whitespace-nowrap text-muted">
+                              {new Date(date).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {error && (
-        <Notice tone="bad" title={error.title} role="alert">
-          {error.url ? (
-            <p>
-              Choose it again, or{' '}
-              <a href={error.url} target="_blank" rel="noopener noreferrer" className="link">
-                download the file yourself
-              </a>{' '}
-              and open it below.
-            </p>
-          ) : (
-            <p>
-              Choose the .zip of a release. It contains bootloader.bin, partitions.bin and
-              firmware.bin.
-            </p>
+          {error && (
+            <Notice tone="bad" title={error.title} role="alert">
+              {error.url ? (
+                <p>
+                  Select the version again to retry, or{' '}
+                  <a href={error.url} target="_blank" rel="noopener noreferrer" className="link">
+                    download the package manually
+                  </a>{' '}
+                  and open it under{' '}
+                  <button type="button" onClick={() => setSourceMode('local')} className="link">
+                    Local files
+                  </button>
+                  .
+                </p>
+              ) : (
+                <p>
+                  Select a release .zip containing bootloader.bin, partitions.bin, and firmware.bin.
+                </p>
+              )}
+            </Notice>
           )}
-        </Notice>
-      )}
-
-      <details>
-        <summary className="text-sm font-medium">Use files from your computer</summary>
-        <div className="mt-2 divide-y divide-line border-y border-line">
+        </div>
+      ) : (
+        <div className="space-y-4">
           <FileInput
+            featured
             label="Firmware package (.zip)"
             file={files.zip}
             onChange={(file) => void handlePackageFileChange(file)}
             accept=".zip"
           />
-          {INDIVIDUAL_FILES.map(([type, label]) => (
-            <FileInput
-              key={type}
-              label={label}
-              file={files[type] ?? null}
-              onChange={handleIndividualFileChange(type)}
-            />
-          ))}
+
+          {error && (
+            <Notice tone="bad" title={error.title} role="alert">
+              <p>
+                A release package (.zip) must contain bootloader.bin, partitions.bin, and
+                firmware.bin.
+              </p>
+            </Notice>
+          )}
+
+          <div className="rounded-xl border border-line bg-inset/40">
+            <button
+              type="button"
+              onClick={() => setShowIndividual((open) => !open)}
+              aria-expanded={showIndividual}
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-dim transition-colors hover:text-ink"
+            >
+              <span>Flash individual .bin partitions (development)</span>
+              <ChevronDown
+                aria-hidden
+                className={cn(
+                  'h-4 w-4 flex-shrink-0 transition-transform duration-150',
+                  showIndividual && 'rotate-180',
+                )}
+              />
+            </button>
+            {showIndividual && (
+              <div className="border-t border-line px-1.5 py-1.5">
+                <div className="divide-y divide-line">
+                  {INDIVIDUAL_FILES.map(([type, label]) => (
+                    <FileInput
+                      key={type}
+                      label={label}
+                      file={files[type] ?? null}
+                      onChange={handleIndividualFileChange(type)}
+                    />
+                  ))}
+                </div>
+                <p className="px-3 pb-2 pt-1.5 text-[11px] text-muted">
+                  Only the partition files chosen above will be written to flash.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
-        <p className="mt-2 text-sm text-dim">
-          A package has everything. Separate files are for development: only the files listed here
-          are written.
-        </p>
-      </details>
-    </section>
+      )}
+    </div>
   );
 };

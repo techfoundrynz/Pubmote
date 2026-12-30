@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* The font of the remote: firmware/slint/fonts/Saira-SemiBold.ttf as woff2. Basic Latin only. */
+/* Remote display typeface: firmware/slint/fonts/Saira-SemiBold.ttf as woff2 (Basic Latin). */
 @font-face {
   font-family: Saira;
   src: url('./assets/saira-semibold.woff2') format('woff2');
@@ -13,115 +13,185 @@
 @layer base {
   :root {
     color-scheme: light;
-    --page: #f3f5f6;
-    --surface: #ffffff;
-    --raised: #e4e9eb;
-    --line: #cdd5d9;
-    --control: #76838a;
-    --ink: #12181b;
-    --dim: #525f66;
-    --accent: #0b63b8;
-    --accent-hover: #084e93;
-    --on-accent: #ffffff;
-    --ok: #1d7318;
-    --warn: #855000;
-    --bad: #b3261e;
-    --on-bad: #ffffff;
-    --brand: #389631;
+    --page: 244 246 249;
+    --surface: 255 255 255;
+    --inset: 240 243 247;
+    --raised: 230 235 241;
+    --terminal: 248 250 252;
+    --line: 220 227 236;
+    --line-strong: 194 205 219;
+    --control: 148 163 184;
+    --ink: 15 23 42;
+    --dim: 71 85 105;
+    --muted: 90 104 123;
+    /* Primary solid fill (#1565d8 + #ffffff = 5.6:1 WCAG AA) */
+    --accent: 21 101 216;
+    --accent-hover: 16 83 181;
+    --accent-soft: 232 241 253;
+    --accent-text: 14 88 196;
+    --on-accent: 255 255 255;
+    /* Status tones (all >= 4.5:1 on surface/inset) */
+    --ok: 21 128 61;
+    --ok-soft: 234 248 239;
+    --warn: 154 91 4;
+    --warn-soft: 254 246 230;
+    --bad: 190 29 45;
+    --bad-soft: 253 236 238;
+    --on-bad: 255 255 255;
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --shadow-float: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
   }
 
-  /* Follows firmware/slint/ui/theme.slint */
   .dark {
     color-scheme: dark;
-    --page: #0b0d0e;
-    --surface: #15191b;
-    --raised: #22292c;
-    --line: #2e373b;
-    --control: #6c7a81;
-    --ink: #f2f5f6;
-    --dim: #9da9af;
-    --accent: #2196f3;
-    --accent-hover: #55b0f7;
-    --on-accent: #00131f;
-    --ok: #55c74e;
-    --warn: #ffc145;
-    --bad: #ff6369;
-    --on-bad: #240003;
-    --brand: #4bb043;
+    --page: 10 13 17;
+    --surface: 18 22 29;
+    --inset: 14 18 24;
+    --raised: 27 34 44;
+    --terminal: 9 12 16;
+    --line: 33 42 54;
+    --line-strong: 49 62 79;
+    --control: 59 74 94;
+    --ink: 241 245 249;
+    --dim: 154 167 184;
+    --muted: 127 143 163;
+    /* Primary solid fill (#1868db + #ffffff = 5.3:1 WCAG AA); text accent #56adff = 7.4:1 on #12161d */
+    --accent: 24 104 219;
+    --accent-hover: 37 120 239;
+    --accent-soft: 21 40 64;
+    --accent-text: 86 173 255;
+    --on-accent: 255 255 255;
+    /* Status tones (all >= 5:1 on #12161d / #090c10) */
+    --ok: 60 208 112;
+    --ok-soft: 18 46 33;
+    --warn: 246 190 66;
+    --warn-soft: 49 38 17;
+    --bad: 255 112 120;
+    --bad-soft: 54 23 28;
+    --on-bad: 255 255 255;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.55);
   }
 
   body {
-    @apply bg-page text-ink antialiased;
+    @apply bg-page font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent) / 0.25);
   }
 
   h1,
   h2,
   h3 {
-    @apply font-display font-semibold;
+    @apply font-sans font-semibold tracking-tight text-ink;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid rgb(var(--accent-text));
     outline-offset: 2px;
   }
 
   input[type='checkbox'],
   input[type='radio'] {
-    accent-color: var(--accent);
+    accent-color: rgb(var(--accent));
   }
 }
 
 @layer components {
-  .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-control px-4 py-1.5 text-center font-display text-sm font-semibold transition-colors;
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-card;
   }
 
-  .btn:hover {
-    @apply bg-raised;
+  .btn {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 py-1.5 text-center text-sm font-medium text-ink shadow-sm transition-colors duration-150;
+  }
+
+  .btn:hover:not(:disabled) {
+    @apply border-control bg-raised;
+  }
+
+  .btn:active:not(:disabled) {
+    @apply translate-y-[0.5px];
+  }
+
+  .btn-sm {
+    @apply min-h-8 rounded-md px-2.5 py-1 text-xs font-medium;
+  }
+
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-dim shadow-none;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    @apply border-transparent bg-raised text-ink;
   }
 
   .btn-primary {
-    @apply border-transparent bg-accent text-on-accent;
+    @apply border-transparent bg-accent text-on-accent shadow-sm;
   }
 
-  .btn-primary:hover {
-    @apply bg-accent-hover;
+  .btn-primary:hover:not(:disabled) {
+    @apply border-transparent bg-accent-hover;
   }
 
   .btn-danger {
-    @apply border-bad text-bad;
+    @apply border-bad/40 bg-bad-soft text-bad shadow-none;
   }
 
-  .btn-danger:hover {
-    @apply bg-bad text-on-bad;
+  .btn-danger:hover:not(:disabled) {
+    @apply border-bad bg-bad text-on-bad;
+  }
+
+  .btn-danger-solid {
+    @apply border-transparent bg-[#c5222f] text-white shadow-sm;
+  }
+
+  .btn-danger-solid:hover:not(:disabled) {
+    @apply border-transparent bg-[#a81b27];
   }
 
   .btn:disabled {
-    @apply cursor-not-allowed border-line bg-transparent text-dim;
+    @apply cursor-not-allowed border-line bg-inset text-muted opacity-70 shadow-none;
+  }
+
+  .btn-primary:disabled {
+    @apply border-line bg-raised text-dim opacity-75;
   }
 
   .field {
-    @apply min-h-10 w-full rounded-md border border-control bg-surface px-3 py-1.5 text-sm text-ink;
+    @apply min-h-10 w-full rounded-lg border border-line-strong bg-inset px-3 py-2 text-sm text-ink transition-colors duration-150 placeholder:text-muted;
+  }
+
+  .field:hover:not(:disabled) {
+    @apply border-control;
+  }
+
+  .field:focus {
+    @apply border-accent-text bg-surface outline-none ring-2 ring-accent-text/25;
   }
 
   .field:disabled {
-    @apply cursor-not-allowed border-line bg-transparent text-dim;
+    @apply cursor-not-allowed border-line bg-inset/60 text-dim opacity-75;
+  }
+
+  select.field {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.7rem center;
+    background-size: 1rem 1rem;
   }
 
   .link {
-    @apply text-accent underline underline-offset-2;
+    @apply font-medium text-accent-text underline decoration-accent-text/40 underline-offset-2 transition-colors;
   }
 
   .link:hover {
-    @apply text-accent-hover;
-  }
-
-  summary {
-    @apply cursor-pointer;
+    @apply decoration-accent-text;
   }
 }
 
-/* Something happens, but nobody knows how long it takes */
+/* Indeterminate progress sweep */
 @keyframes sweep {
   from {
     transform: translateX(-100%);
@@ -132,8 +202,8 @@
 }
 
 .sweep {
-  width: 33%;
-  animation: sweep 1.4s ease-in-out infinite;
+  width: 35%;
+  animation: sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes dial {
@@ -141,7 +211,7 @@
     stroke-dashoffset: 0;
   }
   to {
-    stroke-dashoffset: -84;
+    stroke-dashoffset: -76;
   }
 }
 
@@ -159,6 +229,6 @@
 
   .sweep {
     width: 100%;
-    opacity: 0.4;
+    opacity: 0.45;
   }
 }

@@ -1,6 +1,8 @@
-import { Download } from 'lucide-react';
+import React from 'react';
+import { ChevronDown, Download, Loader2 } from 'lucide-react';
 import { useFloatAccessories } from '../hooks/useFloatAccessories';
 import type { FirmwareVersion } from '../types';
+import { cn } from '../utils/cn';
 import { FLOAT_ACCESSORIES_RELEASES_URL } from '../utils/floatAccessories';
 import { QUICK_START_URL } from '../utils/links';
 import { ReleaseBadge } from './ui/Badge';
@@ -9,40 +11,70 @@ import { Notice } from './ui/Notice';
 const links = (versions: FirmwareVersion[]) =>
   versions.flatMap((version) => version.variants.map((variant) => ({ version, variant })));
 
+const INSTALL_STEPS = [
+  'Download the .vescpkg file above.',
+  'Connect to your VESC Express in VESC Tool.',
+  'Open “VESC Packages” on desktop, or “Package Store” on mobile.',
+  'Choose “Load Custom” on desktop, or “…” → “Install from file…” on mobile.',
+  'Select the downloaded .vescpkg file and install it.',
+];
+
 export function FloatAccessoriesSelector() {
   const { versions, loading, failed } = useFloatAccessories();
+  const [showOlder, setShowOlder] = React.useState(false);
   const [newest, ...older] = links(versions);
 
   return (
-    <div className="space-y-8">
+    <div className="card space-y-6 p-5 sm:p-6">
       <div className="space-y-4">
-        <h2 className="text-2xl">Float Accessories</h2>
-        <p className="max-w-prose leading-relaxed">
-          This package runs on the VESC Express in your board. It connects the board to Pubmote, and
-          controls LEDs and BMS.
-        </p>
-        {loading && <p className="text-sm text-dim">Loading versions…</p>}
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Float Accessories</h2>
+          <p className="mt-1 max-w-prose text-xs leading-relaxed text-dim">
+            VESC Express package that connects your board to Pubmote and manages LEDs and BMS.
+          </p>
+        </div>
+
+        {loading && (
+          <div className="flex items-center gap-2 text-xs text-dim">
+            <Loader2 aria-hidden className="h-4 w-4 animate-spin text-accent-text" />
+            <span>Loading releases…</span>
+          </div>
+        )}
+
         {failed && (
-          <Notice tone="warn" title="The versions could not be loaded" role="alert">
+          <Notice tone="warn" title="Could not load versions" role="alert">
             <p>
-              Get the package from the{' '}
+              Download the package directly from{' '}
               <a
                 href={FLOAT_ACCESSORIES_RELEASES_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="link"
               >
-                GitHub releases
+                GitHub Releases
               </a>
-              . Choose the file without a chip name.
+              . Pick the universal file without a chip name.
             </p>
           </Notice>
         )}
+
         {!loading && !failed && !newest && (
-          <p className="text-sm text-dim">No versions are available at the moment.</p>
+          <p className="text-xs text-dim">No versions are available at the moment.</p>
         )}
+
         {newest && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-inset p-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base font-semibold tabular-nums text-ink">
+                  {newest.version.version}
+                </span>
+                <ReleaseBadge type={newest.version.releaseType} />
+              </div>
+              <p className="text-xs text-dim">
+                Latest universal package · {new Date(newest.version.date).toLocaleDateString()}
+              </p>
+            </div>
             <a
               href={newest.variant.zipUrl}
               target="_blank"
@@ -50,57 +82,79 @@ export function FloatAccessoriesSelector() {
               className="btn btn-primary"
             >
               <Download aria-hidden className="h-4 w-4" />
-              Download {newest.version.version}
+              <span>Download {newest.version.version}</span>
             </a>
-            <ReleaseBadge type={newest.version.releaseType} />
-            <span className="text-sm text-dim">
-              {new Date(newest.version.date).toLocaleDateString()}
-            </span>
           </div>
         )}
+
         {older.length > 0 && (
-          <details className="text-sm">
-            <summary className="font-medium">Older versions</summary>
-            <ul className="mt-3 divide-y divide-line border-y border-line">
-              {older.map(({ version, variant }) => (
-                <li
-                  key={variant.zipUrl}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5"
-                >
-                  <a
-                    href={variant.zipUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="link w-16"
+          <div className="rounded-xl border border-line">
+            <button
+              type="button"
+              onClick={() => setShowOlder((open) => !open)}
+              aria-expanded={showOlder}
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-dim transition-colors hover:text-ink"
+            >
+              <span>Older versions ({older.length})</span>
+              <ChevronDown
+                aria-hidden
+                className={cn(
+                  'h-4 w-4 flex-shrink-0 transition-transform duration-150',
+                  showOlder && 'rotate-180',
+                )}
+              />
+            </button>
+            {showOlder && (
+              <ul className="divide-y divide-line border-t border-line">
+                {older.map(({ version, variant }) => (
+                  <li
+                    key={variant.zipUrl}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                   >
-                    {version.version}
-                  </a>
-                  <span className="w-24 text-dim">
-                    {new Date(version.date).toLocaleDateString()}
-                  </span>
-                  <ReleaseBadge type={version.releaseType} />
-                </li>
-              ))}
-            </ul>
-          </details>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="min-w-14 font-semibold tabular-nums text-ink">
+                        {version.version}
+                      </span>
+                      <ReleaseBadge type={version.releaseType} />
+                      <span className="tabular-nums text-muted">
+                        {new Date(version.date).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <a
+                      href={variant.zipUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-ghost btn-sm gap-1 text-accent-text hover:text-accent-text"
+                    >
+                      <Download aria-hidden className="h-3.5 w-3.5" />
+                      <span>Download</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </div>
 
-      <div className="space-y-3 border-t border-line pt-6">
-        <h3 className="text-lg">Install it with VESC Tool</h3>
-        <ol className="max-w-prose list-decimal space-y-2 pl-5 leading-relaxed marker:font-semibold marker:text-dim">
-          <li>Download the package above.</li>
-          <li>In VESC Tool, connect to your VESC Express.</li>
-          <li>Open “VESC Packages” on desktop, or “Package Store” on mobile.</li>
-          <li>Choose “Load Custom” on desktop, or “…” and “Install from file…” on mobile.</li>
-          <li>Select the .vescpkg file that you downloaded, then install it.</li>
+      <div className="space-y-3 border-t border-line pt-5">
+        <h3 className="text-sm font-semibold text-ink">Install with VESC Tool</h3>
+        <ol className="space-y-2.5 text-xs leading-relaxed text-dim">
+          {INSTALL_STEPS.map((step, index) => (
+            <li key={step} className="flex items-start gap-2.5">
+              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-inset text-[11px] font-semibold text-ink ring-1 ring-line">
+                {index + 1}
+              </span>
+              <span className="pt-0.5">{step}</span>
+            </li>
+          ))}
         </ol>
-        <p className="max-w-prose text-sm text-dim">
-          Then pair the remote with your board. The{' '}
+        <p className="pt-1 text-xs text-dim">
+          After installing, pair your remote with your board — see the{' '}
           <a href={QUICK_START_URL} target="_blank" rel="noopener noreferrer" className="link">
-            quick start guide
-          </a>{' '}
-          shows how.
+            Quick start guide
+          </a>
+          .
         </p>
       </div>
     </div>

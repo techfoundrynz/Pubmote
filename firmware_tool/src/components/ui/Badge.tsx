@@ -11,10 +11,10 @@ export function ReleaseBadge({ type }: { type: ReleaseType }) {
   return (
     <span
       className={cn(
-        'rounded border border-current px-1.5 py-0.5 text-xs font-medium',
-        type === ReleaseType.Release && 'text-ok',
-        type === ReleaseType.Prerelease && 'text-warn',
-        type === ReleaseType.Nightly && 'text-bad',
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide',
+        type === ReleaseType.Release && 'bg-ok-soft text-ok',
+        type === ReleaseType.Prerelease && 'bg-warn-soft text-warn',
+        type === ReleaseType.Nightly && 'bg-bad-soft text-bad',
       )}
     >
       {LABELS[type]}
