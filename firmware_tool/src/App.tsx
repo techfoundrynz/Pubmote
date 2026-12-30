@@ -155,6 +155,8 @@ const AppContent = () => {
   const handleConnect = async () => {
     setIsConnecting(true);
     setConnectionError(null);
+    // A new connection starts over. The settings only load while no flash result is shown.
+    setFlashProgress({ status: 'idle', progress: 0 });
     try {
       setDeviceInfo({ connected: false });
       const info = await espService.connect();
