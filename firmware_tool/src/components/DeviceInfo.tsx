@@ -5,7 +5,6 @@ import { boardLabel } from '../utils/boards';
 import { cn } from '../utils/cn';
 import { hasWebSerial } from '../utils/connectionError';
 import { isFlashing } from '../utils/flash';
-import { Dial, DialProps } from './Dial';
 import { Notice } from './ui/Notice';
 
 interface Props {
@@ -22,13 +21,11 @@ interface Props {
   update?: string | null;
 }
 
-type StatusView = DialProps & { title: string; subtitle: string };
+type StatusView = { title: string; subtitle: string };
 
 function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): StatusView {
   if (isConnecting) {
     return {
-      value: '…',
-      progress: 'busy',
       title: 'Connecting to remote…',
       subtitle: 'Pick your remote in the browser prompt. It restarts once during setup.',
     };
@@ -37,33 +34,22 @@ function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): Stat
     case 'connecting':
     case 'erasing':
       return {
-        value: '…',
-        progress: 'busy',
-        color: flashProgress.status === 'erasing' ? '#f6be42' : '#3898ff',
         title: flashProgress.status === 'erasing' ? 'Erasing flash' : 'Bootloader active',
         subtitle: 'Do not disconnect the USB cable.',
       };
     case 'flashing':
     case 'verifying':
       return {
-        value: `${flashProgress.progress}%`,
-        progress: flashProgress.progress,
         title: deviceInfo.hardware ? boardLabel(deviceInfo.hardware) : 'Flashing remote',
-        subtitle: 'Writing firmware · Do not disconnect USB.',
+        subtitle: `Writing firmware, ${flashProgress.progress}% · Do not disconnect USB.`,
       };
     case 'complete':
       return {
-        value: 'OK',
-        progress: 100,
-        color: '#3cd070',
         title: 'Firmware installed',
         subtitle: 'Remote is rebooting automatically.',
       };
     case 'error':
       return {
-        value: '!',
-        progress: 100,
-        color: '#ff6369',
         title: 'Flashing stopped',
         subtitle: 'Follow the recovery steps on the Flash tab.',
       };
@@ -71,31 +57,21 @@ function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): Stat
   if (!deviceInfo.connected) {
     return hasWebSerial
       ? {
-          value: '—',
           title: 'No remote connected',
           subtitle: 'Power on your remote, plug in USB, and click Connect.',
         }
       : {
-          value: '!',
-          progress: 100,
-          color: '#f6be42',
           title: 'Browser unsupported',
           subtitle: 'Web Serial is required to connect to your remote.',
         };
   }
   if (deviceInfo.hasFirmware === false) {
     return {
-      value: 'NEW',
-      progress: 100,
-      color: '#f6be42',
       title: 'Fresh chip detected',
       subtitle: 'Bootloader mode · No firmware installed yet.',
     };
   }
   return {
-    value: deviceInfo.version ? deviceInfo.version.replace(/^v/, '') : 'ON',
-    progress: 100,
-    color: '#3cd070',
     title: deviceInfo.hardware ? boardLabel(deviceInfo.hardware) : 'Remote connected',
     subtitle: deviceInfo.version
       ? `Firmware v${deviceInfo.version.replace(/^v/, '')}${deviceInfo.variant ? ` · ${deviceInfo.variant}` : ''}`
@@ -105,7 +81,7 @@ function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): Stat
 
 export function DeviceInfo(props: Props) {
   const { deviceInfo, flashProgress, isConnecting, connectionError, update, onOpenFlash } = props;
-  const { title, subtitle, ...dial } = getStatusView(props);
+  const { title, subtitle } = getStatusView(props);
   const flashing = isFlashing(flashProgress);
   const [showHelp, setShowHelp] = React.useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = React.useState(false);
@@ -119,31 +95,28 @@ export function DeviceInfo(props: Props) {
 
   return (
     <section aria-label="Remote status" className="card p-3.5">
-      <div className="flex items-center gap-3.5">
-        <Dial {...dial} />
-        <div role="status" className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <h2 className="truncate text-[15px] font-semibold leading-snug text-ink">{title}</h2>
-            {deviceInfo.connected &&
-              update &&
-              flashProgress.status === 'idle' &&
-              (onOpenFlash ? (
-                <button
-                  type="button"
-                  onClick={onOpenFlash}
-                  className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
-                >
-                  <span>v{update} available</span>
-                  <ArrowUpRight aria-hidden className="h-3 w-3" />
-                </button>
-              ) : (
-                <span className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
-                  v{update} available
-                </span>
-              ))}
-          </div>
-          <p className="mt-0.5 text-xs leading-relaxed text-dim">{subtitle}</p>
+      <div role="status">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <h2 className="truncate text-[15px] font-semibold leading-snug text-ink">{title}</h2>
+          {deviceInfo.connected &&
+            update &&
+            flashProgress.status === 'idle' &&
+            (onOpenFlash ? (
+              <button
+                type="button"
+                onClick={onOpenFlash}
+                className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
+              >
+                <span>v{update} available</span>
+                <ArrowUpRight aria-hidden className="h-3 w-3" />
+              </button>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
+                v{update} available
+              </span>
+            ))}
         </div>
+        <p className="mt-0.5 text-xs leading-relaxed text-dim">{subtitle}</p>
       </div>
 
       {/* Unsupported browser guidance */}

@@ -206,19 +206,6 @@
   animation: sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-@keyframes dial {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: -76;
-  }
-}
-
-.dial-busy {
-  animation: dial 1.2s ease-in-out infinite alternate;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
