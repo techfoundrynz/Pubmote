@@ -35,8 +35,8 @@ starts again when you save the file. Below it you see the memory of Lua and the 
 - **Flappy**: button, stick or touch.
 
 This preview is not the remote. It uses Lua 5.4 with larger numbers, draws a little differently, and shows sound and
-vibration as text. The [simulator](simulator.md) runs games with the Lua of the firmware. Speed only shows on a
-remote.
+vibration as text. The [simulator](simulator.md#games) runs games with the Lua of the firmware, and also starts them
+again when you save. Speed only shows on a remote.
 
 Only run games that you trust: the preview does not lock them in safely.
 

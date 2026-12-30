@@ -3,7 +3,7 @@
   "displayName": "Pubmote",
   "version": "1.0.0",
   "private": true,
-  "description": "Build, flash and show the log of the remote",
+  "description": "Build, flash and show the log of the remote, or run it in a simulator",
   "categories": [
     "Other"
   ],
@@ -52,6 +52,18 @@
         "title": "Monitor",
         "category": "Pubmote",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "pubmote.simulator",
+        "title": "Simulator",
+        "category": "Pubmote",
+        "icon": "$(play)"
+      },
+      {
+        "command": "pubmote.stopSimulator",
+        "title": "Stop Simulator",
+        "category": "Pubmote",
+        "icon": "$(debug-stop)"
       },
       {
         "command": "pubmote.fs",
@@ -103,6 +115,13 @@
           "when": "view == pubmote.remote",
           "group": "navigation"
         }
+      ],
+      "view/item/context": [
+        {
+          "command": "pubmote.stopSimulator",
+          "when": "viewItem == simulatorRuns",
+          "group": "inline"
+        }
       ]
     },
     "keybindings": [
@@ -144,6 +163,19 @@
             "column": 3
           }
         ]
+      },
+      {
+        "name": "pubmote-rustc-simulator",
+        "base": "$pubmote-rustc",
+        "fileLocation": [
+          "autoDetect",
+          "${workspaceFolder}/firmware/simulator"
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(?!)",
+          "endsPattern": "^\\s*Finished "
+        }
       }
     ]
   },

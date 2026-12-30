@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the firmware, writes it to a remote and shows the log. The extension in `.vscode/extensions` calls this.
+"""Builds the firmware, writes it to a remote and shows the log, or runs the simulator. The extension in `.vscode/extensions` calls this.
 
     python firmware/tools/remote.py flash monitor
 
@@ -153,6 +153,15 @@ def clean():
     command = [*shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp")), "clean"]
     if subprocess.run(command, cwd=build.FIRMWARE).returncode:
         sys.exit("That failed.")
+
+
+def simulator(board):
+    """Builds the simulator and runs it until its window closes. Settings and high scores stay for the next time."""
+    # It needs no tool of the list above but Rust, and says so itself.
+    command = [sys.executable, str(build.ROOT / "firmware/simulator/simulator.py"), "run", "--board", board,
+               "--state", str(build.ROOT / "build/simulator/state" / board)]
+    if subprocess.run(command, cwd=build.ROOT).returncode:
+        sys.exit("The simulator failed.")
 
 
 def load_settings():
@@ -346,7 +355,7 @@ def monitor(port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("commands", nargs="+", metavar="command", choices=[
-        "board", "tools", "clean", "build", "flash", "fs", "erase", "monitor", "info", "watch"],
+        "board", "tools", "clean", "build", "flash", "fs", "erase", "monitor", "simulator", "info", "watch"],
         help="one or more of %(choices)s, in this order. `flash` and `erase` build first, `fs` writes the games")
     parser.add_argument("--board", choices=BOARDS, metavar="NAME", help="choose this board")
     parser.add_argument("--port", help="use this port. A failed flash then ends instead of asking")
@@ -380,6 +389,8 @@ def main():
     if "monitor" in commands:
         check_tools([ESPTOOL])
         monitor(port or find_port(settings).device)
+    if "simulator" in commands:
+        simulator(settings["board"])
 
 
 if __name__ == "__main__":
