@@ -230,7 +230,7 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_pets_browse(handle_pets_browse);
     state.on_pets_primary(handle_pets_primary);
     state.on_pets_toggle(handle_pets_toggle);
-    state.on_pets_back(|| set_screen(Screen::Menu));
+    state.on_pets_back(|| set_screen(Screen::Extras));
 
     window.global::<ColorSliderGenerator>().on_generate_track(generate_color_slider_track);
 }

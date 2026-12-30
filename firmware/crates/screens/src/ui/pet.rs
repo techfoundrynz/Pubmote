@@ -63,6 +63,13 @@ pub fn pet_copy_gallery() -> Option<PetPicture> {
         PetPicture::new(copy)
     })
 }
+/// The pet in the gallery is the one on the main screen.
+pub fn pet_gallery_is_installed() -> bool {
+    PET.with(|pet| {
+        let pet = pet.borrow();
+        matches!((&pet.gallery, &pet.installed), (Some(a), Some(b)) if a.bytes() == b.bytes())
+    })
+}
 pub fn handle_pet_tapped() {
     PET.with(|pet| {
         let pet = &mut *pet.borrow_mut();

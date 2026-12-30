@@ -41,7 +41,7 @@ static PAGE: AtomicU32 = AtomicU32::new(0);
 /// Counts what the user has asked for, so that a late result of something older is not shown.
 static REQUEST: AtomicU32 = AtomicU32::new(0);
 /// Where to go once the radio is restored: a `Screen`.
-static DESTINATION: AtomicI32 = AtomicI32::new(Screen::Menu as i32);
+static DESTINATION: AtomicI32 = AtomicI32::new(Screen::Extras as i32);
 /// The radio is ready for a session.
 static START: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 /// `REQUEST` or `ACTIVE` has changed.
@@ -52,6 +52,7 @@ const BROWSE: &str = "Browse";
 const SET_UP_WIFI: &str = "Set up";
 const RETRY: &str = "Retry";
 const APPLY: &str = "Apply";
+const INSTALLED: &str = "Installed";
 
 fn show_button(state: &UiState, text: &str, enabled: bool) {
     state.set_pets_button(text.into());
@@ -59,6 +60,10 @@ fn show_button(state: &UiState, text: &str, enabled: bool) {
 }
 fn wanted(request: u32) -> bool {
     ACTIVE.load(SeqCst) && request == REQUEST.load(SeqCst)
+}
+fn show_installed(state: &UiState) {
+    state.set_pets_status("On the main screen".into());
+    show_button(state, INSTALLED, false);
 }
 /// Changes the page if this is still what the user wants.
 fn show(request: u32, f: impl FnOnce(UiState) + Send + 'static) {
@@ -100,7 +105,7 @@ fn apply(state: &UiState) {
     };
     let work = change_installed(pet_install(state.get_pets_name().into(), picture));
     let done = || {
-        global(|state| state.set_pets_status("Your pet is on the main screen now.".into()));
+        global(|state| show_installed(&state));
     };
     ui_operation_start("Saving pet...", Box::pin(work), Some(Box::new(done)));
 }
@@ -130,10 +135,13 @@ async fn session() {
         done = Some(request);
         let result = load(request).await;
         show(request, move |state| {
+            state.set_pets_progress(-1);
             if let Err(error) = result {
                 loge!(TAG, "Loading failed: {error}");
                 state.set_pets_status("Could not load this pet.".into());
                 show_button(&state, RETRY, true);
+            } else if pet_gallery_is_installed() {
+                show_installed(&state);
             } else {
                 state.set_pets_status("".into());
                 show_button(&state, APPLY, true);
@@ -162,6 +170,7 @@ fn show_part(state: &UiState, part: Part) {
             state.set_pets_pages(pet.pages as i32);
             state.set_pets_name(pet.name.into());
         }
+        Part::Progress(percent) => state.set_pets_progress(percent as i32),
         Part::Picture(picture) => pet_set_gallery(Some(picture)),
     }
 }
@@ -200,7 +209,10 @@ fn prepared(result: EspResult) {
     } else {
         RUNNING.store(false, SeqCst);
         let text = "Could not start Wi-Fi. Back restores the board radio.";
-        show(REQUEST.load(SeqCst), |state| state.set_pets_status(text.into()));
+        show(REQUEST.load(SeqCst), |state| {
+            state.set_pets_progress(-1);
+            state.set_pets_status(text.into());
+        });
     }
 }
 
@@ -231,6 +243,7 @@ pub fn handle_pets_browse(page: i32) {
         state.set_pets_name("".into());
         pet_set_gallery(None);
         state.set_pets_status("Loading...".into());
+        state.set_pets_progress(0);
         show_button(&state, APPLY, false);
     });
 }
@@ -255,11 +268,12 @@ pub fn setup_pets_properties() {
         state.set_pets_animation(0);
         state.set_pets_page(0);
         state.set_pets_pages(0);
+        state.set_pets_progress(-1);
         if get_wifi_ssid().is_empty() {
             state.set_pets_status("The gallery needs Wi-Fi.".into());
             show_button(&state, SET_UP_WIFI, true);
         } else {
-            state.set_pets_status("Browsing pauses the board connection.".into());
+            state.set_pets_status("Browsing pauses the board link.".into());
             show_button(&state, BROWSE, true);
         }
     });
@@ -279,6 +293,7 @@ pub fn pets_screen_prepare_exit(destination: i32) -> bool {
         CHANGED.signal(());
         let text = "Restoring board connection...";
         global(|state| {
+            state.set_pets_progress(-1);
             state.set_pets_status(text.into());
             state.set_pets_button_enabled(false);
         });

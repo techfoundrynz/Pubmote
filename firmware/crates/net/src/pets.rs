@@ -15,6 +15,8 @@ const CATALOG_MAX: usize = 1024;
 pub enum Part {
     /// Comes first.
     Info(Pet),
+    /// Percent of the picture.
+    Progress(usize),
     Picture(PetPicture),
 }
 
@@ -62,8 +64,12 @@ async fn download<C: Connector>(
     let mut bytes = Vec::new();
     bytes.try_reserve_exact(PET_BYTES).map_err(|_| EspErr::NO_MEM)?;
     bytes.resize(PET_BYTES, 0);
-    for piece in bytes.chunks_mut(PIECE) {
+    for (index, piece) in bytes.chunks_mut(PIECE).enumerate() {
         check()?;
+        // Each one draws the page again.
+        if index % 4 == 0 {
+            show(Part::Progress(index * PIECE * 100 / PET_BYTES));
+        }
         if client.read(piece).await? != piece.len() {
             return Err(EspErr::INVALID_SIZE);
         }

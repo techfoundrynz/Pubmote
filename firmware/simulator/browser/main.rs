@@ -81,8 +81,9 @@ fn show_pets(ui: &ComponentInstance, page: i32) {
     set(ui, "pets-pages", if page > 0 { 3 } else { 0 });
     set(ui, "pet-image", pet());
     set(ui, "pets-name", text(&format!("Simulated pet {page}")));
-    set(ui, "pets-status", text(if page > 0 { "" } else { "Browsing pauses the board connection." }));
+    set(ui, "pets-status", text(if page > 0 { "" } else { "Browsing pauses the board link." }));
     set(ui, "pets-button", text(if page > 0 { "Apply" } else { "Browse" }));
+    set(ui, "pets-button-enabled", true);
 }
 fn boolean(v: Value) -> bool {
     matches!(v, Value::Bool(true))
@@ -426,7 +427,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             show_pets(ui, 0);
             screen(ui, "pets");
         }
-        "pets-back" => screen(ui, "menu"),
+        "pets-back" => screen(ui, "extras"),
         "pets-browse" => show_pets(ui, number(args[0].clone()) as i32),
         "pets-primary" => {
             if string(get(ui, "pets-button")) == "Browse" {
@@ -434,7 +435,9 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             } else {
                 set(ui, "pet-name", get(ui, "pets-name"));
                 set(ui, "pet-enabled", true);
-                set(ui, "pets-status", text("Your pet is on the main screen now."));
+                set(ui, "pets-status", text("On the main screen"));
+                set(ui, "pets-button", text("Installed"));
+                set(ui, "pets-button-enabled", false);
             }
         }
         "pets-toggle" => {

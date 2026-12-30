@@ -1,13 +1,17 @@
 # Pets
 
-A pet is a small animated figure that reacts to the remote and the vehicle. **Menu > Pets** has a gallery with all pets
-of [codex-pets.net](https://codex-pets.net). Nothing is installed from the start.
+A pet is a small animated figure that reacts to the remote and the vehicle. **Pets**, the last item of the hidden page
+[Extras](charging.md#extras-and-shipping-mode), has a gallery with all pets of [codex-pets.net](https://codex-pets.net).
+Nothing is installed from the start.
 
 - **Browse** opens the gallery. It needs the network that is saved in the [Wi-Fi menu](wifi-menu.md).
 - Swipe or use the arrows at the sides for the next pet. A tap on the pet shows its next animation: idle, run right,
   run left, wave, jump, failed, waiting, working, review.
-- **Apply** puts the pet on the main screen. Until then the old one stays, also when a download or the save fails.
-- **Hide** and **Show** are for the installed pet. They need no Wi-Fi and keep the link to the board.
+- While a pet loads, a bar shows how much of it is there.
+- **Apply** puts the pet on the main screen. Until then the old one stays, also when a download or the save fails. For
+  the pet that is on the main screen, the button says **Installed**.
+- **Hide** and **Show** are for the installed pet, and its state is below the title. They need no Wi-Fi and keep the link
+  to the board.
 
 ## What it does
 

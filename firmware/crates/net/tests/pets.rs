@@ -23,7 +23,7 @@ fn pet() -> Vec<u8> {
 }
 /// The result, and what the page got.
 fn run(script: &Script, wanted: impl Fn(usize) -> bool) -> (EspResult, Vec<String>) {
-    let shown = RefCell::new(Vec::new());
+    let (shown, progress) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
     let result = block_on(download_pet(
         script,
         SERVER,
@@ -31,6 +31,7 @@ fn run(script: &Script, wanted: impl Fn(usize) -> bool) -> (EspResult, Vec<Strin
         || wanted(shown.borrow().len()),
         |part| {
             shown.borrow_mut().push(match part {
+                Part::Progress(percent) => return progress.borrow_mut().push(percent),
                 Part::Info(pet) => format!("{} {}", pet.name, pet.pages),
                 Part::Picture(picture) => {
                     assert!(picture.bytes() == pet());
@@ -40,6 +41,9 @@ fn run(script: &Script, wanted: impl Fn(usize) -> bool) -> (EspResult, Vec<Strin
         },
     ));
     assert_eq!(script.log.borrow().open, 0, "the connection is closed");
+    let steps = [0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90, 99];
+    assert!(steps.starts_with(&progress.borrow()), "{progress:?}");
+    assert!(result.is_err() || progress.borrow().len() == steps.len());
     (result, shown.into_inner())
 }
 

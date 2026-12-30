@@ -243,6 +243,7 @@ export global UiState {
     in property <int> pets-pages: 0;
     // The row of the picture that the Pets page shows.
     in-out property <int> pets-animation: 0;
+    in property <int> pets-progress: -1;
     in property <string> pets-name: "";
     in property <string> pets-status: "";
     in property <string> pets-button: "Browse";
@@ -412,7 +413,6 @@ export component AppWindow inherits Window {
     pure function screen-x(s: Screen) -> int {
         if (s == Screen.settings) { return 1; }
         if (s == Screen.wifi) { return 1; }
-        if (s == Screen.pets) { return 1; }
         if (s == Screen.input-calibration) { return 1; }
         if (s == Screen.pairing) { return 2; }
         if (s == Screen.about) { return 1; }
@@ -422,6 +422,7 @@ export component AppWindow inherits Window {
         if (s == Screen.extras) { return 2; }
         if (s == Screen.display-test) { return 3; }
         if (s == Screen.games) { return 3; }
+        if (s == Screen.pets) { return 3; }
         if (s == Screen.game) { return 4; }
         return 0;
     }
@@ -674,7 +675,6 @@ export component AppWindow inherits Window {
         pairing => { UiState.open-pairing(); }
         about => { UiState.open-about(); }
         wifi => { UiState.open-wifi(); }
-        pets => { UiState.open-pets(); }
         imu-calibration => { UiState.open-imu-calibration(); }
         shutdown => { UiState.menu-shutdown(); }
     }
@@ -800,6 +800,7 @@ export component AppWindow inherits Window {
         factory-reset => { UiState.extras-factory-reset(); }
         shipping-mode => { UiState.extras-shipping-mode(); }
         arcade => { UiState.open-games(); }
+        pets => { UiState.open-pets(); }
         display-test => { UiState.screen = Screen.display-test; }
         back => { UiState.extras-back(); }
     }
@@ -932,6 +933,7 @@ export component AppWindow inherits Window {
         current: UiState.pets-page;
         pages: UiState.pets-pages;
         animation <=> UiState.pets-animation;
+        progress: UiState.pets-progress;
         name: UiState.pets-name;
         status: UiState.pets-status;
         button: UiState.pets-button;

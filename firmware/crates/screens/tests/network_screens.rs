@@ -660,7 +660,7 @@ impl Test {
     fn wait_pet(&self, page: u8) {
         self.wait("pet", |t| t.pets_state() == (String::new(), "Apply".into(), true));
         let state = self.ui.state();
-        assert_eq!((state.get_pets_page(), state.get_pets_pages()), (page.into(), 3));
+        assert_eq!((state.get_pets_page(), state.get_pets_pages(), state.get_pets_progress()), (page.into(), 3, -1));
         assert_eq!(state.get_pets_name(), format!("Pet {page}"));
         for animation in [8, 0] {
             state.set_pets_animation(animation.into());
@@ -673,10 +673,11 @@ impl Test {
 fn browse_apply_hide_and_leave() {
     let t = start().pets();
     let state = t.ui.state();
-    assert_eq!(t.pets_state(), ("Browsing pauses the board connection.".into(), "Browse".into(), true));
+    assert_eq!(t.pets_state(), ("Browsing pauses the board link.".into(), "Browse".into(), true));
     assert!(comms_is_initialized() && state.get_pet_name().is_empty());
     t.press_pets();
     assert_eq!(t.pets_state(), ("Loading...".into(), "Apply".into(), false));
+    assert_eq!(state.get_pets_progress(), 0);
     t.wait_pet(1);
     // Looking at a pet installs nothing.
     state.invoke_pets_browse(2);
@@ -684,13 +685,16 @@ fn browse_apply_hide_and_leave() {
     assert!(state.get_pet_name().is_empty() && pet_installed().is_none());
     t.press_pets();
     t.wait("install", |_| !ui_processing_active());
-    assert_eq!(t.pets_state().0, "Your pet is on the main screen now.");
+    let installed = ("On the main screen".into(), "Installed".into(), false);
+    assert_eq!(t.pets_state(), installed);
     assert_eq!((state.get_pet_name().as_str(), state.get_pet_enabled()), ("Pet 2", true));
     // Another one in the gallery is not the installed one.
     state.invoke_pets_browse(3);
     t.wait_pet(3);
+    state.invoke_pets_browse(2);
+    t.wait("installed pet", |t| t.pets_state() == installed);
     state.invoke_pets_back();
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Extras);
     assert_eq!(t.pet(), Some(20));
     // Without a network.
     t.open(Screen::Pets);
@@ -704,7 +708,7 @@ fn browse_apply_hide_and_leave() {
     assert!(comms_is_initialized());
     state.invoke_pets_back();
     t.ui.run_pending();
-    assert_eq!(t.screen(), Screen::Menu);
+    assert_eq!(t.screen(), Screen::Extras);
 }
 #[test]
 fn the_installed_pet_is_there_after_a_start() {
@@ -771,22 +775,22 @@ fn leaving_the_gallery_while_it_loads() {
     let t = start().pets();
     // While Wi-Fi starts.
     t.press_pets();
-    assert!(pets_screen_prepare_exit(Screen::Menu as i32));
-    t.wait_restored(Screen::Menu);
+    assert!(pets_screen_prepare_exit(Screen::Extras as i32));
+    t.wait_restored(Screen::Extras);
     // While it connects.
     t.open(Screen::Pets);
     t.joins.set(Join::Ignored);
     t.press_pets();
     t.wait("connect", |_| wifi_get_connection_state() == WifiState::Connecting && !ui_processing_active());
     t.ui.state().invoke_pets_back();
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Extras);
     // While the pixels arrive.
     t.joins.set(Join::Accepted);
     t.open(Screen::Pets);
     t.press_pets();
     t.wait("name", |t| t.ui.state().get_pets_name() == "Pet 1");
-    assert!(pets_screen_prepare_exit(Screen::Menu as i32));
-    t.wait_restored(Screen::Menu);
+    assert!(pets_screen_prepare_exit(Screen::Extras as i32));
+    t.wait_restored(Screen::Extras);
     assert_eq!(t.pet(), None);
     t.open(Screen::Pets);
     assert_eq!(t.pets_state().1, "Browse");
@@ -806,7 +810,7 @@ fn gallery_without_wifi() {
     t.press_pets();
     t.wait_pet(1);
     t.ui.state().invoke_pets_back();
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Extras);
     // The Wi-Fi driver does not start, and neither does the old link at first.
     let fail = [(wifi_core::Call::Start, EspErr::NO_MEM), (wifi_core::Call::Init, EspErr::NO_MEM)];
     wifi_core::with(|s| s.fail.extend(fail));
@@ -822,5 +826,5 @@ fn gallery_without_wifi() {
     });
     wifi_core::with(|s| s.fail.clear());
     t.ui.state().invoke_pets_back();
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Extras);
 }

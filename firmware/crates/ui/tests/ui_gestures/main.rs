@@ -987,7 +987,6 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
     track!(on_open_imu_calibration, "imu");
     track!(on_open_pairing, "pairing");
     track!(on_open_wifi, "wifi");
-    track!(on_open_pets, "pets");
     track!(on_open_about, "about");
     track!(on_menu_shutdown, "shutdown");
     track!(on_menu_back, "back");
@@ -1024,7 +1023,7 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
         render(&w);
         key(&app, Return);
     }
-    assert_eq!(actions.borrow().len(), 13, "Every menu action, including rows below the fold: {:?}", actions.borrow());
+    assert_eq!(actions.borrow().len(), 12, "Every menu action, including rows below the fold: {:?}", actions.borrow());
     assert_eq!(connects.get(), 2, "Down must not wrap back to Connect");
     assert_eq!(backs.get(), 1, "Down must not jump to Back after the last menu item");
     for _ in 0..12 {
@@ -1257,10 +1256,22 @@ fn pets_gallery_by_stick_and_touch() {
     state.on_pets_toggle(move || recorded.borrow_mut().push("toggle".into()));
     let recorded = log.clone();
     state.on_pets_back(move || recorded.borrow_mut().push("back".into()));
-    state.set_pet_name("Cat".into());
-    state.set_screen(Screen::Pets);
+    let recorded = log.clone();
+    state.on_open_pets(move || recorded.borrow_mut().push("open".into()));
+    // The last item of the hidden menu.
+    state.set_screen(Screen::Extras);
     app.show().unwrap();
     initialize_focus(&app, &w);
+    for _ in 0..8 {
+        key(&app, DownArrow);
+    }
+    key(&app, Return);
+    assert_eq!(actions(), ["open"]);
+    state.set_pet_name("Cat".into());
+    state.set_screen(Screen::Pets);
+    settle(&w);
+    app.global::<Navigation>().set_active(true);
+    settle(&w);
     // The installed pet, then Browse. The stick stops there.
     key(&app, Return);
     key(&app, DownArrow);
@@ -1282,10 +1293,16 @@ fn pets_gallery_by_stick_and_touch() {
     }
     assert_eq!(actions(), ["page 3", "page 2", "page 1"], "The gallery ends at both sides");
     // With one axis: press, then up and down turn the pages.
-    for step in [Return, DownArrow, UpArrow, Return, DownArrow] {
+    key(&app, Return);
+    key(&app, DownArrow);
+    // That one is the installed pet.
+    state.set_pets_button("Installed".into());
+    settle(&w);
+    for step in [UpArrow, Return, DownArrow] {
         key(&app, step);
     }
     assert_eq!(actions(), ["page 2", "page 1"]);
+    state.set_pets_button("Apply".into());
     state.set_pets_button_enabled(true);
     settle(&w);
     key(&app, DownArrow);

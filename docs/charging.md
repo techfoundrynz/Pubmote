@@ -91,7 +91,7 @@ turn off after the ride. See [Design choices](design-choices.md#power).
 ## Extras and shipping mode
 
 Tap the version on the About page five times to open **Extras**: factory reset, shipping mode, a test for display
-and touch, and the games.
+and touch, the games, and the [pets](pets.md).
 
 **Shipping mode** (Pingumote) cuts the battery off, for storage or a parcel. Unplug USB first. The remote saves its
 settings and turns off. USB starts it again. If USB is connected meanwhile or the charger chip does not answer, the
