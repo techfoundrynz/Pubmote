@@ -19,6 +19,7 @@ use pm_control::{
 use pm_core::cformat::{Text, Value, printf};
 use pm_core::{
     conversion_utils::{convert_c_to_f, convert_km_to_mi, convert_kph_to_mph},
+    gauge::{Gauge, speed_digit},
     imu::brightness_switch::BrightnessSwitch,
     telemetry_types::*,
 };
@@ -100,6 +101,12 @@ fn connection_state_label(state: ConnectionState) -> &'static str {
     }
 }
 
+/// A speed in the unit of the user.
+fn format_speed(speed: f32) -> Text<16> {
+    let speed = snap_zero(speed, 0.05);
+    printf(if speed_digit(speed) == 1.0 { "%.0f" } else { "%.1f" }, Value::Float(speed.into()))
+}
+
 /// What the Stats screen shows for one reading.
 pub struct StatsText {
     pub speed: Text<16>,
@@ -114,8 +121,6 @@ pub fn stats_format(telemetry: &RemoteStats, preferences: &DeviceSettings) -> St
     let float = |value: f32| Value::Float(value.into());
 
     let speed = if imperial { convert_kph_to_mph(telemetry.speed) } else { telemetry.speed };
-    let speed = snap_zero(speed, 0.05);
-    let speed_format = if libm::roundf(speed * 10.0) / 10.0 >= 10.0 { "%.0f" } else { "%.1f" };
 
     let board_battery = match preferences.battery_display {
         BatteryDisplay::Voltage => printf("%.1fV", float(telemetry.battery_voltage)),
@@ -140,7 +145,7 @@ pub fn stats_format(telemetry: &RemoteStats, preferences: &DeviceSettings) -> St
         }
     };
     StatsText {
-        speed: printf(speed_format, float(speed)),
+        speed: format_speed(speed),
         speed_unit: if imperial { "MPH" } else { "KPH" },
         board_battery,
         secondary_value,
@@ -156,16 +161,33 @@ static NEXT_UPDATE: Critical<Option<StatsUpdate>> = Critical::new(None);
 #[derive(Clone, Copy)]
 struct StatsUpdate {
     telemetry: RemoteStats,
+    gauge: Gauge,
     preferences: DeviceSettings,
     connection: ConnectionState,
     pocket_mode: bool,
 }
+
+static GAUGE: Critical<Gauge> = Critical::new(Gauge::NEW);
 
 /// Stats update callback. Runs on the task that received the data, so it only takes a snapshot.
 pub fn stats_update_screen_display() {
     if !crate::ui::slint_window::ui_display_ready() {
         return;
     }
+    let telemetry = stats_snapshot();
+    let preferences = settings_get_device();
+    let connection = connection_get_state();
+    // Also for a frame that is dropped below, so that a short peak is not lost.
+    let gauge = GAUGE.with(|gauge| {
+        // Without a link there is no next sample that would finish a movement.
+        if connection != ConnectionState::Connected {
+            *gauge = Gauge::NEW;
+        }
+        let imperial = preferences.distance_units == DistanceUnits::Imperial;
+        gauge.update(stats_utilization(&telemetry), telemetry.speed, imperial, time::now_us());
+        *gauge
+    });
+
     // Drop the frame if the UI event loop is still processing the last update.
     // This automatically limits the framerate to exactly what the ESP32 can handle,
     // preventing queue growth, memory exhaustion, and touch lag.
@@ -179,9 +201,10 @@ pub fn stats_update_screen_display() {
     DROPPED_UPDATES.store(0, SeqCst);
 
     NEXT_UPDATE.set(Some(StatsUpdate {
-        telemetry: stats_snapshot(),
-        preferences: settings_get_device(),
-        connection: connection_get_state(),
+        telemetry,
+        gauge,
+        preferences,
+        connection,
         pocket_mode: is_pocket_mode_enabled(),
     }));
     on_ui(|ui| {
@@ -202,14 +225,14 @@ macro_rules! set_text {
     };
 }
 fn show_stats(state: &UiState, update: &StatsUpdate) {
-    let StatsUpdate { telemetry, preferences, .. } = update;
+    let StatsUpdate { telemetry, gauge, preferences, .. } = update;
     update_stats_brightness(false);
 
-    if telemetry.speed > MAX_SPEED.get() {
-        MAX_SPEED.set(telemetry.speed);
+    if gauge.speed > MAX_SPEED.get() {
+        MAX_SPEED.set(gauge.speed);
     }
-    let speed_fraction = telemetry.speed / MAX_SPEED.get();
-    let utilization_fraction = f32::from(stats_utilization(telemetry)) / 100.0;
+    let speed_fraction = gauge.speed / MAX_SPEED.get();
+    let utilization_fraction = gauge.utilization / 100.0;
     let text = stats_format(telemetry, preferences);
 
     let switch = SwitchState::from_raw(telemetry.switch_state);
@@ -223,7 +246,7 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
         _ => "",
     };
 
-    set_text!(state, get_speed, set_speed, &text.speed);
+    set_text!(state, get_speed, set_speed, &format_speed(gauge.shown_speed));
     set_text!(state, get_speed_unit, set_speed_unit, text.speed_unit);
     if let Some(fraction) = arc_fraction_moved(speed_fraction, &LAST_SPEED_FRACTION) {
         state.set_speed_fraction(fraction);
@@ -355,6 +378,7 @@ pub fn setup_stats_properties() {
     // The provisional lowered entry state must not delay the first real pose.
     POSE_BRIGHTNESS_SWITCH.with(|s| s.reset());
     UI_UPDATE_PENDING.store(false, SeqCst);
+    GAUGE.set(Gauge::NEW);
     stats_register_update_cb(stats_update_screen_display);
     input_router_claim(InputAction::DoublePress, Some(double_press_handler), INPUT_ONCE);
     // The stick is throttle here, not focus.
@@ -429,6 +453,7 @@ pub fn handle_stats_swiped_down() {
 #[cfg(not(target_os = "none"))]
 #[doc(hidden)]
 pub fn reset() {
+    GAUGE.set(Gauge::NEW);
     MAX_SPEED.set(40.0);
     LAST_SPEED_FRACTION.set(-1.0);
     LAST_UTILIZATION_FRACTION.set(-1.0);

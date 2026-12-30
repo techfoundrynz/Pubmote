@@ -15,6 +15,7 @@ pub mod charge_screen_state;
 pub mod command_line;
 pub mod control;
 pub mod conversion_utils;
+pub mod gauge;
 pub mod gpio_detection;
 pub mod haptic;
 pub mod imu;

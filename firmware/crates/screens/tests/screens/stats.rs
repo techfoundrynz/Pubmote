@@ -164,6 +164,13 @@ fn telemetry(speed: f32, state: i32, switch: i32) -> BoardTelemetry {
     }
 }
 
+/// Long enough for the dials to settle.
+fn reading(speed: f32, state: i32, switch: i32, timestamp: i64) {
+    fake::time::advance_ms(1000);
+    stats_publish_board(&telemetry(speed, state, switch), timestamp);
+    stats_update();
+}
+
 #[test]
 fn telemetry_is_shown_and_updates_are_dropped_while_one_waits() {
     let _g = fake::start();
@@ -173,8 +180,7 @@ fn telemetry_is_shown_and_updates_are_dropped_while_one_waits() {
     assert_eq!(state.get_connection_state_label(), "Disconnected");
     connection_update_state(ConnectionState::Connected);
     app.ui.run_pending();
-    stats_publish_board(&telemetry(20.0, BoardState::RunningTiltback as i32, SwitchState::Both as i32), 1);
-    stats_update();
+    reading(20.0, BoardState::RunningTiltback as i32, SwitchState::Both as i32, 1);
     app.ui.run_pending();
     assert_eq!((state.get_speed().as_str(), state.get_speed_unit().as_str()), ("20", "KPH"));
     assert_eq!(state.get_board_battery(), "77%");
@@ -185,8 +191,7 @@ fn telemetry_is_shown_and_updates_are_dropped_while_one_waits() {
     assert_eq!(state.get_speed_fraction(), 0.5); // Of the first scale of 40.
 
     // Only the first of several updates in one frame is shown.
-    stats_publish_board(&telemetry(9.94, 0, SwitchState::Left as i32), 2);
-    stats_update();
+    reading(9.94, 0, SwitchState::Left as i32, 2);
     for i in 0..5 {
         assert!(!logged("stats updates dropped"), "{i}");
         stats_publish_board(&telemetry(30.0, 0, 0), 3);
@@ -196,22 +201,36 @@ fn telemetry_is_shown_and_updates_are_dropped_while_one_waits() {
     app.ui.run_pending();
     assert_eq!(state.get_speed(), "9.9");
     assert!(state.get_left_pad() && !state.get_right_pad());
-    stats_update();
+    reading(30.0, 0, 0, 3);
     app.ui.run_pending();
     assert_eq!(state.get_speed(), "30");
 
     // The scale grows with the top speed and stays.
     for (speed, fraction) in [(80.0, 1.0), (40.0, 0.5)] {
-        stats_publish_board(&telemetry(speed, 0, 0), 4);
-        stats_update();
+        reading(speed, 0, 0, 4);
         app.ui.run_pending();
         assert_eq!(state.get_speed_fraction(), fraction);
     }
+
+    // A short peak is shown even if its frame is dropped.
+    let peak = BoardTelemetry { battery_utilization: -90, ..telemetry(40.0, 0, 0) };
+    reading(40.0, 0, 0, 5);
+    stats_publish_board(&peak, 6);
+    stats_update();
+    stats_publish_board(&telemetry(40.0, 0, 0), 7);
+    app.ui.run_pending();
+    fake::time::advance_ms(10);
+    stats_update();
+    app.ui.run_pending();
+    assert!(state.get_utilization_fraction() > 0.85);
+
+    // Without a link the values show at once: no later reading would finish the movement.
     connection_update_state(ConnectionState::Reconnecting);
-    stats_publish_board(&telemetry(0.0, BoardState::RunningTiltback as i32, 0), 5);
+    stats_publish_board(&telemetry(0.0, BoardState::RunningTiltback as i32, 0), 8);
     stats_update();
     app.ui.run_pending();
     assert_eq!(state.get_connection_state_label(), "Reconnecting");
+    assert_eq!((state.get_speed().as_str(), state.get_speed_fraction()), ("0.0", 0.0));
     assert_eq!(state.get_board_state_message(), ""); // Old news.
 }
 
