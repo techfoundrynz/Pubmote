@@ -348,7 +348,12 @@ fn constants_of_this_build_match_its_board() {
     let Some(board) = boards.iter().find(|b| b.name == pm_board::BOARD) else {
         return println!("Skipped: {} is newer than the recorded data", pm_board::BOARD);
     };
-    assert_eq!(format!("{PANEL:?}"), format!("{:?}", board.panel));
+    let mut panel = board.panel;
+    if board.name == "waveshare_esp32s3_touch_amoled_206" {
+        // The recorded firmware drove the TE output of the panel, as if it switched the power.
+        assert_eq!(panel.backlight.take(), pm_board::DISP_TE);
+    }
+    assert_eq!(format!("{PANEL:?}"), format!("{panel:?}"));
     assert_eq!(TOUCH, board.touch);
 }
 
