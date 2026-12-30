@@ -226,6 +226,7 @@ fn telemetry_is_shown_and_updates_are_dropped_while_one_waits() {
 
     // Without a link the values show at once: no later reading would finish the movement.
     connection_update_state(ConnectionState::Reconnecting);
+    app.ui.run_pending();
     stats_publish_board(&telemetry(0.0, BoardState::RunningTiltback as i32, 0), 8);
     stats_update();
     app.ui.run_pending();
