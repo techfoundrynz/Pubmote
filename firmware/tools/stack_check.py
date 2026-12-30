@@ -29,7 +29,7 @@ ROM_CALL = 160  # A function in the ROM, which the ELF does not have.
 TASKS = {
     "system": """init_display_and_imu start_executors start_console console_task sleep_timer_task restart_task
         buttons_task buzzer_task led_task haptic_task imu_task panel_task power_management_task vehicle_monitor_task wifi_task net_driver_task
-        net_task update_screen_task wifi_screen_task radio_session_task test_mode_task mem_debug_task selftest_task
+        net_task update_screen_task wifi_screen_task pets_screen_task radio_session_task test_mode_task mem_debug_task selftest_task
         attend""",
     "control": "thumbstick_task stick_navigation_task connection_task receiver_task transmitter_task",
     "worker": "run_queue settings_save_task",
