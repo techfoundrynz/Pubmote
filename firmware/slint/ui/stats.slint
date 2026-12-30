@@ -26,7 +26,10 @@ export component StatsScreen inherits Rectangle {
     in property <string> board-state-message: "";
     in property <int> vehicle-type: 0;
     in property <image> pet;
-    property <length> pet-height: Math.min(root.width, root.height) * 0.55;
+    // Between the connection and the small values, where only the speed is in front of it. The square layout has room
+    // for it above the speed.
+    property <length> pet-height: root.square-mode ? root.width * 0.52 : root.width * 0.37;
+    property <length> pet-y: root.square-mode ? root.height * 0.15 : root.height * 0.29;
     callback pet-tapped();
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
@@ -50,20 +53,20 @@ export component StatsScreen inherits Rectangle {
         // Only what no other control took.
         tapped => {
             if (root.pet.width > 0 && Math.abs(self.mouse-x - self.width / 2) < root.pet-height / 2
-                && Math.abs(self.mouse-y - self.height / 2) < root.pet-height / 2) {
+                && self.mouse-y > root.pet-y && self.mouse-y < root.pet-y + root.pet-height) {
                 root.pet-tapped();
             }
         }
     }
 
-    // Behind the numbers.
     if root.pet.width > 0: Pet {
         x: (root.width - self.width) / 2;
-        y: (root.height - self.height) / 2;
+        y: root.pet-y;
         height: root.pet-height;
         width: self.height * 48 / 52;
         source: root.pet;
-        opacity: 0.6;
+        // The speed keeps a contrast of 4.5 to 1 also on a white pet.
+        opacity: root.square-mode ? 0.6 : 0.45;
     }
 
     if !root.square-mode : RoundStats {

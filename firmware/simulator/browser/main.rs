@@ -446,7 +446,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             set(ui, "game-error", text("Use scripts/play_game.py for the desktop Lua game runtime"));
             screen(ui, "game");
         }
-        "game-tick" | "game-event" => {}
+        "game-tick" | "game-event" | "pet-tapped" => {}
         _ => panic!("Simulator has no handler for UiState.{name}"),
     }
 }

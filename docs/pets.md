@@ -29,10 +29,10 @@ Some things it shows once, and then goes on with the table above. If several hap
 | Connected | wave, twice |
 | A tap on the pet | jump |
 
-It is on the main screen with 60 % opacity behind the numbers, on the charge screen, and on the Pets page. A warning
-appears at once, the pet never delays it. A tap on a value or a swipe that starts on the pet works as without it.
-In pocket mode it stands still. It is hidden while a page moves, and stops below a dialog and while the charge screen is
-dark.
+It is on the main screen, on the charge screen, and on the Pets page. On the main screen it is dimmed. Only the speed
+can be in front of it, all other texts keep a black background. A warning appears at once, the pet never delays it. A
+tap on a value or a swipe that starts on the pet works as without it. In pocket mode it stands still. It is hidden while
+a page moves, and stops below a dialog and while the charge screen is dark.
 
 ## Wi-Fi and the board
 
