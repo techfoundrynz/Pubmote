@@ -3,7 +3,7 @@
 Everything to build, flash and debug the firmware. To see it without a remote, use the [simulator](simulator.md).
 
 - [Tools](#tools)
-- [VS Code](#vs-code): build, flash and log with one key
+- [VS Code](#vs-code): build, flash and log with one click
 - [Build](#build)
 - [Flash](#flash)
 - [Log and console](#log-and-console)
@@ -52,37 +52,38 @@ ESP-IDF is not needed.
 
 ## VS Code
 
-Install Rust and Python, then start **Terminal > Run Task > Remote: Install tools**. It asks for each of the other
-[tools](#tools) that is missing or has another version, and installs it.
+1. Install Rust and Python.
+2. Open the folder of this repository. In **Extensions**, look for **Pubmote** under **Recommended** and choose
+   **Install Workspace Extension**.
+3. Choose **Check tools** in the new **Pubmote** sidebar. It installs the other [tools](#tools) that are missing or have
+   another version.
 
-`Ctrl`+`Shift`+`B` (`Cmd`+`Shift`+`B` on a Mac) builds the firmware. With the recommended extension
-[Tasks](https://marketplace.visualstudio.com/items?itemName=actboy168.tasks), the status bar has buttons for the first
-six tasks. All are in **Terminal > Run Task**:
+The extension is in `.vscode/extensions/pubmote`. It needs no build and is not in the marketplace. After you change it,
+use **Developer: Reload Window**.
 
-| Task | |
+| Button | |
 | --- | --- |
-| **Remote: Build** | Builds for the chosen board |
-| **Remote: Flash** | Builds and writes the application. Settings, pairings, Wi-Fi and games stay |
-| **Remote: Flash and monitor** | The same, then shows the log |
-| **Remote: Monitor** | Shows the log and takes [commands](#log-and-console). `Ctrl`+`C` ends it |
-| **Remote: Choose board** | For another board. The first task asks by itself |
-| **Remote: Clean** | Deletes what Cargo compiled. The next build takes much longer |
-| **Remote: Install tools** | See above |
-| **Remote: Erase everything and flash** | [Starts from zero](#start-from-zero). Asks before it does |
+| **Board** | The remote you build for |
+| **Port** | Where the remote is connected |
+| **Build** | Also `Ctrl`+`Shift`+`B` (`Cmd`+`Shift`+`B` on a Mac). Compile errors show in **Problems** |
+| **Flash** | Builds and writes the application. Settings, pairings, Wi-Fi and games stay |
+| **Flash and monitor** | The same, then shows the log |
+| **Monitor** | Shows the log and takes [commands](#log-and-console). `Ctrl`+`C` ends it |
+| **Write file system** | Writes the games of `fs/games`. Replaces all games on the remote, also your own |
+| **Erase everything and flash** | [Starts from zero](#start-from-zero) |
+| **Clean** | Deletes what Cargo compiled. The next build takes much longer |
+| **Check tools** | See above |
+
+The status bar has buttons for the board, **Build**, **Flash**, **Flash and monitor** and **Monitor**. For keys of your
+own, look for `Pubmote` in **Preferences: Open Keyboard Shortcuts**.
 
 - **Keep the vehicle switched off**, see [Flash](#flash).
-- The first time you flash a remote, the task shows the ports that fit the board and asks for the right one. Later it
-  takes this remote by itself. It asks again at another USB socket, for another board, or if two known remotes are
-  connected.
-- A monitor from these tasks closes when you flash. Close other programs that use the port yourself. If the remote
-  restarts or sleeps, the monitor waits until it is back.
-- The tasks find the GCC of espup in your home folder. You do not need to run its script.
-
-For a key that flashes, put this into **Preferences: Open Keyboard Shortcuts (JSON)**:
-
-```json
-{ "key": "ctrl+alt+u", "command": "workbench.action.tasks.runTask", "args": "Remote: Flash and monitor" }
-```
+- The first time you flash a remote, you choose its port. Later the extension takes this remote by itself. It asks again
+  at another USB socket, for another board, or if two known remotes are connected.
+- A monitor from here closes when you flash. Close other programs that use the port yourself. If the remote restarts or
+  sleeps, the monitor waits until it is back.
+- The extension finds the GCC of espup in your home folder. You do not need to run its script.
+- It also keeps the [live preview of the pages](#live-preview-of-the-pages) up to date.
 
 Without VS Code: `python firmware/tools/remote.py flash monitor`, and `--help` for the other commands.
 
@@ -278,8 +279,8 @@ script gets the one of our fork, in the version that the firmware uses:
 python scripts/sync_slint_lsp.py
 ```
 
-In VS Code, the task **Sync Slint LSP** runs it each time you open the folder, if you allow tasks. Reload the window
-afterwards. `--restore` goes back to the server of the extension, and `--help` lists the other options.
+The [Pubmote extension](#vs-code) runs it each time you open the folder, and asks to reload the window if there is a new
+version. `--restore` goes back to the server of the Slint extension, and `--help` lists the other options.
 
 > [!IMPORTANT]
 > The script writes `.vscode/settings.json` new each time, from `.vscode/settings.shared.json`. Put settings for everybody

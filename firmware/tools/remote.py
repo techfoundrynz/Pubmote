@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the firmware, writes it to a remote and shows the log. The tasks of VS Code call this.
+"""Builds the firmware, writes it to a remote and shows the log. The extension in `.vscode/extensions` calls this.
 
     python firmware/tools/remote.py flash monitor
 
@@ -36,13 +36,20 @@ XTENSA = "cargo install espup --version 0.19.0 --locked\n" \
          "espup install --targets esp32s3 --toolchain-version 1.100.0.0"
 # Name, version if the command shows it, command, how to install it. The same as in docs/development.md.
 ESPTOOL = ("esptool", "5.7.0", [sys.executable, "-m", "esptool", "version"], "python -m pip install esptool==5.7.0")
+MKLITTLEFS_TOOL = ("mklittlefs", "", ["mklittlefs", "--version"],
+                   "https://github.com/earlephilhower/mklittlefs/releases/tag/3.2.0")
 TOOLS = [
     ("Rust", "", ["rustup", "--version"], "https://rustup.rs"),
     ("Rust for Xtensa", "1.100.0", [*shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp")), "--version"], XTENSA),
     ("GCC for Xtensa", "", ["xtensa-esp32s3-elf-gcc", "--version"], XTENSA),
     ESPTOOL,
-    ("mklittlefs", "", ["mklittlefs", "--version"], "https://github.com/earlephilhower/mklittlefs/releases/tag/3.2.0"),
+    MKLITTLEFS_TOOL,
 ]
+# What needs a confirmation.
+CLEARS = {
+    "erase": "This clears settings, pairings, Wi-Fi, high scores and your own games.",
+    "fs": "This replaces all games on the remote, also your own. Settings, pairings and high scores stay.",
+}
 MKLITTLEFS = STATE / ("mklittlefs.exe" if os.name == "nt" else "mklittlefs")
 # The file of the release and its SHA-256.
 MKLITTLEFS_FILES = {
@@ -82,7 +89,7 @@ def check_tools(tools):
     for _, problem, _, _ in problems:
         print(problem)
     if any(missing for *_, missing in problems):
-        sys.exit("Start the task \"Remote: Install tools\", or see docs/development.md.")
+        sys.exit("To install them: python firmware/tools/remote.py tools")
 
 
 def install_mklittlefs():
@@ -102,7 +109,12 @@ def install_mklittlefs():
     MKLITTLEFS.chmod(0o755)
 
 
-def install_tools(espup_script):
+def download(name):
+    """Whether this script gets the tool itself."""
+    return name == "mklittlefs" and sys.platform in MKLITTLEFS_FILES
+
+
+def install_tools(espup_script, yes=False):
     """Asks for each tool that is missing or has another version, and installs it."""
     done = set()
     for name, problem, install, _ in tool_problems(TOOLS):
@@ -110,12 +122,11 @@ def install_tools(espup_script):
             continue
         done.add(install)
         print(f"\n{problem}. To install it:\n{install}")
-        download = name == "mklittlefs" and sys.platform in MKLITTLEFS_FILES
-        if install.startswith("https:") and not download:
+        if install.startswith("https:") and not download(name):
             continue
-        if input("Install it now? y or n: ").strip().lower() != "y":
+        if not yes and input("Install it now? y or n: ").strip().lower() != "y":
             continue
-        if download:
+        if download(name):
             install_mklittlefs()
         else:
             for line in install.splitlines():
@@ -126,6 +137,8 @@ def install_tools(espup_script):
         use_tools(espup_script)
     problems = [problem for _, problem, _, _ in tool_problems(TOOLS)]
     print("\n" + ("\n".join(problems) or "All tools are there."))
+    if yes and problems:
+        sys.exit(1)
 
 
 def clean():
@@ -162,19 +175,24 @@ def choose_board(settings):
     save_settings(settings)
 
 
-def find_port(settings):
-    """The port of the remote. Takes one by itself only if `flash` wrote the same board to it before."""
+def find_ports(board):
+    """The ports that fit the board."""
     from serial.tools.list_ports import comports
-    board, remotes = settings["board"], settings["remotes"]
     # The chip itself is the USB device, or a bridge of another maker is.
     native = BOARDS[board]["module"]["console"] == "usb"
+    return [port for port in sorted(comports()) if port.vid is not None and (port.vid == ESPRESSIF) == native]
+
+
+def find_port(settings, device=None):
+    """The port of the remote. Takes one by itself only if `flash` wrote the same board to it before."""
+    board, remotes = settings["board"], settings["remotes"]
     waiting = False
     while True:
-        ports = [port for port in sorted(comports()) if port.vid is not None and (port.vid == ESPRESSIF) == native]
-        known = [port for port in ports if remotes.get(port.hwid) == board]
+        ports = find_ports(board)
+        known = [port for port in ports if (port.device == device if device else remotes.get(port.hwid) == board)]
         if len(known) == 1:
             return known[0]
-        if ports:
+        if ports and not device:
             print(f"\nWhich one is the remote ({board})? A VESC Express can look the same: if in doubt, unplug it.")
             chosen = pick("Number, or Enter to search again: ", [
                 f"{port.device}  {port.description}  {port.hwid}  {remotes.get(port.hwid, '')}" for port in ports])
@@ -202,35 +220,63 @@ def build_board(board, *options):
         sys.exit("The build failed.")
 
 
-def flash(settings, everything=False):
-    """Builds and writes the firmware. Returns the name of the port."""
+def flash(settings, what="flash", device=None, yes=False):
+    """Writes the firmware (`flash`), the games (`fs`) or everything (`erase`). Returns the name of the port."""
     board = settings["board"]
-    if everything and input("This clears settings, pairings, Wi-Fi, high scores and your own games.\n"
-                            "Type erase to go on: ").strip() != "erase":
+    if what in CLEARS and not yes and input(f"{CLEARS[what]}\nType {what} to go on: ").strip() != what:
         sys.exit("Nothing was changed.")
-    build_board(board, *(["--merged"] if everything else []))
+    at = {name: (offset, size) for name, _, _, offset, size in
+          build.partitions(build.PARTITIONS.read_text(encoding="utf-8"))}
     image = f"{build.ROOT / 'firmware/dist' / board}-v{VERSION}.dev"
-    if everything:
+    STATE.mkdir(parents=True, exist_ok=True)
+    if what == "fs":
+        check_tools([ESPTOOL, MKLITTLEFS_TOOL])
+        filesystem = STATE / "littlefs.bin"
+        build.make_filesystem(filesystem)
+        parts = [hex(at["littlefs"][0]), str(filesystem)]
+    elif what == "erase":
+        build_board(board, "--merged")
         parts = ["0", f"{image}.merged.bin"]
     else:
-        at = {name: (offset, size) for name, _, _, offset, size in
-              build.partitions(build.PARTITIONS.read_text(encoding="utf-8"))}
+        build_board(board)
         # As `erase-region`, but in the same connection: the port can go away for a moment after each command.
         erased = STATE / "erased.bin"
         erased.write_bytes(b"\xff" * at["otadata"][1])
         parts = [hex(at["otadata"][0]), str(erased), hex(at["app0"][0]), f"{image}.bin"]
     print("\nKeep the vehicle switched off: the remote connects to a paired board by itself.")
     while True:
-        port = find_port(settings)
+        port = find_port(settings, device)
         claim_port()
-        print(f"Writing {board} to {port.device}", flush=True)
+        print(f"Writing {'the games' if what == 'fs' else board} to {port.device}", flush=True)
         command = [sys.executable, "-m", "esptool", "--chip", "esp32s3", "-p", port.device, "write-flash", *parts]
         if subprocess.run(command).returncode == 0:
-            settings["remotes"][port.hwid] = board
-            save_settings(settings)
+            if what != "fs":
+                settings["remotes"][port.hwid] = board
+                save_settings(settings)
             return port.device
-        input("\nThat failed. Close other programs that use the port. If the remote sleeps, hold its power button for\n"
-              "a second. Enter tries again, Ctrl+C ends: ")
+        print("\nThat failed. Close other programs that use the port. If the remote sleeps, hold its power button for\n"
+              "a second.")
+        if device:
+            sys.exit(1)
+        input("Enter tries again, Ctrl+C ends: ")
+
+
+def info(settings, tools):
+    """What the extension shows, as JSON."""
+    board = settings["board"] if settings["board"] in BOARDS else None
+    try:
+        ports = find_ports(board) if board else []
+    except ImportError:  # pyserial comes with esptool.
+        ports = []
+    print(json.dumps({
+        "board": board,
+        "boards": {name: BOARDS[name]["description"] for name in BOARDS},
+        "ports": [{"device": port.device, "description": port.description,
+                   "known": settings["remotes"].get(port.hwid) == board} for port in ports],
+        "clears": CLEARS,
+        "tools": [{"problem": problem, "missing": missing, "page": None if download(name) or not install.startswith("https:") else install}
+                  for name, problem, install, missing in (tool_problems(TOOLS) if tools else [])],
+    }))
 
 
 def monitor(port):
@@ -279,23 +325,36 @@ def monitor(port):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("commands", nargs="+", choices=["board", "tools", "clean", "build", "flash", "erase", "monitor"],
-                        help="one or more, in this order. `flash` and `erase` build first")
-    commands = parser.parse_args().commands
+    parser.add_argument("commands", nargs="+", metavar="command", choices=[
+        "board", "tools", "clean", "build", "flash", "fs", "erase", "monitor", "info"],
+        help="one or more of %(choices)s, in this order. `flash` and `erase` build first, `fs` writes the games")
+    parser.add_argument("--board", choices=BOARDS, metavar="NAME", help="choose this board")
+    parser.add_argument("--port", help="use this port. A failed flash then ends instead of asking")
+    parser.add_argument("--yes", action="store_true", help="do not ask before `tools`, `fs` and `erase`")
+    parser.add_argument("--tools", action="store_true", help="`info` also checks the tools")
+    args = parser.parse_args()
+    commands = args.commands
     espup_script = Path.home() / ("export-esp.ps1" if os.name == "nt" else "export-esp.sh")
     use_tools(espup_script)
+    settings = load_settings()
+    if args.board:
+        settings["board"] = args.board
+        save_settings(settings)
+    if "info" in commands:
+        return info(settings, args.tools)
     if "tools" in commands:
-        install_tools(espup_script)
+        install_tools(espup_script, args.yes)
     if "clean" in commands:
         clean()
-    settings = load_settings()
-    if "board" in commands or (not {"tools", "clean"}.issuperset(commands) and settings["board"] not in BOARDS):
+    if ("board" in commands and not args.board) or (
+            not {"tools", "clean"}.issuperset(commands) and settings["board"] not in BOARDS):
         choose_board(settings)
-    port = None
+    port = args.port
     if "build" in commands:
         build_board(settings["board"])
-    if "flash" in commands or "erase" in commands:
-        port = flash(settings, "erase" in commands)
+    for what in ("flash", "fs", "erase"):
+        if what in commands:
+            port = flash(settings, what, port, args.yes)
     if "monitor" in commands:
         check_tools([ESPTOOL])
         monitor(port or find_port(settings).device)
@@ -305,4 +364,5 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        sys.exit("\nStopped.")
+        print("\nStopped.")
+        sys.exit(130)

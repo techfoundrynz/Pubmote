@@ -21,7 +21,7 @@ python firmware/tools/remote.py flash monitor                              # bui
 cd firmware && cargo +1.98.1 test --workspace                             # test it
 ```
 
-- [Development](../docs/development.md): the tools to install, the tasks of VS Code, flashing, log, crashes, all checks
+- [Development](../docs/development.md): the tools to install, the VS Code extension, flashing, log, crashes, all checks
 - [Architecture](../docs/architecture.md) and [design choices](../docs/design-choices.md)
 - [Testing](../docs/testing.md) and [hardware tests](../docs/hardware-tests.md)
 - [Adding a board](../docs/adding-a-board.md)

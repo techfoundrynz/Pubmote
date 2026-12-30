@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -94,13 +95,47 @@ class RemoteTest(unittest.TestCase):
     def test_erase_needs_a_word(self):
         self.answers = ["y"]
         with self.assertRaises(SystemExit):
-            remote.flash(self.settings(), everything=True)
+            remote.flash(self.settings(), "erase")
         self.assertEqual(self.runs, [])
         self.ports, self.answers = [port("COM4")], ["erase", "1"]
-        remote.flash(self.settings(), everything=True)
+        remote.flash(self.settings(), "erase")
         self.assertIn("--merged", self.runs[0])
         self.assertEqual(self.runs[1][8], "0")
         self.assertTrue(self.runs[1][9].endswith(".dev.merged.bin"))
+
+    def test_games_need_no_build(self):
+        self.ports, self.answers = [port("COM4")], ["fs", "1"]
+        remote.flash(self.settings(), "fs")
+        made, written = self.runs
+        self.assertIn("--build-fs", made)
+        self.assertIn(str(ROOT / "fs/games/tetris.lua"), made)
+        self.assertEqual(written[7:], ["write-flash", "0xdf0000", str(self.state / "littlefs.bin")])
+        self.assertFalse(remote.SETTINGS.exists())  # It says nothing about the board.
+
+    def test_with_a_port_it_never_asks(self):
+        self.ports = [port("COM4", 0x1A86)]
+        remote.time.sleep.side_effect = lambda _: setattr(self, "ports", [port("COM4"), port("COM5")])
+        for what in ("flash", "fs", "erase"):
+            self.assertEqual(remote.flash(self.settings(), what, "COM5", yes=True), "COM5")
+        self.results = [0, 2]
+        with self.assertRaises(SystemExit):
+            remote.flash(self.settings(), "flash", "COM5")
+
+    def test_info(self):
+        self.ports = [port("COM4"), port("COM5"), port("COM7", 0x1A86)]
+        remote.info(self.settings(COM5=BOARD), tools=False)
+        shown = json.loads(self.output.getvalue())
+        self.assertEqual([(p["device"], p["known"]) for p in shown["ports"]], [("COM4", False), ("COM5", True)])
+        self.assertEqual((shown["board"], list(shown["boards"]), shown["tools"]), (BOARD, list(remote.BOARDS), []))
+
+    def test_info_without_a_board_or_tools(self):
+        with mock.patch.object(remote.subprocess, "run", side_effect=FileNotFoundError):
+            remote.info(self.settings(None), tools=True)
+        shown = json.loads(self.output.getvalue())
+        self.assertEqual((shown["board"], shown["ports"]), (None, []))
+        pages = {tool["problem"].split(" is ")[0]: tool["page"] for tool in shown["tools"]}
+        self.assertEqual(pages, {"Rust": "https://rustup.rs", "Rust for Xtensa": None, "GCC for Xtensa": None, "esptool": None,
+                                 "mklittlefs": None})
 
     def test_choose_board(self):
         self.answers = ["0", "x", "1"]

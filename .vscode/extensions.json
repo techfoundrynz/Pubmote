@@ -2,7 +2,6 @@
     // See http://go.microsoft.com/fwlink/?LinkId=827846
     // for the documentation about the extensions.json format
     "recommendations": [
-        "actboy168.tasks",
         "oxc.oxc-vscode",
         "rust-lang.rust-analyzer",
         "slint.slint"
