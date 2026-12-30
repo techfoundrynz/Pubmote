@@ -152,7 +152,7 @@ fn wi_fi_takes_the_radio_and_gives_it_back() {
 fn a_game_runs() {
     let _alone = COMPUTER.write().unwrap_or_else(PoisonError::into_inner);
     let remote = Remote(Remote::directory("game"), None);
-    let touch = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, 13 * board::VER_RES / 47);
+    let touch = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, 13 * board::HOR_RES / 47);
     // Several pictures, because the clock is the real one and a busy computer draws late.
     let game = "wait 1000\nscreenshot a.png\nwait 1000\nscreenshot b.png\nwait 1000\nscreenshot c.png";
     let more = game.replace("a.png", "d.png").replace("b.png", "e.png").replace("c.png", "f.png");
@@ -212,7 +212,7 @@ fn a_changed_game_starts_again_and_a_killed_remote_keeps_the_high_score() {
         std::thread::sleep(Duration::from_millis(1500));
         writeln!(stream, "screen games").unwrap();
         std::thread::sleep(Duration::from_millis(1500));
-        writeln!(stream, "touch {} {}", board::HOR_RES / 2, 13 * board::VER_RES / 47).unwrap();
+        writeln!(stream, "touch {} {}", board::HOR_RES / 2, 13 * board::HOR_RES / 47).unwrap();
         std::thread::sleep(Duration::from_millis(120));
         writeln!(stream, "release").unwrap();
     };
