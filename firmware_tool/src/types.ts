@@ -19,6 +19,13 @@ export interface FlashProgress {
   status: 'idle' | 'connecting' | 'erasing' | 'flashing' | 'verifying' | 'complete' | 'error';
   progress: number;
   error?: string;
+  /** Which file is written now. */
+  detail?: string;
+}
+
+export interface ConnectionError {
+  title: string;
+  help: string;
 }
 
 export enum ReleaseType {

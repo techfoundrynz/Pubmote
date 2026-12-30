@@ -1,60 +1,85 @@
-import { Link, Link2Off, Sun, Moon } from 'lucide-react';
-import { HeaderLinksSelector } from './HeaderLinksSelector';
+import { Loader2, Moon, Sun, Unplug, Usb } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { hasWebSerial } from '../utils/connectionError';
 
 interface HeaderProps {
-  isConnected: boolean;
+  connected: boolean;
   isConnecting: boolean;
+  isFlashing: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ isConnected, isConnecting, onConnect, onDisconnect }) => {
+const Header = ({ connected, isConnecting, isFlashing, onConnect, onDisconnect }: HeaderProps) => {
   const { theme, toggleTheme } = useTheme();
+  const themeLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 
   return (
-    <header className="bg-[var(--color-bg-primary)]">
-      <div className="flex justify-between items-center px-4 py-6 max-w-screen-2xl mx-auto w-full">
-        <div className="flex items-center gap-3">
-          <img src="/favicon.svg" alt="Pubmote Logo" className="h-12 w-12" />
-          <div>
-            <h1 className="text-xl font-bold text-[var(--color-text-primary)] leading-none">
-              Pubmote Firmware Tool
-            </h1>
-            <p className="text-xs text-[var(--color-text-tertiary)] mt-1">
-              Diagnostic tool and firmware updater
-            </p>
-          </div>
+    <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img
+            src="/favicon.svg"
+            alt=""
+            aria-hidden
+            className="h-7 w-7 flex-shrink-0 rounded-full ring-1 ring-line"
+          />
+          <h1 className="flex min-w-0 items-baseline gap-2.5 truncate">
+            <span className="text-xl font-semibold leading-none tracking-tight text-ink">
+              pubmote
+            </span>
+            <span className="hidden border-l border-line-strong pl-2.5 text-xs font-medium text-dim sm:inline">
+              Firmware Tool
+            </span>
+          </h1>
         </div>
-        <div className="flex items-center gap-4">
-          {isConnected ? (
+
+        <div className="flex flex-shrink-0 items-center gap-2">
+          {connected ? (
+            <div className="flex items-center gap-2">
+              <span className="hidden items-center gap-1.5 rounded-full bg-ok-soft px-2.5 py-1 text-xs font-medium text-ok sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden />
+                {isFlashing ? 'Flashing' : 'Connected'}
+              </span>
+              <button
+                type="button"
+                onClick={onDisconnect}
+                disabled={isFlashing}
+                className="btn btn-sm"
+              >
+                <Unplug aria-hidden className="h-3.5 w-3.5" />
+                <span>Disconnect</span>
+              </button>
+            </div>
+          ) : hasWebSerial ? (
             <button
-              onClick={onDisconnect}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-white transition-colors bg-[var(--color-danger)] hover:bg-red-700 border border-red-500"
-            >
-              <Link2Off className="h-4 w-4" />
-              Disconnect
-            </button>
-          ) : (
-            <button
+              type="button"
               onClick={onConnect}
               disabled={isConnecting}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-white transition-colors bg-blue-600 hover:bg-blue-700 disabled:bg-[var(--color-bg-disabled)] disabled:text-[var(--color-text-disabled)] disabled:cursor-not-allowed"
+              className="btn btn-primary btn-sm px-3"
             >
-              <Link className="h-4 w-4" />
-              {isConnecting ? 'Connecting...' : 'Connect Device'}
+              {isConnecting ? (
+                <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Usb aria-hidden className="h-3.5 w-3.5" />
+              )}
+              <span>{isConnecting ? 'Connecting…' : 'Connect'}</span>
             </button>
+          ) : (
+            <span className="rounded-full bg-warn-soft px-2.5 py-1 text-xs font-medium text-warn">
+              No Web Serial
+            </span>
           )}
-          <div className="h-6 w-px bg-gray-800"></div>
+
           <button
+            type="button"
             onClick={toggleTheme}
-            className="p-1.5 rounded-lg hover:bg-[var(--color-bg-hover)] transition-colors text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={themeLabel}
+            aria-label={themeLabel}
+            className="btn btn-ghost btn-sm h-8 w-8 px-0"
           >
-            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <div className="h-6 w-px bg-gray-800"></div>
-          <HeaderLinksSelector />
         </div>
       </div>
     </header>

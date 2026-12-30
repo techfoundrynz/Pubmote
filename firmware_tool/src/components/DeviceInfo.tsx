@@ -1,137 +1,259 @@
-import { Box, Tag, Cpu, Wifi, Download } from 'lucide-react';
-import { Badge } from './ui/Badge';
-import { DeviceInfoData, FlashProgress } from '../types';
-
-import { Terminal } from './Terminal';
-import { TerminalService } from '../services/terminal';
+import React from 'react';
+import { ArrowUpRight, ChevronDown, Download, Loader2 } from 'lucide-react';
+import { ConnectionError, DeviceInfoData, FlashProgress } from '../types';
+import { boardLabel } from '../utils/boards';
+import { cn } from '../utils/cn';
+import { hasWebSerial } from '../utils/connectionError';
+import { isFlashing } from '../utils/flash';
+import { Notice } from './ui/Notice';
 
 interface Props {
   deviceInfo: DeviceInfoData;
-  onSendCommand: (command: string) => Promise<void>;
-  terminal: TerminalService;
+  flashProgress: FlashProgress;
+  isConnecting: boolean;
+  connectionError: ConnectionError | null;
   onViewCoredump: () => Promise<void>;
   onClearCoredump: () => Promise<void>;
-  onLoadElf: (file: File) => Promise<void>;
-  onDownloadElf: (isManual?: boolean) => Promise<void>;
   onDownloadDiagnostics: () => Promise<void>;
   downloadingDiagnostics: boolean;
-  isElfLoaded?: boolean;
-  updateAvailable?: boolean;
-  flashProgress?: FlashProgress;
-  getCompletions?: (prefix: string) => Promise<string[]>;
+  onOpenFlash?: () => void;
+  /** The newest release version, if newer than what is on the remote. */
+  update?: string | null;
 }
 
-export function DeviceInfo({
-  deviceInfo,
-  onSendCommand,
-  terminal,
-  onViewCoredump,
-  onClearCoredump,
-  onLoadElf,
-  onDownloadElf,
-  onDownloadDiagnostics,
-  downloadingDiagnostics,
-  isElfLoaded,
-  updateAvailable = false,
-  flashProgress,
-  getCompletions,
-}: Props) {
-  return (
-    <div className="rounded-lg bg-[var(--color-bg-secondary)] p-6 flex flex-col h-full">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-semibold">Device Information</h2>
-        <Badge variant={deviceInfo.connected ? 'success' : 'destructive'} size="lg">
-          {deviceInfo.connected ? 'Connected' : 'Disconnected'}
-        </Badge>
-      </div>
+type StatusView = { title: string; subtitle: string };
 
-      <div className="grid grid-cols-2 gap-2 mb-4">
-        <div className="flex items-center gap-2 rounded-lg bg-[var(--color-bg-tertiary)] p-2.5 overflow-hidden">
-          <Box className="h-4 w-4 text-blue-500 flex-shrink-0" />
-          <div className="min-w-0">
-            <div className="text-xs text-[var(--color-text-tertiary)] truncate">Hardware</div>
-            <div
-              className="text-base font-medium text-[var(--color-text-primary)] truncate"
-              title={deviceInfo.hardware || 'Unknown'}
-            >
-              {deviceInfo.hardware || 'Unknown'}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg bg-[var(--color-bg-tertiary)] p-2.5 overflow-hidden">
-          <Tag className="h-4 w-4 text-blue-500 flex-shrink-0" />
-          <div className="min-w-0">
-            <div className="text-xs text-[var(--color-text-tertiary)] truncate">Firmware</div>
-            <div className="flex items-center gap-1.5">
-              <div
-                className="text-base font-medium text-[var(--color-text-primary)] truncate"
-                title={`${deviceInfo.version || 'Unknown'} (${deviceInfo.variant || 'unknown'})`}
-              >
-                {deviceInfo.version || 'Unknown'}
-              </div>
-              {updateAvailable && <Badge variant="default">Update Available</Badge>}
-            </div>
-            {/* Variant hidden in dense mode or tooltip used */}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg bg-[var(--color-bg-tertiary)] p-2.5 overflow-hidden">
-          <Cpu className="h-4 w-4 text-blue-500 flex-shrink-0" />
-          <div className="min-w-0">
-            <div className="text-xs text-[var(--color-text-tertiary)] truncate">Chip</div>
-            <div
-              className="text-base font-medium text-[var(--color-text-primary)] truncate"
-              title={deviceInfo.chipId || 'Unknown'}
-            >
-              {deviceInfo.chipId || 'Unknown'}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg bg-[var(--color-bg-tertiary)] p-2.5 overflow-hidden">
-          <Wifi className="h-4 w-4 text-blue-500 flex-shrink-0" />
-          <div className="min-w-0">
-            <div className="text-xs text-[var(--color-text-tertiary)] truncate">MAC</div>
-            <div
-              className="text-base font-medium text-[var(--color-text-primary)] truncate"
-              title={deviceInfo.macAddress || 'Unknown'}
-            >
-              {deviceInfo.macAddress || 'Unknown'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        className="mb-3 flex items-center justify-center gap-2 rounded-lg bg-[var(--color-bg-tertiary)] px-3 py-2 text-sm disabled:opacity-50"
-        disabled={
-          !deviceInfo.connected ||
-          downloadingDiagnostics ||
-          ['connecting', 'erasing', 'flashing', 'verifying'].includes(
-            flashProgress?.status ?? 'idle',
-          )
+function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): StatusView {
+  if (isConnecting) {
+    return {
+      title: 'Connecting to remote…',
+      subtitle: 'Pick your remote in the browser prompt. It restarts once during setup.',
+    };
+  }
+  switch (flashProgress.status) {
+    case 'connecting':
+    case 'erasing':
+      return {
+        title: flashProgress.status === 'erasing' ? 'Erasing flash' : 'Bootloader active',
+        subtitle: 'Do not disconnect the USB cable.',
+      };
+    case 'flashing':
+    case 'verifying':
+      return {
+        title: deviceInfo.hardware ? boardLabel(deviceInfo.hardware) : 'Flashing remote',
+        subtitle: `Writing firmware, ${flashProgress.progress}% · Do not disconnect USB.`,
+      };
+    case 'complete':
+      return {
+        title: 'Firmware installed',
+        subtitle: 'Remote is rebooting automatically.',
+      };
+    case 'error':
+      return {
+        title: 'Flashing stopped',
+        subtitle: 'Follow the recovery steps on the Flash tab.',
+      };
+  }
+  if (!deviceInfo.connected) {
+    return hasWebSerial
+      ? {
+          title: 'No remote connected',
+          subtitle: 'Power on your remote, plug in USB, and click Connect.',
         }
-        onClick={() => void onDownloadDiagnostics()}
-      >
-        <Download className="h-4 w-4" />
-        {downloadingDiagnostics ? 'Collecting diagnostics…' : 'Download device diagnostics'}
-      </button>
+      : {
+          title: 'Browser unsupported',
+          subtitle: 'Web Serial is required to connect to your remote.',
+        };
+  }
+  if (deviceInfo.hasFirmware === false) {
+    return {
+      title: 'Fresh chip detected',
+      subtitle: 'Bootloader mode · No firmware installed yet.',
+    };
+  }
+  return {
+    title: deviceInfo.hardware ? boardLabel(deviceInfo.hardware) : 'Remote connected',
+    subtitle: deviceInfo.version
+      ? `Firmware v${deviceInfo.version.replace(/^v/, '')}${deviceInfo.variant ? ` · ${deviceInfo.variant}` : ''}`
+      : 'Connected over USB serial',
+  };
+}
 
-      <Terminal
-        terminal={terminal}
-        onSendCommand={onSendCommand}
-        disabled={!deviceInfo.connected}
-        deviceInfo={deviceInfo}
-        onViewCoredump={onViewCoredump}
-        onClearCoredump={onClearCoredump}
-        onLoadElf={onLoadElf}
-        onDownloadElf={onDownloadElf}
-        isElfLoaded={isElfLoaded}
-        flashProgress={flashProgress}
-        getCompletions={getCompletions}
-      />
-    </div>
+export function DeviceInfo(props: Props) {
+  const { deviceInfo, flashProgress, isConnecting, connectionError, update, onOpenFlash } = props;
+  const { title, subtitle } = getStatusView(props);
+  const flashing = isFlashing(flashProgress);
+  const [showHelp, setShowHelp] = React.useState(false);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (connectionError) setShowHelp(true);
+  }, [connectionError]);
+
+  const showTroubleshooting =
+    !deviceInfo.connected && !isConnecting && hasWebSerial && flashProgress.status !== 'complete';
+
+  return (
+    <section aria-label="Remote status" className="card p-3.5">
+      <div role="status">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <h2 className="truncate text-[15px] font-semibold leading-snug text-ink">{title}</h2>
+          {deviceInfo.connected &&
+            update &&
+            flashProgress.status === 'idle' &&
+            (onOpenFlash ? (
+              <button
+                type="button"
+                onClick={onOpenFlash}
+                className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text transition-colors hover:bg-accent hover:text-on-accent"
+              >
+                <span>v{update} available</span>
+                <ArrowUpRight aria-hidden className="h-3 w-3" />
+              </button>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text">
+                v{update} available
+              </span>
+            ))}
+        </div>
+        <p className="mt-0.5 text-sm leading-relaxed text-dim">{subtitle}</p>
+      </div>
+
+      {/* Unsupported browser guidance */}
+      {!deviceInfo.connected && !hasWebSerial && (
+        <Notice tone="warn" title="Open in Chrome or Edge on desktop" className="mt-3.5">
+          <p>
+            This browser doesn’t support Web Serial, so it can’t connect to USB devices. You can
+            still download Float Accessories here.
+          </p>
+        </Notice>
+      )}
+
+      {/* Persistent connection error */}
+      {connectionError && (
+        <Notice tone="bad" title={connectionError.title} role="alert" className="mt-3.5">
+          <p>{connectionError.help}</p>
+        </Notice>
+      )}
+
+      {/* Expandable USB troubleshooting when disconnected */}
+      {showTroubleshooting && (
+        <div className="mt-3 border-t border-line pt-2.5">
+          <button
+            type="button"
+            onClick={() => setShowHelp((open) => !open)}
+            aria-expanded={showHelp}
+            className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-sm font-medium text-dim transition-colors hover:text-ink"
+          >
+            <span>Remote not showing up in the list?</span>
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'h-3.5 w-3.5 flex-shrink-0 transition-transform duration-150',
+                showHelp && 'rotate-180',
+              )}
+            />
+          </button>
+          {showHelp && (
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-dim">
+              <li>
+                USB turns off while the remote sleeps. Hold the power button for a second, or replug
+                the cable.
+              </li>
+              <li>Try a different USB cable — some cables only carry power, not data.</li>
+              <li>
+                If it still doesn’t appear, hold the board’s{' '}
+                <strong className="text-ink">BOOT</strong> button while plugging it in.
+              </li>
+            </ul>
+          )}
+        </div>
+      )}
+
+      {/* Crash dump alert */}
+      {deviceInfo.hasCoredump && !flashing && (
+        <Notice
+          tone="bad"
+          title="Crash report saved on remote"
+          role="status"
+          className="mt-2.5 py-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>A previous crash log is ready to inspect.</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void props.onViewCoredump()}
+                className="btn btn-danger btn-sm"
+              >
+                Show report
+              </button>
+              <button
+                type="button"
+                onClick={() => void props.onClearCoredump()}
+                className="btn btn-sm"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        </Notice>
+      )}
+
+      {/* Connected hardware details & diagnostics */}
+      {deviceInfo.connected && (
+        <div className="mt-2.5 border-t border-line pt-2.5">
+          {/* Mobile collapsible toggle; desktop always shows details */}
+          <button
+            type="button"
+            onClick={() => setMobileDetailsOpen((open) => !open)}
+            aria-expanded={mobileDetailsOpen}
+            className="flex w-full items-center justify-between gap-2 rounded-md py-0.5 text-left text-sm font-medium text-dim hover:text-ink lg:hidden"
+          >
+            <span>Hardware specs & diagnostics</span>
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'h-3.5 w-3.5 flex-shrink-0 transition-transform duration-150',
+                mobileDetailsOpen && 'rotate-180',
+              )}
+            />
+          </button>
+
+          <div className={cn(mobileDetailsOpen ? 'mt-2.5 block' : 'hidden lg:block')}>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-inset px-3 py-2 text-sm">
+              <dl className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1.5">
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium uppercase tracking-wider text-muted">Chip</dt>
+                  <dd className="mt-0.5 text-xs font-medium text-ink">
+                    {deviceInfo.chipId || 'Unknown'}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium uppercase tracking-wider text-muted">MAC</dt>
+                  <dd className="mt-0.5 text-xs font-medium tabular-nums text-ink">
+                    {deviceInfo.macAddress || 'Unknown'}
+                  </dd>
+                </div>
+              </dl>
+
+              <button
+                type="button"
+                className="btn btn-sm flex-shrink-0"
+                disabled={props.downloadingDiagnostics || flashing}
+                onClick={() => void props.onDownloadDiagnostics()}
+              >
+                {props.downloadingDiagnostics ? (
+                  <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download aria-hidden className="h-3.5 w-3.5" />
+                )}
+                <span>{props.downloadingDiagnostics ? 'Collecting…' : 'Diagnostics'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
