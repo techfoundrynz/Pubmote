@@ -1,5 +1,6 @@
-//! The board side of the radio link: a model of `vesc_express/pubmote.lisp`. It only turns received packets
-//! and the time into packets to send, so it runs the same on a test clock.
+//! The board side of the radio link: a model of `lib_pubmote/pubmote.lisp` in the repository
+//! express_accessories. It only turns received packets and the time into packets to send, so it runs the same on a
+//! test clock.
 pub type Mac = [u8; 6];
 /// Where packets for every remote go.
 pub const BROADCAST: Mac = [0xFF; 6];

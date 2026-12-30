@@ -97,9 +97,15 @@ losing its settings.
 | `fs/games` | The games. They are Lua files that can be installed one by one |
 | `firmware_tool` | The web tool at [pubmote.com](https://pubmote.com): flashing, settings, console |
 | `api` | The server that tells remotes and the web tool about new releases |
-| `vesc_express` | The part of Pubmote that runs on the VESC Express |
 | `scripts`, `tests` | Tools for games, live preview and previews on the website, and their tests |
 | `docs` | The documents below |
+
+The receiver on the VESC Express is in another repository, `express_accessories`:
+
+- [Float Accessories](https://github.com/techfoundrynz/express_accessories/tree/main/float_accessories) is the package
+  that you install on the board.
+- [`lib_pubmote`](https://github.com/techfoundrynz/express_accessories/tree/main/lib_pubmote) is only the
+  receiver, for use in your own package. Its README shows a complete example.
 
 ### Documents
 
