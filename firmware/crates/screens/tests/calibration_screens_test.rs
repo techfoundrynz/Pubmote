@@ -81,6 +81,33 @@ fn stick_calibration() {
     all_steps(&ui, &stick);
     limits(&ui, &stick);
 }
+/// With two axes, there are two switches above the values.
+#[test]
+fn the_axis_switches_do_not_cover_the_values() {
+    let _g = fake::start();
+    let ui = Ui::new();
+    let state = ui.state();
+    state.set_show_invert_switch(true);
+    state.set_joystick_x_supported(true);
+    state.set_joystick_y_supported(true);
+    state.set_screen(Screen::InputCalibration);
+    ui.advance_ms(600);
+    // The rows of the panel that differ after a change.
+    let changed = |change: &dyn Fn()| {
+        let before = ui.render();
+        change();
+        ui.advance_ms(300);
+        let after = ui.render();
+        let rows = before.pixels.chunks(before.width).zip(after.pixels.chunks(after.width));
+        let rows: Vec<usize> = rows.enumerate().filter(|(_, (a, b))| a != b).map(|(y, _)| y).collect();
+        (rows[0], rows[rows.len() - 1])
+    };
+    let x = changed(&|| state.set_invert_x(!state.get_invert_x()));
+    let y = changed(&|| state.set_invert_y(!state.get_invert_y()));
+    let values = changed(&|| state.set_input_calibration_readout("".into()));
+    let step = changed(&|| state.set_input_calibration_step("".into()));
+    assert!(x.1 < y.0 && y.1 < values.0 && values.1 < step.0, "{x:?} {y:?} {values:?} {step:?}");
+}
 fn all_steps(ui: &Ui, stick: &Stick) {
     start(ui);
     stick.move_to(ui, 2100, 1950);
