@@ -3,6 +3,7 @@
 Everything to build, flash and debug the firmware. To see it without a remote, use the [simulator](simulator.md).
 
 - [Tools](#tools)
+- [VS Code](#vs-code): build, flash and log with one key
 - [Build](#build)
 - [Flash](#flash)
 - [Log and console](#log-and-console)
@@ -48,6 +49,42 @@ python -m pip install esptool==5.7.0
 - Tests and simulator need a C compiler for the computer, because the Lua interpreter is C.
 
 ESP-IDF is not needed.
+
+## VS Code
+
+Install Rust and Python, then start **Terminal > Run Task > Remote: Install tools**. It asks for each of the other
+[tools](#tools) that is missing or has another version, and installs it.
+
+`Ctrl`+`Shift`+`B` (`Cmd`+`Shift`+`B` on a Mac) builds the firmware. With the recommended extension
+[Tasks](https://marketplace.visualstudio.com/items?itemName=actboy168.tasks), the status bar has buttons for the first
+six tasks. All are in **Terminal > Run Task**:
+
+| Task | |
+| --- | --- |
+| **Remote: Build** | Builds for the chosen board |
+| **Remote: Flash** | Builds and writes the application. Settings, pairings, Wi-Fi and games stay |
+| **Remote: Flash and monitor** | The same, then shows the log |
+| **Remote: Monitor** | Shows the log and takes [commands](#log-and-console). `Ctrl`+`C` ends it |
+| **Remote: Choose board** | For another board. The first task asks by itself |
+| **Remote: Clean** | Deletes what Cargo compiled. The next build takes much longer |
+| **Remote: Install tools** | See above |
+| **Remote: Erase everything and flash** | [Starts from zero](#start-from-zero). Asks before it does |
+
+- **Keep the vehicle switched off**, see [Flash](#flash).
+- The first time you flash a remote, the task shows the ports that fit the board and asks for the right one. Later it
+  takes this remote by itself. It asks again at another USB socket, for another board, or if two known remotes are
+  connected.
+- A monitor from these tasks closes when you flash. Close other programs that use the port yourself. If the remote
+  restarts or sleeps, the monitor waits until it is back.
+- The tasks find the GCC of espup in your home folder. You do not need to run its script.
+
+For a key that flashes, put this into **Preferences: Open Keyboard Shortcuts (JSON)**:
+
+```json
+{ "key": "ctrl+alt+u", "command": "workbench.action.tasks.runTask", "args": "Remote: Flash and monitor" }
+```
+
+Without VS Code: `python firmware/tools/remote.py flash monitor`, and `--help` for the other commands.
 
 ## Build
 
