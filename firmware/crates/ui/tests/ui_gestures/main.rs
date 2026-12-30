@@ -820,6 +820,37 @@ fn modal_traps_focus_and_processing_blocks_activation() {
 }
 
 #[test]
+fn a_dialog_stays_open_when_the_splash_screen_ends() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let rejected = Rc::new(std::cell::Cell::new(0));
+    let count = rejected.clone();
+    state.on_confirm_dialog_rejected(move || count.set(count.get() + 1));
+    connect_focus(&app);
+    state.set_screen(Screen::Splash);
+    app.show().unwrap();
+    settle(&w);
+    state.set_confirm_dialog_title("Update Required".into());
+    state.set_show_confirm_dialog(true);
+    settle(&w);
+    state.set_screen(Screen::Stats);
+    settle(&w);
+    assert!(state.get_show_confirm_dialog());
+    assert_eq!(state.get_confirm_dialog_title(), "Update Required");
+    key(&app, Return); // reveals the focus
+    settle(&w);
+    key(&app, Return);
+    assert_eq!(rejected.get(), 1, "The buttons must work after the screen change");
+    // Between other screens it still closes.
+    state.set_screen(Screen::Menu);
+    settle(&w);
+    assert!(!state.get_show_confirm_dialog());
+}
+
+#[test]
 fn navigation_continues_after_closing_a_dialog() {
     use slint::platform::Key::*;
     slint::platform::set_platform(Box::new(Platform)).unwrap();

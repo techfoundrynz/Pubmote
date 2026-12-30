@@ -10,6 +10,8 @@ pub mod command {
     pub const REM_SET_INPUT_STATE: u8 = 150;
 }
 pub const PROTOCOL_BOARD_DATA_BYTES: usize = 33;
+/// Of receiver API version 1.
+const PROTOCOL_BOARD_DATA_V1_BYTES: usize = 32;
 pub const PROTOCOL_INPUT_PACKET_BYTES: usize = 17;
 pub const PROTOCOL_VERSION_PACKET_BYTES: usize = 8;
 pub const PROTOCOL_VERSION_REQUEST_BYTES: usize = 5;
@@ -50,6 +52,10 @@ pub fn protocol_decode_board(data: &[u8], expected_secret: u32) -> Option<BoardT
         switch_state: data[10] as i32,
         trip_distance: f32::from_le_bytes([data[22], data[23], data[24], data[25]]),
     })
+}
+/// Telemetry of a paired board that only knows API version 1.
+pub fn protocol_is_board_data_v1(data: &[u8], expected_secret: u32) -> bool {
+    data.len() == PROTOCOL_BOARD_DATA_V1_BYTES && read_be32(data) == expected_secret
 }
 pub fn protocol_decode_receiver_version(data: &[u8]) -> Option<ReceiverVersion> {
     if data.len() < 5 {

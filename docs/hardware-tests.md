@@ -312,6 +312,7 @@ First for the transport that you use (ESP-NOW or Bluetooth), then for the other.
 9. **Pairing.** Delete the board, turn the remote off, start, and pair again. Turn the remote off right after: the
    board is still there after the start.
 10. **Two boards**, if you have them: change between them.
+    A board with Float Accessories 4.0.0 is refused at once with "Update Required".
 11. **New pins** from the web tool while you hold the stick: the value goes to 0 and works again after the change.
 
 ### Gaps between packets

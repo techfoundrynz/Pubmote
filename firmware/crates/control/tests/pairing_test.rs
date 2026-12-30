@@ -1,5 +1,6 @@
 //! The pairing steps.
 use pm_control::{
+    commands::process_board_data,
     comms::{self, *},
     connection::{self, *},
     events::{ControlEvents, PairingEvent, control_set_listener},
@@ -162,5 +163,20 @@ fn pairing_steps() {
     assert_eq!(connection_get_state(), ConnectionState::Disconnected);
     assert_eq!(take(&CALLS), [Call::Disconnect(PEER)]);
     let minimum = pm_board::MIN_RCV_API_VERSION as u8;
+    assert_eq!(take(&EVENTS), [PairingEvent::IncompatibleReceiver { version: 1, minimum }]);
+
+    // A board with version 1 sends shorter telemetry. The first packet ends the connection attempt.
+    connection_set_auto_reconnect(true);
+    connection_update_state(ConnectionState::Connecting);
+    let mut telemetry = [0; 32];
+    assert!(!process_board_data(&telemetry), "wrong code");
+    assert_eq!((connection_get_state(), take(&EVENTS)), (ConnectionState::Connecting, vec![]));
+    telemetry[..4].copy_from_slice(&SECRET);
+    for _ in 0..2 {
+        assert!(!process_board_data(&telemetry));
+        assert_eq!(connection_get_state(), ConnectionState::Disconnected);
+        assert!(!connection_get_auto_reconnect());
+    }
+    assert_eq!(take(&CALLS), [Call::Disconnect(PEER)]);
     assert_eq!(take(&EVENTS), [PairingEvent::IncompatibleReceiver { version: 1, minimum }]);
 }

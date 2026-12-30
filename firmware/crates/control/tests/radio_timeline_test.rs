@@ -1,6 +1,7 @@
 //! Runs the transmitter, receiver and connection tasks with the events of `timeline.txt`, and compares every radio
 //! call and log line, with its time. The file was recorded from the C++ firmware 0.12.1, which repeated unchanged
-//! input over ESP-NOW every 500 ms. `stick_to_board_test.rs` checks the 100 ms of today.
+//! input over ESP-NOW every 500 ms. `stick_to_board_test.rs` checks the 100 ms of today, and `pairing_test.rs` the
+//! refusal of telemetry that is one byte too short.
 use pm_board as board;
 use pm_control::{
     comms::{self, *},
@@ -12,7 +13,7 @@ use pm_control::{
     stats::{self, stats_publish_board, stats_snapshot},
     transmitter::{self, *},
 };
-use pm_core::{input_types::RemoteData, telemetry_types::BoardTelemetry};
+use pm_core::{input_types::RemoteData, protocol::command::REM_SET_CORE_DATA, telemetry_types::BoardTelemetry};
 use pm_hal::{EspErr, EspResult, fake, sync::Critical, time::now_ms};
 use pm_settings::{state::*, types::*};
 use std::sync::atomic::{AtomicI32, AtomicU32, Ordering::SeqCst};
@@ -108,7 +109,13 @@ impl World {
         let flag = |i: usize| a[i] == "1";
         match a[0] {
             "R" => {
-                let (from, channel, rssi, data) = (mac(a[1]), a[2].parse().unwrap(), a[3].parse().unwrap(), hex(a[4]));
+                let (from, channel, rssi) = (mac(a[1]), a[2].parse().unwrap(), a[3].parse().unwrap());
+                let mut data = hex(a[4]);
+                // One byte too short means an old board today. The recorded firmware ignored every wrong length.
+                let command = if self.ble { 2 } else { 1 };
+                if data.len() == command + 1 + 32 && data[command] == REM_SET_CORE_DATA {
+                    data.pop();
+                }
                 if !self.ble {
                     fake::espnow::receive(&from, &data, channel, rssi);
                 } else if let Some(cb) = RECV.get() {

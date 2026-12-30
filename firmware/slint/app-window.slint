@@ -426,7 +426,8 @@ export component AppWindow inherits Window {
         root.screen-loaded = false;
         root.is-animating = false;
         root.is-animating = true;
-        UiState.show-confirm-dialog = false;
+        // The board can be refused before the splash screen ends. Its message must stay.
+        if (root.previous-screen != Screen.splash) { UiState.show-confirm-dialog = false; }
         UiState.screen-changed(self.active-screen);
     }
 
