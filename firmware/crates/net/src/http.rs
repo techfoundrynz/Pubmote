@@ -375,16 +375,20 @@ impl<'c, C: Connector> Client<'c, C> {
 
     /// Goes to the address of a redirect. From https only https is accepted.
     pub async fn set_redirection(&mut self) -> EspResult {
-        let location = self.location.as_deref().ok_or(EspErr::INVALID_ARG)?;
-        if self.url.https && !starts_with_ignore_case(location, "https://") {
+        let location = self.location.clone().ok_or(EspErr::INVALID_ARG)?;
+        if self.url.https && !starts_with_ignore_case(&location, "https://") {
             loge!(
                 TAG,
                 "HTTPS origin can only redirect to https:// targets (got {location}). Set disable_auto_redirect and handle manually if intended."
             );
             return Err(EspErr::HTTP_REDIRECT_DOWNGRADE);
         }
-        let Some(url) = Url::parse(location) else {
-            loge!(TAG, "Error parse url {location}");
+        self.set_url(&location).await
+    }
+    /// The address of the next request. The connection stays open for another request to the same server.
+    pub async fn set_url(&mut self, url: &str) -> EspResult {
+        let Some(url) = Url::parse(url) else {
+            loge!(TAG, "Error parse url {url}");
             return Err(EspErr::INVALID_ARG);
         };
         if (&url.host, url.port) != (&self.url.host, self.url.port) {

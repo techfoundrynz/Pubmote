@@ -11,6 +11,7 @@ pub mod imu_calibration_screen;
 pub mod input_calibration_screen;
 pub mod menu_screen;
 pub mod pairing_screen;
+pub mod pets_screen;
 pub mod settings_screen;
 pub mod stats_screen;
 mod ui_access;

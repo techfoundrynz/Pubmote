@@ -10,14 +10,17 @@ use pm_screens::{
 };
 use pm_ui::{
     ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme, UiState, WifiNetwork,
-    slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},
+    slint::{
+        Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel, platform::Key,
+    },
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 36] = [
+pub const SCENARIOS: [&str; 38] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
+    "stats-pet",
     "menu",
     "settings",
     "boards",
@@ -37,6 +40,7 @@ pub const SCENARIOS: [&str; 36] = [
     "display-test",
     "display-test-multi-touch",
     "games",
+    "pets",
     "shutdown-dialog",
     "menu-focus",
     "settings-focus",
@@ -103,6 +107,20 @@ pub fn boards(ui: &Ui, paired: bool) {
     let board = PairedBoard { mac: "02:00:00:00:00:01".into(), index: 0, is_active: true, is_ble: false };
     ui.state().set_paired_boards(model(if paired { vec![board] } else { vec![] }));
     ui.state().set_menu_show_connect(paired);
+}
+/// One animation of a made-up pet: a round face. It hops late, so that pictures do not depend on the time.
+/// The other version is in `browser/main.rs`.
+fn pet_row(row: usize) -> Image {
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(384, 52);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (frame, x, y) = ((i % 384) / 48, (i % 48) as i32, (i / 384) as i32);
+        let (x, y) = (x - 24, y - 26 - [0, 0, 0, 0, 2, 4, 2, 0][frame]);
+        let eye = (x.abs() - 8).pow(2) + (y + 4).pow(2) < 9;
+        let color = if eye { [0, 0, 0] } else { [80 + 20 * row as u8, 200 - 20 * row as u8, 240] };
+        *pixel =
+            if x * x + y * y < 400 { Rgba8Pixel::new(color[0], color[1], color[2], 255) } else { Default::default() };
+    }
+    Image::from_rgba8(pixels)
 }
 fn edit_wifi(ui: &Ui, secret: bool) {
     let state = ui.state();
@@ -222,7 +240,7 @@ fn show_telemetry(ui: &Ui, c: Controls) {
 
 fn target(name: &str) -> Screen {
     match name {
-        "stats" | "stats-disconnected" | "stats-low-battery" => Screen::Stats,
+        "stats" | "stats-disconnected" | "stats-low-battery" | "stats-pet" => Screen::Stats,
         "menu" | "menu-focus" | "header-focus" | "shutdown-focus" | "shutdown-dialog" => Screen::Menu,
         "boards" | "boards-empty" | "boards-focus" => Screen::Boards,
         "pairing" => Screen::Pairing,
@@ -235,6 +253,7 @@ fn target(name: &str) -> Screen {
         "extras" => Screen::Extras,
         "display-test" | "display-test-multi-touch" => Screen::DisplayTest,
         "games" => Screen::Games,
+        "pets" => Screen::Pets,
         _ if name.starts_with("settings") => Screen::Settings,
         _ => panic!("unknown scenario {name}"),
     }
@@ -284,6 +303,14 @@ pub fn render(name: &str) -> Frame {
             edit_wifi(&ui, true);
             state.set_wifi_value("secret".into());
             state.set_wifi_masked_value("******".into());
+        }
+        "stats-pet" => state.set_pet_rows(model((0..2).map(pet_row).collect())),
+        "pets" => {
+            state.set_pets_page(2);
+            state.set_pets_pages(3);
+            state.set_pets_rows(model((0..9).map(pet_row).collect()));
+            state.set_pets_name("Simulated pet 2".into());
+            state.set_pets_button("Apply".into());
         }
         "pairing" => {
             state.set_pairing_code("1234".into());

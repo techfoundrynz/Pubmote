@@ -83,6 +83,7 @@ fn screen(name: &str) -> Option<Screen> {
         "extras" => Screen::Extras,
         "display-test" => Screen::DisplayTest,
         "games" => Screen::Games,
+        "pets" => Screen::Pets,
         _ => return None,
     })
 }

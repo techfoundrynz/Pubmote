@@ -2,7 +2,7 @@
 // font (lucide-static npm package). The full font is ~1500 icons and Slint
 // pre-rasterizes every embedded glyph, so only the icons named here are kept.
 // To add one: look up its codepoint in lucide.css, re-subset with
-//   python -m fontTools.subset lucide.ttf --unicodes=U+E06E,... --no-layout-closure
+//   python -m fontTools.subset lucide.ttf --unicodes=U+E06E,... --no-layout-closure --drop-tables+=GSUB
 // and add a property below.
 export global Icons {
     out property <string> font-family: "lucide";
@@ -19,4 +19,5 @@ export global Icons {
     out property <string> lightbulb: "\u{e1c2}";
     out property <string> axis-3d: "\u{e2fe}";
     out property <string> joystick: "\u{e355}";
+    out property <string> paw-print: "\u{e4f5}";
 }

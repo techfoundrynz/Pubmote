@@ -33,6 +33,7 @@ import { DisplayTestScreen, DisplayTouchPoint } from "ui/display-test.slint";
 import { GamesScreen } from "ui/games.slint";
 import { GameScreen, GameDraw, GamePosition } from "ui/game.slint";
 import { EdgeFade } from "ui/edge-fade.slint";
+import { PetsScreen } from "ui/pets.slint";
 
 export enum Screen {
     splash,
@@ -51,6 +52,7 @@ export enum Screen {
     game,
     extras,
     display-test,
+    pets,
 }
 
 // Single binding surface for the firmware.
@@ -229,6 +231,25 @@ export global UiState {
     callback wifi-done();
     callback wifi-cancel();
 
+    // --- Pets ---
+    // The installed pet, which the Stats page shows. No rows if it is hidden.
+    in property <[image]> pet-rows: [];
+    in property <string> pet-name: "";
+    in property <bool> pet-enabled: false;
+    // The page of the gallery, from 1. 0 until the user looks into it.
+    in property <int> pets-page: 0;
+    in property <int> pets-pages: 0;
+    in property <[image]> pets-rows: [];
+    in property <string> pets-name: "";
+    in property <string> pets-status: "";
+    in property <string> pets-button: "Browse";
+    in property <bool> pets-button-enabled: true;
+    callback open-pets();
+    callback pets-back();
+    callback pets-browse(int);
+    callback pets-toggle();
+    callback pets-primary();
+
     // --- Charge ---
     in property <int> charge-percent: 0;
     in property <string> charge-label: "Charging";
@@ -385,6 +406,7 @@ export component AppWindow inherits Window {
     pure function screen-x(s: Screen) -> int {
         if (s == Screen.settings) { return 1; }
         if (s == Screen.wifi) { return 1; }
+        if (s == Screen.pets) { return 1; }
         if (s == Screen.input-calibration) { return 1; }
         if (s == Screen.pairing) { return 2; }
         if (s == Screen.about) { return 1; }
@@ -547,6 +569,7 @@ export component AppWindow inherits Window {
             if (UiState.wifi-editing) { UiState.wifi-cancel(); }
             else { UiState.wifi-back(); }
         }
+        else if (UiState.screen == Screen.pets) { UiState.pets-back(); }
         else if (UiState.screen == Screen.charge) { UiState.charge-tapped(); }
         else if (UiState.screen == Screen.stats && UiState.double-press-index == 1) { UiState.stats-swiped-down(); }
         return accept;
@@ -588,6 +611,9 @@ export component AppWindow inherits Window {
         lights-on: UiState.lights-on;
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
+        pet-rows: UiState.pet-rows;
+        // A moving page is redrawn as a whole, without time for more.
+        pet-visible: !root.is-animating && !root.view-dragging;
         menu-drag(d) => {
             if (root.active-screen == Screen.stats) {
                 root.view-dragging = true;
@@ -643,6 +669,7 @@ export component AppWindow inherits Window {
         pairing => { UiState.open-pairing(); }
         about => { UiState.open-about(); }
         wifi => { UiState.open-wifi(); }
+        pets => { UiState.open-pets(); }
         imu-calibration => { UiState.open-imu-calibration(); }
         shutdown => { UiState.menu-shutdown(); }
     }
@@ -886,6 +913,28 @@ export component AppWindow inherits Window {
         mode => { UiState.wifi-mode(); }
         done => { UiState.wifi-done(); }
         cancel => { UiState.wifi-cancel(); }
+    }
+
+    if UiState.screen == Screen.pets || root.previous-screen == Screen.pets: PetsScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.pets;
+        navigation-active: UiState.screen == Screen.pets;
+        width: 100%; height: 100%;
+        x: root.page-x(Screen.pets);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.pets) - root.view-y) * self.height;
+        installed-rows: UiState.pet-rows;
+        installed-name: UiState.pet-name;
+        installed-enabled: UiState.pet-enabled;
+        current: UiState.pets-page;
+        pages: UiState.pets-pages;
+        rows: UiState.pets-rows;
+        name: UiState.pets-name;
+        status: UiState.pets-status;
+        button: UiState.pets-button;
+        button-enabled: UiState.pets-button-enabled;
+        back => { UiState.pets-back(); }
+        browse(page) => { UiState.pets-browse(page); }
+        toggle => { UiState.pets-toggle(); }
+        primary => { UiState.pets-primary(); }
     }
 
     if UiState.screen == Screen.charge || root.previous-screen == Screen.charge: ChargeScreen {

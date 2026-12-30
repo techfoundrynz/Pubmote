@@ -987,6 +987,7 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
     track!(on_open_imu_calibration, "imu");
     track!(on_open_pairing, "pairing");
     track!(on_open_wifi, "wifi");
+    track!(on_open_pets, "pets");
     track!(on_open_about, "about");
     track!(on_menu_shutdown, "shutdown");
     track!(on_menu_back, "back");
@@ -1023,10 +1024,10 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
         render(&w);
         key(&app, Return);
     }
-    assert_eq!(actions.borrow().len(), 12, "Every menu action, including rows below the fold: {:?}", actions.borrow());
+    assert_eq!(actions.borrow().len(), 13, "Every menu action, including rows below the fold: {:?}", actions.borrow());
     assert_eq!(connects.get(), 2, "Down must not wrap back to Connect");
     assert_eq!(backs.get(), 1, "Down must not jump to Back after the last menu item");
-    for _ in 0..11 {
+    for _ in 0..12 {
         key(&app, Backtab);
         render(&w);
     }
@@ -1186,3 +1187,66 @@ fn dropdown_drag_does_not_select_and_next_tap_still_works() {
 
 #[path = "ui_cache.rs"]
 mod ui_cache;
+
+#[test]
+fn pets_gallery_by_stick_and_touch() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let actions = || std::mem::take(&mut *log.borrow_mut());
+    let recorded = log.clone();
+    let weak = app.as_weak();
+    state.on_pets_browse(move |page| {
+        recorded.borrow_mut().push(format!("page {page}"));
+        weak.unwrap().global::<UiState>().set_pets_page(page);
+    });
+    let recorded = log.clone();
+    state.on_pets_primary(move || recorded.borrow_mut().push("primary".into()));
+    let recorded = log.clone();
+    state.on_pets_toggle(move || recorded.borrow_mut().push("toggle".into()));
+    let recorded = log.clone();
+    state.on_pets_back(move || recorded.borrow_mut().push("back".into()));
+    state.set_pet_name("Cat".into());
+    state.set_screen(Screen::Pets);
+    app.show().unwrap();
+    initialize_focus(&app, &w);
+    // The installed pet, then Browse. The stick stops there.
+    key(&app, Return);
+    key(&app, DownArrow);
+    key(&app, Return);
+    key(&app, DownArrow);
+    key(&app, Return);
+    assert_eq!(actions(), ["toggle", "primary", "primary"]);
+    // The gallery opens, and the focus goes to the pet as soon as there is one.
+    state.set_pets_page(2);
+    state.set_pets_button("Apply".into());
+    state.set_pets_button_enabled(false);
+    settle(&w);
+    key(&app, Return);
+    assert_eq!(actions(), ["back"], "Only Back is left while the first pet loads");
+    state.set_pets_pages(3);
+    settle(&w);
+    for direction in [RightArrow, RightArrow, LeftArrow, LeftArrow, LeftArrow] {
+        key(&app, direction);
+    }
+    assert_eq!(actions(), ["page 3", "page 2", "page 1"], "The gallery ends at both sides");
+    // With one axis: press, then up and down turn the pages.
+    for step in [Return, DownArrow, UpArrow, Return, DownArrow] {
+        key(&app, step);
+    }
+    assert_eq!(actions(), ["page 2", "page 1"]);
+    state.set_pets_button_enabled(true);
+    settle(&w);
+    key(&app, DownArrow);
+    key(&app, Return);
+    key(&app, Escape);
+    assert_eq!(actions(), ["primary", "back"]);
+    // A swipe, and a tap on the arrow at the right.
+    swipe(&app, &[(300.0, 230.0), (270.0, 230.0), (220.0, 230.0), (150.0, 230.0)]);
+    assert_eq!(actions(), ["page 2"]);
+    swipe(&app, &[(440.0, 230.0), (440.0, 230.0)]);
+    assert_eq!(actions(), ["page 3"]);
+}

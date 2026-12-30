@@ -64,7 +64,8 @@ fn read_channel(channel: Option<&Json>) -> Option<Option<Asset>> {
     let tag = channel.get("tag")?.as_str()?;
     (valid_asset_url(url) && (1..32).contains(&tag.len())).then(|| Some(Asset { url: url.into(), tag: tag.into() }))
 }
-fn nesting(text: &str) -> usize {
+/// Depth of the brackets in a JSON text.
+pub(crate) fn nesting(text: &str) -> usize {
     let (mut depth, mut deepest) = (0usize, 0);
     let (mut in_string, mut escaped) = (false, false);
     for c in text.bytes() {

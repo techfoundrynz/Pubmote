@@ -3,7 +3,7 @@
 
     python firmware/tests/tools/compare_ui.py --output <directory>
 
-Both draw the same 36 scenarios with the same data at 240x240, 466x466 and 410x502. The browser simulator
+Both draw the same 38 scenarios with the same data at 240x240, 466x466 and 410x502. The browser simulator
 interprets the .slint files and draws letters from the font files. The other one is the compiled UI of the
 firmware, here with font files too, so that the pictures must be equal but for a few pixels.
 

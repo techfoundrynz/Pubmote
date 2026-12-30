@@ -1,5 +1,6 @@
 import { floatAccessoriesResponse } from './floatAccessories';
 import { otaResponse, otaDownloadResponse, otaSymbolsResponse, type OtaEnv } from './ota';
+import { petsResponse } from './pets';
 
 export default {
   async fetch(request: Request, env: OtaEnv): Promise<Response> {
@@ -13,7 +14,9 @@ export default {
             ? otaSymbolsResponse
             : path === '/float-accessories/v1/releases'
               ? floatAccessoriesResponse
-              : null;
+              : path.startsWith('/pets/')
+                ? petsResponse
+                : null;
     if (!handler) return new Response('Not Found', { status: 404 });
     const response = await handler(request, env, caches.default);
     const headers = new Headers(response.headers);

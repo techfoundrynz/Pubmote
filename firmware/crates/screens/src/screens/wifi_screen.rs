@@ -480,9 +480,9 @@ pub fn teardown_wifi_properties() {
     SELECTED_SSID.with(|s| s.borrow_mut().clear());
     FOUND.with(|f| f.borrow_mut().clear());
 }
-/// Back leads to the updater, for this visit.
-pub fn wifi_return_to_update() {
-    RETURN_SCREEN.with(|r| r.set(Screen::Update));
+/// Back leads to this screen, for this visit.
+pub fn wifi_return_to(screen: Screen) {
+    RETURN_SCREEN.with(|r| r.set(screen));
 }
 /// True if the page must stay for now. It then changes the screen by itself, once the radio is restored.
 pub fn wifi_screen_prepare_exit(destination: i32) -> bool {

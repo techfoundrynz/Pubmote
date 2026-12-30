@@ -17,7 +17,7 @@ use pm_screens::{
         display_get_frame_count,
         slint_display::{panel_task, stick_navigation_task, ui_task},
     },
-    screens::{update_screen::update_screen_task, wifi_screen::wifi_screen_task},
+    screens::{pets_screen::pets_screen_task, update_screen::update_screen_task, wifi_screen::wifi_screen_task},
     ui::{
         device_preferences::ui_refresh_device_settings,
         navigation::{ui_dispatch_activate, ui_dispatch_activate_edge},
@@ -108,6 +108,7 @@ pub fn start_radio_drivers() {
 pub fn start_radio() {
     spawn(Exec::System, update_screen_task);
     spawn(Exec::System, wifi_screen_task);
+    spawn(Exec::System, pets_screen_task);
     spawn(Exec::System, radio_session_task);
     spawn_control("connection_task", connection_task);
     spawn_control("receiver_task", receiver_task);

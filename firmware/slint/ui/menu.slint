@@ -43,6 +43,7 @@ export component MenuScreen inherits Page {
     callback pairing;
     callback about;
     callback wifi;
+    callback pets;
     callback imu-calibration;
     callback shutdown;
 
@@ -140,6 +141,14 @@ export component MenuScreen inherits Page {
 
             MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 10; } }
+                text: "Pets";
+                icon: Icons.paw-print;
+                right-text: "\u{203a}";
+                clicked => { root.pets(); }
+            }
+
+            MenuButton {
+                changed has-focus => { if (self.has-focus) { root.focus-index = 11; } }
                 text: "About";
                 icon: Icons.info;
                 right-text: "\u{203a}";
@@ -147,7 +156,7 @@ export component MenuScreen inherits Page {
             }
 
             MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 11; } }
+                changed has-focus => { if (self.has-focus) { root.focus-index = 12; } }
                 text: "Shutdown";
                 last-in-group: true;
                 icon: Icons.power;

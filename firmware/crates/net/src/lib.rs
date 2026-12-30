@@ -8,6 +8,7 @@ extern crate std;
 
 pub mod http;
 pub mod ip;
+pub mod pets;
 pub mod stream;
 pub mod tls;
 pub mod update;

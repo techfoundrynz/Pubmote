@@ -65,6 +65,31 @@ fn update_global(ui: &ComponentInstance, global: &str, name: &str, value: Value)
 fn number(v: Value) -> f64 {
     if let Value::Number(n) = v { n } else { 0.0 }
 }
+/// One animation of a made-up pet: a round face. It hops late, so that pictures do not depend on the time.
+/// The other version is in `src/fixtures.rs`.
+fn pet_row(row: usize) -> Image {
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(384, 52);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (frame, x, y) = ((i % 384) / 48, (i % 48) as i32, (i / 384) as i32);
+        let (x, y) = (x - 24, y - 26 - [0, 0, 0, 0, 2, 4, 2, 0][frame]);
+        let eye = (x.abs() - 8).pow(2) + (y + 4).pow(2) < 9;
+        let color = if eye { [0, 0, 0] } else { [80 + 20 * row as u8, 200 - 20 * row as u8, 240] };
+        *pixel =
+            if x * x + y * y < 400 { Rgba8Pixel::new(color[0], color[1], color[2], 255) } else { Default::default() };
+    }
+    Image::from_rgba8(pixels)
+}
+fn pet_rows(count: usize) -> Value {
+    list((0..count).map(|row| Value::Image(pet_row(row))).collect())
+}
+fn show_pets(ui: &ComponentInstance, page: i32) {
+    set(ui, "pets-page", page);
+    set(ui, "pets-pages", if page > 0 { 3 } else { 0 });
+    set(ui, "pets-rows", pet_rows(if page > 0 { 9 } else { 0 }));
+    set(ui, "pets-name", text(&format!("Simulated pet {page}")));
+    set(ui, "pets-status", text(if page > 0 { "" } else { "Browsing pauses the board connection." }));
+    set(ui, "pets-button", text(if page > 0 { "Apply" } else { "Browse" }));
+}
 fn boolean(v: Value) -> bool {
     matches!(v, Value::Bool(true))
 }
@@ -403,6 +428,27 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             }
         }
         "wifi-cancel" => set(ui, "wifi-editing", false),
+        "open-pets" => {
+            show_pets(ui, 0);
+            screen(ui, "pets");
+        }
+        "pets-back" => screen(ui, "menu"),
+        "pets-browse" => show_pets(ui, number(args[0].clone()) as i32),
+        "pets-primary" => {
+            if string(get(ui, "pets-button")) == "Browse" {
+                show_pets(ui, 1);
+            } else {
+                set(ui, "pet-name", get(ui, "pets-name"));
+                set(ui, "pet-enabled", true);
+                set(ui, "pet-rows", pet_rows(2));
+                set(ui, "pets-status", text("Your pet is on the main screen now."));
+            }
+        }
+        "pets-toggle" => {
+            let enabled = !boolean(get(ui, "pet-enabled"));
+            set(ui, "pet-enabled", enabled);
+            set(ui, "pet-rows", pet_rows(if enabled { 2 } else { 0 }));
+        }
         "games-launch" => {
             set(ui, "game-error", text("Use scripts/play_game.py for the desktop Lua game runtime"));
             screen(ui, "game");
@@ -881,7 +927,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
                     "select-board" | "delete-board" | "select-device" | "games-launch" | "update-selected"
-                    | "wifi-select" | "wifi-key" => vec![0.into()],
+                    | "wifi-select" | "wifi-key" | "pets-browse" => vec![0.into()],
                     _ => vec![],
                 },
             )
@@ -973,6 +1019,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "extras",
             "display-test",
             "games",
+            "pets",
         ] {
             screen(&ui, name);
             i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(600));
@@ -1017,6 +1064,7 @@ fn capture_scenarios(
         "stats",
         "stats-disconnected",
         "stats-low-battery",
+        "stats-pet",
         "menu",
         "settings",
         "boards",
@@ -1036,6 +1084,7 @@ fn capture_scenarios(
         "display-test",
         "display-test-multi-touch",
         "games",
+        "pets",
         "shutdown-dialog",
         "menu-focus",
         "settings-focus",
@@ -1098,6 +1147,14 @@ fn capture_scenarios(
             }
             "boards-focus" => "boards",
             "stats-disconnected" | "stats-low-battery" => "stats",
+            "stats-pet" => {
+                set(&ui, "pet-rows", pet_rows(2));
+                "stats"
+            }
+            "pets" => {
+                show_pets(&ui, 2);
+                "pets"
+            }
             "charge-full" | "charge-estimate" | "charge-no-current" => "charge",
             "boards-empty" => {
                 boards(&ui, false);
