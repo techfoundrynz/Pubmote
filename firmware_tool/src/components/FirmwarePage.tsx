@@ -8,7 +8,7 @@ import { FirmwareFiles } from '../types';
 import { cn } from '../utils/cn';
 import { hasWebSerial } from '../utils/connectionError';
 import { isFlashing } from '../utils/flash';
-import { QUICK_START_URL } from '../utils/links';
+import { NEW_ISSUE_URL, QUICK_START_URL } from '../utils/links';
 
 interface FirmwarePageProps {
   onLoadElf: (file: File) => void;
@@ -329,7 +329,16 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
                   3
                 </span>
                 <span>
-                  If it keeps failing, save the console log and share it on PubWheel Discord.
+                  If it keeps failing, save the console log and{' '}
+                  <a
+                    href={NEW_ISSUE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link"
+                  >
+                    open an issue on GitHub
+                  </a>{' '}
+                  with it.
                 </span>
               </li>
             </ol>
