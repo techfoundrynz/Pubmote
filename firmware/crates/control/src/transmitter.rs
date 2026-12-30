@@ -21,7 +21,7 @@ use pm_settings::{
     types::{Mac, PairingSettings},
 };
 
-const TAG: &CStr = c"PUBREMOTE-TRANSMITTER";
+const TAG: &CStr = c"PUBMOTE-TRANSMITTER";
 const TX_ERROR_LOG_INTERVAL_MS: i64 = 1000;
 const VERSION: [u8; 3] = [board::VERSION_MAJOR as u8, board::VERSION_MINOR as u8, board::VERSION_PATCH as u8];
 

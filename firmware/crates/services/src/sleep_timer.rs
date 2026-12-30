@@ -5,7 +5,7 @@ use embassy_time::{Instant, Timer};
 use pm_hal::{sync::Critical, time};
 use pm_settings::records::get_auto_off_ms;
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-SLEEP_TIMER";
+const TAG: &core::ffi::CStr = c"PUBMOTE-SLEEP_TIMER";
 
 /// 0 when the timer is off.
 static DEADLINE_US: Critical<i64> = Critical::new(0);

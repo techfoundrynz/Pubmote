@@ -32,7 +32,8 @@ fn trace(what: impl std::fmt::Display) {
     emit(&format!("{} {what}", time::now_ms()));
 }
 fn log_line(line: &[u8]) {
-    emit(&format!("log {}", str::from_utf8(line).unwrap().trim_end()));
+    // The recording has the old name.
+    emit(&format!("log {}", str::from_utf8(line).unwrap().trim_end().replace("PUBMOTE", "PUBREMOTE")));
 }
 
 /// The simulated chips.

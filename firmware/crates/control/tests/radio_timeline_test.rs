@@ -223,14 +223,15 @@ fn radio_lines(ble: bool) -> Vec<String> {
 const TAGS: [&str; 5] = ["CONNECTION", "RECEIVER", "TRANSMITTER", "PAIRING", "ESPNOW-DRV"];
 fn log_lines() -> Vec<String> {
     let wanted = |tag: &str, text: &str| {
-        TAGS.iter().any(|t| tag == format!("PUBREMOTE-{t}"))
-            || (tag == "PUBREMOTE-SETTINGS" && text == "Saving pairing data...")
+        TAGS.iter().any(|t| tag == format!("PUBMOTE-{t}"))
+            || (tag == "PUBMOTE-SETTINGS" && text == "Saving pairing data...")
     };
     let split = |line: String| {
         let (level, rest) = line.trim_end_matches('\n').split_once(" (").unwrap();
         let (at, rest) = rest.split_once(") ").unwrap();
         let (tag, text) = rest.split_once(": ").unwrap();
-        wanted(tag, text).then(|| format!("l {at} {level} {tag}: {text}"))
+        // The recording has the old name.
+        wanted(tag, text).then(|| format!("l {at} {level} {}: {text}", tag.replace("PUBMOTE", "PUBREMOTE")))
     };
     fake::log::lines().into_iter().filter_map(split).collect()
 }

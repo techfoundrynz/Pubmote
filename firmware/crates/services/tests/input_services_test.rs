@@ -36,10 +36,10 @@ fn haptic_calls() -> HapticCalls {
     let lines = fake::log::lines();
     let count = |text: &str| lines.iter().filter(|l| l.contains(text)).count();
     HapticCalls {
-        init: count("PUBREMOTE-HAPTIC: Initializing DRV2605"),
-        play: count("PUBREMOTE-HAPTIC: Playing vibration"),
-        stop: count("PUBREMOTE-HAPTIC: Stopping vibration"),
-        deinit: count("PUBREMOTE-HAPTIC: Deinitializing DRV2605"),
+        init: count("PUBMOTE-HAPTIC: Initializing DRV2605"),
+        play: count("PUBMOTE-HAPTIC: Playing vibration"),
+        stop: count("PUBMOTE-HAPTIC: Stopping vibration"),
+        deinit: count("PUBMOTE-HAPTIC: Deinitializing DRV2605"),
     }
 }
 #[test]
@@ -330,7 +330,7 @@ fn imu_samples_from_init_to_deinit() {
     assert_eq!(reads.load(SeqCst), end);
     imu_retry_init();
     exec::block_on(imu_deinit());
-    assert!(fake::log::lines().iter().any(|l| l.contains("PUBREMOTE-IMU: IMU task ended")));
+    assert!(fake::log::lines().iter().any(|l| l.contains("PUBMOTE-IMU: IMU task ended")));
 }
 #[test]
 fn imu_calibration_order() {
@@ -396,7 +396,7 @@ fn vehicle_alerts() {
         stats_publish_board(&reading, 0);
     };
     let vibrations = || fake::log::lines().iter().filter(|l| l.contains("Vibrating with pattern")).count();
-    let stops = || fake::log::lines().iter().filter(|l| l.contains("PUBREMOTE-HAPTIC: Stopping vibration")).count();
+    let stops = || fake::log::lines().iter().filter(|l| l.contains("PUBMOTE-HAPTIC: Stopping vibration")).count();
     let tones = || fake::pwm::ops().iter().filter(|op| matches!(op, Op::Duty { channel: 1, duty: BUZZER_ON })).count();
     publish(69, 0, 0);
     exec::spawn(vehicle_monitor_task());

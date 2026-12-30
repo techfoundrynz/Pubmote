@@ -253,7 +253,7 @@ pub fn ui_navigation_finish_boot() {
         if let Some(window) = get_slint_window() {
             window.global::<UiState>().set_boot_ready(true);
         }
-        pm_hal::logi!(c"PUBREMOTE-BOOT", "All initialization complete");
+        pm_hal::logi!(c"PUBMOTE-BOOT", "All initialization complete");
         handle_splash_exit();
     });
 }

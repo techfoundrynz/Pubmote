@@ -3,7 +3,7 @@ use crate::charge::charge_driver::RemotePowerState;
 use pm_board as board;
 use pm_hal::{AdcUnit, EspErr, EspResult, adc, time};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE_DRIVER_ADC";
+const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE_DRIVER_ADC";
 const NUM_SAMPLES: usize = 3;
 /// The channel number on ADC1, not a GPIO.
 const CHANNEL: i32 = match board::BAT_ADC {

@@ -75,9 +75,10 @@ fn state_text() -> String {
 fn logs() -> String {
     let mut text = String::new();
     for line in fake::log::lines() {
-        let Some(at) = line.find("PUBREMOTE-SETTINGS") else { continue };
+        let Some(at) = line.find("PUBMOTE-SETTINGS") else { continue };
         let level = line.chars().find(|c| "EWIDV".contains(*c)).unwrap();
-        let line = line[at..].trim_end_matches('\n');
+        // The recording has the old name.
+        let line = line[at..].trim_end_matches('\n').replace("PUBMOTE", "PUBREMOTE");
         // No radio session runs here.
         if !line.contains("Failed to reconnect") {
             text += &format!("{level} {line}\n");

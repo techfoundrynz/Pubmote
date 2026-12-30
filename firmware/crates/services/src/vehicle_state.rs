@@ -7,7 +7,7 @@ pub use pm_core::control::utilization::{UtilizationStatus, get_utilization_color
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{logd, logi, logw, time::delay_ticks};
 
-const TAG: &CStr = c"PUBREMOTE-VEHICLE_STATE";
+const TAG: &CStr = c"PUBMOTE-VEHICLE_STATE";
 const VEHICLE_STATE_LOOP_TIME_MS: u32 = 100;
 const NOTE_CRITICAL: u16 = 523;
 

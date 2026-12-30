@@ -40,7 +40,7 @@ use pm_ui::{
     slint::{ComponentHandle, SharedString, platform::Key, platform::WindowEvent},
 };
 
-const TAG: &CStr = c"PUBREMOTE-STATS_SCREEN";
+const TAG: &CStr = c"PUBMOTE-STATS_SCREEN";
 static POSE_BRIGHTNESS_SWITCH: Critical<BrightnessSwitch> =
     Critical::new(BrightnessSwitch { changed_ms: 0, initialized: false });
 /// UI task only.

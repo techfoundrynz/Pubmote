@@ -8,7 +8,7 @@ use pm_settings::{state::settings_get_device, types::LedMode};
 
 pub use pm_core::led::{LedChargingState, LedEffect};
 
-const TAG: &CStr = c"PUBREMOTE-LED";
+const TAG: &CStr = c"PUBMOTE-LED";
 const STARTUP_EFFECT_US: i64 = 3_000_000;
 
 struct State {

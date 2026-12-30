@@ -7,7 +7,7 @@ use embedded_hal_async::i2c::I2c;
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{loge, logi, logw, time::delay_ticks};
 
-const TAG: &CStr = c"PUBREMOTE-HAPTIC_DRIVER_DRV2605";
+const TAG: &CStr = c"PUBMOTE-HAPTIC_DRIVER_DRV2605";
 
 const DRV2605_ADDR: u8 = 0x5A;
 const DRV2605_BEGIN_ATTEMPTS: u32 = 3;

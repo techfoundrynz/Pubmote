@@ -46,7 +46,7 @@ use pm_ui::{
     },
 };
 
-const TAG: &CStr = c"PUBREMOTE-SLINT-DISPLAY";
+const TAG: &CStr = c"PUBMOTE-SLINT-DISPLAY";
 /// Height of a full-width chunk. Three short buffers instead of two: this is internal DMA RAM, and
 /// there is little of it. The height must be even, or every other chunk would start on an odd row,
 /// which these panels show as seams.
@@ -63,7 +63,7 @@ static CHUNK_BUFFERS: Critical<Option<ChunkBuffers>> = Critical::new(None);
 fn mem_mark(label: &str) {
     if DEBUG_MEMORY {
         pm_hal::logw!(
-            c"PUBREMOTE-MEM",
+            c"PUBMOTE-MEM",
             "mem {:<18} internal={:6} largest={:6} psram={:8}",
             label,
             heap::free_size(Pool::Internal),
@@ -126,7 +126,7 @@ fn display_first_frame() {
     let preferences = settings_get_device();
     panel::display_set_bl_level(preferences.bl_level);
     panel::display_set_hbm(preferences.dimming_mode == DimmingMode::HbmAlways);
-    pm_hal::logi!(c"PUBREMOTE-BOOT", "First frame visible");
+    pm_hal::logi!(c"PUBMOTE-BOOT", "First frame visible");
     if let Some(window) = get_slint_window() {
         window.global::<UiState>().set_splash_visible(true);
     }

@@ -35,9 +35,9 @@ fn capture_and_failure_paths() {
     assert!(diagnostic_log_init());
 
     emit(b"\x1b[0;32mI (1) PUBMOTE-WIFI: connected\x1b[0m\n");
-    emit(b"I (2) PUBREMOTE-CONSOLE: password=secret\n");
-    emit(b"I (3) PUBREMOTE-CONNECTION: recovered\n");
-    assert_eq!(snapshot().0, "I (1) PUBMOTE-WIFI: connected\nI (3) PUBREMOTE-CONNECTION: recovered\n");
+    emit(b"I (2) PUBMOTE-CONSOLE: password=secret\n");
+    emit(b"I (3) PUBMOTE-CONNECTION: recovered\n");
+    assert_eq!(snapshot().0, "I (1) PUBMOTE-WIFI: connected\nI (3) PUBMOTE-CONNECTION: recovered\n");
     assert_eq!(snapshot().1, 0);
 
     deny_timed_locks(true);

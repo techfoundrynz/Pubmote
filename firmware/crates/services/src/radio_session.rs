@@ -25,7 +25,7 @@ pub type SessionDone = Box<dyn FnOnce(EspResult) + Send>;
 /// belong on `exec::on_worker`.
 pub type SessionWork = Pin<Box<dyn Future<Output = EspResult> + Send>>;
 
-const TAG: &CStr = c"PUBREMOTE-RADIO_SESSION";
+const TAG: &CStr = c"PUBMOTE-RADIO_SESSION";
 
 enum Job {
     Begin,
@@ -150,7 +150,7 @@ pub async fn radio_session_reset_settings() -> EspResult {
 pub fn settings_replace_pairing(devices: &[PairedDevice], default_index: i8) -> EspResult {
     let (result, must_reconnect) = replace_paired_devices(devices, default_index);
     if must_reconnect && let Err(e) = radio_session_run(Box::pin(reconnect()), Box::new(|_| ())) {
-        loge!(c"PUBREMOTE-SETTINGS", "Failed to reconnect: {e}");
+        loge!(c"PUBMOTE-SETTINGS", "Failed to reconnect: {e}");
     }
     result
 }

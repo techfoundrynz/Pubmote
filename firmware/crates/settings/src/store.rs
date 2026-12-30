@@ -3,7 +3,7 @@ use alloc::{string::String, vec::Vec};
 use core::ffi::CStr;
 use pm_hal::{EspErr, EspResult, NvsType, NvsValue, loge, logi, nvs};
 
-const TAG: &CStr = c"PUBREMOTE-SETTINGS-STORE";
+const TAG: &CStr = c"PUBMOTE-SETTINGS-STORE";
 const NAMESPACE: &str = "nvs";
 
 fn open(write: bool) -> EspResult {

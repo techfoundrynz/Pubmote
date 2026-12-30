@@ -18,7 +18,7 @@ use pm_services::led::{led_apply_mode, led_set_effect_rainbow};
 use pm_settings::{state::settings_get_pairing, types::Mac};
 use pm_ui::{DiscoveredDevice, Screen, UiState, slint::ComponentHandle};
 
-const TAG: &CStr = c"PUBREMOTE-PAIRING_SCREEN";
+const TAG: &CStr = c"PUBMOTE-PAIRING_SCREEN";
 
 struct DiscoveredBleDevice {
     mac: Mac,

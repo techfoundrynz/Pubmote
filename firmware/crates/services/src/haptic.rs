@@ -13,7 +13,7 @@ use pm_hal::{
     time::delay_ticks,
 };
 
-const TAG: &CStr = c"PUBREMOTE-HAPTIC";
+const TAG: &CStr = c"PUBMOTE-HAPTIC";
 
 enum Command {
     Play(HapticFeedbackPattern),

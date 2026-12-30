@@ -34,7 +34,8 @@ impl Chip {
         for line in &lines[self.log_lines..] {
             let (level, rest) = line.split_once(" (").unwrap();
             let (_, rest) = rest.split_once(") ").unwrap();
-            write!(self.trace, "{level} {rest}").unwrap();
+            // The recording has the old name.
+            write!(self.trace, "{level} {}", rest.replace("PUBMOTE", "PUBREMOTE")).unwrap();
         }
         self.log_lines = lines.len();
         self.trace += text;

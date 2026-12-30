@@ -15,7 +15,7 @@ use pm_drivers::{
 };
 use pm_hal::{EspErr, EspResult, sync::Critical, time};
 
-const TAG: &core::ffi::CStr = c"PUBREMOTE-CHARGE-DRIVER";
+const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE-DRIVER";
 
 /// The variants. A board has exactly one.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
