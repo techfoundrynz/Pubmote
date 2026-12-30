@@ -6,6 +6,9 @@ const RELEASES_URL = 'https://github.com/techfoundrynz/express_accessories/relea
 // The repository also releases the LED strip libraries, under their own tag prefixes.
 const TAG = /^float_accessories-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 
+// Any chip of the ESP32 family, so a new one needs no change here.
+const CHIP_PACKAGE = /^float_accessories_(esp32[a-z0-9]*)-(.+)\.vescpkg$/;
+
 // Far more releases than exist; only bounds the number of GitHub calls.
 const MAX_PAGES = 10;
 
@@ -51,18 +54,23 @@ async function fetchReleases(token: string) {
       const version = TAG.exec(release.tagName)?.[1];
       // The token may be able to see drafts, which nobody else can download.
       if (!version || release.isDraft) continue;
+      const names = release.assets.nodes.map((asset) => asset.name);
+      const zipUrl = (name: string) => `${RELEASES_URL}/download/${release.tagName}/${name}`;
       // The universal package. The others only fit one chip.
       const name = `float_accessories-${version}.vescpkg`;
-      if (!release.assets.nodes.some((asset) => asset.name === name)) continue;
+      if (!names.includes(name)) continue;
       // The date of the commit. The versions up to 4.1.0 were published here much later.
       const date = release.createdAt;
       releases.push({
         version: `v${version}`,
         date,
         releaseType: release.isPrerelease ? 'prerelease' : 'release',
-        variants: [
-          { variant: name, date, zipUrl: `${RELEASES_URL}/download/${release.tagName}/${name}` },
-        ],
+        // Only the universal package: older web tools offer everything in here, without the chip.
+        variants: [{ variant: name, date, zipUrl: zipUrl(name) }],
+        chips: names.flatMap((variant) => {
+          const chip = CHIP_PACKAGE.exec(variant);
+          return chip?.[2] === version ? [{ chip: chip[1], variant, zipUrl: zipUrl(variant) }] : [];
+        }),
       });
     }
     if (!pageInfo.hasNextPage) break;
@@ -89,7 +97,7 @@ export async function floatAccessoriesResponse(
         { status: 429, headers: { 'Retry-After': '60' } },
       );
     const key = new Request(
-      new URL('/float-accessories/internal/releases-v1', request.url).toString(),
+      new URL('/float-accessories/internal/releases-v2', request.url).toString(),
     );
     const cached = await cache.match(key);
     if (cached) return Response.json(await cached.json());

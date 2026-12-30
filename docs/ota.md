@@ -65,7 +65,8 @@ the answer for 60 seconds for all boards. So a new release can take a minute to 
 - **Do not change the answer for remotes.** All remotes that are out there read it.
 - **Float Accessories** come from the releases of `techfoundrynz/express_accessories`, so a new version needs no commit
   here. Drafts, other packages of that repository and releases without the package for all chips are left out. The
-  browser downloads the files from GitHub itself.
+  browser downloads the files from GitHub itself. `variants` has only the package for all chips, as older web tools
+  offer everything in it. The packages for a single chip are in `chips`.
 
 | Status | Meaning |
 | --- | --- |

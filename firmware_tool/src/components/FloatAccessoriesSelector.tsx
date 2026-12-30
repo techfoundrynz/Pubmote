@@ -1,15 +1,18 @@
 import React from 'react';
 import { ChevronDown, Download, Loader2 } from 'lucide-react';
 import { useFloatAccessories } from '../hooks/useFloatAccessories';
-import type { FirmwareVersion } from '../types';
 import { cn } from '../utils/cn';
-import { FLOAT_ACCESSORIES_RELEASES_URL } from '../utils/floatAccessories';
+import {
+  availableChips,
+  chipLabel,
+  choosePackage,
+  FLOAT_ACCESSORIES_RELEASES_URL,
+  type FloatAccessoriesRelease,
+  UNIVERSAL,
+} from '../utils/floatAccessories';
 import { QUICK_START_URL } from '../utils/links';
 import { ReleaseBadge } from './ui/Badge';
 import { Notice } from './ui/Notice';
-
-const links = (versions: FirmwareVersion[]) =>
-  versions.flatMap((version) => version.variants.map((variant) => ({ version, variant })));
 
 const INSTALL_STEPS = [
   'Download the .vescpkg file above.',
@@ -19,10 +22,37 @@ const INSTALL_STEPS = [
   'Select the downloaded .vescpkg file and install it.',
 ];
 
+/** Which file is downloaded, and if it is not the one for the chosen chip. */
+function PackageFile({ release, choice }: { release: FloatAccessoriesRelease; choice: string }) {
+  const file = choosePackage(release, choice);
+  if (!file) return <p className="text-sm text-dim">Choose your chip to download this version.</p>;
+  return (
+    <>
+      <p className="break-words font-mono text-sm text-dim">
+        {/* On a phone, wrap between the parts of the name and not inside the chip or version. */}
+        {file.variant.match(/[^_-]+[_-]?/g)?.map((part, index) => (
+          <React.Fragment key={index}>
+            {part}
+            <wbr />
+          </React.Fragment>
+        ))}
+      </p>
+      {choice && choice !== UNIVERSAL && !file.chip && (
+        <p className="text-sm text-warn">
+          No {chipLabel(choice)} package, this is the universal one.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function FloatAccessoriesSelector() {
   const { versions, loading, failed } = useFloatAccessories();
   const [showOlder, setShowOlder] = React.useState(false);
-  const [newest, ...older] = links(versions);
+  const [choice, setChoice] = React.useState('');
+  const [newest, ...older] = versions;
+  const newestFile = newest && choosePackage(newest, choice);
+  const chips = availableChips(versions);
 
   return (
     <div className="card space-y-6 p-5 sm:p-6">
@@ -53,7 +83,7 @@ export function FloatAccessoriesSelector() {
               >
                 GitHub Releases
               </a>
-              . Pick the universal file without a chip name.
+              . Pick the file with the name of your chip. The one without a chip name is universal.
             </p>
           </Notice>
         )}
@@ -62,28 +92,77 @@ export function FloatAccessoriesSelector() {
           <p className="text-sm text-dim">No versions are available at the moment.</p>
         )}
 
+        {chips.length > 0 && (
+          <div className="space-y-1.5">
+            <label htmlFor="chip" className="text-sm font-semibold text-ink">
+              Chip of your VESC Express
+            </label>
+            <select
+              id="chip"
+              value={choice}
+              onChange={(e) => setChoice(e.target.value)}
+              aria-describedby="chip-help"
+              className="field"
+            >
+              <option value="" disabled>
+                Choose your chip
+              </option>
+              {chips.map((chip) => (
+                <option key={chip} value={chip}>
+                  {chipLabel(chip)}
+                </option>
+              ))}
+              <option value={UNIVERSAL}>Universal (chip not known)</option>
+            </select>
+            <p id="chip-help" className="text-sm leading-relaxed text-dim">
+              To find it, connect to the VESC Express in VESC Tool, open LispBM and send{' '}
+              <code className="whitespace-nowrap font-mono text-ink">(sysinfo 'hw-target)</code>{' '}
+              under “Console” on desktop or “REPL” on mobile.
+            </p>
+            {choice === UNIVERSAL && (
+              <Notice tone="warn" title="The package for your chip is the better choice">
+                <p>
+                  The universal package can be too large. Then it installs, but does not start and
+                  VESC Tool shows “Flash memory is full”.
+                </p>
+              </Notice>
+            )}
+          </div>
+        )}
+
         {newest && (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-inset p-4">
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-semibold tabular-nums text-ink">
-                  {newest.version.version}
+                  {newest.version}
                 </span>
-                <ReleaseBadge type={newest.version.releaseType} />
+                <ReleaseBadge type={newest.releaseType} />
               </div>
               <p className="text-sm text-dim">
-                Latest universal package · {new Date(newest.version.date).toLocaleDateString()}
+                Latest version · {new Date(newest.date).toLocaleDateString()}
               </p>
+              <div id="newest-file" aria-live="polite">
+                <PackageFile release={newest} choice={choice} />
+              </div>
             </div>
-            <a
-              href={newest.variant.zipUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-            >
-              <Download aria-hidden className="h-4 w-4" />
-              <span>Download {newest.version.version}</span>
-            </a>
+            {newestFile ? (
+              <a
+                href={newestFile.zipUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-describedby="newest-file"
+                className="btn btn-primary"
+              >
+                <Download aria-hidden className="h-4 w-4" />
+                <span>Download {newest.version}</span>
+              </a>
+            ) : (
+              <button type="button" disabled className="btn btn-primary">
+                <Download aria-hidden className="h-4 w-4" />
+                <span>Download {newest.version}</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -106,31 +185,40 @@ export function FloatAccessoriesSelector() {
             </button>
             {showOlder && (
               <ul className="divide-y divide-line border-t border-line">
-                {older.map(({ version, variant }) => (
-                  <li
-                    key={variant.zipUrl}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
-                  >
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="min-w-14 font-semibold tabular-nums text-ink">
-                        {version.version}
-                      </span>
-                      <ReleaseBadge type={version.releaseType} />
-                      <span className="tabular-nums text-muted">
-                        {new Date(version.date).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <a
-                      href={variant.zipUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-ghost btn-sm gap-1 text-accent-text hover:text-accent-text"
+                {older.map((release) => {
+                  const file = choosePackage(release, choice);
+                  return (
+                    <li
+                      key={release.version}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
                     >
-                      <Download aria-hidden className="h-3.5 w-3.5" />
-                      <span>Download</span>
-                    </a>
-                  </li>
-                ))}
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="min-w-14 font-semibold tabular-nums text-ink">
+                            {release.version}
+                          </span>
+                          <ReleaseBadge type={release.releaseType} />
+                          <span className="tabular-nums text-muted">
+                            {new Date(release.date).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <PackageFile release={release} choice={choice} />
+                      </div>
+                      {file && (
+                        <a
+                          href={file.zipUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Download ${file.variant}`}
+                          className="btn btn-ghost btn-sm flex-shrink-0 gap-1 text-accent-text hover:text-accent-text"
+                        >
+                          <Download aria-hidden className="h-3.5 w-3.5" />
+                          <span>Download</span>
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

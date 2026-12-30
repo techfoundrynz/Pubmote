@@ -43,12 +43,17 @@ afterEach(() => {
   limit.mockReset().mockResolvedValue({ success: true });
 });
 
-test('lists the universal package of each release, with a readable CORS response', async () => {
+test('lists the packages of each release, with a readable CORS response', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
     page([
       release('float_accessories-v4.4.1', [
-        'float_accessories_esp32s3-4.4.1.vescpkg',
+        'float_accessories_esp32-4.4.1.vescpkg',
+        'float_accessories_esp32s31-4.4.1.vescpkg',
         'float_accessories-4.4.1.vescpkg',
+        // Not packages of this version for one chip.
+        'float_accessories_esp32s3-4.4.0.vescpkg',
+        'float_accessories_debug-4.4.1.vescpkg',
+        'float_accessories_esp32c3-4.4.1.zip',
       ]),
       release('float_accessories-v4.3.0', ['float_accessories-4.3.0.vescpkg'], {
         isPrerelease: false,
@@ -71,8 +76,13 @@ test('lists the universal package of each release, with a readable CORS response
           'https://github.com/techfoundrynz/express_accessories/releases/download/float_accessories-v4.4.1/float_accessories-4.4.1.vescpkg',
       },
     ],
+    chips: ['esp32', 'esp32s31'].map((chip) => ({
+      chip,
+      variant: `float_accessories_${chip}-4.4.1.vescpkg`,
+      zipUrl: `https://github.com/techfoundrynz/express_accessories/releases/download/float_accessories-v4.4.1/float_accessories_${chip}-4.4.1.vescpkg`,
+    })),
   });
-  expect(list[1]).toMatchObject({ version: 'v4.3.0', releaseType: 'release' });
+  expect(list[1]).toMatchObject({ version: 'v4.3.0', releaseType: 'release', chips: [] });
 });
 
 test('skips other packages, drafts and releases without the universal package', async () => {
