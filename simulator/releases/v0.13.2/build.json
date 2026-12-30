@@ -1,0 +1,8 @@
+{
+  "kind": "tag",
+  "tag": "v0.13.2",
+  "pr": null,
+  "label": "Release v0.13.2",
+  "commit": "6b75c32b0cd797bc4974d7f31216683ce3b9635c",
+  "base": "1567d1e07afdcf4c1df647f54274de0e5080306d"
+}
