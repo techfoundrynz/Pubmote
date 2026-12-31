@@ -68,7 +68,7 @@ Rules:
 
 | Hook | Filled in | Goes to |
 | --- | --- | --- |
-| `pm_control::events::ControlEvents` | `boot.rs`, `connect_layers` | auto-off timer, pairing screen, settings page |
+| `pm_control::events::ControlEvents` | `boot.rs`, `connect_layers` | auto-off timer, pairing screen, connection alerts, settings page |
 | `power_management_set_display_off` | `boot.rs`, `connect_layers` | the display, before deep sleep |
 | `ButtonHooks` | `tasks.rs` | auto-off timer, vibration, the UI |
 | `ConsoleHooks` | `tasks.rs` | splash screen, frame counter, further commands |
@@ -104,7 +104,7 @@ Nearly all tasks are permanent. Those that only run at times wait for a start si
 | `System` | `power_management_task` | every 100 ms and on a request; battery and charger every second |
 | `System` | `buttons_task` | every 5 ms |
 | `System` | `imu_task` | every 50 ms |
-| `System` | `vehicle_monitor_task` | every 100 ms: duty cycle warning |
+| `System` | `vehicle_monitor_task` | every 100 ms and when the connection changes: duty cycle warning, connection alerts |
 | `System` | `led_task`, `buzzer_task`, `haptic_task` | while there is something to show or play |
 | `System` | `panel_task` | starts the panel, then reads the touch controller |
 | `System` | `sleep_timer_task`, `restart_task`, `log::writer`, `console_task` | on an event |
@@ -129,7 +129,8 @@ task itself stays and can start again.
 | Panel | the UI loop in `screens/src/display/ui_loop.rs` | brightness, rotation and sleep are requests that it handles between two frames |
 | Slint window | the `Ui` executor | other tasks use `invoke_from_event_loop` |
 | Charger, motion sensor, vibration chip | one service each, behind an async mutex | copies of the last reading |
-| What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **UI haptics**, which is only checked there |
+| What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding and connection alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **UI haptics**, which is only checked there |
+| Connection alerts | `services/src/connection_alerts.rs`, run by `vehicle_monitor_task` | They wait for a riding alert to end, and up to 1 s for another sound, then tell the state of that moment, at most one in 1.5 s. If the other sound goes on, they only vibrate |
 | Flash | the caller, on `Worker` | `exec::on_worker` |
 
 Three kinds of locks:

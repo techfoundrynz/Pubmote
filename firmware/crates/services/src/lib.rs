@@ -9,6 +9,7 @@ extern crate std;
 pub mod buzzer;
 pub mod callback_registry;
 pub mod charge;
+mod connection_alerts;
 pub mod console;
 pub mod diagnostic_log;
 pub mod game_store;

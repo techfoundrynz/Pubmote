@@ -114,6 +114,8 @@ export global UiState {
     in-out property <int> temp-units-index: 0;
     in-out property <int> distance-units-index: 0;
     in-out property <int> startup-sound-index: 0;
+    in property <bool> connection-alerts-supported: false;
+    in-out property <bool> connection-alerts: false;
     in property <bool> haptics-supported: false;
     in-out property <bool> haptics: true;
 
@@ -725,6 +727,8 @@ export component AppWindow inherits Window {
         temp-units-index <=> UiState.temp-units-index;
         distance-units-index <=> UiState.distance-units-index;
         startup-sound-index <=> UiState.startup-sound-index;
+        connection-alerts-supported: UiState.connection-alerts-supported;
+        connection-alerts <=> UiState.connection-alerts;
         haptics-supported: UiState.haptics-supported;
         haptics <=> UiState.haptics;
 

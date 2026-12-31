@@ -23,7 +23,7 @@ fn settings_and_pairing() {
     // An out-of-range rotation cannot be written down in Rust, so it is rejected when a number is converted.
     assert_eq!(ScreenRotation::from_raw(ScreenRotation::COUNT as i32), None);
     patch.bl_level = 10;
-    assert!(!settings_update_device(&patch, SETTINGS_DEVICE_BL_LEVEL | 1 << 14));
+    assert!(!settings_update_device(&patch, SETTINGS_DEVICE_BL_LEVEL | 1 << 15));
     assert_eq!(settings_get_device().bl_level, 123);
     assert!(!settings_update_device(&patch, 1 << 31));
 

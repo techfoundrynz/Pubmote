@@ -95,6 +95,7 @@ fn pairing_steps() {
     control_set_listener(ControlEvents {
         activity: || (),
         pairing: |event| EVENTS.lock().unwrap().push(event),
+        connection: || (),
         inputs_changed: || (),
     });
     let mut initial = SettingsSnapshot::ZERO;

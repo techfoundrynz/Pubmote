@@ -21,6 +21,7 @@ impl SettingsSnapshot {
             distance_units: DistanceUnits::Metric,
             startup_sound: StartupSound::Disabled,
             haptics: Haptics::On,
+            connection_alerts: ConnectionAlerts::Off,
             theme_color: 0,
             battery_display: BatteryDisplay::Percent,
             secondary_stat_display: SecondaryStat::Duty,
@@ -100,6 +101,7 @@ pub const SETTINGS_DEVICE_DOUBLE_PRESS_ACTION: u32 = 1 << 10;
 pub const SETTINGS_DEVICE_DIMMING_MODE: u32 = 1 << 11;
 pub const SETTINGS_DEVICE_LED_MODE: u32 = 1 << 12;
 pub const SETTINGS_DEVICE_HAPTICS: u32 = 1 << 13;
+pub const SETTINGS_DEVICE_CONNECTION_ALERTS: u32 = 1 << 14;
 
 /// Changes one member, or several with a mask in [`settings_update_device`].
 macro_rules! device_settings {
@@ -137,6 +139,7 @@ device_settings! {
     settings_set_dimming_mode, SETTINGS_DEVICE_DIMMING_MODE, dimming_mode, DimmingMode;
     settings_set_led_mode, SETTINGS_DEVICE_LED_MODE, led_mode, LedMode;
     settings_set_haptics, SETTINGS_DEVICE_HAPTICS, haptics, Haptics;
+    settings_set_connection_alerts, SETTINGS_DEVICE_CONNECTION_ALERTS, connection_alerts, ConnectionAlerts;
 }
 
 pub fn settings_set_calibration(calibration: &CalibrationSettings) -> bool {
