@@ -2,11 +2,15 @@
 use super::support::*;
 use pm_board::IMU_ENABLED;
 use pm_control::{
-    connection::{ConnectionState, connection_update_state},
+    connection::*,
     input_router::*,
+    receiver::{RSSI_NONE, receiver_start},
     stats::*,
 };
-use pm_core::telemetry_types::*;
+use pm_core::{
+    protocol::{PROTOCOL_BOARD_DATA_BYTES, command::REM_SET_CORE_DATA},
+    telemetry_types::*,
+};
 use pm_hal::{NvsValue, fake};
 use pm_screens::{
     display::{display_get_bl_level, display_get_hbm, display_set_bl_level, display_supports_hbm},
@@ -279,4 +283,32 @@ fn the_stick_drives_the_board_and_a_double_press_opens_the_menu() {
     app.assert_screen(Screen::Menu);
     app.state().invoke_menu_back();
     app.assert_screen(Screen::Stats);
+}
+
+#[test]
+fn the_signal_is_shown_only_while_connected() {
+    let _g = fake::start();
+    let paired = board(0x11, 6);
+    let app = App::with(|s| pair(s, &[paired], 0));
+    receiver_start().unwrap();
+    connection_start().unwrap();
+    app.open(Screen::Stats);
+    app.ui.advance_ms(20);
+    let mut packet = [0; 2 + PROTOCOL_BOARD_DATA_BYTES];
+    packet[..2].copy_from_slice(&[169, REM_SET_CORE_DATA]);
+    packet[2..6].copy_from_slice(&paired.secret_code.to_be_bytes());
+    let receive = |rssi| {
+        RECV.get().unwrap()(&paired.mac, &packet, 6, rssi);
+        app.ui.advance_ms(40);
+        stats_update(); // As the battery does.
+        app.ui.run_pending();
+        (connection_get_state(), app.state().get_rssi())
+    };
+    for _ in 0..2 {
+        connection_connect_to_default_peer();
+        assert_eq!(receive(-60), (ConnectionState::Connected, -60));
+        assert_eq!(receive(-80), (ConnectionState::Connected, -80));
+        connection_update_state(ConnectionState::Disconnected);
+        assert_eq!(receive(-50), (ConnectionState::Disconnected, RSSI_NONE)); // The board still sends.
+    }
 }
