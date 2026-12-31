@@ -15,6 +15,7 @@ use pm_control::{
     bms::bms_available,
     connection::{ConnectionState, connection_get_state},
     input_router::*,
+    receiver::RSSI_NONE,
     stats::*,
 };
 use pm_core::cformat::{Text, Value, printf};
@@ -242,7 +243,7 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
     set_text!(state, get_secondary_stat_left_value, set_secondary_stat_left_value, &text.secondary_value);
     set_text!(state, get_secondary_stat_left_label, set_secondary_stat_left_label, text.secondary_label);
     set_text!(state, get_board_battery, set_board_battery, &text.board_battery);
-    state.set_rssi(telemetry.signal_strength);
+    state.set_rssi(if connected { telemetry.signal_strength } else { RSSI_NONE });
     state.set_pocket_mode_active(update.pocket_mode);
     show_board_lights(state);
     set_text!(state, get_board_state_message, set_board_state_message, board_state_message);
