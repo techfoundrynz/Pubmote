@@ -7,7 +7,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | Screen | Result | Changed pixels |
 | --- | --- | --- |
 | round-240/about.png | identical | 0.000% |
-| round-240/board-lights.png | changed | 15.979% |
+| round-240/board-lights.png | changed | 16.896% |
 | round-240/boards-empty.png | identical | 0.000% |
 | round-240/boards-focus.png | added | — |
 | round-240/boards.png | identical | 0.000% |
@@ -44,7 +44,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-240/wifi-keyboard.png | identical | 0.000% |
 | round-240/wifi.png | identical | 0.000% |
 | round-466/about.png | identical | 0.000% |
-| round-466/board-lights.png | changed | 14.833% |
+| round-466/board-lights.png | changed | 15.603% |
 | round-466/boards-empty.png | identical | 0.000% |
 | round-466/boards-focus.png | added | — |
 | round-466/boards.png | identical | 0.000% |
@@ -81,7 +81,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-466/wifi-keyboard.png | identical | 0.000% |
 | round-466/wifi.png | identical | 0.000% |
 | square-410x502/about.png | identical | 0.000% |
-| square-410x502/board-lights.png | changed | 13.430% |
+| square-410x502/board-lights.png | changed | 18.178% |
 | square-410x502/boards-empty.png | identical | 0.000% |
 | square-410x502/boards-focus.png | added | — |
 | square-410x502/boards.png | identical | 0.000% |

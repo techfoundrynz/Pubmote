@@ -41,20 +41,25 @@ export component BoardLightsScreen inherits Page {
     // Shown in place of the controls.
     in property <string> message;
     in property <bool> high-beam-supported: false;
+    in property <bool> status-bar-supported: false;
     in property <bool> refloat-brightness: false;
+    // 0: the brightness is not known.
     in property <float> maximum: 100;
     in-out property <bool> high-beam-on: false;
     in-out property <float> riding: 0;
     in-out property <float> idle: 0;
+    in-out property <float> status-bar: 0;
     // A finger is on a slider.
     in-out property <bool> held: false;
     // What the user changed, as in the mask of the packet.
     callback changed-by-user(int);
 
     // The focused control may be one that goes away.
-    property <int> controls: (root.message == "" ? 1 : 0) + (root.high-beam-supported ? 2 : 0) + (root.refloat-brightness ? 4 : 0);
+    property <int> controls: (root.message == "" ? 1 : 0) + (root.high-beam-supported ? 2 : 0) + (root.refloat-brightness ? 4 : 0)
+        + (root.status-bar-supported ? 8 : 0);
     changed controls => { root.restore-focus(); }
     changed refloat-brightness => { root.held = false; }
+    changed status-bar-supported => { root.held = false; }
 
     title: "BOARD LIGHTS";
     show-back: true;
@@ -97,14 +102,14 @@ export component BoardLightsScreen inherits Page {
                     }
                 }
 
-                if root.refloat-brightness: Text {
+                if root.refloat-brightness && root.maximum > 0: Text {
                     text: "Refloat sets the brightness";
                     color: Theme.text-dim;
                     font-size: Theme.font-11;
                     wrap: word-wrap;
                 }
 
-                BrightnessRow {
+                if root.maximum > 0: BrightnessRow {
                     text: "Riding brightness";
                     enabled: !root.refloat-brightness;
                     maximum: root.maximum;
@@ -113,13 +118,23 @@ export component BoardLightsScreen inherits Page {
                     held <=> root.held;
                 }
 
-                BrightnessRow {
+                if root.maximum > 0: BrightnessRow {
                     text: "Idle brightness";
-                    last-in-group: true;
+                    last-in-group: !root.status-bar-supported;
                     enabled: !root.refloat-brightness;
                     maximum: root.maximum;
                     value <=> root.idle;
                     edited => { root.changed-by-user(8); }
+                    held <=> root.held;
+                }
+
+                if root.status-bar-supported: BrightnessRow {
+                    text: "Status bar brightness";
+                    last-in-group: true;
+                    enabled: !root.refloat-brightness;
+                    maximum: root.maximum;
+                    value <=> root.status-bar;
+                    edited => { root.changed-by-user(16); }
                     held <=> root.held;
                 }
             }

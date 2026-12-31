@@ -25,8 +25,8 @@
     {
       "name": "round-240/board-lights.png",
       "status": "changed",
-      "changed_pixels": 9204,
-      "percent": 15.979166666666666,
+      "changed_pixels": 9732,
+      "percent": 16.895833333333332,
       "before_size": [
         240,
         240
@@ -439,8 +439,8 @@
     {
       "name": "round-466/board-lights.png",
       "status": "changed",
-      "changed_pixels": 32211,
-      "percent": 14.833115364070071,
+      "changed_pixels": 33883,
+      "percent": 15.603068761627586,
       "before_size": [
         466,
         466
@@ -853,8 +853,8 @@
     {
       "name": "square-410x502/board-lights.png",
       "status": "changed",
-      "changed_pixels": 27641,
-      "percent": 13.429695850743368,
+      "changed_pixels": 37413,
+      "percent": 18.177533767369546,
       "before_size": [
         410,
         502
