@@ -233,6 +233,22 @@ fn another_sound_ends_first() {
     assert_eq!(remote.heard(500), connected());
 }
 
+/// The warning of an empty battery, or the music of a game.
+#[test]
+fn a_sound_without_end_only_leaves_the_vibration() {
+    let mut remote = Remote::new();
+    buzzer_play_sequence(&[BuzzerNote { frequency: 600, duration_ms: 500 }], true);
+    connection_update_state(Connected);
+    let (notes, effects) = remote.heard(1200);
+    if BUZZER_ENABLED {
+        assert!(notes.iter().all(|hz| *hz == 600) && buzzer_sequence_playing());
+    }
+    assert_eq!(effects, connected().1);
+    buzzer_stop();
+    assert_eq!(remote.heard(3000), nothing(), "not again");
+    assert_eq!(remote.change(Reconnecting), reconnecting());
+}
+
 #[test]
 fn turning_off_is_silent() {
     let mut remote = Remote::new();

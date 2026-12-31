@@ -130,7 +130,7 @@ task itself stays and can start again.
 | Slint window | the `Ui` executor | other tasks use `invoke_from_event_loop` |
 | Charger, motion sensor, vibration chip | one service each, behind an async mutex | copies of the last reading |
 | What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding and connection alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **UI haptics**, which is only checked there |
-| Connection alerts | `services/src/connection_alerts.rs`, run by `vehicle_monitor_task` | They wait for a riding alert or another sound to end, then tell the state of that moment, at most one in 1.5 s |
+| Connection alerts | `services/src/connection_alerts.rs`, run by `vehicle_monitor_task` | They wait for a riding alert to end, and up to 1 s for another sound, then tell the state of that moment, at most one in 1.5 s. If the other sound goes on, they only vibrate |
 | Flash | the caller, on `Worker` | `exec::on_worker` |
 
 Three kinds of locks:
