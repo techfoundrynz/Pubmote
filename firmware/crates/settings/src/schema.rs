@@ -443,9 +443,9 @@ fn fields() -> Vec<Field> {
         ),
         preference(
             "haptics",
-            "Haptics",
-            "Haptics",
-            "Vibrate for touches, the button and the stick. Riding alerts always vibrate",
+            "UI haptics",
+            "UI haptics",
+            "Vibrate for touches, the button, the stick and games. Riding alerts always vibrate",
             Options(off_on_options),
             |device| device.haptics as u32,
             apply!(Haptics, settings_set_haptics),

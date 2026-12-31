@@ -31,7 +31,7 @@ On remotes with a vibration motor:
 | Light tick | The stick moves the mark to another item, or changes a value. None at the end of a list, and none for the first move, which only shows the mark |
 | Soft buzz | You hold a key of the keyboard or the colour slider, at the moment it acts |
 
-Each action gives one vibration, and riding alerts come first. **Haptics** on the Settings page turns all vibrations
+Each action gives one vibration, and riding alerts come first. **UI haptics** on the Settings page turns all vibrations
 off but the riding alerts, also those of start, power off and games.
 
 ## Changing a value
