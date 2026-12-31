@@ -28,6 +28,8 @@ once into pictures in PSRAM, and each frame of the slide is put together from th
 - Only for horizontal slides.
 - The two pictures take 868,624 bytes at 466x466, and 823,280 at 410x502. Dialogs, games and long operations free
   the memory. If there is not enough, slides are drawn the ordinary way.
+- Drawing the pictures takes about 60 ms. The clock of the animations stands still meanwhile, so the slide does not
+  start with a jump.
 - The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still.
 - Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
   If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
@@ -48,14 +50,14 @@ Version 0.13.0 on a Pingumote (466x466), from the self-test image:
 
 So drawing is the limit, not the bus. Small changes are what makes a page smooth: keep the changed area small.
 
-The delivered frame rate of version 0.13.0 has not been recorded yet. The last ones of the older firmware, for
-comparison:
+Delivered frames per second. Those of version 0.13.3 come from the same remote:
 
-| | FPS | Version |
-| --- | ---: | --- |
-| Statistics page, values change | 57 to 58 | 0.9.18 |
-| Scrolling the menu | 48.7 | 0.10.4 |
-| Slide between two pages | 48 to 52 | 0.11.7 |
+| | 0.13.3 | Older firmware |
+| --- | ---: | ---: |
+| Statistics page, 30 readings per second | 30, all drawn | |
+| Statistics page, values change as fast as possible | 85 | 57 to 58 (0.9.18) |
+| Scrolling the menu | 52 | 48.7 (0.10.4) |
+| Slide between two pages | 55 to 57 | 48 to 52 (0.11.7) |
 
 ## Measuring
 
