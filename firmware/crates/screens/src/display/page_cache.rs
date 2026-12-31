@@ -11,7 +11,7 @@ use pm_hal::{Pool, heap::Buffer, time::now_us};
 use pm_ui::slint::{
     Rgb8Pixel,
     platform::{
-        software_renderer::{LineBufferProvider, RenderingRotation},
+        software_renderer::{LineBufferProvider, RenderingRotation, RepaintBufferType},
         update_timers_and_animations,
     },
 };
@@ -73,6 +73,8 @@ pub fn native_page_offset(rotation: RenderingRotation, x: f32, y: f32) -> PageOf
 pub struct PageSlideState {
     pub available: bool,
     pub active: bool,
+    /// A page is not at its place: under a finger, or on its way.
+    pub moving: bool,
     pub current: i32,
     pub outgoing: i32,
     pub incoming_x: f32,
@@ -110,6 +112,8 @@ pub struct PageCache {
     refresh_origin: bool,
     pub composing: bool,
     suppressed: bool,
+    /// Pages have moved in ordinary frames, so there is no picture of the page at rest.
+    moved: bool,
     origin_page: i32,
     captured_page: i32,
     composed_from: i32,
@@ -134,6 +138,7 @@ impl PageCache {
             refresh_origin: true,
             composing: false,
             suppressed: false,
+            moved: false,
             origin_page: -1,
             captured_page: -1,
             composed_from: -1,
@@ -143,6 +148,10 @@ impl PageCache {
     }
     pub fn state(&self) -> PageSlideState {
         (self.source.state)()
+    }
+    /// The pages have come to rest: one full frame gives the picture for the next slide.
+    pub(crate) fn wants_frame(&self, state: &PageSlideState) -> bool {
+        self.moved && !state.moving
     }
     fn image_range(&self, image: usize) -> Range<usize> {
         let pixels = self.width * self.height;
@@ -180,7 +189,14 @@ impl PageCache {
             self.suppressed = true;
         }
     }
+    /// Draws the whole page, also if nothing on it has changed since the last frame.
     fn capture(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
+        window.renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
+        self.refresh(window, buffers, page, image);
+        window.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+    }
+    /// Draws the page again if something on it has changed.
+    fn refresh(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
         struct Capture<'a> {
             line: &'a mut [Pixel],
             image: &'a mut [Pixel],
@@ -195,7 +211,7 @@ impl PageCache {
             }
         }
         // Rounded edges blend differently when only a part is repainted, so a change repaints the
-        // whole page. A page that does not change still renders nothing.
+        // whole page.
         window.set_full_alignment();
         self.select(page);
         let width = self.width;
@@ -213,6 +229,7 @@ impl PageCache {
         if !state.available {
             // Dialogs, games and long operations need the memory too: try again after them.
             self.failed = false;
+            self.moved = false;
             if self.storage.is_some() {
                 self.reset(window);
                 self.storage = None;
@@ -234,15 +251,17 @@ impl PageCache {
         }
         if !state.active {
             self.suppressed = false;
-            if self.composing {
+            if self.composing || self.wants_frame(state) {
                 self.reset(window);
             }
+            self.moved = state.moving;
             return false;
         }
         if self.suppressed || window.full_repaint_pending.get() {
             if self.composing {
                 self.reset(window);
             }
+            self.moved = true;
             return false;
         }
         if !self.composing || self.composed_from != state.outgoing || self.composed_to != state.current {
@@ -272,7 +291,7 @@ impl PageCache {
             }
         } else if !state.menu_closes && now_us() - self.updated_us >= REFRESH_US {
             // Not the stats page: it changes all the time during a ride, and drawing it takes two frames.
-            self.capture(window, buffers, state.current, 1);
+            self.refresh(window, buffers, state.current, 1);
             self.updated_us = now_us();
         }
         true
@@ -293,11 +312,11 @@ impl PageCache {
     }
     /// Before an ordinary frame: should its lines be copied into the outgoing image?
     pub fn start_mirror(&mut self, composing: bool, state: &PageSlideState) -> Mirror {
-        if !state.available || self.origin_page != state.current {
+        if !state.available || state.moving || self.origin_page != state.current {
             self.origin_valid = false;
         }
         let on = !composing
-            && !state.active
+            && !state.moving
             && self.storage.is_some()
             && state.available
             && (self.refresh_origin || self.origin_valid);

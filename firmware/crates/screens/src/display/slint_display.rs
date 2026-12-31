@@ -140,6 +140,7 @@ fn page_slide_state() -> PageSlideState {
     PageSlideState {
         available: window.get_native_slide_available(),
         active: window.get_native_slide_active(),
+        moving: window.get_native_pages_move(),
         current: window.get_native_slide_incoming() as i32,
         outgoing: window.get_native_slide_outgoing() as i32,
         incoming_x: window.get_native_slide_incoming_x(),
