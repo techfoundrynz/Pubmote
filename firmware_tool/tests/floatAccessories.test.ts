@@ -45,14 +45,19 @@ describe('Float Accessories versions', () => {
     ]);
   });
 
-  it('offers the package of the chosen chip, and the universal one if there is none', () => {
+  it('offers the package of the chosen chip, and the universal one for older versions', () => {
     const current = release('v4.4.1', ['esp32s31', 'esp32s3', 'esp32']);
     expect(choosePackage(current, 'esp32s3')?.variant).toBe('esp32s3-v4.4.1');
     expect(choosePackage(current, 'esp32')?.variant).toBe('esp32-v4.4.1');
-    for (const choice of [UNIVERSAL, 'esp32c3']) {
-      expect(choosePackage(current, choice)?.variant).toBe('v4.4.1');
-      expect(choosePackage(current, choice)?.chip).toBeUndefined();
-    }
+    expect(choosePackage(current, UNIVERSAL)).toEqual(current.variants[0]);
+    const old = release('v4.1.0');
+    expect(choosePackage(old, 'esp32c3')).toEqual(old.variants[0]);
+  });
+
+  it('offers nothing for a chip that the version does not run on', () => {
+    expect(choosePackage(release('v4.4.1', ['esp32s3']), 'esp32p4')).toBeNull();
+    for (const chip of ['esp32', 'esp32s31'])
+      expect(choosePackage(release('v4.1.0'), chip)).toBeNull();
   });
 
   it('needs a choice only if the release has packages for single chips', () => {
