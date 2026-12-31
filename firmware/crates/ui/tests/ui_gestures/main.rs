@@ -1329,6 +1329,36 @@ fn pets_gallery_by_stick_and_touch() {
     assert_eq!(actions(), ["key 0", "cancel"]);
     key(&app, Escape);
     assert_eq!(actions(), ["back"]);
+    // Done on the keyboard starts a search. Apply is off until the pet that it finds is complete.
+    let weak = app.as_weak();
+    state.on_wifi_done(move || {
+        let app = weak.unwrap();
+        let state = app.global::<UiState>();
+        state.set_wifi_editing(false);
+        state.set_pets_pages(0);
+        state.set_pets_button_enabled(false);
+        state.set_pets_progress(0);
+    });
+    let (search, apply, done) = ([(170.0, 420.0); 2], [(290.0, 420.0); 2], [(290.0, 395.0); 2]);
+    swipe(&app, &search);
+    assert_eq!(actions(), ["find"]);
+    state.set_wifi_editing(true);
+    settle(&w);
+    swipe(&app, &done);
+    assert!(!state.get_wifi_editing());
+    state.set_pets_pages(1);
+    state.set_pet_image(slint::Image::from_rgba8(slint::SharedPixelBuffer::new(156, 169)));
+    state.set_pets_progress(50);
+    settle(&w);
+    swipe(&app, &apply);
+    assert_eq!(actions(), [""; 0]);
+    state.set_pets_progress(-1);
+    state.set_pets_button_enabled(true);
+    settle(&w);
+    swipe(&app, &apply);
+    assert_eq!(actions(), ["primary"]);
+    state.set_pets_pages(3);
+    settle(&w);
     // A swipe, and a tap on the arrow at the right.
     swipe(&app, &[(300.0, 230.0), (270.0, 230.0), (220.0, 230.0), (150.0, 230.0)]);
     assert_eq!(actions(), ["page 2"]);

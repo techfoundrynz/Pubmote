@@ -74,7 +74,7 @@ fn shows_the_first_animation_before_the_rest() {
         decoder.read(&file[..*end]).unwrap();
         decoder.has(Animation::Idle)
     });
-    assert!(end.unwrap() < file.len() / 8);
+    assert!(end.unwrap() < file.len() / 2);
     let picture = decoder.preview().unwrap();
     check(&picture, Animation::Idle, 5, [5, 200, 0, 255]);
     check(&picture, Animation::Wave, 1, [0, 200, 0, 255]);

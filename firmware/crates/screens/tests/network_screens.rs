@@ -619,7 +619,7 @@ fn pet(red: u8) -> Vec<u8> {
     test_file(|animation, _| red + animation as u8)
 }
 fn install(red: u8) {
-    exec::block_on(pet_install("Cat".into(), "cat".into(), pet(red).into())).unwrap();
+    exec::block_on(pet_install("Cat".into(), "cat".into(), &pet(red))).unwrap();
 }
 /// Three pages. The pet on page n has the red 10 * n. A search for "two" finds only the second one.
 fn pets(request: &str) -> Vec<u8> {
@@ -794,6 +794,9 @@ fn search_in_the_gallery() {
     // The next visit starts without a search.
     find(&[(6, 2), (7, 2), (4, 3)], "two");
     t.wait_pet_of(2, 1, 1);
+    t.press_pets();
+    t.wait("the found pet is installed", |t| t.pets_state().1 == "Installed" && !ui_processing_active());
+    assert_eq!(pet_installed().unwrap().name, "Pet 2");
     state.invoke_pets_back();
     t.wait_restored(Screen::Extras);
     t.open(Screen::Pets);
@@ -820,11 +823,18 @@ fn a_failed_download_keeps_the_installed_pet_and_can_be_repeated() {
     t.press_pets();
     t.wait_pet(1);
     // The flash is full or broken.
-    flash::fail_after(Some(20));
+    flash::fail_after(Some(5));
     t.press_pets();
     t.wait("failure", |_| !ui_processing_active());
     assert_eq!(t.ui.state().get_operation_error(), "The operation could not finish. Please try again.");
     assert_eq!(pet_installed().unwrap().name, "Cat");
+    // Another try has the whole file.
+    flash::fail_after(None);
+    t.ui.state().set_operation_error("".into());
+    t.press_pets();
+    t.wait("second try", |_| !ui_processing_active());
+    assert_eq!(pet_installed().unwrap().name, "Pet 1");
+    assert!(pet_picture(&pet_installed().unwrap()).is_ok());
 }
 #[test]
 fn leaving_the_gallery_while_it_loads() {

@@ -61,7 +61,7 @@ pub fn prepare(mac: Mac, channel: u8, secret: u32, vehicle: u8) -> EspResult {
 /// Installs a pet as the server sends it. Call it after [`Games::install`] and before [`start`].
 pub fn install_pet(file: &Path) -> io::Result<()> {
     let name = file.file_stem().unwrap_or_default().to_string_lossy().into();
-    pm_hal::exec::block_on(pet_install(name, String::new(), std::fs::read(file)?.into()))
+    pm_hal::exec::block_on(pet_install(name, String::new(), &std::fs::read(file)?))
         .map_err(|e| io::Error::other(e.to_string()))
 }
 /// The games of the remote, which follow the Lua files in a folder.
