@@ -348,10 +348,19 @@ fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
     for rotation in ROTATIONS {
         slint_esp_set_rotation(rotation);
         rig.run_ms(500);
-        for screen in [Screen::Extras, Screen::Menu, Screen::Stats, Screen::BoardLights, Screen::Stats, Screen::Menu] {
+        for screen in [
+            Screen::Extras,
+            Screen::Menu,
+            Screen::Stats,
+            Screen::BoardLights,
+            Screen::Stats,
+            Screen::Bms,
+            Screen::Stats,
+            Screen::Menu,
+        ] {
             rig.ui.state().set_screen(screen);
             // The edge of the screen cuts the rounded chip of the stats page.
-            let allowed = if matches!(screen, Screen::Stats | Screen::BoardLights) { W } else { 0 };
+            let allowed = if matches!(screen, Screen::Stats | Screen::BoardLights | Screen::Bms) { W } else { 0 };
             rig.assert_slide(&format!("{rotation:?} {screen:?}"), allowed);
         }
     }

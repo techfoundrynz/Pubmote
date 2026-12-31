@@ -1,5 +1,6 @@
 //! From the voltage at the stick to the bytes on the air: the real input tasks, router and transmitter together.
 use pm_control::{
+    bms::*,
     comms::{self, *},
     connection::{self, *},
     input_router::*,
@@ -16,6 +17,7 @@ use pm_core::{
 use pm_hal::{
     EspErr,
     fake::{self, adc, espnow, exec::run_for_ms, gpio},
+    sync::Critical,
     time::{delay_ticks, now_ms},
 };
 use pm_settings::{state::*, types::*};
@@ -262,17 +264,20 @@ fn nothing_is_sent_when_the_link_is_off() {
     assert_eq!(frames(from), []);
 }
 
-/// The time and the bytes after the code of all requests about the lights.
-fn light_requests(from: i64) -> Vec<(i64, Vec<u8>)> {
+/// The time and the bytes after the code of all requests with this command.
+fn requests(command: u8, from: i64) -> Vec<(i64, Vec<u8>)> {
     let request = |(at, event): &(i64, espnow::Event)| match event {
-        espnow::Event::Send { data, .. } if *at > from && data[1] == REM_SET_LIGHTS => Some((*at, data[6..].to_vec())),
+        espnow::Event::Send { data, .. } if *at > from && data[1] == command => Some((*at, data[6..].to_vec())),
         _ => None,
     };
     espnow::with(|s| s.events.iter().filter_map(request).collect())
 }
-#[test]
-fn requests_about_the_lights_never_delay_the_stick() {
-    let _g = ride();
+fn light_requests(from: i64) -> Vec<(i64, Vec<u8>)> {
+    requests(REM_SET_LIGHTS, from)
+}
+/// A ride with a board that sends its telemetry.
+fn ride_with_telemetry() -> fake::Guard {
+    let guard = ride();
     fake::exec::spawn(receiver::receiver_task());
     receiver::receiver_start().unwrap();
     fake::exec::spawn(async {
@@ -282,6 +287,11 @@ fn requests_about_the_lights_never_delay_the_stick() {
         }
     });
     run_for_ms(200);
+    guard
+}
+#[test]
+fn requests_about_the_lights_never_delay_the_stick() {
+    let _g = ride_with_telemetry();
     let from = now_ms();
     lights_set_read_interval(1000);
     run_for_ms(60);
@@ -316,4 +326,78 @@ fn requests_about_the_lights_never_delay_the_stick() {
     let moving = frames(from);
     assert!(moving.len() >= 19 && moving.windows(2).all(|f| f[1].0 - f[0].0 == 20), "{moving:?}");
     assert_eq!(light_requests(from), []);
+}
+
+/// Answers like a board with a BMS of 50 cells: 4.000 V, and the cell number in mV on top.
+async fn bms_with_50_cells(answered: &'static Critical<i64>) {
+    loop {
+        let now = now_ms();
+        for (_, request) in requests(REM_GET_BMS, answered.get()).into_iter().filter(|r| r.0 < now) {
+            let secret = SECRET.to_be_bytes();
+            let answer = if request[0] == 255 {
+                let summary = [50, 1, 80, 0x4E, 0x20, 0, 0, 0x0F, 0xA0, 0x0F, 0xD1, 30, 30];
+                [&[169, REM_BMS_SUMMARY], &secret[..], &summary].concat()
+            } else {
+                let cells = (request[0]..50.min(request[0] + 24)).flat_map(|i| (4000 + u16::from(i)).to_be_bytes());
+                [&[169, REM_BMS_CELLS], &secret[..], &[request[0]]].concat().into_iter().chain(cells).collect()
+            };
+            espnow::receive(&BOARD, &answer, 6, -50);
+        }
+        answered.set(now - 1);
+        delay_ticks(5).await;
+    }
+}
+#[test]
+fn requests_about_the_bms_never_delay_the_stick() {
+    let _g = ride_with_telemetry();
+    static ANSWERED: Critical<i64> = Critical::new(0);
+    ANSWERED.set(now_ms());
+    fake::exec::spawn(bms_with_50_cells(&ANSWERED));
+    let from = now_ms();
+    // More than any page asks for: both at once.
+    lights_set_read_interval(1000);
+    bms_set_reads(1000, true);
+    run_for_ms(3000);
+    let view = bms_view().unwrap();
+    assert!((0..50).all(|i| view.cells[i] == 4000 + i as u16) && !view.old, "{view:?}");
+
+    // At rest the stick keeps its rhythm, and there is one packet at a time.
+    let at_rest = frames(from);
+    assert!(at_rest.windows(2).all(|f| f[1].0 - f[0].0 == 100), "{at_rest:?}");
+    let bms = requests(REM_GET_BMS, from);
+    assert!(bms.iter().map(|r| r.1[0]).take(8).eq([255, 0, 24, 48, 255, 0, 24, 48]), "{bms:?}");
+    let mut times: Vec<_> = at_rest.iter().map(|f| f.0).collect();
+    times.extend(bms.iter().chain(&light_requests(from)).map(|r| r.0));
+    let count = times.len();
+    times.sort();
+    times.dedup();
+    assert_eq!(times.len(), count, "two packets in one pass");
+
+    // Each step of the stick goes out at once, also if a request is due in the same pass.
+    for step in 0..150 {
+        let (y, wanted) = if step % 2 == 0 { (3900, 1.0) } else { (100, -1.0) };
+        let from = now_ms();
+        stick(MIDDLE, y);
+        run_for_ms(37 + step % 60);
+        let first = frames(from).into_iter().find(|f| f.1.0 == wanted).unwrap_or_else(|| panic!("step {step}"));
+        assert!(first.0 - from <= LATEST_MS, "step {step}: {} ms", first.0 - from);
+    }
+    assert!(requests(REM_GET_BMS, from).len() > bms.len() + 20, "nothing was asked meanwhile");
+
+    // A moving stick has every pass for itself.
+    adc::read_with(Box::new(|pin| Ok(if pin == Y { 2100 + 18 * (now_ms() % 100) as i32 } else { MIDDLE })));
+    run_for_ms(40);
+    let from = now_ms();
+    run_for_ms(1500);
+    let moving = frames(from);
+    assert!(moving.windows(2).all(|f| f[1].0 - f[0].0 == 20), "{moving:?}");
+    assert_eq!(requests(REM_GET_BMS, from), []);
+}
+#[test]
+fn the_longest_packet_of_the_bms_fits_into_the_queue() {
+    for kind in [CommsType::Espnow, CommsType::Ble] {
+        let mut packet = [0; 80];
+        let len = comms_write_headers(&mut packet, &[REM_BMS_CELLS; 6 + 2 * 24], kind);
+        assert_eq!(CommsEvent::new(&BOARD, &packet[..len], 6, -50).data(), &packet[..len]);
+    }
 }

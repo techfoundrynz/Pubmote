@@ -1,6 +1,6 @@
 //! Cached navigation state; safe to query from any task.
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
-use pm_control::{lights::lights_set_read_interval, pairing::pairing_set_screen_open};
+use pm_control::{bms::bms_set_reads, lights::lights_set_read_interval, pairing::pairing_set_screen_open};
 use pm_ui::Screen;
 
 static CACHED_ACTIVE_SCREEN: AtomicU8 = AtomicU8::new(Screen::Splash as u8);
@@ -21,9 +21,14 @@ pub(crate) fn set_cached_active_screen(screen: Screen) {
         Screen::BoardLights => 1000,
         _ => 0,
     });
+    match screen {
+        Screen::Stats => bms_set_reads(5000, false),
+        Screen::Bms => bms_set_reads(1000, true),
+        _ => bms_set_reads(0, false),
+    }
 }
 /// Every screen, in the order of the `.slint` enum.
-pub const ALL_SCREENS: [Screen; 17] = [
+pub const ALL_SCREENS: [Screen; 18] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -41,6 +46,7 @@ pub const ALL_SCREENS: [Screen; 17] = [
     Screen::Extras,
     Screen::DisplayTest,
     Screen::BoardLights,
+    Screen::Bms,
 ];
 pub fn is_about_screen_active() -> bool {
     is(Screen::About)

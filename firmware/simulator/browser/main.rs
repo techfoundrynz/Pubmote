@@ -189,7 +189,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "open-pairing" => screen(ui, "boards"),
         "open-board-lights" => screen(ui, "board-lights"),
         "toggle-board-lights" => set(ui, "lights-on", !boolean(get(ui, "lights-on"))),
-        "board-lights-refresh" | "board-lights-changed" => {}
+        "board-lights-refresh" | "board-lights-changed" | "bms-refresh" => {}
         "open-about" => screen(ui, "about"),
         "open-wifi" => {
             wifi_scan(ui);
@@ -263,6 +263,11 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "secondary-stat-left-clicked" => {
             let duty = string(get(ui, "secondary-stat-left-label")) != "Duty";
             set(ui, "secondary-stat-left-label", text(if duty { "Duty" } else { "Temp" }));
+        }
+        "board-battery-long-pressed" => {
+            if string(get(ui, "bms-message")).is_empty() {
+                screen(ui, "bms");
+            }
         }
         "board-battery-clicked" => {
             let voltage = string(get(ui, "board-battery")).ends_with('%');
@@ -415,6 +420,33 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
     }
 }
 
+/// 50 cells: number 14 is the lowest one, number 31 the highest one.
+fn bms(ui: &ComponentInstance) {
+    set(ui, "bms-charge", text("82%"));
+    set(ui, "bms-voltage", text("194.92 V"));
+    let rows = [
+        ("Lowest cell 14", "3.880 V"),
+        ("Highest cell 31", "3.920 V"),
+        ("Difference", "40 mV"),
+        ("Current", "3.2 A"),
+        ("Hottest cell", "31 C"),
+        ("BMS temperature", "28 C"),
+        ("Balancing", "Yes"),
+    ];
+    let row = |(label, value)| record(&[("label", text(label)), ("value", text(value)), ("warning", false.into())]);
+    set(ui, "bms-rows", list(rows.map(row).into()));
+    let cell = |i| {
+        record(&[
+            ("voltage", [3.898, 3.88, 3.92][(i == 13) as usize + 2 * (i == 30) as usize].into()),
+            ("level", [0.49, 0.4, 0.6][(i == 13) as usize + 2 * (i == 30) as usize].into()),
+            ("lowest", (i == 13).into()),
+            ("highest", (i == 30).into()),
+            ("balancing", (i == 30).into()),
+            ("warning", false.into()),
+        ])
+    };
+    set(ui, "bms-cells", list((0..50).map(cell).collect()));
+}
 pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, width: f64, height: f64, square: bool) {
     theme(ui, "panel-res", width.min(height));
     theme(ui, "panel-width", width);
@@ -476,6 +508,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         ])]),
     );
     boards(ui, true);
+    bms(ui);
     wifi_scan(ui);
     apply_settings(ui);
     let weak = ui.as_weak();
@@ -707,6 +740,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     };
     set(ui, "board-lights-message", text(message));
     set(ui, "refloat-brightness", lights == "refloat");
+    set(ui, "bms-message", text(if connected { "" } else { "No board connected" }));
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));
@@ -988,6 +1022,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "settings",
             "boards",
             "board-lights",
+            "bms",
             "pairing",
             "wifi",
             "input-calibration",
@@ -1047,6 +1082,7 @@ fn capture_scenarios(
         "boards",
         "boards-empty",
         "board-lights",
+        "bms",
         "pairing",
         "wifi",
         "wifi-keyboard",
@@ -1072,6 +1108,7 @@ fn capture_scenarios(
         "settings-color-edit",
         "settings-pages-focus",
         "boards-focus",
+        "bms-focus",
         "header-focus",
         "keyboard-focus",
         "switch-focus",
@@ -1123,6 +1160,7 @@ fn capture_scenarios(
                 "input-calibration"
             }
             "boards-focus" => "boards",
+            "bms-focus" => "bms",
             "stats-disconnected" | "stats-low-battery" => "stats",
             "charge-full" | "charge-estimate" | "charge-no-current" => "charge",
             "boards-empty" => {
@@ -1199,6 +1237,13 @@ fn capture_scenarios(
                     let _ = ui.window().take_snapshot()?;
                     send_key(&ui, slint::platform::Key::Return);
                     let _ = ui.window().take_snapshot()?;
+                }
+                "bms-focus" => {
+                    // Scrolls to the cells.
+                    send_key(&ui, slint::platform::Key::Return);
+                    for _ in 0..4 {
+                        send_key(&ui, slint::platform::Key::Tab);
+                    }
                 }
                 "switch-focus" => {
                     // This page starts at its first inversion switch.

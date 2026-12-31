@@ -1,4 +1,5 @@
 use crate::{
+    bms::bms_link_lost,
     boards::{get_default_device_index, save_pairing_data, set_default_device_index, stats_init},
     lights::lights_link_lost,
     receiver::{receiver_deinit, receiver_lock_channel, receiver_start},
@@ -62,6 +63,7 @@ pub fn connection_update_state(state: ConnectionState) {
     LAST_STATE_CHANGE.set(get_current_time_ms());
     if state != ConnectionState::Connected {
         lights_link_lost();
+        bms_link_lost();
     }
     match connection_get_state() {
         ConnectionState::Disconnected => stats_init(),
@@ -204,6 +206,7 @@ pub mod fake {
     pub fn reset() {
         SERVICE.reset();
         lights_link_lost();
+        bms_link_lost();
         CONNECTION_STATE.store(ConnectionState::Disconnected as i32, SeqCst);
         PAIRING_STATE.store(PairingState::Unpaired as i32, SeqCst);
         AUTO_RECONNECT.store(true, SeqCst);

@@ -9,12 +9,13 @@ use pm_screens::{
     ui::color_utils::generate_color_slider_track,
 };
 use pm_ui::{
-    ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme, UiState, WifiNetwork,
+    BmsCell, BmsRow, ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme,
+    UiState, WifiNetwork,
     slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 37] = [
+pub const SCENARIOS: [&str; 39] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
@@ -23,6 +24,7 @@ pub const SCENARIOS: [&str; 37] = [
     "boards",
     "boards-empty",
     "board-lights",
+    "bms",
     "pairing",
     "wifi",
     "wifi-keyboard",
@@ -48,6 +50,7 @@ pub const SCENARIOS: [&str; 37] = [
     "settings-color-edit",
     "settings-pages-focus",
     "boards-focus",
+    "bms-focus",
     "header-focus",
     "keyboard-focus",
     "switch-focus",
@@ -89,6 +92,32 @@ fn hsv(h: f64, s: f64, v: f64) -> Color {
     };
     let byte = |f: f64| ((f + v - c) * 255.0) as u8;
     Color::from_rgb_u8(byte(r), byte(g), byte(b))
+}
+/// 50 cells: number 14 is the lowest one, number 31 the highest one.
+fn bms(ui: &Ui) {
+    let state = ui.state();
+    state.set_bms_charge("82%".into());
+    state.set_bms_voltage("194.92 V".into());
+    let row = |(label, value): (&str, &str)| BmsRow { label: label.into(), value: value.into(), warning: false };
+    let rows = [
+        ("Lowest cell 14", "3.880 V"),
+        ("Highest cell 31", "3.920 V"),
+        ("Difference", "40 mV"),
+        ("Current", "3.2 A"),
+        ("Hottest cell", "31 C"),
+        ("BMS temperature", "28 C"),
+        ("Balancing", "Yes"),
+    ];
+    state.set_bms_rows(model(rows.map(row).into()));
+    let cell = |i| BmsCell {
+        voltage: [3.898, 3.88, 3.92][(i == 13) as usize + 2 * (i == 30) as usize],
+        level: [0.49, 0.4, 0.6][(i == 13) as usize + 2 * (i == 30) as usize],
+        lowest: i == 13,
+        highest: i == 30,
+        balancing: i == 30,
+        warning: false,
+    };
+    state.set_bms_cells(model((0..50).map(cell).collect()));
 }
 fn apply_settings(ui: &Ui) {
     let (state, theme) = (ui.state(), ui.window().global::<Theme>());
@@ -163,6 +192,7 @@ fn initialize(ui: &Ui, controls: Controls) {
     let network = |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Simulated • secured • -45 dBm".into() };
     state.set_wifi_networks(model(vec![network("Simulator Wi-Fi"), network("Workshop")]));
     state.set_wifi_status("Two simulated networks found".into());
+    bms(ui);
     apply_settings(ui);
 
     let weak = ui.window().as_weak();
@@ -211,6 +241,7 @@ fn show_telemetry(ui: &Ui, c: Controls) {
     state.set_utilization_fraction((speed / 65.0).clamp(0.0, 1.0) as f32);
     state.set_is_connected(c.connected);
     state.set_board_lights_message(if c.connected { "" } else { "No board connected" }.into());
+    state.set_bms_message(if c.connected { "" } else { "No board connected" }.into());
     state.set_connection_state(if c.connected { 2 } else { 0 });
     state.set_connection_state_label(if c.connected { "Connected" } else { "Disconnected" }.into());
     state.set_menu_connect_label(if c.connected { "Disconnect" } else { "Connect" }.into());
@@ -235,6 +266,7 @@ fn target(name: &str) -> Screen {
         "menu" | "menu-focus" | "header-focus" | "shutdown-focus" | "shutdown-dialog" => Screen::Menu,
         "boards" | "boards-empty" | "boards-focus" => Screen::Boards,
         "board-lights" => Screen::BoardLights,
+        "bms" | "bms-focus" => Screen::Bms,
         "pairing" => Screen::Pairing,
         "wifi" | "wifi-keyboard" | "keyboard-focus" => Screen::Wifi,
         "input-calibration" | "switch-focus" => Screen::InputCalibration,
@@ -348,6 +380,13 @@ fn move_focus(ui: &Ui, name: &str) {
             ui.render();
             ui.key(Key::Return);
             ui.render();
+        }
+        "bms-focus" => {
+            // Scrolls to the cells.
+            ui.key(Key::Return);
+            for _ in 0..4 {
+                ui.key(Key::Tab);
+            }
         }
         "switch-focus" => {} // The page starts at its first switch.
         _ => {

@@ -1,5 +1,5 @@
 //! The Stats page: shows the telemetry of the board, and dims the display by the pose of the remote.
-use crate::screens::ui_access::{global, on_ui, open_screen};
+use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
 use crate::{
     display::*,
     screens::{board_lights_screen::show_board_lights, charge_screen::charge_screen_finish_boot},
@@ -12,6 +12,7 @@ use core::{
 };
 use pm_board::IMU_ENABLED;
 use pm_control::{
+    bms::bms_available,
     connection::{ConnectionState, connection_get_state},
     input_router::*,
     stats::*,
@@ -36,7 +37,7 @@ use pm_settings::{
     types::*,
 };
 use pm_ui::{
-    Screen, UiState,
+    Haptics, Screen, UiState,
     slint::{ComponentHandle, SharedString, platform::Key, platform::WindowEvent},
 };
 
@@ -374,6 +375,12 @@ pub fn setup_stats_properties() {
             });
             stats_update_screen_display();
             ui_save_quietly(save_device_settings);
+        });
+        state.on_board_battery_long_pressed(|| {
+            if bms_available() {
+                on_ui(|ui| ui.global::<Haptics>().invoke_hold());
+                set_screen(Screen::Bms);
+            }
         });
         state.on_secondary_stat_left_clicked(|| {
             // Cycle secondary stat.

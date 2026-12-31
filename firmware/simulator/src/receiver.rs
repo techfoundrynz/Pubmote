@@ -16,11 +16,52 @@ const COMMAND_PAIR_BOND: u8 = 11;
 const COMMAND_PAIR_COMPLETE: u8 = 12;
 const COMMAND_CORE_DATA: u8 = 100;
 const COMMAND_LIGHTS: u8 = 101;
+const COMMAND_BMS_SUMMARY: u8 = 102;
+const COMMAND_BMS_CELLS: u8 = 103;
 const COMMAND_INPUT: u8 = 150;
 const COMMAND_SET_LIGHTS: u8 = 151;
+const COMMAND_GET_BMS: u8 = 152;
 const PAIRING_TIMEOUT_MS: i64 = 60_000;
 /// Telemetry stops when the remote has been quiet for this long.
 const ACTIVITY_MS: i64 = 1000;
+
+/// The BMS of the board.
+#[derive(Clone, Default, Debug)]
+pub struct Bms {
+    /// mV. Bit 15 is set for a cell that is balancing.
+    pub cells: Vec<u16>,
+    pub fresh: bool,
+}
+impl Bms {
+    /// All cells are at most half of `spread` away from `volts`. The highest one is balancing.
+    pub fn new(count: usize, volts: f32, spread: f32) -> Bms {
+        // Mixes the cells, so that they do not look sorted.
+        let place = |i: usize| (i * 7 + 3) % count.max(1);
+        let volts = |i| volts + spread * (place(i) as f32 / count.saturating_sub(1).max(1) as f32 - 0.5);
+        let mut cells: Vec<u16> = (0..count).map(|i| (volts(i) * 1000.0).round() as u16).collect();
+        if let Some(highest) = cells.iter_mut().max() {
+            *highest |= 0x8000;
+        }
+        Bms { cells, fresh: true }
+    }
+    fn millivolts(&self) -> impl Iterator<Item = u16> {
+        self.cells.iter().map(|cell| cell & 0x7FFF)
+    }
+    /// `charge` is from 0 to 1.
+    fn summary(&self, charge: f32) -> Vec<u8> {
+        let sum: u32 = self.millivolts().map(u32::from).sum();
+        let ends = [self.millivolts().min(), self.millivolts().max()].map(Option::unwrap_or_default);
+        let mut out = vec![self.cells.len() as u8, 4 | 64 | self.fresh as u8, (charge * 100.0).round() as u8];
+        out.extend(((sum / 10) as u16).to_be_bytes());
+        out.extend(32i16.to_be_bytes()); // 3.2 A
+        out.extend(ends.map(u16::to_be_bytes).as_flattened());
+        out.extend([31, 28]);
+        out
+    }
+    fn part(&self, from: usize) -> Vec<u8> {
+        self.cells.iter().skip(from).take(24).flat_map(|cell| cell.to_be_bytes()).collect()
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Telemetry {
@@ -102,6 +143,7 @@ pub struct Receiver {
     pub telemetry: Telemetry,
     /// Flags, riding, idle, status bar and maximum brightness. `None`: Float Accessories is too old to know the request.
     pub lights: Option<[u8; 5]>,
+    pub bms: Bms,
     /// Packets per second, `pubmote-loop-delay` in the Lisp code.
     pub rate: u32,
     /// False: the board is off or out of range.
@@ -127,6 +169,7 @@ impl Receiver {
             vehicle: 1,
             telemetry: Telemetry::default(),
             lights: Some([LIGHTS_READY, 80, 30, 20, 100]),
+            bms: Bms::new(20, 3.9, 0.04),
             rate: 30,
             on: true,
             remote: None,
@@ -203,6 +246,14 @@ impl Receiver {
                     lights[3] = status;
                 }
                 let reply = [&[COMMAND_LIGHTS], &self.secret.to_be_bytes()[..], &[sequence], &lights[..]].concat();
+                return Some(Self::packet(from, &reply));
+            }
+            COMMAND_GET_BMS if payload.len() == 6 => {
+                let secret = self.secret.to_be_bytes();
+                let reply = match payload[5] {
+                    255 => [&[COMMAND_BMS_SUMMARY], &secret[..], &self.bms.summary(self.telemetry.battery)].concat(),
+                    from => [&[COMMAND_BMS_CELLS], &secret[..], &[from], &self.bms.part(from.into())].concat(),
+                };
                 return Some(Self::packet(from, &reply));
             }
             COMMAND_INPUT if payload.len() == 17 => {
@@ -398,6 +449,17 @@ mod tests {
         );
         receiver.lights = None;
         assert_eq!(receiver.receive(REMOTE, &request([9, 0, 0, 0, 0, 0]), 0), None);
+    }
+    #[test]
+    fn bms_is_reported_in_parts() {
+        let request = |from: u8| [&[MAGIC, COMMAND_GET_BMS], &1234i32.to_le_bytes()[..], &[from]].concat();
+        let mut receiver = paired();
+        (receiver.bms, receiver.telemetry.battery) = (Bms::new(50, 4.2, 0.1), 0.5);
+        let mut data = |from| receiver.receive(REMOTE, &request(from), 0).unwrap().data;
+        let summary = [50, 69, 50, 0x52, 0x08, 0, 32, 0x10, 0x36, 0x10, 0x9A, 31, 28];
+        assert_eq!(data(255), [&[169, 102, 0, 0, 0x04, 0xD2][..], &summary].concat());
+        assert_eq!([0, 24, 48, 50].map(|from| data(from).len()), [55, 55, 11, 7]);
+        assert_eq!(data(48), [169, 103, 0, 0, 0x04, 0xD2, 48, 0x10, 0x86, 0x10, 0x94]);
     }
     #[test]
     fn version_request_is_answered() {

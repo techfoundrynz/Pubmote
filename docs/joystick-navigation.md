@@ -48,6 +48,9 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 
 - **Stats**: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
   **None**. A tap on the middle or on the battery shows other values.
+- **BMS**: hold the battery of the Stats page for 0.6 seconds to open this page, if the board has a BMS. The chart
+  shows all cells. The longest and the shortest bar are blue, and a cell that is balancing has a yellow mark. Press on
+  the values to scroll them. Nothing can be changed here.
 - When you come back from the menu, the stick must first go to its middle before it controls the board again.
 - **Dialogs** start on **Cancel**. While the remote is busy, it takes no input.
 - **Calibration of the stick**: while it measures, only the button works. It goes to the next step, and a double

@@ -9,6 +9,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod adc;
+pub mod bms;
 pub mod boards;
 pub mod commands;
 pub mod comms;
