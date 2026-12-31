@@ -109,10 +109,19 @@ impl Rig {
     /// The panel must show what a full repaint gives.
     #[track_caller]
     fn assert_panel_is_current(&self, what: &str) {
+        self.assert_panel(what, 0);
+    }
+    #[track_caller]
+    fn assert_panel(&self, what: &str, allowed: usize) {
         let (shown, expected) = (fake::lcd::panel().pixels, self.ui.render_native());
         let wrong: Vec<_> =
             (0..W * H).filter(|&i| shown[i] != expected[i]).map(|i| (i % W, i / W, shown[i], expected[i])).collect();
-        assert!(wrong.is_empty(), "{what}: {} pixels differ, first {:x?}", wrong.len(), &wrong[..wrong.len().min(5)]);
+        assert!(
+            wrong.len() <= allowed,
+            "{what}: {} pixels differ, first {:x?}",
+            wrong.len(),
+            &wrong[..wrong.len().min(5)]
+        );
     }
 }
 fn frames() -> u32 {
@@ -314,7 +323,7 @@ fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
     for rotation in ROTATIONS {
         slint_esp_set_rotation(rotation);
         rig.run_ms(500);
-        for screen in [Screen::Extras, Screen::Menu] {
+        for screen in [Screen::Extras, Screen::Menu, Screen::Stats, Screen::Menu] {
             rig.ui.state().set_screen(screen);
             let mut composed = 0;
             for _ in 0..40 {
@@ -323,7 +332,9 @@ fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
                     composed += 1;
                     // Shows both pages again, as the ordinary drawing does.
                     rig.ui.window().set_native_capture_active(false);
-                    rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}, frame {composed}"));
+                    // Ordinary drawing blends rounded corners a bit differently where the edge of the screen cuts them.
+                    let allowed = if rig.ui.window().get_native_slide_menu_y() != 0.0 { W } else { 0 };
+                    rig.assert_panel(&format!("{rotation:?} {screen:?}, frame {composed}"), allowed);
                     rig.ui.window().set_native_capture_active(true);
                 }
             }
@@ -332,6 +343,35 @@ fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
             rig.assert_panel_is_current(&format!("{rotation:?} {screen:?} at rest"));
         }
     }
+}
+
+/// Snapshots would stop the menu for a moment under the finger or right after it.
+#[test]
+fn a_dragged_menu_is_drawn_live() {
+    if TOUCH.is_none() {
+        return;
+    }
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    let window = rig.ui.window().as_weak();
+    rig.ui.state().on_stats_swiped_down(move || window.unwrap().global::<UiState>().set_screen(Screen::Menu));
+    rig.run_ms(600);
+    rig.ui.state().set_screen(Screen::Stats);
+    rig.run_ms(100);
+    assert!(rig.ui.window().get_native_capture_active());
+    rig.run_ms(500);
+    for tenths in 2..=6 {
+        rig.touch(Some((W as u16 / 2, H as u16 * tenths / 10)));
+        assert!(!rig.ui.window().get_native_capture_active());
+    }
+    *rig.finger.lock().unwrap() = None;
+    for _ in 0..30 {
+        rig.step();
+        assert!(!rig.ui.window().get_native_capture_active());
+    }
+    rig.run_ms(500);
+    assert_eq!(rig.ui.state().get_screen(), Screen::Menu);
+    rig.assert_panel_is_current("menu after a drag");
 }
 
 /// Snapshots of the old rotation must not show, whenever the change comes.

@@ -1,6 +1,6 @@
 //! Slides between two full pages from snapshots in PSRAM, instead of rendering both each frame.
 //!
-//! Only for opaque horizontal page changes. The two snapshots are composed line by line into the ordinary
+//! Only for opaque pages: sideways, and for the menu over the stats page unless a finger drags it. The two snapshots are composed line by line into the ordinary
 //! DMA chunks.
 use crate::display::{
     chunks::{ChunkBuffers, Pixel, TAG},
@@ -57,14 +57,14 @@ pub fn compose_page_row<P: Copy>(
         row[b as usize..to as usize].fill(background);
     }
 }
-/// Pages slide along the logical x axis; this turns the distance into panel pixels.
-pub fn native_page_offset(rotation: RenderingRotation, x: f32) -> PageOffset {
-    let offset = libm::roundf(x) as i32;
+/// Turns the distance on the upright screen into panel pixels.
+pub fn native_page_offset(rotation: RenderingRotation, x: f32, y: f32) -> PageOffset {
+    let (x, y) = (libm::roundf(x) as i32, libm::roundf(y) as i32);
     match rotation {
-        RenderingRotation::Rotate90 => PageOffset { x: 0, y: offset },
-        RenderingRotation::Rotate180 => PageOffset { x: -offset, y: 0 },
-        RenderingRotation::Rotate270 => PageOffset { x: 0, y: -offset },
-        _ => PageOffset { x: offset, y: 0 },
+        RenderingRotation::Rotate90 => PageOffset { x: -y, y: x },
+        RenderingRotation::Rotate180 => PageOffset { x: -x, y: -y },
+        RenderingRotation::Rotate270 => PageOffset { x: y, y: -x },
+        _ => PageOffset { x, y },
     }
 }
 
@@ -77,6 +77,10 @@ pub struct PageSlideState {
     pub outgoing: i32,
     pub incoming_x: f32,
     pub outgoing_x: f32,
+    /// The menu over the stats page.
+    pub menu_y: f32,
+    /// The menu is the page that leaves.
+    pub menu_closes: bool,
     pub background: Rgb8Pixel,
 }
 /// The window properties that the cache works with.
@@ -266,22 +270,26 @@ impl PageCache {
                 self.reset(window);
                 return false;
             }
-        } else if now_us() - self.updated_us >= REFRESH_US {
+        } else if !state.menu_closes && now_us() - self.updated_us >= REFRESH_US {
+            // Not the stats page: it changes all the time during a ride, and drawing it takes two frames.
             self.capture(window, buffers, state.current, 1);
             self.updated_us = now_us();
         }
         true
     }
     pub fn compose_row(&self, row: &mut [Pixel], y: usize, state: &PageSlideState, rotation: RenderingRotation) {
-        compose_page_row(
-            row,
-            y,
-            self.width,
-            self.height,
-            [self.image(0), self.image(1)],
-            [native_page_offset(rotation, state.outgoing_x), native_page_offset(rotation, state.incoming_x)],
-            Pixel::from(state.background),
-        );
+        let (outgoing_y, incoming_y) = if state.menu_closes { (state.menu_y, 0.0) } else { (0.0, state.menu_y) };
+        let mut images = [self.image(0), self.image(1)];
+        let mut offsets = [
+            native_page_offset(rotation, state.outgoing_x, outgoing_y),
+            native_page_offset(rotation, state.incoming_x, incoming_y),
+        ];
+        if state.menu_closes {
+            // The menu is always on top.
+            images.swap(0, 1);
+            offsets.swap(0, 1);
+        }
+        compose_page_row(row, y, self.width, self.height, images, offsets, Pixel::from(state.background));
     }
     /// Before an ordinary frame: should its lines be copied into the outgoing image?
     pub fn start_mirror(&mut self, composing: bool, state: &PageSlideState) -> Mirror {

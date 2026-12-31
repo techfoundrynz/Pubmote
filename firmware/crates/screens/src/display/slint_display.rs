@@ -144,6 +144,8 @@ fn page_slide_state() -> PageSlideState {
         outgoing: window.get_native_slide_outgoing() as i32,
         incoming_x: window.get_native_slide_incoming_x(),
         outgoing_x: window.get_native_slide_outgoing_x(),
+        menu_y: window.get_native_slide_menu_y(),
+        menu_closes: window.get_native_slide_incoming() == Screen::Stats,
         background: Rgb8Pixel::new(bg.red(), bg.green(), bg.blue()),
     }
 }

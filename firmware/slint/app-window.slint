@@ -338,12 +338,17 @@ export component AppWindow inherits Window {
     out property <Screen> native-slide-outgoing: root.previous-screen;
     out property <length> native-slide-incoming-x: round((screen-x(root.active-screen) - root.view-x) * root.width / 1px) * 1px;
     out property <length> native-slide-outgoing-x: round((screen-x(root.previous-screen) - root.view-x) * root.width / 1px) * 1px;
+    // The menu slides over the stats page, which stays in place.
+    out property <length> native-slide-menu-y: root.native-sheet ? round((screen-y(Screen.menu) - root.view-y) * root.height / 1px) * 1px : 0px;
+    // After a drag the ordinary renderer goes on, because snapshots would stop the menu for a moment.
+    property <bool> native-sheet: root.snap-duration == 250ms
+        && ((root.active-screen == Screen.menu && root.previous-screen == Screen.stats)
+            || (root.active-screen == Screen.stats && root.previous-screen == Screen.menu));
     out property <bool> native-slide-available: root.page-cache-enabled && !root.navigation-modal
         && !UiState.processing && !UiState.show-fps && root.active-screen != Screen.game && root.previous-screen != Screen.game;
-    // Sheet transitions include a live edge fade and retain the ordinary renderer.
     out property <bool> native-slide-active: root.native-slide-available && root.is-animating
-        && screen-y(root.active-screen) == screen-y(root.previous-screen)
-        && screen-x(root.active-screen) != screen-x(root.previous-screen);
+        && (root.native-sheet || (screen-y(root.active-screen) == screen-y(root.previous-screen)
+            && screen-x(root.active-screen) != screen-x(root.previous-screen)));
 
     property <Screen> active-screen: UiState.screen;
     property <Screen> previous-screen: Screen.splash;
@@ -622,7 +627,8 @@ export component AppWindow inherits Window {
         width: 100%;
         height: 100%;
         x: root.page-x(Screen.menu);
-        y: root.native-capture-active ? 0px : (screen-y(Screen.menu) - root.view-y) * self.height;
+        y: root.native-capture-active ? 0px : root.native-slide-active ? root.native-slide-menu-y
+            : (screen-y(Screen.menu) - root.view-y) * self.height;
         show-connect: UiState.menu-show-connect;
         connect-label: UiState.menu-connect-label;
         pocket-mode-active: UiState.pocket-mode-active;
