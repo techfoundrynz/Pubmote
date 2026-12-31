@@ -121,7 +121,7 @@ fn colour(pixel: Rgb8Pixel) -> &'static str {
     match (pixel.r, pixel.g, pixel.b) {
         (0, 0, 0) => "none",
         (200.., 150..=210, ..100) => "yellow",
-        (r, g, b) if r.abs_diff(g) < 10 && g.abs_diff(b) < 10 => "grey",
+        (140..=170, 140..=170, 140..=170) => "grey",
         _ => "other",
     }
 }
@@ -301,9 +301,17 @@ fn refloat_keeps_the_brightness() {
     }
     b.key(Key::Return);
     assert_eq!(b.changes, [HIGH_BEAM]);
-    let y = RIDING_SLIDER + 20.0; // below the note
-    b.pointer(150.0, y, Some(true));
-    b.pointer(110.0, y, None);
-    b.pointer(110.0, y, Some(false));
+    // The values have no sliders, so all of them fit on a round panel.
+    for y in [RIDING_SLIDER, RIDING_SLIDER + 20.0] {
+        b.pointer(150.0, y, Some(true));
+        b.pointer(110.0, y, None);
+        b.pointer(110.0, y, Some(false));
+    }
     assert_eq!(b.changes.len(), 1);
+    b.lights[0] = READY;
+    b.run(1200);
+    b.pointer(150.0, RIDING_SLIDER, Some(true));
+    b.pointer(110.0, RIDING_SLIDER, None);
+    b.pointer(110.0, RIDING_SLIDER, Some(false));
+    assert!(b.changes.len() > 1);
 }

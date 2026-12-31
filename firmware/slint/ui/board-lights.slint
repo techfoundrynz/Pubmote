@@ -23,11 +23,12 @@ component SwitchRow inherits HorizontalLayout {
 component BrightnessRow inherits VerticalLayout {
     in property <string> text;
     in property <bool> last-in-group: false;
-    in property <bool> enabled <=> slider.enabled;
-    in property <float> maximum <=> slider.maximum;
-    in-out property <float> value <=> slider.value;
-    out property <bool> held <=> slider.held;
-    callback edited <=> slider.edited;
+    // Without the slider if not.
+    in property <bool> enabled;
+    in property <float> maximum;
+    in-out property <float> value;
+    in-out property <bool> held;
+    callback edited;
     HorizontalLayout {
         alignment: space-between;
         Text {
@@ -41,7 +42,14 @@ component BrightnessRow inherits VerticalLayout {
             font-size: Theme.font-12;
         }
     }
-    slider := AppSlider { step: 5; last-in-group: root.last-in-group; }
+    if root.enabled: AppSlider {
+        step: 5;
+        last-in-group: root.last-in-group;
+        maximum: root.maximum;
+        value <=> root.value;
+        edited => { root.edited(); }
+        changed held => { root.held = self.held; }
+    }
 }
 
 export component BoardLightsScreen inherits Page {
@@ -62,6 +70,7 @@ export component BoardLightsScreen inherits Page {
     // The focused control may be one that goes away.
     property <int> controls: (root.message == "" ? 1 : 0) + (root.high-beam-supported ? 2 : 0) + (root.refloat-brightness ? 4 : 0);
     changed controls => { root.restore-focus(); }
+    changed refloat-brightness => { root.held = false; }
 
     title: "BOARD LIGHTS";
     show-back: true;
@@ -116,7 +125,7 @@ export component BoardLightsScreen inherits Page {
                     maximum: root.maximum;
                     value <=> root.riding;
                     edited => { root.changed-by-user(4); }
-                    changed held => { root.held = self.held; }
+                    held <=> root.held;
                 }
 
                 BrightnessRow {
@@ -126,7 +135,7 @@ export component BoardLightsScreen inherits Page {
                     maximum: root.maximum;
                     value <=> root.idle;
                     edited => { root.changed-by-user(8); }
-                    changed held => { root.held = self.held; }
+                    held <=> root.held;
                 }
             }
         }
