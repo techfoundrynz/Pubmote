@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-Bc0bMdYF.js"></script>
+    <script type="module" crossorigin src="/assets/index-CDGjdPWo.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="How a frame is drawn, and how to measure it." />
     <link rel="canonical" href="https://pubmote.com/docs/render-performance/" />
@@ -51,6 +51,11 @@ does the stats page while the menu closes: during a ride it changes all the time
 <li>Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
 If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
 slide.</li>
+<li>Nothing is copied while a page moves under a finger or on its way. When it has come to rest, the screen is drawn once
+more, for a new picture.</li>
+<li>The picture of the menu is kept for the way back, so that slide does not wait for a drawing. It is only used if the
+menu still looks the same (<code>MenuLook</code>). <strong>A new value on the menu page must be added there</strong>, or the slide shows the old
+one. When the menu leaves, the focus mark and the pressed look are taken out of its picture first.</li>
 <li>A turn of the screen, or a new touch during the slide, ends it, and the ordinary drawing takes over.</li>
 </ul>
 <h2 id="numbers">Numbers</h2>
