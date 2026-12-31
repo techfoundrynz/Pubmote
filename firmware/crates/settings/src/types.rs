@@ -41,10 +41,11 @@ pm_core::c_enum! {
     /// Riding alerts vibrate with both.
     pub enum Haptics { Off = 0, On = 1, }
 }
+pm_core::c_enum! { pub enum ConnectionAlerts { Off = 0, On = 1, } }
 pm_core::c_enum! { pub enum BatteryDisplay { Percent = 0, Voltage = 1, } }
 pm_core::c_enum! { pub enum SecondaryStat { Duty = 0, Temps = 1, Distance = 2, } }
 pm_core::c_enum! { pub enum PocketMode { Disabled = 0, Enabled = 1, } }
-pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, Horn = 2, } }
+pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, ButtonZ = 2, } }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DeviceSettings {
@@ -55,6 +56,7 @@ pub struct DeviceSettings {
     pub distance_units: DistanceUnits,
     pub startup_sound: StartupSound,
     pub haptics: Haptics,
+    pub connection_alerts: ConnectionAlerts,
     pub theme_color: u32,
     pub battery_display: BatteryDisplay,
     pub secondary_stat_display: SecondaryStat,

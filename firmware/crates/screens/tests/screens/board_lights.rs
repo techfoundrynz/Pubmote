@@ -127,7 +127,7 @@ fn colour(pixel: Rgb8Pixel) -> &'static str {
     match (pixel.r, pixel.g, pixel.b) {
         (0, 0, 0) => "none",
         (200.., 150..=210, ..100) => "yellow",
-        (140..=170, 140..=170, 140..=170) => "grey",
+        (55..=75, 55..=75, 55..=75) => "grey",
         _ => "other",
     }
 }

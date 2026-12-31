@@ -45,7 +45,7 @@ pub fn haptic_vibrate(pattern: HapticFeedbackPattern) {
     }
 }
 /// Warns the rider, also if the user has turned haptics off. Until it ends, taps and ticks stay silent, because they
-/// would cut it off.
+/// would cut it off. Connection alerts use it too, but wait for a riding alert to end.
 pub fn haptic_alert(pattern: HapticFeedbackPattern) {
     if INITIALIZED.load(SeqCst) {
         play(pattern, true);

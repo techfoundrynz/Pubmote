@@ -189,6 +189,7 @@ fn connect_callbacks(window: &AppWindow) {
     state.set_show_fps(pm_board::SHOW_FPS);
     state.set_imu_supported(pm_board::IMU_ENABLED);
     state.set_haptics_supported(pm_board::HAPTIC_ENABLED);
+    state.set_connection_alerts_supported(pm_board::BUZZER_ENABLED || pm_board::HAPTIC_ENABLED);
     state.set_joystick_supported(input_pins_joystick_enabled());
     state.set_joystick_x_supported(input_pins_x_enabled());
     state.set_joystick_y_supported(input_pins_y_enabled());

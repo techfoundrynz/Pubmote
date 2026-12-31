@@ -2,7 +2,7 @@
 //! from the C++ firmware 0.12.1.
 mod settings_platform;
 use embassy_futures::poll_once;
-use pm_board::{HAPTIC_ENABLED, IMU_ENABLED};
+use pm_board::{BUZZER_ENABLED, HAPTIC_ENABLED, IMU_ENABLED};
 use pm_control::adc::*;
 use pm_core::{command_line::split_arguments, json::Json};
 use pm_hal::{
@@ -69,17 +69,20 @@ fn replies_match_the_recording() {
     let _g = start();
     let golden = std::fs::read_to_string(GOLDEN).unwrap();
     let mut lines = golden.lines();
-    // The setting came after the recording.
-    let without_haptics = |text: String| {
-        let field = text.find(r#"{"key":"haptics""#).map(|start| {
-            let end = start + text[start..].find(r#"},{"key""#).unwrap() + 2;
-            text[start..end].to_owned()
-        });
-        text.replace(&field.unwrap_or("\0".into()), "").replace(r#""haptics":1,"#, "")
+    // These settings came after the recording.
+    let without_new = |mut text: String| {
+        for (key, value) in [("haptics", r#""haptics":1,"#), ("conn_alerts", r#""conn_alerts":0,"#)] {
+            if let Some(start) = text.find(&format!(r#"{{"key":"{key}""#)) {
+                let end = start + text[start..].find(r#"},{"key""#).unwrap() + 2;
+                text.replace_range(start..end, "");
+            }
+            text = text.replace(value, "");
+        }
+        text
     };
     let run = |command: &str| {
         let (reply, code) = run(command);
-        (without_haptics(reply), code)
+        (without_new(reply), code)
     };
     assert_eq!(run("settings"), (lines.next().unwrap().into(), 0));
     let (mut commands, mut refreshes) = (0, 0);
@@ -88,7 +91,7 @@ fn replies_match_the_recording() {
         let (reply, code) = run(command);
         assert_eq!(reply, lines.next().unwrap(), "{command}");
         refreshes += refreshed().is_some() as u32;
-        let state = without_haptics(settings_describe_json(&STUBS, None));
+        let state = without_new(settings_describe_json(&STUBS, None));
         let values = &state[state.find("\"values\"").unwrap()..];
         let timer_resets = TIMER_RESETS.load(SeqCst);
         assert_eq!(format!("{code} {refreshes} {timer_resets} {values}"), lines.next().unwrap(), "{command}");
@@ -238,7 +241,8 @@ fn records_and_pairing() {
     save(r#"{"js_x_gpio":1,"js_y_gpio":2}"#);
     let metadata = describe();
     assert_eq!(metadata.get("version").unwrap().as_number(), Some(SETTINGS_VERSION as f64));
-    let count = 31 + if IMU_ENABLED { 7 } else { 0 } + HAPTIC_ENABLED as usize;
+    let count =
+        31 + if IMU_ENABLED { 7 } else { 0 } + HAPTIC_ENABLED as usize + (BUZZER_ENABLED || HAPTIC_ENABLED) as usize;
     assert_eq!(metadata.get("fields").unwrap().as_array().unwrap().len(), count);
     assert_eq!(field(&metadata, "stick_x_min").get("readOnly"), Some(&Json::Bool(true)));
     assert_eq!(field(&metadata, "bl_level").get("readOnly"), Some(&Json::Bool(false)));
@@ -316,7 +320,7 @@ fn records_and_pairing() {
 #[test]
 fn device_preferences() {
     let _g = start();
-    const KEYS: [&str; 14] = [
+    const KEYS: [&str; 15] = [
         "bl_level",
         "screen_rotation",
         "theme_color",
@@ -331,18 +335,19 @@ fn device_preferences() {
         "stats_dp",
         "led_mode",
         "haptics",
+        "conn_alerts",
     ];
     let values = || KEYS.map(stored);
     settings_save_device_preferences().unwrap();
-    let mut expected = [Some(0); 14];
+    let mut expected = [Some(0); 15];
     expected[0] = Some(200);
     expected[13] = Some(1);
     assert_eq!(values(), expected);
     // "Screen off" needs an IMU, "HBM always" does not.
     let dimming = if IMU_ENABLED { 2 } else { 4 };
-    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2}"#;
+    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2,"conn_alerts":1}"#;
     assert_eq!(save(&all.replace("DIMMING", &dimming.to_string())), 0);
-    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1].map(Some);
+    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1, 1].map(Some);
     assert_eq!(values(), all_changed);
     assert_eq!(TIMER_RESETS.load(SeqCst), 1);
     let device = settings_get_device();
@@ -363,6 +368,7 @@ fn device_preferences() {
         r#"{"distance_units":2}"#,
         r#"{"startup_sound":3}"#,
         r#"{"stats_dp":3}"#,
+        r#"{"conn_alerts":2}"#,
         r#"{"dimming_mode":5}"#,
         r#"{"led_mode":3}"#,
         r#"{"battery_display":2}"#,

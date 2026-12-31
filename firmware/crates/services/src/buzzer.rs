@@ -42,10 +42,16 @@ pub fn buzzer_stop() {
 }
 /// Copies the notes, at most [`MAX_NOTES`]. The first one starts at once.
 pub fn buzzer_play_sequence(notes: &[BuzzerNote], repeat: bool) {
-    with_buzzer(|b| b.play_sequence(notes, repeat));
+    with_buzzer(|b| {
+        b.forget_frequency(); // Or the next riding alert could have the pitch of the last note.
+        b.play_sequence(notes, repeat);
+    });
 }
 pub fn buzzer_sequence_playing() -> bool {
     BUZZER_ENABLED && STATE.lock().buzzer.is_sequence_playing()
+}
+pub fn buzzer_is_busy() -> bool {
+    BUZZER_ENABLED && STATE.lock().buzzer.is_busy()
 }
 pub fn buzzer_set_pattern(pattern: BuzzerPattern) {
     if !BUZZER_ENABLED {

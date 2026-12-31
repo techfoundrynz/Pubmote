@@ -1,6 +1,7 @@
 use crate::{
     bms::bms_link_lost,
     boards::{get_default_device_index, save_pairing_data, set_default_device_index, stats_init},
+    events,
     lights::lights_link_lost,
     receiver::{receiver_deinit, receiver_lock_channel, receiver_start},
     service::Service,
@@ -71,6 +72,9 @@ pub fn connection_update_state(state: ConnectionState) {
         _ => {}
     }
     stats_update();
+    if state != old {
+        events::connection();
+    }
 }
 
 /// One look at the link: reports a change, and gives up a lost one.

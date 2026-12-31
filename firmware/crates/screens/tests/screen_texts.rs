@@ -46,6 +46,7 @@ fn preferences() -> DeviceSettings {
         distance_units: DistanceUnits::Metric,
         startup_sound: StartupSound::Beep,
         haptics: Haptics::On,
+        connection_alerts: ConnectionAlerts::Off,
         theme_color: 0,
         battery_display: BatteryDisplay::Percent,
         secondary_stat_display: SecondaryStat::Duty,

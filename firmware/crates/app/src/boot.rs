@@ -25,7 +25,7 @@ use pm_screens::{
 use pm_services::{
     buzzer::buzzer_init, diagnostic_log::diagnostic_log_init, game_store::game_store_mount, haptic::haptic_init,
     i2c::init_i2c, imu::imu_init, led::led_init, powermanagement::*, radio_session::radio_start,
-    settings_console::CHECKS, sleep_timer::reset_sleep_timer, startup::startup_cb,
+    settings_console::CHECKS, sleep_timer::reset_sleep_timer, startup::startup_cb, vehicle_state::vehicle_monitor_wake,
     wake_button_sampler::wake_button_sampler_finish,
 };
 use pm_settings::records::settings_init;
@@ -56,6 +56,7 @@ fn connect_layers() {
     control_set_listener(ControlEvents {
         activity: reset_sleep_timer,
         pairing: pairing_feedback,
+        connection: vehicle_monitor_wake,
         inputs_changed: ui_refresh_input_support,
     });
     power_management_set_display_off(|| Box::pin(display_off()));

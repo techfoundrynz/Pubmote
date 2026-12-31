@@ -185,11 +185,13 @@ fn only_a_real_change_is_a_step() {
 }
 
 #[test]
-fn the_setting_has_a_page_only_with_a_motor() {
+fn the_settings_have_a_page_only_with_the_parts() {
     slint::platform::set_platform(Box::new(Platform)).unwrap();
-    for supported in [false, true] {
+    // Neither buzzer nor motor, only a buzzer, both.
+    for (alerts, supported) in [(false, false), (true, false), (true, true)] {
         let w = window();
         let ui = SettingsNavigationTest::new().unwrap();
+        ui.set_connection_alerts_supported(alerts);
         ui.set_haptics_supported(supported);
         ui.show().unwrap();
         initialize_focus(&ui, &w);
@@ -198,7 +200,7 @@ fn the_setting_has_a_page_only_with_a_motor() {
             key(&ui, RightArrow);
             settle(&w);
         }
-        assert_eq!(ui.get_page(), if supported { 8 } else { 7 });
+        assert_eq!(ui.get_page(), 7 + alerts as i32 + supported as i32);
         // From the dots to the colour, and on to the back button: nothing invisible is in between.
         key(&ui, UpArrow);
         key(&ui, UpArrow);
@@ -213,6 +215,19 @@ fn the_setting_has_a_page_only_with_a_motor() {
             assert!(ui.get_haptics());
             key(&ui, Return);
             assert!(!ui.get_haptics());
+        }
+        if alerts {
+            if !supported {
+                key(&ui, DownArrow); // Still on the back button
+            }
+            key(&ui, DownArrow);
+            key(&ui, LeftArrow);
+            settle(&w);
+            assert_eq!(ui.get_page(), 7);
+            key(&ui, UpArrow);
+            assert!(!ui.get_connection_alerts());
+            key(&ui, Return);
+            assert!(ui.get_connection_alerts());
         }
         ui.hide().unwrap();
     }

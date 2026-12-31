@@ -24,6 +24,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     distance_units: DistanceUnits::Metric,
     startup_sound: StartupSound::Beep,
     haptics: Haptics::On,
+    connection_alerts: ConnectionAlerts::On,
     theme_color: COLOR_PRIMARY,
     battery_display: BatteryDisplay::Percent,
     secondary_stat_display: SecondaryStat::Duty,
@@ -56,7 +57,7 @@ pub fn is_pocket_mode_enabled() -> bool {
 }
 
 pub fn settings_double_press_options() -> SettingOptions {
-    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu", "Horn (hold)"];
+    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu", "Z button (hold)"];
     &LABELS
 }
 pub fn settings_rotation_options() -> SettingOptions {
@@ -305,6 +306,12 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
             StartupSound::Disabled,
         ),
         haptics: read_enum("haptics", Haptics::from_raw, default.haptics, default.haptics),
+        connection_alerts: read_enum(
+            "conn_alerts",
+            ConnectionAlerts::from_raw,
+            default.connection_alerts,
+            default.connection_alerts,
+        ),
         theme_color: nvs_read_int("theme_color").unwrap_or(default.theme_color),
         battery_display: read_enum(
             "battery_display",

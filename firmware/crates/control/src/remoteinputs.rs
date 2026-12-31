@@ -332,8 +332,7 @@ impl PrimaryButton {
         if second && input_router_is_claimed(InputAction::DoubleHold) {
             self.double_hold_at = Some(Instant::now() + DOUBLE_HOLD);
         }
-        if second && settings_get_device().double_press_action == DoublePressAction::Horn {
-            // The board sounds the horn while this is set.
+        if second && settings_get_device().double_press_action == DoublePressAction::ButtonZ {
             REMOTE_DATA.with(|r| r.bt_z = true);
         }
         if !handled && self.click_consumed {

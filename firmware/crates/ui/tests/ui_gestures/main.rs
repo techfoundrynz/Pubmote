@@ -148,6 +148,8 @@ slint::slint! {
         width: 466px; height: 466px;
         out property <int> page <=> settings.current-page;
         out property <float> brightness <=> settings.brightness;
+        in property <bool> connection-alerts-supported <=> settings.connection-alerts-supported;
+        out property <bool> connection-alerts <=> settings.connection-alerts;
         in property <bool> haptics-supported <=> settings.haptics-supported;
         out property <bool> haptics <=> settings.haptics;
         out property <int> saved: 0;

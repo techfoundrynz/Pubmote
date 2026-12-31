@@ -456,6 +456,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "boot-ready",
         "splash-visible",
         "imu-supported",
+        "connection-alerts-supported",
         "haptics-supported",
         "joystick-supported",
         "joystick-x-supported",
@@ -489,7 +490,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
     for (name, values) in [
-        ("double-press-options", vec!["None", "Open menu", "Horn (hold)"]),
+        ("double-press-options", vec!["None", "Open menu", "Z button (hold)"]),
         ("rotation-options", vec!["0°", "90°", "180°", "270°"]),
         ("auto-off-options", vec!["Never", "1 minute", "5 minutes", "10 minutes"]),
         ("temp-units-options", vec!["Celsius", "Fahrenheit"]),
@@ -1254,7 +1255,7 @@ fn capture_scenarios(
                         send_key(&ui, slint::platform::Key::Tab);
                         if name != "settings-pages-focus" {
                             send_key(&ui, slint::platform::Key::Return);
-                            for _ in 0..if name.contains("-color-") { 8 } else { 1 } {
+                            for _ in 0..if name.contains("-color-") { 9 } else { 1 } {
                                 send_key(&ui, slint::platform::Key::Tab);
                                 i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(300));
                             }

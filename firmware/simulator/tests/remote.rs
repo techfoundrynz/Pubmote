@@ -142,6 +142,10 @@ fn wi_fi_takes_the_radio_and_gives_it_back() {
     let run = remote.run(&["--console"], &script);
     run.logged("Successfully connected to WiFi network: Workshop");
     run.logged("CONNECTED -> DISCONNECTED");
+    if board::BUZZER_ENABLED || board::HAPTIC_ENABLED {
+        run.logged("Connection alert: DISCONNECTED");
+        run.logged("Connection alert: CONNECTED");
+    }
     // The board heard nothing while Wi-Fi had the radio.
     assert_eq!((run.status(0)("connected"), run.status(1)("connected")), ("false".into(), "true".into()));
 }

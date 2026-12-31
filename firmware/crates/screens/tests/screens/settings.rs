@@ -92,6 +92,8 @@ fn saving_stores_every_field_and_returns_to_the_menu() {
     state.set_temp_units_index(1);
     state.set_distance_units_index(0);
     state.set_startup_sound_index(0);
+    assert!(!state.get_connection_alerts());
+    state.set_connection_alerts(true);
     state.set_theme_h(240.0);
     state.invoke_settings_save();
     app.operate("Saving settings...").unwrap();
@@ -103,11 +105,13 @@ fn saving_stores_every_field_and_returns_to_the_menu() {
     assert_eq!((device.temp_units, device.distance_units), (TempUnits::Fahrenheit, DistanceUnits::Metric));
     assert_eq!((device.startup_sound, device.theme_color), (StartupSound::Disabled, 0x0000FF));
     assert_eq!(device.pocket_mode, PocketMode::Enabled);
+    assert_eq!(device.connection_alerts, ConnectionAlerts::On);
     assert!(logged("Dropdown index 99 out of range"));
     assert_eq!(display_get_bl_level(), 77);
     let stored = fake::nvs::dump();
     let value = |name: &str| stored.iter().find(|((_, key), _)| key == name).map(|(_, v)| v.clone());
     assert_eq!(value("theme_color"), Some(NvsValue::U32(0x0000FF)));
+    assert_eq!(value("conn_alerts"), Some(NvsValue::U32(1)));
     // Without a restart, the menu shows upside down.
     app.draw();
     assert_eq!(app.ui.rotation(), RenderingRotation::Rotate180);

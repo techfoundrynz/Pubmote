@@ -21,7 +21,7 @@ All pages work with a stick and one button, so you can use the remote with glove
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
 other.
 
-## What you feel
+## What you feel and hear
 
 On remotes with a vibration motor:
 
@@ -33,6 +33,15 @@ On remotes with a vibration motor:
 
 Each action gives one vibration, and riding alerts come first. **UI haptics** on the Settings page turns all vibrations
 off but the riding alerts, also those of start, power off and games.
+
+**Connection alerts** has its own switch, on at first. The remote then vibrates and gives a sound, as far as it has the
+parts:
+
+| Connection | Sound | Vibration |
+| --- | --- | --- |
+| Connected | Two notes up | Double click |
+| Reconnecting | The same low note twice | Soft bump |
+| Disconnected, also by you, but not when the remote turns off | Two notes down | Strong buzz |
 
 ## Changing a value
 
@@ -47,7 +56,8 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 ## Single pages
 
 - **Stats**: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
-  **None** or **Horn (hold)**. The horn sounds while you hold the second press. A tap on the middle or on the battery
+  **None** or **Z button (hold)**. That sends button Z to the board while you hold the second press, for example for the
+  horn of Float Accessories. A tap on the middle or on the battery
   shows other values.
 - **BMS**: hold the battery of the Stats page for 0.6 seconds to open this page, if the board has a BMS. The chart
   shows all cells. The longest and the shortest bar are blue, and a cell that is balancing has a yellow mark. Press on

@@ -96,8 +96,8 @@ fn stick(x: i32, y: i32) {
     adc::set(X, x);
     adc::set(Y, y);
 }
-type Input = (f32, f32, bool, bool);
-/// The control frames since `from`: when, up/down, left/right, the button and the horn.
+type Input = (f32, f32, bool);
+/// The control frames since `from`: when, up/down, left/right and the button.
 fn frames(from: i64) -> Vec<(i64, Input)> {
     let float = |data: &[u8]| f32::from_le_bytes(data.try_into().unwrap());
     espnow::with(|s| {
@@ -112,7 +112,7 @@ fn frames(from: i64) -> Vec<(i64, Input)> {
                 }
                 assert_eq!((data.len(), &data[2..6]), (18, &SECRET.to_le_bytes()[..]));
                 assert_eq!(data[16], 0);
-                Some((*at, (float(&data[6..10]), float(&data[10..14]), data[14] != 0, data[15] != 0)))
+                Some((*at, (float(&data[6..10]), float(&data[10..14]), data[14] != 0)))
             })
             .collect()
     })
@@ -128,44 +128,49 @@ fn assert_board_gets(input: Input) {
     assert!(new[first..].iter().all(|f| f.1 == input), "{new:?}");
     assert!(new.windows(2).all(|f| f[1].0 - f[0].0 == 20), "{new:?}");
 }
-const NEUTRAL: Input = (0.0, 0.0, false, false);
+const NEUTRAL: Input = (0.0, 0.0, false);
 
 #[test]
 fn the_board_gets_the_stick_and_the_button() {
     let _g = ride();
     assert_board_gets(NEUTRAL);
     stick(MIDDLE, 3900);
-    assert_board_gets((1.0, 0.0, false, false));
+    assert_board_gets((1.0, 0.0, false));
     stick(MIDDLE, 3000);
-    assert_board_gets((0.5, 0.0, false, false));
+    assert_board_gets((0.5, 0.0, false));
     stick(100, 0);
-    assert_board_gets((-1.0, -1.0, false, false));
+    assert_board_gets((-1.0, -1.0, false));
     gpio::drive(BUTTON, false);
     run_for_ms(20); // debounced
-    assert_board_gets((-1.0, -1.0, true, false));
+    assert_board_gets((-1.0, -1.0, true));
     gpio::drive(BUTTON, true);
     run_for_ms(20);
-    assert_board_gets((-1.0, -1.0, false, false));
+    assert_board_gets((-1.0, -1.0, false));
     stick(MIDDLE + 99, MIDDLE - 99);
     assert_board_gets(NEUTRAL);
 }
 
-/// Each frame carries the position of the moment it goes out, also when the 10 ms samples fall between the frames.
-/// The horn while the second press is held, and only if it is the chosen action.
+/// Button Z while the second press is held, and only if it is the chosen action.
 #[test]
-fn a_held_double_press_sounds_the_horn() {
+fn a_held_double_press_is_button_z() {
     let _g = ride();
-    for action in [DoublePressAction::Horn, DoublePressAction::OpenMenu] {
+    for action in [DoublePressAction::ButtonZ, DoublePressAction::OpenMenu] {
         settings_set_double_press_action(action);
-        for (down, horn) in [(true, false), (false, false), (true, action == DoublePressAction::Horn), (false, false)] {
+        for (down, z) in [(true, false), (false, false), (true, action == DoublePressAction::ButtonZ), (false, false)] {
             gpio::drive(BUTTON, !down);
-            run_for_ms(if horn { 1500 } else { 100 });
-            assert_eq!(frames(0).last().unwrap().1, (0.0, 0.0, down, horn));
+            run_for_ms(if z { 1500 } else { 100 });
+            assert_eq!(frames(0).last().unwrap().1, (0.0, 0.0, down));
+            let last = espnow::with(|s| match &s.events.last().unwrap().1 {
+                espnow::Event::Send { data, .. } => data[15],
+                _ => panic!(),
+            });
+            assert_eq!(last, z as u8);
         }
         run_for_ms(500);
     }
 }
 
+/// Each frame carries the position of the moment it goes out, also when the 10 ms samples fall between the frames.
 #[test]
 fn a_frame_carries_the_newest_position() {
     let _g = ride();
@@ -200,17 +205,17 @@ fn a_held_stick_is_sent_every_100_ms_and_a_change_at_once() {
     run_for_ms(1000);
     let held = frames(from);
     assert_eq!(held.len(), 10);
-    assert!(held.iter().all(|f| f.1 == (0.5, 0.0, false, false)), "{held:?}");
+    assert!(held.iter().all(|f| f.1 == (0.5, 0.0, false)), "{held:?}");
     assert!(held.windows(2).all(|f| f[1].0 - f[0].0 == 100), "{held:?}");
 
     let from = now_ms();
     stick(MIDDLE, 3900);
     run_for_ms(50);
-    assert!(frames(from).iter().any(|f| f.0 - from <= LATEST_MS && f.1 == (1.0, 0.0, false, false)));
+    assert!(frames(from).iter().any(|f| f.0 - from <= LATEST_MS && f.1 == (1.0, 0.0, false)));
 
     // Without telemetry for 500 ms, every pass sends.
     run_for_ms((telemetry_ends - now_ms()) as u64 + 600);
-    assert_board_gets((1.0, 0.0, false, false));
+    assert_board_gets((1.0, 0.0, false));
 }
 
 /// On every other page the stick moves the menu.
@@ -218,7 +223,7 @@ fn a_held_stick_is_sent_every_100_ms_and_a_change_at_once() {
 fn another_page_sends_neutral_until_the_stick_was_released_on_the_ride_page() {
     let _g = ride();
     stick(MIDDLE, 3900);
-    assert_board_gets((1.0, 0.0, false, false));
+    assert_board_gets((1.0, 0.0, false));
     input_router_restore_defaults();
     assert_board_gets(NEUTRAL);
     input_router_claim_board_forwarding();
@@ -226,7 +231,7 @@ fn another_page_sends_neutral_until_the_stick_was_released_on_the_ride_page() {
     stick(MIDDLE, MIDDLE);
     run_for_ms(100);
     stick(MIDDLE, 3900);
-    assert_board_gets((1.0, 0.0, false, false));
+    assert_board_gets((1.0, 0.0, false));
     settings_set_pocket_mode(PocketMode::Enabled);
     assert_board_gets(NEUTRAL);
 }
@@ -236,28 +241,28 @@ fn another_page_sends_neutral_until_the_stick_was_released_on_the_ride_page() {
 fn an_adc_that_fails_goes_neutral_after_200_ms() {
     let _g = ride();
     stick(MIDDLE, 3000);
-    assert_board_gets((0.5, 0.0, false, false));
+    assert_board_gets((0.5, 0.0, false));
     let from = now_ms();
     adc::read_with(Box::new(|_| Err(EspErr::TIMEOUT)));
     run_for_ms(600);
     let sent = frames(from);
     let neutral = sent.iter().position(|f| f.1 == NEUTRAL).unwrap();
-    assert!(sent[..neutral].iter().all(|f| f.1 == (0.5, 0.0, false, false)), "{sent:?}");
+    assert!(sent[..neutral].iter().all(|f| f.1 == (0.5, 0.0, false)), "{sent:?}");
     assert!(sent[neutral..].iter().all(|f| f.1 == NEUTRAL), "{sent:?}");
     assert!((200..=200 + LATEST_MS).contains(&(sent[neutral].0 - from)), "after {} ms", sent[neutral].0 - from);
 
     adc::read_with(Box::new(|pin| Ok(if pin == Y { 3000 } else { MIDDLE })));
-    assert_board_gets((0.5, 0.0, false, false));
+    assert_board_gets((0.5, 0.0, false));
 }
 /// The other axis goes on. Failures with a good read in between never add up.
 #[test]
 fn each_axis_has_its_own_time() {
     let _g = ride();
     stick(3900, 3000);
-    assert_board_gets((0.5, 1.0, false, false));
+    assert_board_gets((0.5, 1.0, false));
     adc::read_with(Box::new(|pin| if pin == Y { Err(EspErr::TIMEOUT) } else { Ok(3900) }));
     run_for_ms(250);
-    assert_board_gets((0.0, 1.0, false, false));
+    assert_board_gets((0.0, 1.0, false));
 
     adc::read_with(Box::new(|pin| match pin {
         Y if now_ms() % 200 >= 20 => Err(EspErr::TIMEOUT),
@@ -265,14 +270,14 @@ fn each_axis_has_its_own_time() {
         _ => Ok(3900),
     }));
     run_for_ms(250);
-    assert_board_gets((0.5, 1.0, false, false));
+    assert_board_gets((0.5, 1.0, false));
 }
 
 #[test]
 fn nothing_is_sent_when_the_link_is_off() {
     let _g = ride();
     stick(MIDDLE, 3900);
-    assert_board_gets((1.0, 0.0, false, false));
+    assert_board_gets((1.0, 0.0, false));
     connection_update_state(ConnectionState::Disconnected);
     let from = now_ms();
     run_for_ms(3000);

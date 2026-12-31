@@ -157,6 +157,7 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_boot_ready(true);
     state.set_splash_visible(true);
     state.set_imu_supported(true);
+    state.set_connection_alerts_supported(true);
     state.set_haptics_supported(true);
     state.set_joystick_supported(true);
     state.set_joystick_x_supported(true);
@@ -180,7 +181,7 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_theme_h(207.0);
     state.set_theme_s(86.0);
     state.set_theme_l(95.0);
-    state.set_double_press_options(strings(&["None", "Open menu", "Horn (hold)"]));
+    state.set_double_press_options(strings(&["None", "Open menu", "Z button (hold)"]));
     state.set_rotation_options(strings(&["0°", "90°", "180°", "270°"]));
     state.set_auto_off_options(strings(&["Never", "1 minute", "5 minutes", "10 minutes"]));
     state.set_temp_units_options(strings(&["Celsius", "Fahrenheit"]));
@@ -397,7 +398,7 @@ fn move_focus(ui: &Ui, name: &str) {
             }
             if options || color {
                 ui.key(Key::Return);
-                for _ in 0..if color { 8 } else { 1 } {
+                for _ in 0..if color { 9 } else { 1 } {
                     ui.key(Key::Tab);
                     ui.advance_ms(300);
                 }

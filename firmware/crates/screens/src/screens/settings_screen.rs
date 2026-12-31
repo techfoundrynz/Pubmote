@@ -70,6 +70,7 @@ pub fn setup_settings_properties() {
         state.set_distance_units_index(preferences.distance_units as i32);
         state.set_startup_sound_index(preferences.startup_sound as i32);
         state.set_haptics(preferences.haptics == Haptics::On);
+        state.set_connection_alerts(preferences.connection_alerts == ConnectionAlerts::On);
 
         let hsv = rgb_to_hsv(preferences.theme_color);
         state.set_theme_h(hsv.h);
@@ -167,6 +168,8 @@ pub fn handle_settings_save() {
                 &mut pending.startup_sound,
             );
             pending.haptics = chosen_haptics(&state);
+            pending.connection_alerts =
+                if state.get_connection_alerts() { ConnectionAlerts::On } else { ConnectionAlerts::Off };
             pending.theme_color = hsv_to_rgb(state.get_theme_h(), state.get_theme_s(), state.get_theme_l());
         });
 
@@ -181,6 +184,7 @@ pub fn handle_settings_save() {
                     | SETTINGS_DEVICE_DISTANCE_UNITS
                     | SETTINGS_DEVICE_STARTUP_SOUND
                     | SETTINGS_DEVICE_HAPTICS
+                    | SETTINGS_DEVICE_CONNECTION_ALERTS
                     | SETTINGS_DEVICE_THEME_COLOR;
                 if !settings_update_device(&pending, fields) {
                     return Err(EspErr::INVALID_ARG);
