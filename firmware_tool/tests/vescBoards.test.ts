@@ -33,12 +33,21 @@ describe('chip without a connection', () => {
 
   it('finds boards by the words of their name', () => {
     expect(findBoards('trampa')).toEqual([{ name: 'Trampa VESC Express', chip: 'esp32c3' }]);
-    expect(findBoards('avaspark').map(({ chip }) => chip)).toEqual(['esp32c3', 'esp32s3']);
+    expect(findBoards('avaspark mini').map(({ chip }) => chip)).toEqual(['esp32c3']);
+    expect(findBoards('avaspark gen3').map(({ chip }) => chip)).toEqual(['esp32s3']);
     expect(findBoards('RESCUE-s3')).toEqual([{ name: 'rESCue S3', chip: 'esp32s3' }]);
     expect(findBoards('Devkit ESP32 4MB')).toHaveLength(1);
-    for (const text of ['ennoid mk8 lcm', 'MK9-LCM', 'flipsky', 'Makerbase', 'Thor 400', 'zeus'])
+    for (const text of [
+      'ennoid mk8 lcm',
+      'MK9-LCM',
+      'flipsky',
+      'floatwheel',
+      'Makerbase',
+      'Thor 400',
+      'zeus',
+    ])
       expect(findBoards(text).map(({ chip }) => chip)).toEqual(['esp32c3']);
-    for (const text of ['', ' ', 'e', '-', 'ESP32', 'Floatwheel'])
+    for (const text of ['', ' ', 'e', '-', 'ESP32', 'CustomWheel'])
       expect(findBoards(text)).toEqual([]);
   });
 

@@ -40,16 +40,18 @@ export interface Board {
 }
 
 /**
- * Boards by the name that they are sold under, only if their chip is known from a source.
- * Not known: Floatwheel controllers, CustomWheel module, AvaSpark RGB Gen 3.
+ * Boards by the name that they are sold under, only if their chip is known.
+ * Not known: CustomWheel module.
  */
 const PRODUCTS: Board[] = [
   // "equipped with an esp32 C3": https://avaspark.com/products/avaspark-rgb-mini
   { name: 'AvaSpark RGB Mini', chip: 'esp32c3' },
   // The chip of these comes from the maintainers of Pubmote.
+  { name: 'AvaSpark RGB Gen 3', chip: 'esp32s3' },
   { name: 'ENNOID MK8-LCM', chip: 'esp32c3' },
   { name: 'ENNOID MK9-LCM', chip: 'esp32c3' },
   { name: 'Flipsky VESC Express', chip: 'esp32c3' },
+  { name: 'Floatwheel controller', chip: 'esp32c3' },
   { name: 'Fungineers Thor300', chip: 'esp32c3' },
   { name: 'Fungineers Thor400', chip: 'esp32c3' },
   { name: 'Fungineers Zeus', chip: 'esp32c3' },
