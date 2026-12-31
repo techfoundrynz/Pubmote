@@ -35,6 +35,8 @@ struct Pet {
     /// What `UiState.pet-image` shows, and until when.
     shown: Option<(Animation, usize)>,
     pose: Option<ShownPose>,
+    /// Shutdown was selected in the Menu.
+    shutdown_focused: bool,
     until: i64,
 }
 ui_local! {
@@ -44,6 +46,7 @@ ui_local! {
         player: PetPlayer::new(),
         shown: None,
         pose: None,
+        shutdown_focused: false,
         until: 0,
     });
 }
@@ -108,6 +111,9 @@ pub fn pet_screen_changed(screen: Screen) {
     send_event(PetEvent::ScreenEntered(pet_screen(screen)));
 }
 
+fn shutdown_focused(state: &UiState) -> bool {
+    state.get_screen() == Screen::Menu && state.get_menu_focus_index() == 11
+}
 fn scene(state: &UiState) -> PetScene {
     let (stats, link) = (stats_snapshot(), connection_get_state());
     let screen = pet_screen(state.get_screen());
@@ -129,7 +135,7 @@ fn scene(state: &UiState) -> PetScene {
         screen,
         stick_x,
         stick_y,
-        menu_shutdown_focused: screen == PetScreen::Menu && state.get_menu_focus_index() == 11,
+        menu_shutdown_focused: shutdown_focused(state),
     }
 }
 fn apply_pose(state: &UiState, prev: &mut Option<ShownPose>, frame: Option<PetFrame>) {
@@ -163,8 +169,9 @@ pub fn pet_update() {
         // On Menu, keep top-of-list scrolling free by only animating when the pet is near the bottom viewport.
         let menu_pet_visible =
             screen == Screen::Menu && (state.get_scroll_offset_y() > 80 || state.get_menu_focus_index() >= 8);
-        let focus_changed = screen == Screen::Menu
-            && ((state.get_menu_focus_index() == 11) != (pet.pose.is_some_and(|p| p.cue == PetCue::Bye)));
+        let shutdown_focused = shutdown_focused(&state);
+        let focus_changed = shutdown_focused != pet.shutdown_focused;
+        pet.shutdown_focused = shutdown_focused;
         if now < pet.until
             && !focus_changed
             && !(gallery && pet.shown.is_some_and(|(animation, _)| animation != chosen))

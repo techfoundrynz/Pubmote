@@ -155,6 +155,18 @@ fn stage_mode_and_ui_awareness() {
     wait(&app, 500);
     assert_eq!(shown(&app).map(|(a, _)| a), Some(Failed));
     assert_eq!(app.state().get_pet_cue().as_str(), "Bye?");
+    // The same pace during a ride, where it says nothing.
+    telemetry(15.0, false, BoardState::Running);
+    wait(&app, 1_000);
+    let (mut last, mut frames) = (shown(&app), 0);
+    for _ in 0..60 {
+        wait(&app, 50);
+        let now = shown(&app);
+        frames += usize::from(now != last);
+        last = now;
+    }
+    assert!((8..=11).contains(&frames), "{frames} in 3 s");
+    assert!(!app.state().get_pet_stage());
 }
 #[test]
 fn a_raised_remote_does_not_hurry_the_pet() {

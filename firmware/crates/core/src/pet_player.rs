@@ -476,7 +476,8 @@ impl PetPlayer {
                 self.cue_until = 0;
             }
         } else if now.screen != PetScreen::Stats || matches!(now.link, Disconnected | Connecting) {
-            self.stage = true;
+            // During a ride the main screen must have the speed from the start when it comes back.
+            self.stage = !riding;
             self.stopped_since = None;
             if now.screen != PetScreen::Stats {
                 self.offset_x = 0;

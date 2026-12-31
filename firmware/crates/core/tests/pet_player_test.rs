@@ -270,6 +270,8 @@ fn menu_shutdown_focus_triggers_bye_cue() {
     // Moving focus away relaxes immediately.
     let f2 = player.next_at(PetScene { menu_shutdown_focused: false, ..menu }, t + 300).unwrap();
     assert_eq!((f2.animation, f2.cue), (Idle, PetCue::None));
+    // During a ride the main screen comes back with the speed.
+    assert!(!player.next_at(PetScene { speed: 12.0, ..menu }, t + 600).unwrap().stage);
 }
 
 #[test]

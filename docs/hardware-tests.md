@@ -370,6 +370,10 @@ the Rust firmware yet. For ESP-NOW and then for Bluetooth:
      numbers and dials must move as smoothly as without it.
    - It does what the [tables](pets.md#what-it-does) say: connect, turn the wheel slowly in both directions, tap it, turn
      the board off, charge. With a warning the text is there at once, and the pet goes away.
+   - Stop for three seconds: the pet has the screen. Turn the wheel: the speed is there at once. Turn the board off while
+     the wheel turns: the speed stays until the board answers or the remote gives up.
+   - From the menu to the main screen, standing and with a turning wheel: only the pet or only the speed is there from
+     the start. Hold the remote up: the pet keeps its pace.
    - Tap the values and swipe down over the pet: they work as without it. In pocket mode it stands still.
    - Hide and show the pet while the board is connected: `diagnostics` shows no longer gaps than before.
    - `diagnostics` before, with a pet on the main screen, in the gallery and afterwards. Internal memory stays the same.
