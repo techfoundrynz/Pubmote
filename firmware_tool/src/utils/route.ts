@@ -9,7 +9,7 @@ export function docsRoute(path: string): string | null {
 }
 
 export function navigate(url: string) {
-  history.pushState(null, '', url);
+  if (new URL(url, location.href).href !== location.href) history.pushState(null, '', url);
   window.scrollTo(0, 0);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

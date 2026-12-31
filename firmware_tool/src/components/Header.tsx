@@ -19,7 +19,7 @@ export function SiteHeader({ section, children }: { section: string; children: R
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <a href="/" className="flex min-w-0 items-center gap-2.5 rounded-lg">
           <img
             src="/favicon.svg"
             alt=""
@@ -34,7 +34,7 @@ export function SiteHeader({ section, children }: { section: string; children: R
               {section}
             </span>
           </h1>
-        </div>
+        </a>
 
         <div className="flex flex-shrink-0 items-center gap-2">
           {children}
