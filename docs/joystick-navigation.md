@@ -34,7 +34,7 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 ## Single pages
 
 - **Stats**: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
-  **None**. A tap on the middle or on the battery shows other values.
+  **None** or **Horn (hold)**. The horn sounds while you hold the second press. A tap on the middle or on the battery shows other values.
 - When you come back from the menu, the stick must first go to its middle before it controls the board again.
 - **Dialogs** start on **Cancel**. While the remote is busy, it takes no input.
 - **Calibration of the stick**: while it measures, only the button works. It goes to the next step, and a double

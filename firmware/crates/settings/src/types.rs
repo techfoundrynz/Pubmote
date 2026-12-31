@@ -40,7 +40,7 @@ pm_core::c_enum! { pub enum StartupSound { Disabled = 0, Beep = 1, Melody = 2, }
 pm_core::c_enum! { pub enum BatteryDisplay { Percent = 0, Voltage = 1, } }
 pm_core::c_enum! { pub enum SecondaryStat { Duty = 0, Temps = 1, Distance = 2, } }
 pm_core::c_enum! { pub enum PocketMode { Disabled = 0, Enabled = 1, } }
-pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, } }
+pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, Horn = 2, } }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DeviceSettings {

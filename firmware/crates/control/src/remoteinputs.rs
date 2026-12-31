@@ -25,8 +25,8 @@ use pm_hal::{
 use pm_settings::input_pins::{input_pins_validate, settings_save_input_pins};
 use pm_settings::{
     input_state::settings_reset_calibration,
-    state::{settings_get_calibration, settings_get_pins, settings_publish_input},
-    types::{INPUT_PIN_DISABLED, InputPinSettings},
+    state::{settings_get_calibration, settings_get_device, settings_get_pins, settings_publish_input},
+    types::{DoublePressAction, INPUT_PIN_DISABLED, InputPinSettings},
 };
 
 pub use alloc::string::String;
@@ -328,12 +328,13 @@ impl PrimaryButton {
         }
         self.click_consumed = handled || !input_router_is_claimed(InputAction::DoublePress);
 
-        let since_release_us = time::now_us() - self.last_release_us;
-        if !handled
-            && input_router_is_claimed(InputAction::DoubleHold)
-            && since_release_us <= SHORT_PRESS_MS as i64 * 1000
-        {
+        let second = !handled && time::now_us() - self.last_release_us <= SHORT_PRESS_MS as i64 * 1000;
+        if second && input_router_is_claimed(InputAction::DoubleHold) {
             self.double_hold_at = Some(Instant::now() + DOUBLE_HOLD);
+        }
+        if second && settings_get_device().double_press_action == DoublePressAction::Horn {
+            // The board sounds the horn while this is set.
+            REMOTE_DATA.with(|r| r.bt_z = true);
         }
         if !handled && self.click_consumed {
             self.activate_held = true;
@@ -345,6 +346,7 @@ impl PrimaryButton {
         if !run_callback(ButtonEvent::Up) {
             REMOTE_DATA.with(|r| r.bt_c = false);
         }
+        REMOTE_DATA.with(|r| r.bt_z = false);
         self.last_release_us = time::now_us();
         self.double_hold_at = None;
         if core::mem::take(&mut self.activate_held) {

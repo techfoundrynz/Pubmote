@@ -347,7 +347,7 @@ fn device_preferences() {
         r#"{"temp_units":2}"#,
         r#"{"distance_units":2}"#,
         r#"{"startup_sound":3}"#,
-        r#"{"stats_dp":2}"#,
+        r#"{"stats_dp":3}"#,
         r#"{"dimming_mode":5}"#,
         r#"{"led_mode":3}"#,
         r#"{"battery_display":2}"#,

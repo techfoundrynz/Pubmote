@@ -55,7 +55,7 @@ pub fn is_pocket_mode_enabled() -> bool {
 }
 
 pub fn settings_double_press_options() -> SettingOptions {
-    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu"];
+    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu", "Horn (hold)"];
     &LABELS
 }
 pub fn settings_rotation_options() -> SettingOptions {
