@@ -428,9 +428,12 @@ failed reading keeps the last value for 200 ms, then the stick is neutral (<code
 after 5 ms.</li>
 <li>Bluetooth: at least 20 ms between packets, and one every 100 ms if nothing changed. After a failed write it pauses
 100 ms. At most six writes wait, so the board gets only a few old stick positions after a stall.</li>
-<li>Requests about the lights of the board go out only when no stick packet is due and the stick has not moved. The
-Stats page asks once a second, at most five times. Without an answer it stops until the next connection. After an
-answer it asks every 5 s, and the page <strong>Board lights</strong> every second. <code>core/src/control/lights.rs</code> decides this.</li>
+<li>Requests about the lights and the BMS of the board go out only when no stick packet is due and the stick has not
+moved, one at a time. The Stats page asks for each once a second, at most five times. Without an answer it stops
+until the next connection. After an answer it asks every 5 s, and the pages <strong>Board lights</strong> and <strong>BMS</strong> every
+second for their own values. <code>core/src/control/reads.rs</code>, <code>lights.rs</code> and <code>bms.rs</code> decide this.</li>
+<li>One packet has room for 24 cells of the BMS, so 50 cells take three. The remote asks for them 0.1 s apart, and only
+while the page <strong>BMS</strong> is open.</li>
 </ul>
 </li>
 <li><strong>Receiver</strong>: checks the secret code, updates the telemetry, answers pairing. While it looks for a board over

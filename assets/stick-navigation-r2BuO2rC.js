@@ -75,6 +75,9 @@ off but the riding alerts, also those of start, power off and games.</p>
 <ul>
 <li><strong>Stats</strong>: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
 <strong>None</strong>. A tap on the middle or on the battery shows other values.</li>
+<li><strong>BMS</strong>: hold the battery of the Stats page for 0.6 seconds to open this page, if the board has a BMS. The chart
+shows all cells. The longest and the shortest bar are blue, and a cell that is balancing has a yellow mark. Press on
+the values to scroll them. Nothing can be changed here.</li>
 <li>When you come back from the menu, the stick must first go to its middle before it controls the board again.</li>
 <li><strong>Dialogs</strong> start on <strong>Cancel</strong>. While the remote is busy, it takes no input.</li>
 <li><strong>Calibration of the stick</strong>: while it measures, only the button works. It goes to the next step, and a double
