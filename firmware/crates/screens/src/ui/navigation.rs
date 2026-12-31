@@ -2,7 +2,7 @@
 use crate::ui::{
     color_utils::generate_color_slider_track,
     device_preferences::ui_apply_theme,
-    pet::{handle_pet_tapped, pet_update},
+    pet::{handle_pet_stage_tapped, handle_pet_tapped, pet_screen_changed, pet_update},
     screen_status::{cached_active_screen, set_cached_active_screen},
     slint_window::{get_slint_window, ui_display_ready},
 };
@@ -148,6 +148,7 @@ fn screen_changed(screen: Screen) {
         Screen::Pets => setup_pets_properties(),
         _ => {}
     }
+    pet_screen_changed(screen);
 }
 
 fn connect_callbacks(window: &AppWindow) {
@@ -185,6 +186,7 @@ fn connect_callbacks(window: &AppWindow) {
     });
     state.on_charge_tapped(handle_charge_tapped);
     state.on_pet_tapped(handle_pet_tapped);
+    state.on_pet_stage_tapped(handle_pet_stage_tapped);
     state.on_stats_swiped_down(handle_stats_swiped_down);
     state.on_menu_back(handle_menu_back);
     state.on_menu_connect(handle_menu_connect);

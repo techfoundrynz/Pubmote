@@ -4,10 +4,16 @@ import { Theme } from "theme.slint";
 import { MenuButton } from "menu-button.slint";
 import { Page } from "page.slint";
 import { Icons } from "icons.slint";
+import { Pet, PetShadow, PetBubble } from "pet.slint";
 
 export component MenuScreen inherits Page {
     // Stable item IDs preserve selection even when optional rows disappear.
     in-out property <int> focus-index: -1;
+    changed focus-index => {
+        if (root.focus-index == 11 && root.pet.width > 0) {
+            flick.content-y = Math.min(0px, flick.height - menu-layout.min-height);
+        }
+    }
     initial-focus-steps: root.focus-index < 0 ? 1 :
         root.focus-index - (root.focus-index >= 1 && !root.show-connect ? 1 : 0)
         - (root.focus-index >= 3 && !root.dimming-mode-supported ? 1 : 0)
@@ -34,6 +40,10 @@ export component MenuScreen inherits Page {
     }
     in property <bool> imu-supported: false;
     in property <bool> joystick-supported: false;
+    in property <image> pet;
+    in property <string> pet-cue: "";
+    in property <int> pet-cue-kind: 0;
+    callback pet-tapped;
     callback connect;
     callback pocket-mode;
     callback toggle-dimming;
@@ -61,7 +71,7 @@ export component MenuScreen inherits Page {
             padding-top: Theme.seam-size;
             padding-left: Theme.page-padding-horizontal;
             padding-right: Theme.page-padding-horizontal;
-            padding-bottom: Theme.scroll-padding-bottom;
+            padding-bottom: root.pet.width > 0 ? 14px * Theme.scale : Theme.scroll-padding-bottom;
             spacing: 6px * Theme.scale;
 
             if root.show-connect: MenuButton {
@@ -153,6 +163,31 @@ export component MenuScreen inherits Page {
                 icon: Icons.power;
                 right-text: "";
                 clicked => { root.shutdown(); }
+            }
+
+            if root.pet.width > 0: Rectangle {
+                height: root.pet.height * 1px + 12px * Theme.scale;
+                property <length> pet-x: Math.round((self.width - root.pet.width * 1px) / 2 / 1px) * 1px;
+                PetShadow {
+                    span: root.pet.width * 1px;
+                    x: Math.round((parent.width - self.width) / 2 / 1px) * 1px;
+                    y: root.pet.height * 1px + 3px * Theme.scale;
+                }
+                Pet {
+                    x: parent.pet-x;
+                    y: 4px * Theme.scale;
+                    source: root.pet;
+                }
+                if root.pet-cue != "": PetBubble {
+                    text: root.pet-cue;
+                    kind: root.pet-cue-kind;
+                    x: Math.round(Math.min(parent.pet-x + root.pet.width * 1px - 6px * Theme.scale,
+                        parent.width - self.width) / 1px) * 1px;
+                    y: Math.round(10px * Theme.scale / 1px) * 1px;
+                }
+                TouchArea {
+                    clicked => { root.pet-tapped(); }
+                }
             }
         }
     }

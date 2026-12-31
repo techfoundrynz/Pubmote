@@ -27,6 +27,7 @@ export component RoundStats inherits Rectangle {
     in property <string> secondary-stat-left-value: "";
     in property <string> secondary-stat-left-label: "";
     in property <int> vehicle-type: 0;
+    in property <bool> pet-stage: false;
 
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
@@ -109,10 +110,13 @@ export component RoundStats inherits Rectangle {
             width: 100%;
             alignment: center;
 
-            // Main value and its unit
-                SpeedDisplay {
+            // Main value and its unit: yields center stage to the pet when not riding.
+            if !root.pet-stage: SpeedDisplay {
                 speed: root.speed;
                 speed-unit: root.speed-unit;
+            }
+            if root.pet-stage: Rectangle {
+                height: root.height * 0.44;
             }
 
             HorizontalLayout {
@@ -120,6 +124,7 @@ export component RoundStats inherits Rectangle {
                 SecondaryStat {
                     variant: "full";
                     is-connected: root.is-connected;
+                    opacity: root.pet-stage && !root.is-connected ? 0.45 : 1.0;
                     left-value: root.secondary-stat-left-value;
                     left-label: root.secondary-stat-left-label;
                     right-value: root.board-battery;

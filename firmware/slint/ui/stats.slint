@@ -4,7 +4,7 @@ import { Theme } from "theme.slint";
 import { RoundStats } from "round-stats.slint";
 import { SquareStats } from "square-stats.slint";
 import { GestureArea } from "gesture-area.slint";
-import { Pet } from "pet.slint";
+import { Pet, PetShadow, PetBubble } from "pet.slint";
 
 export component StatsScreen inherits Rectangle {
     in property <bool> square-mode: Theme.is-square-mode;
@@ -26,11 +26,23 @@ export component StatsScreen inherits Rectangle {
     in property <string> board-state-message: "";
     in property <int> vehicle-type: 0;
     in property <image> pet;
-    // Between the connection and the small values, where only the speed is in front of it. The square layout has room
-    // for it above the speed.
+    in property <bool> pet-stage: false;
+    in property <float> pet-offset-x: 0.0;
+    in property <float> pet-brightness: 1.0;
+    in property <string> pet-cue: "";
+    in property <int> pet-cue-kind: 0;
+    property <bool> stage-active: root.pet.width > 0 && root.pet-stage;
+    // Between the connection and the small values. When not riding, the pet takes center stage;
+    // on the square layout it already has room above the speed.
+    property <length> pet-width: root.pet.width * 1px;
     property <length> pet-height: root.pet.height * 1px;
-    property <length> pet-y: root.square-mode ? root.height * 0.15 : root.height * 0.29;
+    property <length> pet-roam: root.square-mode ? 56px : root.width * 0.077;
+    property <length> pet-x: Math.round(((root.width - root.pet-width) / 2
+        + (root.stage-active ? root.pet-offset-x * root.pet-roam : 0px)) / 1px) * 1px;
+    property <length> pet-y: Math.round((root.square-mode ? root.height * 0.15
+        : root.stage-active ? root.height * 0.34 : root.height * 0.29) / 1px) * 1px;
     callback pet-tapped();
+    callback pet-stage-tapped(int);
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
 
@@ -52,24 +64,49 @@ export component StatsScreen inherits Rectangle {
         drag-cancelled => { root.menu-drag-cancel(); }
         // Only what no other control took.
         tapped => {
-            if (root.pet.width > 0 && Math.abs(self.mouse-x - self.width / 2) < root.pet-height / 2
-                && self.mouse-y > root.pet-y && self.mouse-y < root.pet-y + root.pet-height) {
+            if (root.pet.width > 0 && self.mouse-x >= root.pet-x && self.mouse-x <= root.pet-x + root.pet-width
+                && self.mouse-y >= root.pet-y && self.mouse-y <= root.pet-y + root.pet-height) {
                 root.pet-tapped();
+            } else if (root.stage-active
+                && self.mouse-y >= root.pet-y - 16px * Theme.scale
+                && self.mouse-y <= root.pet-y + root.pet-height + 16px * Theme.scale) {
+                let raw = Math.round(((self.mouse-x - self.width / 2) / Math.max(1px, root.pet-roam)) * 100.0);
+                root.pet-stage-tapped(clamp(raw, -100, 100));
             }
         }
     }
 
+    if root.stage-active: PetShadow {
+        span: root.pet-width;
+        x: Math.round((root.pet-x + (root.pet-width - self.width) / 2) / 1px) * 1px;
+        y: root.pet-y + root.pet-height - 1px;
+        opacity: root.pet-brightness * 0.85;
+    }
+
     if root.pet.width > 0: Pet {
-        x: (root.width - self.width) / 2;
+        x: root.pet-x;
         y: root.pet-y;
         source: root.pet;
-        // The speed keeps a contrast of 4.5 to 1 also on a white pet.
-        opacity: root.square-mode ? 0.6 : 0.45;
+        // The speed keeps a contrast of 4.5 to 1 also on a white pet when riding.
+        opacity: root.stage-active ? root.pet-brightness : (root.square-mode ? 0.5 : 0.45);
+    }
+
+    if root.stage-active && root.pet-cue != "": PetBubble {
+        text: root.pet-cue;
+        kind: root.pet-cue-kind;
+        // Anchor on the side with more room inside the round bezel.
+        property <length> safe-margin: root.square-mode ? Theme.page-padding-horizontal : root.width * 0.14;
+        property <length> preferred-x: root.pet-offset-x <= 0.0
+            ? root.pet-x + root.pet-width - 6px * Theme.scale
+            : root.pet-x - self.width + 6px * Theme.scale;
+        x: Math.round(clamp(self.preferred-x, self.safe-margin, root.width - self.safe-margin - self.width) / 1px) * 1px;
+        y: Math.round((root.pet-y + 8px * Theme.scale) / 1px) * 1px;
     }
 
     if !root.square-mode : RoundStats {
         width: 100%;
         height: 100%;
+        pet-stage: root.stage-active;
         speed: root.speed;
         speed-unit: root.speed-unit;
         speed-fraction: root.speed-fraction;
@@ -96,6 +133,7 @@ export component StatsScreen inherits Rectangle {
     if root.square-mode : SquareStats {
         width: 100%;
         height: 100%;
+        pet-stage: root.stage-active;
         speed: root.speed;
         speed-unit: root.speed-unit;
         speed-fraction: root.speed-fraction;

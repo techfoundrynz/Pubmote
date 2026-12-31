@@ -102,6 +102,7 @@ export global UiState {
     in property <string> led-mode-label: "";
     in property <bool> led-mode-supported: false;
     in-out property <int> scroll-offset-y: 0;
+    in-out property <int> menu-focus-index: -1;
 
     // --- Settings ---
     in-out property <float> brightness: 128;
@@ -236,7 +237,13 @@ export global UiState {
     // --- Pets ---
     // The current frame of the pet. Empty if there is none, or if it is hidden.
     in property <image> pet-image;
+    in property <bool> pet-stage: false;
+    in property <float> pet-offset-x: 0.0;
+    in property <float> pet-brightness: 1.0;
+    in property <string> pet-cue: "";
+    in property <int> pet-cue-kind: 0;
     callback pet-tapped();
+    callback pet-stage-tapped(int);
     // The installed pet.
     in property <string> pet-name: "";
     in property <bool> pet-enabled: false;
@@ -453,7 +460,7 @@ export component AppWindow inherits Window {
         }
         root.view-drag = 0;
         if (self.active-screen == Screen.stats) {
-            root.menu-focus-index = -1;
+            UiState.menu-focus-index = -1;
             UiState.scroll-offset-y = 0;
         }
         root.screen-loaded = false;
@@ -526,7 +533,6 @@ export component AppWindow inherits Window {
     }
 
     // All screen controls bubble the double-click/Escape gesture here.
-    property <int> menu-focus-index: -1;
     navigation-root := FocusScope {
     width: 100%; height: 100%;
     focus-on-tab-navigation: false;
@@ -621,7 +627,13 @@ export component AppWindow inherits Window {
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
         pet: root.pet;
+        pet-stage: UiState.pet-stage;
+        pet-offset-x: UiState.pet-offset-x;
+        pet-brightness: UiState.pet-brightness;
+        pet-cue: UiState.pet-cue;
+        pet-cue-kind: UiState.pet-cue-kind;
         pet-tapped => { UiState.pet-tapped(); }
+        pet-stage-tapped(target) => { UiState.pet-stage-tapped(target); }
         menu-drag(d) => {
             if (root.active-screen == Screen.stats) {
                 root.view-dragging = true;
@@ -651,7 +663,7 @@ export component AppWindow inherits Window {
         || root.view-dragging || root.view-drag != 0: MenuScreen {
         visible: !root.native-capture-active || root.native-capture-screen == Screen.menu;
         navigation-active: UiState.screen == Screen.menu;
-        focus-index <=> root.menu-focus-index;
+        focus-index <=> UiState.menu-focus-index;
         width: 100%;
         height: 100%;
         x: root.page-x(Screen.menu);
@@ -667,6 +679,10 @@ export component AppWindow inherits Window {
         reset-scroll: UiState.screen == Screen.stats;
         imu-supported: UiState.imu-supported;
         joystick-supported: UiState.joystick-supported;
+        pet: root.pet;
+        pet-cue: UiState.pet-cue;
+        pet-cue-kind: UiState.pet-cue-kind;
+        pet-tapped => { UiState.pet-tapped(); }
         back => { UiState.menu-back(); }
         connect => { UiState.menu-connect(); }
         pocket-mode => { UiState.menu-pocket-mode(); }
@@ -970,6 +986,8 @@ export component AppWindow inherits Window {
         charge-current: UiState.charge-current;
         time-estimate: UiState.charge-time-estimate;
         pet: UiState.pet-image;
+        pet-cue: UiState.pet-cue;
+        pet-cue-kind: UiState.pet-cue-kind;
         dismissed => { UiState.charge-tapped(); }
     }
 

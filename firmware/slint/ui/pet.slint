@@ -1,8 +1,45 @@
 // The animated pet: one frame, which the firmware changes. It has the size of `PET_FRAME` in crates/core/src/pets.rs, so
 // that it needs no scaling.
+import { Theme } from "theme.slint";
+
 export component Pet inherits Image {
     width: self.source.width * 1px;
     height: self.source.height * 1px;
     image-fit: contain;
     image-rendering: pixelated;
+}
+
+// Soft ground shadow beneath the pet when it holds center stage.
+export component PetShadow inherits Rectangle {
+    in property <length> span: 80px;
+    width: Math.round(root.span * 0.56 / 1px) * 1px;
+    height: Math.max(4px, Math.round(5 * Theme.scale) * 1px);
+    border-radius: self.height / 2;
+    background: #1b2230;
+}
+
+// Compact micro-bubble shown briefly beside the pet for UI reactions (never while riding).
+export component PetBubble inherits Rectangle {
+    in property <string> text;
+    // 0 = accent, 1 = warning, 2 = success, 3 = dim/sleep
+    in property <int> kind: 0;
+
+    height: Math.round(20 * Theme.scale) * 1px;
+    width: label.preferred-width + 14px * Theme.scale;
+    border-radius: self.height / 2;
+    background: #12161f;
+    border-width: Math.max(1px, 1.5px * Theme.scale);
+    border-color: root.kind == 1 ? Theme.color-warning :
+        root.kind == 2 ? Theme.color-success :
+        root.kind == 3 ? Theme.track :
+        Theme.accent;
+
+    label := Text {
+        text: root.text;
+        color: root.kind == 3 ? Theme.text-dim : Theme.text;
+        font-size: Theme.font-10;
+        font-weight: Theme.w-semibold;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
 }

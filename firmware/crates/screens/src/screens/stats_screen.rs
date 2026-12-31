@@ -3,7 +3,11 @@ use crate::screens::ui_access::{global, on_ui, open_screen};
 use crate::{
     display::*,
     screens::charge_screen::charge_screen_finish_boot,
-    ui::{pet::pet_update, screen_status::is_stats_screen_active, slint_window::get_slint_window},
+    ui::{
+        pet::{pet_picked_up, pet_stat_tapped, pet_update},
+        screen_status::is_stats_screen_active,
+        slint_window::get_slint_window,
+    },
     ui_operation::*,
 };
 use core::{
@@ -312,13 +316,11 @@ fn apply_imu_pose(raised: bool) {
     STATS_RAISED.store(raised, SeqCst);
     update_stats_brightness(false);
     let dialog = global(|state| state.get_show_confirm_dialog()).unwrap_or(false);
-    if raised
-        && settings_get_device().dimming_mode != DimmingMode::Off
-        && !is_pocket_mode_enabled()
-        && !dialog
-        && !ui_processing_active()
-    {
-        reset_sleep_timer();
+    if raised && !is_pocket_mode_enabled() && !dialog && !ui_processing_active() {
+        pet_picked_up();
+        if settings_get_device().dimming_mode != DimmingMode::Off {
+            reset_sleep_timer();
+        }
     }
 }
 
@@ -327,6 +329,12 @@ fn apply_imu_pose(raised: bool) {
 pub fn handle_imu_gesture(gesture: ImuGesture) {
     if gesture == ImuGesture::DoubleTap {
         reset_sleep_timer();
+        let session = STATS_SESSION.load(SeqCst);
+        crate::display::event_loop::invoke_from_event_loop(move || {
+            if session == STATS_SESSION.load(SeqCst) && is_stats_screen_active() {
+                pet_picked_up();
+            }
+        });
         return;
     }
     if gesture != ImuGesture::Raised && gesture != ImuGesture::Lowered {
@@ -374,6 +382,7 @@ pub fn setup_stats_properties() {
                 BatteryDisplay::Voltage => BatteryDisplay::Percent,
             });
             stats_update_screen_display();
+            pet_stat_tapped(1);
             ui_save_quietly(save_device_settings);
         });
         state.on_secondary_stat_left_clicked(|| {
@@ -383,6 +392,7 @@ pub fn setup_stats_properties() {
                 settings_set_secondary_stat_display(next);
             }
             stats_update_screen_display();
+            pet_stat_tapped(-1);
             ui_save_quietly(save_device_settings);
         });
     });

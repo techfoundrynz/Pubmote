@@ -2,7 +2,7 @@
 //! the remote off when the cable that woke it is unplugged.
 use crate::{
     display::{display_set_bl_level, display_set_hbm},
-    ui::{screen_status::is_charge_screen_active, slint_window::get_slint_window},
+    ui::{pet::pet_picked_up, screen_status::is_charge_screen_active, slint_window::get_slint_window},
     ui_operation::ui_processing_active,
 };
 use alloc::format;
@@ -66,6 +66,7 @@ fn wake_charge_display(event_ms: u64) -> bool {
     }
     restore_display_preferences();
     reset_sleep_timer();
+    pet_picked_up();
     logi!(TAG, "Charge display awakened");
     true
 }

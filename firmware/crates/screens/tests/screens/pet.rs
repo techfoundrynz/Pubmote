@@ -124,5 +124,34 @@ fn the_charge_screen_shows_the_charger() {
     app.open(Screen::Charge);
     assert_eq!(play(&app, 2).last(), Some(&Some(Working)));
     stats_publish_power(4200, 100, RemoteChargeState::Done, 0);
-    assert_eq!(play(&app, 2).last(), Some(&Some(Review)));
+    assert_eq!(play(&app, 3).last(), Some(&Some(Review)));
+}
+#[test]
+fn stage_mode_and_ui_awareness() {
+    let _g = fake::start();
+    let app = App::new();
+    app.open(Screen::Stats);
+    install();
+    wait(&app, 400);
+    assert!(app.state().get_pet_stage(), "disconnected shows pet on center stage");
+    // Tapping right of the pet makes it walk right.
+    app.state().invoke_pet_stage_tapped(100);
+    wait(&app, 700);
+    assert!(app.state().get_pet_offset_x() > 0.5, "pet walked right toward tap");
+    // Riding snaps off stage and re-centers immediately.
+    telemetry(15.0, false, BoardState::Running);
+    connection_update_state(Connected);
+    wait(&app, 400);
+    assert!(!app.state().get_pet_stage());
+    assert_eq!(app.state().get_pet_offset_x(), 0.0);
+    // Stopping yields stage back after settle delay.
+    telemetry(0.0, false, BoardState::Running);
+    wait(&app, 3_000);
+    assert!(app.state().get_pet_stage());
+    // Focusing Shutdown in the Menu triggers the worried reaction.
+    app.open(Screen::Menu);
+    app.state().set_menu_focus_index(11);
+    wait(&app, 500);
+    assert_eq!(shown(&app).map(|(a, _)| a), Some(Failed));
+    assert_eq!(app.state().get_pet_cue().as_str(), "Bye?");
 }
