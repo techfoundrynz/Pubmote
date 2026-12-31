@@ -56,7 +56,7 @@ other.</p>
 </tr>
 <tr>
 <td>Soft buzz</td>
-<td>You hold a key of the keyboard or the colour slider, at the moment it acts</td>
+<td>You hold a key of the keyboard, the colour slider or the light on the Stats page, at the moment it acts</td>
 </tr>
 </tbody>
 </table></div>
@@ -80,6 +80,9 @@ off but the riding alerts, also those of start, power off and games.</p>
 <li><strong>Calibration of the stick</strong>: while it measures, only the button works. It goes to the next step, and a double
 press cancels.</li>
 <li><strong>Boards</strong>: pressing on a board shows <strong>Connect</strong> and <strong>Delete</strong> below it. Delete asks first.</li>
+<li><strong>Board lights</strong>: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
+0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change
+applies at once, and the board saves it.</li>
 <li><strong>About</strong>: press five times on the version for <a href="/docs/charging/#extras-and-shipping-mode">Extras</a>. Press on the values
 to scroll them.</li>
 <li><strong>Games</strong> use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until

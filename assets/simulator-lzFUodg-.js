@@ -92,7 +92,8 @@ its state in <code>build/simulator/state/&lt;board&gt;</code>. Delete this folde
 previous item.</li>
 <li><strong>Button</strong>: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off.</li>
 <li><strong>Everything else</strong>: the window with controls sets speed, batteries, charging, signal strength, footpads and the
-connection. It can also open any page.</li>
+connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
+brightness from Refloat, or an old version that does not answer.</li>
 </ul>
 <p>When the remote sleeps, Enter or the charger wakes it.</p>
 <p>There are three Wi-Fi networks. &quot;Workshop&quot; has the password <code>pubmote-1234</code>, &quot;Guest&quot; is open, and &quot;Neighbour&quot; always

@@ -27,7 +27,7 @@ the memory. If there is not enough, slides are drawn the ordinary way.</li>
 <li>Drawing the pictures takes about 60 ms. The clock of the animations stands still meanwhile, so the slide does not
 start with a jump.</li>
 <li>The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still, and so
-does the stats page while the menu closes: during a ride it changes all the time, and drawing it takes two frames.</li>
+does the stats page when it comes in: during a ride it changes all the time, and drawing it takes two frames.</li>
 <li>Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
 If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
 slide.</li>
