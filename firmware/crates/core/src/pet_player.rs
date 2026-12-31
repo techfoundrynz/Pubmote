@@ -332,8 +332,13 @@ impl PetPlayer {
     pub fn tap(&mut self) {
         self.event(PetEvent::TapPet, self.last_activity);
     }
-    /// Feeds a discrete UI event to the pet.
-    pub fn event(&mut self, event: PetEvent, now_ms: i64) {
+    /// Feeds a discrete UI event to the pet. True if it does something new, so that its present frame ends.
+    pub fn event(&mut self, event: PetEvent, now_ms: i64) -> bool {
+        let before = (self.once, self.target_x, self.dozing);
+        self.handle(event, now_ms);
+        before != (self.once, self.target_x, self.dozing) || matches!(event, PetEvent::ScreenEntered(_))
+    }
+    fn handle(&mut self, event: PetEvent, now_ms: i64) {
         if self.before.warning || self.before.pocket_mode {
             return;
         }
@@ -470,7 +475,7 @@ impl PetPlayer {
                 self.cue = PetCue::None;
                 self.cue_until = 0;
             }
-        } else if now.screen != PetScreen::Stats || now.link != Connected {
+        } else if now.screen != PetScreen::Stats || matches!(now.link, Disconnected | Connecting) {
             self.stage = true;
             self.stopped_since = None;
             if now.screen != PetScreen::Stats {
@@ -478,7 +483,8 @@ impl PetPlayer {
                 self.target_x = 0;
                 self.post_walk = None;
             }
-        } else if !self.stage {
+        } else if !self.stage && now.link == Connected {
+            // A link that is lost during a ride changes nothing: the speed stays until it is back or given up.
             // Connected and standing after a ride: hold Riding HUD until settled.
             let since = *self.stopped_since.get_or_insert(now_ms);
             if now_ms - since >= STAGE_SETTLE_MS {

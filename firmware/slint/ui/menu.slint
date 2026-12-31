@@ -4,7 +4,7 @@ import { Theme } from "theme.slint";
 import { MenuButton } from "menu-button.slint";
 import { Page } from "page.slint";
 import { Icons } from "icons.slint";
-import { Pet, PetShadow, PetBubble } from "pet.slint";
+import { Pet, PetBubble } from "pet.slint";
 
 export component MenuScreen inherits Page {
     // Stable item IDs preserve selection even when optional rows disappear.
@@ -168,11 +168,6 @@ export component MenuScreen inherits Page {
             if root.pet.width > 0: Rectangle {
                 height: root.pet.height * 1px + 12px * Theme.scale;
                 property <length> pet-x: Math.round((self.width - root.pet.width * 1px) / 2 / 1px) * 1px;
-                PetShadow {
-                    span: root.pet.width * 1px;
-                    x: Math.round((parent.width - self.width) / 2 / 1px) * 1px;
-                    y: root.pet.height * 1px + 3px * Theme.scale;
-                }
                 Pet {
                     x: parent.pet-x;
                     y: 4px * Theme.scale;

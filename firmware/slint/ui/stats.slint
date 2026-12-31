@@ -4,7 +4,7 @@ import { Theme } from "theme.slint";
 import { RoundStats } from "round-stats.slint";
 import { SquareStats } from "square-stats.slint";
 import { GestureArea } from "gesture-area.slint";
-import { Pet, PetShadow, PetBubble } from "pet.slint";
+import { Pet, PetBubble } from "pet.slint";
 
 export component StatsScreen inherits Rectangle {
     in property <bool> square-mode: Theme.is-square-mode;
@@ -74,13 +74,6 @@ export component StatsScreen inherits Rectangle {
                 root.pet-stage-tapped(clamp(raw, -100, 100));
             }
         }
-    }
-
-    if root.stage-active: PetShadow {
-        span: root.pet-width;
-        x: Math.round((root.pet-x + (root.pet-width - self.width) / 2) / 1px) * 1px;
-        y: root.pet-y + root.pet-height - 1px;
-        opacity: root.pet-brightness * 0.85;
     }
 
     if root.pet.width > 0: Pet {

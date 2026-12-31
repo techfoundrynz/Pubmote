@@ -9,15 +9,6 @@ export component Pet inherits Image {
     image-rendering: pixelated;
 }
 
-// Soft ground shadow beneath the pet when it holds center stage.
-export component PetShadow inherits Rectangle {
-    in property <length> span: 80px;
-    width: Math.round(root.span * 0.56 / 1px) * 1px;
-    height: Math.max(4px, Math.round(5 * Theme.scale) * 1px);
-    border-radius: self.height / 2;
-    background: #1b2230;
-}
-
 // Compact micro-bubble shown briefly beside the pet for UI reactions (never while riding).
 export component PetBubble inherits Rectangle {
     in property <string> text;

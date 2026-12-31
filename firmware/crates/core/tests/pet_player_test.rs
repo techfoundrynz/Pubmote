@@ -271,3 +271,18 @@ fn menu_shutdown_focus_triggers_bye_cue() {
     let f2 = player.next_at(PetScene { menu_shutdown_focused: false, ..menu }, t + 300).unwrap();
     assert_eq!((f2.animation, f2.cue), (Idle, PetCue::None));
 }
+
+#[test]
+fn a_link_that_is_lost_during_a_ride_keeps_the_speed() {
+    let player = &mut PetPlayer::new();
+    let ride = PetScene { speed: 25.0, ..RIDE };
+    let lost = PetScene { link: Reconnecting, ..ride };
+    assert!(!player.next_at(ride, 0).unwrap().stage);
+    for now in (1_000..30_000).step_by(300) {
+        let frame = player.next_at(lost, now).unwrap();
+        assert!(!frame.stage && frame.cue == PetCue::None, "{now}");
+    }
+    assert!(!player.next_at(ride, 30_000).unwrap().stage);
+    // Nobody answers any more.
+    assert!(player.next_at(PetScene { link: Disconnected, ..lost }, 31_000).unwrap().stage);
+}

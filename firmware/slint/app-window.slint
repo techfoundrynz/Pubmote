@@ -384,7 +384,7 @@ export component AppWindow inherits Window {
     property <Screen> previous-screen: Screen.splash;
     property <bool> is-animating: false;
     property <bool> screen-loaded: true;
-    // A moving page is redrawn as a whole, without time for a pet.
+    // A moving page is redrawn as a whole, without time for a pet behind the numbers. On the stage it replaces them.
     property <image> no-pet;
     property <image> pet: root.is-animating || root.view-dragging ? root.no-pet : UiState.pet-image;
 
@@ -626,7 +626,7 @@ export component AppWindow inherits Window {
         lights-on: UiState.lights-on;
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
-        pet: root.pet;
+        pet: UiState.pet-stage ? UiState.pet-image : root.pet;
         pet-stage: UiState.pet-stage;
         pet-offset-x: UiState.pet-offset-x;
         pet-brightness: UiState.pet-brightness;
@@ -679,7 +679,8 @@ export component AppWindow inherits Window {
         reset-scroll: UiState.screen == Screen.stats;
         imu-supported: UiState.imu-supported;
         joystick-supported: UiState.joystick-supported;
-        pet: root.pet;
+        // Below the last item. Without it the list would get shorter while the page moves.
+        pet: UiState.pet-image;
         pet-cue: UiState.pet-cue;
         pet-cue-kind: UiState.pet-cue-kind;
         pet-tapped => { UiState.pet-tapped(); }

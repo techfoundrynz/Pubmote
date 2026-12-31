@@ -6,7 +6,8 @@ use pm_control::{
 };
 use pm_core::{pet_player::Animation::*, pet_player::*, pets::*, telemetry_types::*};
 use pm_hal::fake;
-use pm_screens::ui::pet::pet_set_installed;
+use pm_screens::{screens::stats_screen::handle_imu_gesture, ui::pet::pet_set_installed};
+use pm_services::imu::ImuGesture;
 use pm_settings::{state::settings_set_pocket_mode, types::PocketMode};
 use pm_ui::Screen;
 
@@ -154,4 +155,22 @@ fn stage_mode_and_ui_awareness() {
     wait(&app, 500);
     assert_eq!(shown(&app).map(|(a, _)| a), Some(Failed));
     assert_eq!(app.state().get_pet_cue().as_str(), "Bye?");
+}
+#[test]
+fn a_raised_remote_does_not_hurry_the_pet() {
+    let _g = fake::start();
+    let app = App::new();
+    app.open(Screen::Stats);
+    install();
+    wait(&app, 2_000);
+    // The sensor tells the pose with every sample.
+    let (mut last, mut frames) = (shown(&app), 0);
+    for _ in 0..60 {
+        handle_imu_gesture(ImuGesture::Raised);
+        wait(&app, 50);
+        let now = shown(&app);
+        frames += usize::from(now != last);
+        last = now;
+    }
+    assert!((8..=11).contains(&frames), "{frames} in 3 s");
 }

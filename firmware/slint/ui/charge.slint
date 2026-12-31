@@ -3,7 +3,7 @@
 import { Theme } from "theme.slint";
 import { ArcGauge } from "arc-gauge.slint";
 import { NavigationFocus } from "navigation-focus.slint";
-import { Pet, PetShadow, PetBubble } from "pet.slint";
+import { Pet, PetBubble } from "pet.slint";
 
 export component ChargeScreen inherits Rectangle {
     in property <bool> active: true;
@@ -56,11 +56,6 @@ export component ChargeScreen inherits Rectangle {
             width: 100%;
             height: root.pet.height * 1px + 8px * Theme.scale;
             property <length> pet-x: Math.round((self.width - root.pet.width * 1px) / 2 / 1px) * 1px;
-            PetShadow {
-                span: root.pet.width * 1px;
-                x: Math.round((parent.width - self.width) / 2 / 1px) * 1px;
-                y: root.pet.height * 1px - 1px;
-            }
             Pet {
                 x: parent.pet-x;
                 y: 0px;

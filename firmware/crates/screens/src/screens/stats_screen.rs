@@ -313,11 +313,14 @@ pub fn stats_screen_refresh_brightness() {
 }
 
 fn apply_imu_pose(raised: bool) {
-    STATS_RAISED.store(raised, SeqCst);
+    // The sensor tells the pose with every sample.
+    let was_raised = STATS_RAISED.swap(raised, SeqCst);
     update_stats_brightness(false);
     let dialog = global(|state| state.get_show_confirm_dialog()).unwrap_or(false);
     if raised && !is_pocket_mode_enabled() && !dialog && !ui_processing_active() {
-        pet_picked_up();
+        if !was_raised {
+            pet_picked_up();
+        }
         if settings_get_device().dimming_mode != DimmingMode::Off {
             reset_sleep_timer();
         }

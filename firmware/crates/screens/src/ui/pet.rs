@@ -86,8 +86,9 @@ fn send_event(event: PetEvent) {
     let now = now_ms();
     PET.with(|pet| {
         let pet = &mut *pet.borrow_mut();
-        pet.player.event(event, now);
-        pet.until = 0;
+        if pet.player.event(event, now) {
+            pet.until = 0;
+        }
     });
     pet_update();
 }
