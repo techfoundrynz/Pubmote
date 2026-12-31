@@ -1,8 +1,0 @@
-// The animated pet: one frame, which the firmware changes. It has the size of `PET_FRAME` in crates/core/src/pets.rs, so
-// that it needs no scaling.
-export component Pet inherits Image {
-    width: self.source.width * 1px;
-    height: self.source.height * 1px;
-    image-fit: contain;
-    image-rendering: pixelated;
-}

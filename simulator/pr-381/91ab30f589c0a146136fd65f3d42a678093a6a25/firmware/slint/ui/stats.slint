@@ -1,0 +1,169 @@
+// The Stats page, which is the main page during a ride. It has a round and a square layout.
+
+import { Theme } from "theme.slint";
+import { RoundStats } from "round-stats.slint";
+import { SquareStats } from "square-stats.slint";
+import { GestureArea } from "gesture-area.slint";
+import { Pet, PetBubble } from "pet.slint";
+
+export component StatsScreen inherits Rectangle {
+    in property <bool> square-mode: Theme.is-square-mode;
+    in property <string> speed: "0.0";
+    in property <string> speed-unit: "KPH";
+    in property <float> speed-fraction: 0;       // 0..1 of the speed dial
+    in property <float> utilization-fraction: 0;        // 0..1 of the utilization dial
+    in property <bool> left-pad: false;
+    in property <bool> right-pad: false;
+    in property <int> remote-battery: 100;       // 0..100, small battery pill
+    in property <int> rssi: -100;
+    in property <bool> searching: false;
+    in property <bool> remote-charging: false;   // is remote charging
+    in property <bool> is-connected: false;
+    in property <string> connection-state-label: "Disconnected";
+    in property <string> board-battery: "0%";
+    in property <bool> pocket-mode-active: false;
+    in property <bool> lights-on: false;
+    in property <string> board-state-message: "";
+    in property <int> vehicle-type: 0;
+    in property <image> pet;
+    in property <bool> pet-stage: false;
+    in property <float> pet-offset-x: 0.0;
+    in property <float> pet-brightness: 1.0;
+    in property <string> pet-cue: "";
+    in property <int> pet-cue-kind: 0;
+    property <bool> stage-active: root.pet.width > 0 && root.pet-stage;
+    // Between the connection and the small values. When not riding, the pet takes center stage;
+    // on the square layout it already has room above the speed.
+    property <length> pet-width: root.pet.width * 1px;
+    property <length> pet-height: root.pet.height * 1px;
+    property <length> pet-roam: root.square-mode ? 56px : root.width * 0.077;
+    property <length> pet-x: Math.round(((root.width - root.pet-width) / 2
+        + (root.stage-active ? root.pet-offset-x * root.pet-roam : 0px)) / 1px) * 1px;
+    property <length> pet-y: Math.round((root.square-mode ? root.height * 0.15
+        : root.stage-active ? root.height * 0.34 : root.height * 0.29) / 1px) * 1px;
+    callback pet-tapped();
+    callback pet-stage-tapped(int);
+    callback secondary-stat-left-clicked();
+    callback board-battery-clicked();
+
+    in property <string> secondary-stat-left-value: "";
+    in property <string> secondary-stat-left-label: "";
+
+    callback menu-drag(length);
+    callback menu-drag-end(length);
+    callback menu-drag-cancel;
+
+    background: Theme.bg;
+
+    // Swipe down drags the menu in; the host decides the commit
+    GestureArea {
+        width: 100%;
+        height: 100%;
+        v-drag(d) => { root.menu-drag(d); }
+        v-drag-end(d) => { root.menu-drag-end(d); }
+        drag-cancelled => { root.menu-drag-cancel(); }
+        // Only what no other control took.
+        tapped => {
+            if (root.pet.width > 0 && self.mouse-x >= root.pet-x && self.mouse-x <= root.pet-x + root.pet-width
+                && self.mouse-y >= root.pet-y && self.mouse-y <= root.pet-y + root.pet-height) {
+                root.pet-tapped();
+            } else if (root.stage-active
+                && self.mouse-y >= root.pet-y - 16px * Theme.scale
+                && self.mouse-y <= root.pet-y + root.pet-height + 16px * Theme.scale) {
+                let raw = Math.round(((self.mouse-x - self.width / 2) / Math.max(1px, root.pet-roam)) * 100.0);
+                root.pet-stage-tapped(clamp(raw, -100, 100));
+            }
+        }
+    }
+
+    if root.pet.width > 0: Pet {
+        x: root.pet-x;
+        y: root.pet-y;
+        source: root.pet;
+        // The speed keeps a contrast of 4.5 to 1 also on a white pet when riding.
+        opacity: root.stage-active ? root.pet-brightness : (root.square-mode ? 0.5 : 0.45);
+    }
+
+    if root.stage-active && root.pet-cue != "": PetBubble {
+        text: root.pet-cue;
+        kind: root.pet-cue-kind;
+        // Anchor on the side with more room inside the round bezel.
+        property <length> safe-margin: root.square-mode ? Theme.page-padding-horizontal : root.width * 0.14;
+        property <length> preferred-x: root.pet-offset-x <= 0.0
+            ? root.pet-x + root.pet-width - 6px * Theme.scale
+            : root.pet-x - self.width + 6px * Theme.scale;
+        x: Math.round(clamp(self.preferred-x, self.safe-margin, root.width - self.safe-margin - self.width) / 1px) * 1px;
+        y: Math.round((root.pet-y + 8px * Theme.scale) / 1px) * 1px;
+    }
+
+    if !root.square-mode : RoundStats {
+        width: 100%;
+        height: 100%;
+        pet-stage: root.stage-active;
+        speed: root.speed;
+        speed-unit: root.speed-unit;
+        speed-fraction: root.speed-fraction;
+        utilization-fraction: root.utilization-fraction;
+        left-pad: root.left-pad;
+        right-pad: root.right-pad;
+        remote-battery: root.remote-battery;
+        remote-charging: root.remote-charging;
+        is-connected: root.is-connected;
+        connection-state-label: root.connection-state-label;
+        board-battery: root.board-battery;
+        rssi: root.rssi;
+        searching: root.searching;
+        pocket-mode-active: root.pocket-mode-active;
+        lights-on: root.lights-on;
+        board-state-message: root.board-state-message;
+        vehicle-type: root.vehicle-type;
+        secondary-stat-left-value: root.secondary-stat-left-value;
+        secondary-stat-left-label: root.secondary-stat-left-label;
+        secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
+        board-battery-clicked => { root.board-battery-clicked(); }
+    }
+
+    if root.square-mode : SquareStats {
+        width: 100%;
+        height: 100%;
+        pet-stage: root.stage-active;
+        speed: root.speed;
+        speed-unit: root.speed-unit;
+        speed-fraction: root.speed-fraction;
+        utilization-fraction: root.utilization-fraction;
+        left-pad: root.left-pad;
+        right-pad: root.right-pad;
+        remote-battery: root.remote-battery;
+        remote-charging: root.remote-charging;
+        is-connected: root.is-connected;
+        connection-state-label: root.connection-state-label;
+        board-battery: root.board-battery;
+        rssi: root.rssi;
+        searching: root.searching;
+        pocket-mode-active: root.pocket-mode-active;
+        lights-on: root.lights-on;
+        board-state-message: root.board-state-message;
+        vehicle-type: root.vehicle-type;
+        secondary-stat-left-value: root.secondary-stat-left-value;
+        secondary-stat-left-label: root.secondary-stat-left-label;
+        secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
+        board-battery-clicked => { root.board-battery-clicked(); }
+    }
+}
+
+export component StatsScreenPreview inherits Window {
+    width: 466px;
+    height: 466px;
+    minimized: false;
+    StatsScreen {
+        square-mode: false;
+        speed: "25.4";
+        speed-fraction: 0.6;
+        utilization-fraction: 0.45;
+        left-pad: true;
+        right-pad: false;
+        is-connected: true;
+        board-battery: "85%";
+        pocket-mode-active: true;
+    }
+}
