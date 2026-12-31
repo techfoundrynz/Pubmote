@@ -125,6 +125,8 @@ fn screen(name: &str) -> Option<Screen> {
         "menu" => Screen::Menu,
         "settings" => Screen::Settings,
         "boards" => Screen::Boards,
+        "board-lights" => Screen::BoardLights,
+        "bms" => Screen::Bms,
         "pairing" => Screen::Pairing,
         "wifi" => Screen::Wifi,
         "input-calibration" => Screen::InputCalibration,

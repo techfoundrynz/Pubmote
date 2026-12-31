@@ -1,5 +1,7 @@
 //! One module per screen.
 pub mod about_screen;
+pub mod bms_screen;
+pub mod board_lights_screen;
 pub mod boards_screen;
 pub mod charge_screen;
 pub mod display_test;

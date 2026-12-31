@@ -6,7 +6,8 @@
 
 import { Theme } from "ui/theme.slint";
 import { Navigation } from "ui/navigation-focus.slint";
-export { Theme, Navigation }
+import { Haptics } from "ui/haptics.slint";
+export { Theme, Navigation, Haptics }
 import "fonts/Saira-SemiBold.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 import "fonts/lucide-icons.ttf";
@@ -34,6 +35,8 @@ import { DisplayTestScreen, DisplayTouchPoint } from "ui/display-test.slint";
 import { GamesScreen } from "ui/games.slint";
 import { GameScreen, GameDraw, GamePosition } from "ui/game.slint";
 import { EdgeFade } from "ui/edge-fade.slint";
+import { BoardLightsScreen } from "ui/board-lights.slint";
+import { BmsScreen, BmsRow, BmsCell } from "ui/bms.slint";
 
 export enum Screen {
     splash,
@@ -52,6 +55,8 @@ export enum Screen {
     game,
     extras,
     display-test,
+    board-lights,
+    bms,
 }
 
 // Single binding surface for the firmware.
@@ -109,6 +114,8 @@ export global UiState {
     in-out property <int> temp-units-index: 0;
     in-out property <int> distance-units-index: 0;
     in-out property <int> startup-sound-index: 0;
+    in property <bool> haptics-supported: false;
+    in-out property <bool> haptics: true;
 
     // Dropdown option labels, filled by the firmware
     in property <[string]> double-press-options: [];
@@ -138,6 +145,34 @@ export global UiState {
     callback delete-board(int);
     callback boards-back();
     callback boards-pair-new();
+
+    // --- Board lights ---
+    // Empty: the lights can be changed, and the Stats page has their icon.
+    in property <string> board-lights-message: "No board connected";
+    in property <bool> high-beam-supported: false;
+    in property <bool> status-bar-supported: false;
+    in property <bool> refloat-brightness: false;
+    in property <float> max-brightness: 100;
+    in-out property <bool> high-beam-on: false;
+    in-out property <float> riding-brightness: 0;
+    in-out property <float> idle-brightness: 0;
+    in-out property <float> status-bar-brightness: 0;
+    in-out property <bool> brightness-held: false;
+    callback open-board-lights();
+    callback toggle-board-lights();
+    callback board-lights-back();
+    callback board-lights-refresh();
+    callback board-lights-changed(int);
+
+    // --- BMS ---
+    in property <string> bms-message: "No board connected";
+    in property <string> bms-charge: "";
+    in property <string> bms-voltage: "";
+    in property <string> bms-faults: "";
+    in property <[BmsRow]> bms-rows: [];
+    in property <[BmsCell]> bms-cells: [];
+    in property <bool> bms-old: false;
+    callback bms-refresh();
 
     // --- Input Calibration ---
     in property <string> input-calibration-readout: "X: 0.0 | Y: 0.0";
@@ -263,6 +298,7 @@ export global UiState {
     callback stats-swiped-down();
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
+    callback board-battery-long-pressed();
     // Menu
     callback menu-back();
     callback menu-connect();
@@ -331,6 +367,12 @@ export component AppWindow inherits Window {
         triggered => { UiState.extras-refresh(); }
     }
 
+    Timer {
+        interval: 100ms;
+        running: UiState.screen == Screen.board-lights;
+        triggered => { UiState.board-lights-refresh(); }
+    }
+
     in property <bool> page-cache-enabled: false;
     in property <bool> native-capture-active: false;
     in property <Screen> native-capture-screen: Screen.stats;
@@ -363,7 +405,7 @@ export component AppWindow inherits Window {
     //
     // Viewport layout grid:
     // Y= 1:  [splash/charge] (X=0)
-    // Y= 0:  [stats] (X=0)
+    // Y= 0:  [bms] (X=-1)  <-  [stats] (X=0)  ->  [board-lights] (X=1)
     // Y=-1:  [menu] (X=0)  ->  [settings/calibration/pairing/about] (X=1)  ->  [update] (X=2)
     // Live stats->menu drag, as a fraction of the screen height (0 .. -1).
     // Held at its last value after a committing release until the screen
@@ -398,6 +440,8 @@ export component AppWindow inherits Window {
         if (s == Screen.about) { return 1; }
         if (s == Screen.imu-calibration) { return 1; }
         if (s == Screen.boards) { return 1; }
+        if (s == Screen.board-lights) { return 1; }
+        if (s == Screen.bms) { return -1; }
         if (s == Screen.update) { return 2; }
         if (s == Screen.extras) { return 2; }
         if (s == Screen.display-test) { return 3; }
@@ -408,7 +452,7 @@ export component AppWindow inherits Window {
 
     pure function screen-y(s: Screen) -> int {
         if (s == Screen.splash || s == Screen.charge) { return 1; }
-        if (s == Screen.stats) { return 0; }
+        if (s == Screen.stats || s == Screen.board-lights || s == Screen.bms) { return 0; }
         return -1;
     }
 
@@ -545,6 +589,8 @@ export component AppWindow inherits Window {
         else if (UiState.screen == Screen.imu-calibration) { UiState.imu-calibration-back(); }
         else if (UiState.screen == Screen.pairing) { UiState.pairing-action(); }
         else if (UiState.screen == Screen.boards) { UiState.boards-back(); }
+        else if (UiState.screen == Screen.board-lights) { UiState.board-lights-back(); }
+        else if (UiState.screen == Screen.bms) { UiState.screen = Screen.stats; }
         else if (UiState.screen == Screen.about) { UiState.about-back(); }
         else if (UiState.screen == Screen.extras) { UiState.extras-back(); }
         else if (UiState.screen == Screen.display-test) { UiState.screen = Screen.extras; }
@@ -593,6 +639,7 @@ export component AppWindow inherits Window {
         // 1 = CONNECTING, 3 = RECONNECTING (ConnectionState enum)
         searching: UiState.connection-state == 1 || UiState.connection-state == 3;
         pocket-mode-active: UiState.pocket-mode-active;
+        has-lights: UiState.board-lights-message == "";
         lights-on: UiState.lights-on;
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
@@ -619,6 +666,9 @@ export component AppWindow inherits Window {
         }
         secondary-stat-left-clicked => { UiState.secondary-stat-left-clicked(); }
         board-battery-clicked => { UiState.board-battery-clicked(); }
+        lights-clicked => { UiState.toggle-board-lights(); }
+        lights-long-pressed => { UiState.open-board-lights(); }
+        board-battery-long-pressed => { UiState.board-battery-long-pressed(); }
     }
 
     if UiState.screen == Screen.menu || root.previous-screen == Screen.menu
@@ -675,6 +725,8 @@ export component AppWindow inherits Window {
         temp-units-index <=> UiState.temp-units-index;
         distance-units-index <=> UiState.distance-units-index;
         startup-sound-index <=> UiState.startup-sound-index;
+        haptics-supported: UiState.haptics-supported;
+        haptics <=> UiState.haptics;
 
         double-press-options: UiState.double-press-options;
         rotation-options: UiState.rotation-options;
@@ -690,6 +742,7 @@ export component AppWindow inherits Window {
 
         changed brightness => { UiState.settings-changed(); }
         changed rotation-index => { UiState.settings-changed(); }
+        changed haptics => { UiState.settings-changed(); }
         changed theme-h => { UiState.settings-changed(); }
         changed theme-s => { UiState.settings-changed(); }
         changed theme-l => { UiState.settings-changed(); }
@@ -725,6 +778,45 @@ export component AppWindow inherits Window {
         delete-board(i) => { UiState.delete-board(i); }
         back => { UiState.boards-back(); }
         pair-new => { UiState.boards-pair-new(); }
+    }
+
+    if UiState.screen == Screen.board-lights || root.previous-screen == Screen.board-lights: BoardLightsScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.board-lights;
+        navigation-active: UiState.screen == Screen.board-lights;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.board-lights);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.board-lights) - root.view-y) * self.height;
+        message: UiState.board-lights-message;
+        high-beam-supported: UiState.high-beam-supported;
+        status-bar-supported: UiState.status-bar-supported;
+        refloat-brightness: UiState.refloat-brightness;
+        maximum: UiState.max-brightness;
+        high-beam-on <=> UiState.high-beam-on;
+        riding <=> UiState.riding-brightness;
+        idle <=> UiState.idle-brightness;
+        status-bar <=> UiState.status-bar-brightness;
+        held <=> UiState.brightness-held;
+        changed-by-user(mask) => { UiState.board-lights-changed(mask); }
+        back => { UiState.board-lights-back(); }
+    }
+
+    if UiState.screen == Screen.bms || root.previous-screen == Screen.bms: BmsScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.bms;
+        navigation-active: UiState.screen == Screen.bms;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.bms);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.bms) - root.view-y) * self.height;
+        message: UiState.bms-message;
+        charge: UiState.bms-charge;
+        voltage: UiState.bms-voltage;
+        faults: UiState.bms-faults;
+        rows: UiState.bms-rows;
+        cells: UiState.bms-cells;
+        old: UiState.bms-old;
+        refresh => { UiState.bms-refresh(); }
+        back => { UiState.screen = Screen.stats; }
     }
 
     if UiState.screen == Screen.input-calibration || root.previous-screen == Screen.input-calibration: InputCalibrationScreen {

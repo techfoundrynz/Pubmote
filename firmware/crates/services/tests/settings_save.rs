@@ -58,6 +58,7 @@ fn a_store_without_a_version_loads_completely() {
     assert_eq!((s.device.bl_level, s.device.theme_color), (77, 0x112233));
     assert_eq!((s.device.screen_rotation, s.device.auto_off_time), (ScreenRotation::R180, AutoOff::Minutes30));
     assert_eq!(s.device.startup_sound, StartupSound::Beep); // Not stored: the default.
+    assert_eq!(s.device.haptics, Haptics::On);
     assert_eq!(s.imu.accel_x_offset, -0.25);
     let device = PairedDevice { mac: [1, 2, 3, 4, 5, 6], channel: 0x81, secret_code: 0x1234_5678, vehicle_type: 2 };
     assert_eq!((s.pairing.device_count, s.pairing.default_index, s.pairing.devices[0]), (1, 0, device));
@@ -84,6 +85,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
         "stats_dp",
         "dimming_mode",
         "led_mode",
+        "haptics",
     ] {
         put(key, 99);
     }
@@ -94,7 +96,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
     assert_eq!((d.startup_sound, d.battery_display), (StartupSound::Disabled, BatteryDisplay::Percent));
     assert_eq!((d.secondary_stat_display, d.pocket_mode), (SecondaryStat::Duty, PocketMode::Enabled));
     assert_eq!((d.double_press_action, d.dimming_mode), (DoublePressAction::None, DimmingMode::Off));
-    assert_eq!(d.led_mode, LedMode::Solid);
+    assert_eq!((d.led_mode, d.haptics), (LedMode::Solid, Haptics::On));
     // The store keeps its values until the user saves.
     assert_eq!(stored("led_mode"), Some(NvsValue::U32(99)));
 }

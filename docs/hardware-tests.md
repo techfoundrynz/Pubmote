@@ -251,6 +251,9 @@ A wrong register of the SY6970 could charge the battery too fast or too high.
 9. **Motion.** Double tap, raise to wake, lower to dim. Try `Pocket mode`.
 10. **Sound, light, vibration.** All sounds of the settings page, all LED modes, all vibration patterns. LED and
     tone at the same time while Wi-Fi is on: no flicker.
+    Tap, scroll and hold on the screen, and go through a list with the stick: a click, nothing, a soft buzz, and a
+    light tick that feels clearly weaker than the click. If it does not, compare effects 26, 25 and 24 in
+    `drv2605.rs`. Turn **UI haptics** off: only the riding alerts still vibrate.
 11. **Crash report.** Type `crash`. The remote prints a backtrace and restarts, and the splash screen shows a
     notice. `coredump_info` prints `coredump: found`. Read it with the web tool and with `esp-coredump`, see [core
     dump](development.md#core-dump).

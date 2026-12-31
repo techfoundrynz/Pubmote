@@ -5,12 +5,15 @@
 // the latest deliberate direction opposes the remaining displacement.
 export component GestureArea inherits TouchArea {
     in property <length> axis-threshold: 10px;
+    // Above 0: holding still for this long calls long-pressed, and nothing else follows until the next touch.
+    in property <duration> hold-duration: 0ms;
     callback h-drag(length);
     callback h-drag-end(length);
     callback v-drag(length);
     callback v-drag-end(length);
     callback drag-cancelled();
     callback tapped();
+    callback long-pressed();
 
     property <length> start-x;
     property <length> start-y;
@@ -18,7 +21,16 @@ export component GestureArea inherits TouchArea {
     property <length> lock-y;
     property <length> direction-extreme;
     property <int> direction: 0;
-    property <int> axis: 0; // 0 undecided, 1 horizontal, 2 vertical
+    property <int> axis: 0; // 0 undecided, 1 horizontal, 2 vertical, 3 long press
+
+    Timer {
+        interval: root.hold-duration;
+        running: root.hold-duration > 0ms && root.pressed && root.axis == 0;
+        triggered => {
+            root.axis = 3;
+            root.long-pressed();
+        }
+    }
 
     // Keep the latest deliberate direction; ignore sub-threshold finger jitter.
     function track-direction(position: length) {
@@ -41,7 +53,7 @@ export component GestureArea inherits TouchArea {
 
     pointer-event(evt) => {
         if (evt.kind == PointerEventKind.cancel) {
-            if (self.axis != 0) {
+            if (self.axis == 1 || self.axis == 2) {
                 root.drag-cancelled();
             }
             self.axis = 0;
@@ -57,7 +69,7 @@ export component GestureArea inherits TouchArea {
             self.axis = 0;
             self.direction = 0;
         } else if (evt.kind == PointerEventKind.up) {
-            if (self.axis != 0) {
+            if (self.axis == 1 || self.axis == 2) {
                 let position = self.axis == 1
                     ? self.absolute-position.x + self.mouse-x
                     : self.absolute-position.y + self.mouse-y;
@@ -75,7 +87,7 @@ export component GestureArea inherits TouchArea {
                 } else {
                     root.v-drag-end(delta);
                 }
-            } else {
+            } else if (self.axis == 0) {
                 root.tapped();
             }
             self.axis = 0;

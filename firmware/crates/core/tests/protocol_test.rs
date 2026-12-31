@@ -75,3 +75,53 @@ fn pairing() {
     assert_eq!(protocol_decode_pair_complete(&[2]), Some(false));
     assert_eq!(protocol_decode_pair_complete(&[2, 2]), None);
 }
+#[test]
+fn board_lights() {
+    let change = LightsChange { mask: 5, values: 1, riding: 80, idle: 30, status: 20 };
+    assert_eq!(protocol_encode_lights(SECRET, 9, &change), [151, 0x67, 0x45, 0x23, 0x81, 9, 5, 1, 80, 30, 20]);
+    let answer = [0x81, 0x23, 0x45, 0x67, 9, 13, 80, 30, 20, 90, 77];
+    let state = Some((9, BoardLights { flags: 13, riding: 80, idle: 30, status: 20, max: 90 }));
+    assert_eq!(protocol_decode_lights(&answer[..10], SECRET), state);
+    assert_eq!(protocol_decode_lights(&answer, SECRET), state); // of a newer board
+    assert_eq!(protocol_decode_lights(&answer[..9], SECRET), None);
+    assert_eq!(protocol_decode_lights(&answer, 1), None);
+}
+#[test]
+fn bms_summary() {
+    assert_eq!(protocol_encode_bms_request(SECRET, 24), [152, 0x67, 0x45, 0x23, 0x81, 24]);
+    let answer = [0x81, 0x23, 0x45, 0x67, 50, 69, 64, 0x52, 0x08, 0xFF, 0xE0, 0x0F, 0x28, 0x0F, 0x3C, 31, 0x80];
+    let summary = BoardBms {
+        cells: 50,
+        flags: 69,
+        charge: 64,
+        voltage: 21_000,
+        current: -32,
+        lowest: 3880,
+        highest: 3900,
+        cell_temperature: 31,
+        temperature: BMS_UNKNOWN,
+    };
+    assert_eq!(protocol_decode_bms(&answer, SECRET), Some(summary));
+    assert_eq!(protocol_decode_bms(&answer, 1), None);
+    for len in 0..17 {
+        assert_eq!(protocol_decode_bms(&answer[..len], SECRET), None);
+    }
+    assert_eq!(protocol_decode_bms(&[&answer[..], &[0]].concat(), SECRET), None);
+    let mut too_many = answer;
+    too_many[4] = 51;
+    assert_eq!(protocol_decode_bms(&too_many, SECRET), None);
+}
+#[test]
+fn bms_cells() {
+    let answer = |from: u8, bytes: usize| [&[0x81, 0x23, 0x45, 0x67, from][..], &vec![0x8F; bytes]].concat();
+    for (from, cells) in [(0, 0), (0, 1), (0, 24), (24, 24), (26, 24), (48, 2), (50, 0)] {
+        let packet = answer(from, 2 * cells);
+        let part = vec![[0x8F; 2]; cells];
+        assert_eq!(protocol_decode_bms_cells(&packet, SECRET), Some((from as usize, &part[..])));
+        assert_eq!(protocol_decode_bms_cells(&packet, 1), None);
+    }
+    for (from, bytes) in [(0, 1), (0, 47), (0, 50), (27, 48), (48, 6), (50, 2), (255, 0)] {
+        assert_eq!(protocol_decode_bms_cells(&answer(from, bytes), SECRET), None, "{from} {bytes}");
+    }
+    assert_eq!(protocol_decode_bms_cells(&answer(0, 0)[..4], SECRET), None);
+}

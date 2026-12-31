@@ -44,7 +44,10 @@ The log of the firmware appears in the terminal.
   previous item.
 - **Button**: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off.
 - **Everything else**: the window with controls sets speed, batteries, charging, signal strength, footpads and the
-  connection. It can also open any page.
+  connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
+  brightness from Refloat, or an old version that does not answer.
+- **BMS**: the board has one with 20 cells. The [script](#scripts) command `bms` changes it: `bms 50 4.15 0.1` for 50
+  cells around 4.15 V that are up to 0.1 V apart, `bms old` for one that has gone quiet, and `bms off` for none.
 
 When the remote sleeps, Enter or the charger wakes it.
 

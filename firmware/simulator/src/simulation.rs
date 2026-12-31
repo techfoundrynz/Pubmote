@@ -3,7 +3,7 @@
 use crate::{
     commands::Command,
     devices::{SharedWorld, World},
-    receiver::{Mac, Receiver},
+    receiver::{Bms, Mac, Receiver},
 };
 use std::{
     collections::VecDeque,
@@ -70,6 +70,9 @@ impl Simulation {
             Command::Battery(percent) => telemetry.battery = (percent / 100.0).clamp(0.0, 1.0),
             Command::Duty(percent) => telemetry.duty = percent / 100.0,
             Command::Vehicle(vehicle) => self.receiver.vehicle = vehicle,
+            Command::BoardLights(flags) => self.receiver.lights = flags.map(|flags| [flags, 80, 30, 20, 100]),
+            Command::Bms(cells, volts, spread) => self.receiver.bms = Bms::new(cells, volts, spread),
+            Command::BmsOld => self.receiver.bms.fresh = false,
             Command::RemoteBattery(percent) => self.remote_battery = percent.clamp(0.0, 100.0),
             Command::ChargeCurrent(ma) => world().charge_ma = ma as u16,
             Command::Charge(charge) => world().charge = charge,

@@ -261,7 +261,7 @@ fn empty_long_press_hold() -> bool {
     true
 }
 /// Somebody rides the board. The state is reset when the link is given up.
-fn board_is_running() -> bool {
+pub fn board_is_running() -> bool {
     use BoardState::*;
     let state = dep::stats_snapshot().state;
     [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip].iter().any(|s| *s as i32 == state)

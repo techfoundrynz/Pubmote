@@ -88,6 +88,8 @@ How the font files were made is in `firmware/slint/fonts/README.md`.
 - **Gestures**: use `GestureArea` and `Pager`. A finger that goes back by more than 10 pixels cancels the swipe. The
   position at the release counts, also if no move came before it.
 - **Every page must work with the stick alone.** See [Joystick navigation](joystick-navigation.md).
+- **Vibration**: the shared controls report touches and steps of the stick to `Haptics` (`ui/haptics.slint`). A page
+  only calls it for its own `TouchArea` or its own handling of keys.
 - **Values and callbacks** between Rust and the pages go through the global `UiState` in `app-window.slint`. A
   callback without a handler does nothing and gives no error, but a test finds it.
 - **Slides** between pages of the same row use pictures of both pages, see

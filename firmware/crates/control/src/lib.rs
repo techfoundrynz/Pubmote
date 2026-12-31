@@ -9,6 +9,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod adc;
+pub mod bms;
 pub mod boards;
 pub mod commands;
 pub mod comms;
@@ -17,6 +18,7 @@ pub mod connection;
 pub mod espnow;
 pub mod events;
 pub mod input_router;
+pub mod lights;
 pub mod pairing;
 pub mod receiver;
 pub mod remoteinputs;

@@ -29,6 +29,8 @@ export component SettingsScreen inherits PagedPage {
     in-out property <int> temp-units-index: 0;
     in-out property <int> distance-units-index: 0;
     in-out property <int> startup-sound-index: 0;
+    in property <bool> haptics-supported: false;
+    in-out property <bool> haptics: true;
     in property <[string]> double-press-options: [];
     in property <[string]> rotation-options: [];
     in property <[string]> auto-off-options: [];
@@ -42,7 +44,8 @@ export component SettingsScreen inherits PagedPage {
 
     callback save;
 
-    // Order must match the SettingPage order below
+    // Order must match the SettingPage order below. Boards without a vibration motor have no page for it.
+    property <int> color-page: root.haptics-supported ? 8 : 7;
     property <[string]> page-captions: [
         "Screen brightness",
         "Double-press action",
@@ -51,15 +54,15 @@ export component SettingsScreen inherits PagedPage {
         "Temp units",
         "Distance units",
         "Startup sound",
-        "Theme color",
+        "UI haptics",
     ];
 
     title: "SETTINGS";
-    subtitle: root.page-captions[root.current-page];
+    subtitle: root.current-page == root.color-page ? "Theme color" : root.page-captions[root.current-page];
     show-back: true;
     back => { root.save(); }
-    total-pages: 8;
-    page-has-focusable-content: root.current-page == 0 || root.current-page == 7
+    total-pages: root.color-page + 1;
+    page-has-focusable-content: root.current-page == 0 || root.current-page >= 7
         || (root.current-page == 1 && root.double-press-options.length > 0)
         || (root.current-page == 2 && root.rotation-options.length > 0)
         || (root.current-page == 3 && root.auto-off-options.length > 0)
@@ -128,6 +131,17 @@ export component SettingsScreen inherits PagedPage {
             first-in-group: !root.show-back;
             model: root.startup-sound-options;
             current-index <=> root.startup-sound-index;
+        }
+    }
+
+    if root.haptics-supported: SettingPage {
+        width: root.width;
+        HorizontalLayout {
+            alignment: center;
+            AppSwitch {
+                first-in-group: !root.show-back;
+                checked <=> root.haptics;
+            }
         }
     }
 

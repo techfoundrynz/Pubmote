@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
 import { FocusHalo } from "focus-halo.slint";
+import { Haptics } from "haptics.slint";
 
 export global ColorSliderGenerator {
     pure callback generate-track(length, length, int, float, float, float) -> image;
@@ -25,6 +26,7 @@ export component ColorSlider inherits Rectangle {
         }
         adjusted(direction) => {
             let value = clamp(root.value + direction * (root.mode == 0 ? 5 : 2), 0, root.maximum);
+            if (value != root.value) { Haptics.step(); }
             if (root.mode == 0) { root.hue = value; }
             else if (root.mode == 1) { root.sat = value; }
             else { root.lit = value; }
@@ -148,6 +150,7 @@ export component ColorSlider inherits Rectangle {
             touch.is-long-press = true;
             // Cycle mode
             root.mode = root.mode == 0 ? 1 : (root.mode == 1 ? 2 : 0);
+            Haptics.hold();
         }
     }
 }
