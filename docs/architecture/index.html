@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-0RZUQBCZ.js"></script>
+    <script type="module" crossorigin src="/assets/index-CG1tpqRV.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="How the firmware is divided, and what runs where." />
     <link rel="canonical" href="https://pubmote.com/docs/architecture/" />
@@ -170,7 +170,7 @@ exception is the TLS thread of an update.</li>
 <tr>
 <td><code>pm_control::events::ControlEvents</code></td>
 <td><code>boot.rs</code>, <code>connect_layers</code></td>
-<td>auto-off timer, pairing screen, settings page</td>
+<td>auto-off timer, pairing screen, connection alerts, settings page</td>
 </tr>
 <tr>
 <td><code>power_management_set_display_off</code></td>
@@ -304,7 +304,7 @@ not wait for another <code>Worker</code> job. Work with a large stack gets a thr
 <tr>
 <td><code>System</code></td>
 <td><code>vehicle_monitor_task</code></td>
-<td>every 100 ms: duty cycle warning</td>
+<td>every 100 ms and when the connection changes: duty cycle warning, connection alerts</td>
 </tr>
 <tr>
 <td><code>System</code></td>
@@ -394,7 +394,12 @@ task itself stays and can start again.</p>
 <tr>
 <td>What the user feels</td>
 <td><code>services/src/haptic.rs</code></td>
-<td><code>haptic_alert</code> for riding alerts, <code>haptic_vibrate</code>, <code>haptic_tap</code> for a click, <code>haptic_tick</code> for a step of the stick. The first one wins and ignores the setting <strong>UI haptics</strong>, which is only checked there</td>
+<td><code>haptic_alert</code> for riding and connection alerts, <code>haptic_vibrate</code>, <code>haptic_tap</code> for a click, <code>haptic_tick</code> for a step of the stick. The first one wins and ignores the setting <strong>UI haptics</strong>, which is only checked there</td>
+</tr>
+<tr>
+<td>Connection alerts</td>
+<td><code>services/src/connection_alerts.rs</code>, run by <code>vehicle_monitor_task</code></td>
+<td>They wait for a riding alert to end, and up to 1 s for another sound, then tell the state of that moment, at most one in 1.5 s. If the other sound goes on, they only vibrate</td>
 </tr>
 <tr>
 <td>Flash</td>

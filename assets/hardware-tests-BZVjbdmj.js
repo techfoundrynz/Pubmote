@@ -487,7 +487,7 @@ screen. Compare with the old version. Then swipe between Menu and Settings for a
 tone at the same time while Wi-Fi is on: no flicker.
 Tap, scroll and hold on the screen, and go through a list with the stick: a click, nothing, a soft buzz, and a
 light tick that feels clearly weaker than the click. If it does not, compare effects 26, 25 and 24 in
-<code>drv2605.rs</code>. Turn <strong>UI haptics</strong> off: only the riding alerts still vibrate.</li>
+<code>drv2605.rs</code>. Turn <strong>UI haptics</strong> off: only the riding alerts still vibrate, and the connection alerts.</li>
 <li><strong>Crash report.</strong> Type <code>crash</code>. The remote prints a backtrace and restarts, and the splash screen shows a
 notice. <code>coredump_info</code> prints <code>coredump: found</code>. Read it with the web tool and with <code>esp-coredump</code>, see <a href="/docs/development/#core-dump">core
 dump</a>.</li>
@@ -552,7 +552,10 @@ with value 0.</p>
 </li>
 <li>
 <p><strong>Lost board.</strong> Switch the board off. The remote shows it, vibrates, and connects again when the board is back.
-The log line <code>Link stale: no data for ...</code> has the same time as with the old version.</p>
+The log line <code>Link stale: no data for ...</code> has the same time as with the old version.
+With <strong>Connection alerts</strong> on, disconnect in the menu: without looking, you can tell the three
+sounds and vibrations apart. Turn the remote off while connected: no alert. At the edge of the range it does not
+rattle.</p>
 </li>
 <li>
 <p><strong>Charging.</strong> Connect USB while the stats page controls the board: the page stays, and control goes on.</p>

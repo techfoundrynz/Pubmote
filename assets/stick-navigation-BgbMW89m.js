@@ -36,7 +36,7 @@ nothing else. This starts again on each page. Touch alone never shows the mark. 
 <p><strong>Remotes with a stick for both directions</strong> can also go left (previous) and right (next). On the keyboard, all four
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
 other.</p>
-<h2 id="what-you-feel">What you feel</h2>
+<h2 id="what-you-feel-and-hear">What you feel and hear</h2>
 <p>On remotes with a vibration motor:</p>
 <div class="doc-table" tabindex="0"><table>
 <thead>
@@ -62,6 +62,34 @@ other.</p>
 </table></div>
 <p>Each action gives one vibration, and riding alerts come first. <strong>UI haptics</strong> on the Settings page turns all vibrations
 off but the riding alerts, also those of start, power off and games.</p>
+<p><strong>Connection alerts</strong> has its own switch, on at first. The remote then vibrates and gives a sound, as far as it has the
+parts:</p>
+<div class="doc-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Connection</th>
+<th>Sound</th>
+<th>Vibration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connected</td>
+<td>Two notes up</td>
+<td>Double click</td>
+</tr>
+<tr>
+<td>Reconnecting</td>
+<td>The same low note twice</td>
+<td>Soft bump</td>
+</tr>
+<tr>
+<td>Disconnected, also by you, but not when the remote turns off</td>
+<td>Two notes down</td>
+<td>Strong buzz</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="changing-a-value">Changing a value</h2>
 <p>Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.</p>
 <ul>
@@ -122,4 +150,4 @@ it buzzes. Or tap <strong>Exit</strong>. Holding for one second still turns the 
 <pre><code class="language-sh">cd firmware
 cargo test -p pm-ui
 </code></pre>
-`,headings:[{id:"the-basics",title:"The basics",level:2},{id:"what-you-feel",title:"What you feel",level:2},{id:"changing-a-value",title:"Changing a value",level:2},{id:"single-pages",title:"Single pages",level:2},{id:"in-the-code",title:"In the code",level:2}]};export{t as default};
+`,headings:[{id:"the-basics",title:"The basics",level:2},{id:"what-you-feel-and-hear",title:"What you feel and hear",level:2},{id:"changing-a-value",title:"Changing a value",level:2},{id:"single-pages",title:"Single pages",level:2},{id:"in-the-code",title:"In the code",level:2}]};export{t as default};
