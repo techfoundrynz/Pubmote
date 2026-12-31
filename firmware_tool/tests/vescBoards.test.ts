@@ -36,6 +36,8 @@ describe('chip without a connection', () => {
     expect(findBoards('avaspark').map(({ chip }) => chip)).toEqual(['esp32c3', 'esp32s3']);
     expect(findBoards('RESCUE-s3')).toEqual([{ name: 'rESCue S3', chip: 'esp32s3' }]);
     expect(findBoards('Devkit ESP32 4MB')).toHaveLength(1);
+    for (const text of ['ennoid mk8 lcm', 'MK9-LCM', 'flipsky', 'Makerbase'])
+      expect(findBoards(text).map(({ chip }) => chip)).toEqual(['esp32c3']);
     for (const text of ['', ' ', 'e', '-', 'ESP32', 'Thor400', 'Floatwheel'])
       expect(findBoards(text)).toEqual([]);
   });

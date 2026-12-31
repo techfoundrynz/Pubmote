@@ -46,6 +46,11 @@ export interface Board {
 const PRODUCTS: Board[] = [
   // "equipped with an esp32 C3": https://avaspark.com/products/avaspark-rgb-mini
   { name: 'AvaSpark RGB Mini', chip: 'esp32c3' },
+  // The chip of these four comes from the maintainers of Pubmote.
+  { name: 'ENNOID MK8-LCM', chip: 'esp32c3' },
+  { name: 'ENNOID MK9-LCM', chip: 'esp32c3' },
+  { name: 'Flipsky VESC Express', chip: 'esp32c3' },
+  { name: 'Makerbase VESC Express', chip: 'esp32c3' },
   // hwconf/trampa/hw_xp_t.h
   { name: 'Trampa VESC Express', chip: 'esp32c3' },
 ];
