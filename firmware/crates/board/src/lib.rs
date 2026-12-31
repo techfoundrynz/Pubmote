@@ -7,6 +7,16 @@
 #![no_std]
 include!(concat!(env!("OUT_DIR"), "/board.rs"));
 
+/// A button next to the primary one: `button2` or `button3` of the board file.
+#[derive(Clone, Copy)]
+pub struct ExtraButton {
+    pub pin: i32,
+    pub active_level: i32,
+    pub name: &'static str,
+    /// The defaults of a press, a double press and a long press, as numbers of `ButtonRole`.
+    pub roles: [i32; 4],
+}
+
 /// Shows made-up telemetry, for work on the UI without a board.
 pub const TEST_MODE: bool = false;
 /// Time between two control packets, and between two readings of the stick.

@@ -232,6 +232,7 @@ fn start_game(source: Vec<u8>, score: u32) {
     // window, and rapid gameplay presses turn into an exit. Click-then-hold exits.
     input_router_claim(InputAction::DoublePress, None, INPUT_ONCE);
     input_router_claim(InputAction::DoubleHold, Some(handle_game_back), INPUT_ONCE);
+    input_router_claim(InputAction::Menu, Some(handle_game_back), INPUT_ONCE);
     session(|s| s.last_tick = time::now_us());
     render();
 }

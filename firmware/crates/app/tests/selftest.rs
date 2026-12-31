@@ -250,14 +250,24 @@ fn the_button_and_the_stick() {
     settings_state_init(&snapshot);
     let active = settings_get_pins().btn1_active_level != 0;
     gpio::drive(3, !active);
+    let extra = || pm_board::EXTRA_BUTTONS.into_iter().flatten().map(|b| (b.pin, b.active_level != 0));
+    extra().for_each(|(pin, active)| gpio::drive(pin, !active));
     exec::spawn(async move {
         delay_ticks(2000).await;
         gpio::drive(3, active);
         delay_ticks(120).await;
         gpio::drive(3, !active);
+        for (pin, active) in extra() {
+            delay_ticks(500).await;
+            gpio::drive(pin, active);
+            delay_ticks(80).await;
+            gpio::drive(pin, !active);
+        }
     });
     let (_, output) = selftest(&["button"]);
-    assert_eq!(result(&output, "button"), ("PASS", "pressed for 120 ms"));
+    let names = pm_board::EXTRA_BUTTONS.into_iter().flatten().map(|button| format!(", {} for 80 ms", button.name));
+    let expected = String::from("pressed for 120 ms") + &names.collect::<String>();
+    assert_eq!(result(&output, "button"), ("PASS", expected.as_str()));
     let (_, output) = selftest(&["stick"]);
     // The task of the stick does not run, so the value stays 0, as with an open input.
     assert_eq!(result(&output, "stick"), ("FAIL", "X on GPIO 1 stays at 0..0"));

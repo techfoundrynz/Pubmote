@@ -108,6 +108,16 @@ joystick_x = 2           # Optional
 joystick_y = 3           # Optional
 invert_x = false         # Optional
 invert_y = false         # Optional
+double_press = "menu"    # Optional, or "none": a double press of the button on the stats page of a new remote
+
+[button2]                # Optional: another button. [button3] is the same for a third one. They cannot wake the remote
+pin = 0
+on_level = 0             # Optional. Level of a pressed button
+name = "Side button"     # The settings page of the button has this name
+press = "menu"           # On a new remote: "menu", "next_stat", "button_z", "select", "button_c" or "none", see joystick-navigation.md
+double_press = "none"    # Optional
+double_hold = "none"     # Optional: the second press is held
+long_press = "none"      # Optional
 
 [imu]
 driver = "qmi8658"

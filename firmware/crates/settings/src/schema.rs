@@ -263,9 +263,51 @@ fn scaled(value: f32, scale: f32) -> i64 {
     libm::roundf(value * scale) as i64
 }
 
+/// Where the roles of `button2` and `button3` are stored.
+pub(crate) const ROLE_KEYS: [[&str; 4]; 2] = [
+    ["btn2_press", "btn2_double", "btn2_dblhold", "btn2_long"],
+    ["btn3_press", "btn3_double", "btn3_dblhold", "btn3_long"],
+];
+/// Reads and sets one role.
+type RoleAccess = (fn(&DeviceSettings) -> u32, fn(u32));
+const fn role<const BUTTON: usize, const PRESS: usize>() -> RoleAccess {
+    (
+        |device| device.button_roles[BUTTON][PRESS] as u32,
+        |value| {
+            if let Some(role) = ButtonRole::from_raw(value as i32) {
+                let mut roles = settings_get_device().button_roles;
+                roles[BUTTON][PRESS] = role;
+                settings_set_button_roles(roles);
+            }
+        },
+    )
+}
+/// The roles of the buttons that this board has.
+fn role_fields() -> impl Iterator<Item = Field> {
+    const ACCESS: [[RoleAccess; 4]; 2] = [
+        [role::<0, 0>(), role::<0, 1>(), role::<0, 2>(), role::<0, 3>()],
+        [role::<1, 0>(), role::<1, 1>(), role::<1, 2>(), role::<1, 3>()],
+    ];
+    const TEXTS: [(&str, &str); 4] = [
+        ("Press", "Action of a press. It waits for the end of the press if another kind of press has an action"),
+        ("Double press", "Action when pressing the button twice"),
+        ("Double press and hold", "Action when holding the second press"),
+        ("Long press", "Action when holding the button for a second"),
+    ];
+    pm_board::EXTRA_BUTTONS.into_iter().enumerate().filter_map(|(index, button)| Some((index, button?))).flat_map(
+        |(index, button)| {
+            (0..4).map(move |press| {
+                let ((label, text), (read, apply)) = (TEXTS[press], ACCESS[index][press]);
+                let options = Options(settings_button_role_options);
+                preference(ROLE_KEYS[index][press], label, button.name, text, options, read, apply)
+            })
+        },
+    )
+}
+
 /// All settings, in the order of the reply and in which a patch is applied.
 fn fields() -> Vec<Field> {
-    let mut fields = Vec::with_capacity(39);
+    let mut fields = Vec::with_capacity(48);
     fields.extend([
         Field {
             key: "wifi_ssid",
@@ -432,6 +474,18 @@ fn fields() -> Vec<Field> {
             |device| device.double_press_action as u32,
             apply!(DoublePressAction, settings_set_double_press_action),
         ),
+        preference(
+            "btn1_dblhold",
+            "Double press and hold",
+            "Buttons",
+            "Action when holding the second press of the button",
+            Options(settings_double_hold_options),
+            |device| device.double_hold_action as u32,
+            apply!(ButtonRole, settings_set_double_hold_action),
+        ),
+    ]);
+    fields.extend(role_fields());
+    fields.extend([
         preference(
             "led_mode",
             "LED behaviour",

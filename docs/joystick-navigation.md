@@ -21,6 +21,29 @@ All pages work with a stick and one button, so you can use the remote with glove
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
 other.
 
+## More buttons
+
+The **Primary button** page of the settings says what a double press of the power button does on the Stats page, and what
+it does when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be
+pressed. Each of them has its own settings page after that, also for a single and a long press:
+
+| Role | On Stats | On the other pages |
+| --- | --- | --- |
+| Menu / back | Opens the menu | Goes back. In a game it leaves the game |
+| Next stat | Shows the next of the other values, as a tap on them does | Nothing |
+| C button, Z button | The board gets this button for as long as you hold yours | Nothing |
+| Select | Only answers a dialog | As a press of the power button |
+| None | Nothing | Nothing |
+
+- A press acts at once if nothing else has a role. Otherwise it waits for the release, and for 0.18 s more if there is a
+  double press.
+- A double press is held from 0.18 s after the second press, and a long press takes one second. The remote vibrates
+  again when they act.
+- What C and Z do is up to the board. Float Accessories can sound a horn with one of them. The board gets them at once,
+  also if the same button has other roles.
+- A press of the power button is always C for the board, and only this button turns the remote on and off.
+- The file of the board says what a new remote does, see [Adding a board](adding-a-board.md#2-write-the-board-file).
+
 ## What you feel and hear
 
 On remotes with a vibration motor:
@@ -55,8 +78,8 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 
 ## Single pages
 
-- **Stats**: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
-  **None**. A tap on the middle or on the battery shows other values.
+- **Stats**: the stick controls the board, not the page. A double press opens the menu, unless you have
+  [set it](#more-buttons) to something else. A tap on the middle or on the battery shows other values.
 - **BMS**: hold the battery of the Stats page for 0.6 seconds to open this page, if the board has a BMS. The chart
   shows all cells. The longest and the shortest bar are blue, and a cell that is balancing has a yellow mark. Press on
   the values to scroll them. Nothing can be changed here.

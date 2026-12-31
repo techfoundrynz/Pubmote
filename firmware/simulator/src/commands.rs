@@ -10,7 +10,7 @@
 //! flick 0 1           moves the stick for a moment, as for one step in a menu
 //! screen menu         goes to a screen, by its name in the controls window
 //! touch 120 80        finger down or moved, release
-//! button down|up      click, double-click, long-press
+//! button down|up      click, double-click, long-press; button2 and button3 only know down and up
 //! tap 2               taps on the case; accel and gyro take three numbers
 //! pair 1234           the board starts pairing with this code; accept, reject
 //! screenshot a.png    writes what the panel shows
@@ -49,6 +49,8 @@ pub enum Command {
     Touch(u16, u16),
     Release,
     Button(bool),
+    /// `button2` (0) or `button3` (1) of the board, if it has them.
+    ExtraButton(usize, bool),
     /// Presses of the button, one after the other.
     Clicks(u8),
     LongPress,
@@ -131,6 +133,11 @@ impl Command {
             "button" => match rest {
                 "down" => Command::Button(true),
                 "up" => Command::Button(false),
+                _ => return Err(wrong()),
+            },
+            "button2" | "button3" => match rest {
+                "down" => Command::ExtraButton((name == "button3") as usize, true),
+                "up" => Command::ExtraButton((name == "button3") as usize, false),
                 _ => return Err(wrong()),
             },
             "click" => Command::Clicks(1),

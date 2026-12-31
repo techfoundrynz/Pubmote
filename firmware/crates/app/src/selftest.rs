@@ -753,7 +753,18 @@ async fn button() -> Verdict {
     if pins.btn1_gpio <= INPUT_PIN_DISABLED {
         return Err(Stop::Skip("no button"));
     }
-    let pressed = || gpio::level(pins.btn1_gpio as i32) == (pins.btn1_active_level != 0);
+    let primary = (pins.btn1_gpio as i32, pins.btn1_active_level != 0);
+    let ms = press("the button", primary, "A long press turns the remote off").await?;
+    let mut text = format!("pressed for {ms} ms");
+    for extra in board::EXTRA_BUTTONS.into_iter().flatten() {
+        let ms = press(extra.name, (extra.pin, extra.active_level != 0), "It does its usual job too").await?;
+        text += &format!(", {} for {ms} ms", extra.name);
+    }
+    Ok(text)
+}
+/// Waits for a short press. Returns its length.
+async fn press(name: &str, (pin, active_level): (i32, bool), note: &str) -> Result<i64, Stop> {
+    let pressed = || gpio::level(pin) == active_level;
     let wait_for = async |state: bool, ms: i64| {
         let end = time::now_ms() + ms;
         while pressed() != state && time::now_ms() < end {
@@ -761,14 +772,14 @@ async fn button() -> Verdict {
         }
         pressed() == state
     };
-    must(wait_for(false, 1000).await, || "the button is pressed before the check".into())?;
-    info!("press the button shortly, within 10 s. A long press turns the remote off");
-    must(wait_for(true, 10_000).await, || "nobody pressed the button, or it does not react".into())?;
+    must(wait_for(false, 1000).await, || format!("{name} is pressed before the check"))?;
+    info!("press {name} shortly, within 10 s. {note}");
+    must(wait_for(true, 10_000).await, || format!("nobody pressed {name}, or it does not react"))?;
     let start = time::now_ms();
     let released = wait_for(false, 5000).await;
     let ms = time::now_ms() - start;
-    must(released, || "the button does not end its press".into())?;
-    Ok(format!("pressed for {ms} ms"))
+    must(released, || format!("{name} does not end its press"))?;
+    Ok(ms)
 }
 
 // ─── Sensors and signals ─────────────────────────────────────────────────────

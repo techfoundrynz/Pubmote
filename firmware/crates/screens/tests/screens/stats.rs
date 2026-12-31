@@ -286,6 +286,32 @@ fn the_stick_drives_the_board_and_a_double_press_opens_the_menu() {
 }
 
 #[test]
+fn the_roles_of_the_other_buttons() {
+    let _g = fake::start();
+    let app = App::with(|s| {
+        s.device.double_press_action = DoublePressAction::None; // Does not matter for them.
+        s.device.secondary_stat_display = SecondaryStat::Distance;
+    });
+    app.open(Screen::Stats);
+    let press = |action| {
+        assert!(input_router_dispatch(action));
+        app.ui.run_pending();
+    };
+    press(InputAction::NextStat);
+    assert_eq!(settings_get_device().secondary_stat_display, SecondaryStat::Duty);
+    press(InputAction::NextStat);
+    assert_eq!(settings_get_device().secondary_stat_display, SecondaryStat::Temps);
+    // Overlays get it first.
+    app.state().set_operation_error("Failed".into());
+    press(InputAction::Menu);
+    app.assert_screen(Screen::Stats);
+    app.state().set_operation_error("".into());
+    press(InputAction::Menu);
+    app.assert_screen(Screen::Menu);
+    assert!(!input_router_dispatch(InputAction::NextStat));
+}
+
+#[test]
 fn the_signal_is_shown_only_while_connected() {
     let _g = fake::start();
     let paired = board(0x11, 6);

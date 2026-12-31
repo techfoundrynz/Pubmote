@@ -200,6 +200,7 @@ fn connect_callbacks(window: &AppWindow) {
     input_router_set_default(InputAction::StickLeft, Some(nav_left), STICK_REPEAT);
     input_router_set_default(InputAction::StickRight, Some(nav_right), STICK_REPEAT);
     input_router_set_default(InputAction::DoublePress, Some(nav_back), INPUT_ONCE);
+    input_router_set_default(InputAction::Menu, Some(nav_back), INPUT_ONCE);
 
     state.on_screen_changed(screen_changed);
 

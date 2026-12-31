@@ -42,7 +42,8 @@ The log of the firmware appears in the terminal.
 - **Touch**: click and drag on the remote.
 - **Stick**: arrow keys, or the buttons and sliders in the other window. Tab and Shift+Tab go to the next and
   previous item.
-- **Button**: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off.
+- **Button**: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off. 2 and 3 are
+  the other buttons of the remote, if it has them.
 - **Everything else**: the window with controls sets speed, batteries, charging, signal strength, footpads and the
   connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
   brightness from Refloat, or an old version that does not answer.

@@ -29,11 +29,21 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     battery_display: BatteryDisplay::Percent,
     secondary_stat_display: SecondaryStat::Duty,
     pocket_mode: PocketMode::Disabled,
-    double_press_action: DoublePressAction::OpenMenu,
+    double_press_action: if board::DOUBLE_PRESS_MENU { DoublePressAction::OpenMenu } else { DoublePressAction::None },
+    double_hold_action: ButtonRole::None,
+    button_roles: [default_roles(0), default_roles(1)],
     dimming_mode: DimmingMode::Off,
     // The behaviour before led_mode was configurable.
     led_mode: LedMode::Solid,
 };
+
+/// The roles that the board file gives a button.
+const fn default_roles(index: usize) -> ButtonRoles {
+    let Some(button) = board::EXTRA_BUTTONS[index] else { return [ButtonRole::None; 4] };
+    let [press, double, hold, long] = button.roles;
+    let all = ButtonRole::ALL;
+    [all[press as usize], all[double as usize], all[hold as usize], all[long as usize]]
+}
 
 /// The board at `index` of the list, if there is one.
 pub fn paired_device(pairing: &PairingSettings, index: i8) -> Option<PairedDevice> {
@@ -57,8 +67,16 @@ pub fn is_pocket_mode_enabled() -> bool {
 }
 
 pub fn settings_double_press_options() -> SettingOptions {
-    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu"];
+    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu", "Z button"];
     &LABELS
+}
+const ROLE_LABELS: [&str; ButtonRole::COUNT] = ["None", "Menu / back", "Next stat", "Z button", "Select", "C button"];
+pub fn settings_button_role_options() -> SettingOptions {
+    &ROLE_LABELS
+}
+/// Without Select and C, which a press of the primary button already is.
+pub fn settings_double_hold_options() -> SettingOptions {
+    &ROLE_LABELS[..ButtonRole::Select as usize]
 }
 pub fn settings_rotation_options() -> SettingOptions {
     const LABELS: [&str; ScreenRotation::COUNT] = ["None", "90 degrees", "180 degrees", "270 degrees"];
@@ -332,6 +350,18 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
             default.double_press_action,
             DoublePressAction::None,
         ),
+        double_hold_action: read_enum(
+            "btn1_dblhold",
+            ButtonRole::from_raw,
+            default.double_hold_action,
+            ButtonRole::None,
+        ),
+        button_roles: core::array::from_fn(|button| {
+            core::array::from_fn(|press| {
+                let default = default.button_roles[button][press];
+                read_enum(schema::ROLE_KEYS[button][press], ButtonRole::from_raw, default, ButtonRole::None)
+            })
+        }),
         dimming_mode: read_enum("dimming_mode", DimmingMode::from_raw, default.dimming_mode, DimmingMode::Off),
         ..default
     };

@@ -490,7 +490,8 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
     for (name, values) in [
-        ("double-press-options", vec!["None", "Open menu"]),
+        ("double-press-options", vec!["None", "Open menu", "Z button"]),
+        ("double-hold-options", vec!["None", "Menu / back", "Next stat", "Z button"]),
         ("rotation-options", vec!["0°", "90°", "180°", "270°"]),
         ("auto-off-options", vec!["Never", "1 minute", "5 minutes", "10 minutes"]),
         ("temp-units-options", vec!["Celsius", "Fahrenheit"]),

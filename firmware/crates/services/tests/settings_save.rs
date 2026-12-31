@@ -83,6 +83,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
         "sec_stat_disp",
         "pocket_mode",
         "stats_dp",
+        "btn1_dblhold",
         "dimming_mode",
         "led_mode",
         "haptics",
@@ -97,6 +98,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
     assert_eq!((d.startup_sound, d.battery_display), (StartupSound::Disabled, BatteryDisplay::Percent));
     assert_eq!((d.secondary_stat_display, d.pocket_mode), (SecondaryStat::Duty, PocketMode::Enabled));
     assert_eq!((d.double_press_action, d.dimming_mode), (DoublePressAction::None, DimmingMode::Off));
+    assert_eq!(d.double_hold_action, ButtonRole::None);
     assert_eq!((d.led_mode, d.haptics, d.connection_alerts), (LedMode::Solid, Haptics::On, ConnectionAlerts::On));
     // The store keeps its values until the user saves.
     assert_eq!(stored("led_mode"), Some(NvsValue::U32(99)));
