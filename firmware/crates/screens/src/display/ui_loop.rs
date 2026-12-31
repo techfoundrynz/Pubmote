@@ -183,6 +183,7 @@ impl UiLoop {
             self.touch_ignored = true;
         }
         self.pages.reset(&self.window);
+        self.pages.rotated();
         self.rotation = rotation;
         (self.config.rotated)(rotation);
         self.window.set_rotation(rotation);

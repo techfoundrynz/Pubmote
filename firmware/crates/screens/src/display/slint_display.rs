@@ -2,7 +2,7 @@
 use crate::display::{
     chunks::{ACCUMULATORS, ChunkBuffers},
     event_loop::{self, UiWindowAdapter},
-    page_cache::{PageSlideState, PageSource},
+    page_cache::{MenuLook, PageSlideState, PageSource},
     panel::{self, panel_is_initialized},
     perf,
     touch::run_touch,
@@ -157,6 +157,19 @@ fn capture_page(screen: i32) {
     }
     window.set_native_capture_active(screen >= 0);
 }
+fn menu_look(screen: i32) -> Option<MenuLook> {
+    let window = get_slint_window().filter(|_| screen == Screen::Menu as i32)?;
+    let state = window.global::<UiState>();
+    Some(MenuLook {
+        connect: state.get_menu_show_connect().then(|| state.get_menu_connect_label()),
+        pocket_mode: state.get_pocket_mode_active(),
+        dimming: state.get_dimming_mode_label(),
+        led: state.get_led_mode_label(),
+        joystick: state.get_joystick_supported(),
+        scroll: state.get_scroll_offset_y(),
+        accent: window.global::<Theme>().get_accent(),
+    })
+}
 /// The callbacks and the rotation of the real UI.
 pub fn loop_config() -> LoopConfig {
     LoopConfig {
@@ -169,7 +182,7 @@ pub fn loop_config() -> LoopConfig {
         touch_release: reset_sleep_timer,
         touch_points: display_test_touch_points,
         first_frame: display_first_frame,
-        pages: PageSource { state: page_slide_state, capture: capture_page },
+        pages: PageSource { state: page_slide_state, capture: capture_page, look: menu_look },
     }
 }
 

@@ -99,7 +99,7 @@ export global UiState {
     in property <bool> dimming-mode-supported: false;
     in property <string> led-mode-label: "";
     in property <bool> led-mode-supported: false;
-    in-out property <int> scroll-offset-y: 0;
+    in-out property <length> scroll-offset-y;
 
     // --- Settings ---
     in-out property <float> brightness: 128;
@@ -429,7 +429,7 @@ export component AppWindow inherits Window {
         root.view-drag = 0;
         if (self.active-screen == Screen.stats) {
             root.menu-focus-index = -1;
-            UiState.scroll-offset-y = 0;
+            UiState.scroll-offset-y = 0px;
         }
         root.screen-loaded = false;
         root.is-animating = false;
