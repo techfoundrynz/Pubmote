@@ -134,7 +134,7 @@ The button acts at once, not after a wait for a second press. To leave a game: p
 | `game.screen()` | Width, height, square or not, has a stick, has a button |
 
 `rect`, `text`, `sprite`, `column` and `exit` only work in `draw`. There is no sound if the start-up sound is turned
-off in the settings.
+off in the settings, and no vibration if **UI haptics** is.
 
 Of Lua there are the base functions, `math`, `string` and `table`. There are no files, no network, no `require`, and
 no `load`, `pcall`, `setmetatable`, `print` or `collectgarbage`. Numbers have 32 bits.

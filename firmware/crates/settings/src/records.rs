@@ -23,6 +23,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     temp_units: TempUnits::Celsius,
     distance_units: DistanceUnits::Metric,
     startup_sound: StartupSound::Beep,
+    haptics: Haptics::On,
     theme_color: COLOR_PRIMARY,
     battery_display: BatteryDisplay::Percent,
     secondary_stat_display: SecondaryStat::Duty,
@@ -303,6 +304,7 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
             default.startup_sound,
             StartupSound::Disabled,
         ),
+        haptics: read_enum("haptics", Haptics::from_raw, default.haptics, default.haptics),
         theme_color: nvs_read_int("theme_color").unwrap_or(default.theme_color),
         battery_display: read_enum(
             "battery_display",

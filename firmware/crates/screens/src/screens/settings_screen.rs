@@ -14,8 +14,10 @@ use core::{
     ffi::CStr,
     sync::atomic::{AtomicU8, AtomicU32, Ordering::SeqCst},
 };
+use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::{EspErr, exec};
 use pm_services::{
+    haptic::haptic_tap,
     led::{led_apply_mode, led_set_effect_solid},
     preferences::save_device_settings,
 };
@@ -67,6 +69,7 @@ pub fn setup_settings_properties() {
         state.set_temp_units_index(preferences.temp_units as i32);
         state.set_distance_units_index(preferences.distance_units as i32);
         state.set_startup_sound_index(preferences.startup_sound as i32);
+        state.set_haptics(preferences.haptics == Haptics::On);
 
         let hsv = rgb_to_hsv(preferences.theme_color);
         state.set_theme_h(hsv.h);
@@ -75,7 +78,11 @@ pub fn setup_settings_properties() {
     });
 }
 
-/// Live preview while the user moves a slider or picks a rotation.
+fn chosen_haptics(state: &UiState) -> Haptics {
+    if state.get_haptics() { Haptics::On } else { Haptics::Off }
+}
+
+/// Live preview while the user moves a slider, picks a rotation or switches the haptics.
 pub fn handle_settings_changed() {
     let Some(ui) = get_slint_window() else { return };
     let state = ui.global::<UiState>();
@@ -88,6 +95,12 @@ pub fn handle_settings_changed() {
 
     if let Some(rotation) = ScreenRotation::from_raw(state.get_rotation_index()) {
         display_set_rotation(rotation);
+    }
+
+    let haptics = chosen_haptics(&state);
+    if settings_get_device().haptics != haptics {
+        settings_set_haptics(haptics);
+        haptic_tap(HapticFeedbackPattern::SingleClick); // Only felt after a change to On.
     }
 
     static LAST_RGB: AtomicU32 = AtomicU32::new(0xFFFF_FFFF);
@@ -153,6 +166,7 @@ pub fn handle_settings_save() {
                 StartupSound::from_raw,
                 &mut pending.startup_sound,
             );
+            pending.haptics = chosen_haptics(&state);
             pending.theme_color = hsv_to_rgb(state.get_theme_h(), state.get_theme_s(), state.get_theme_l());
         });
 
@@ -166,6 +180,7 @@ pub fn handle_settings_save() {
                     | SETTINGS_DEVICE_TEMP_UNITS
                     | SETTINGS_DEVICE_DISTANCE_UNITS
                     | SETTINGS_DEVICE_STARTUP_SOUND
+                    | SETTINGS_DEVICE_HAPTICS
                     | SETTINGS_DEVICE_THEME_COLOR;
                 if !settings_update_device(&pending, fields) {
                     return Err(EspErr::INVALID_ARG);

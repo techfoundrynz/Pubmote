@@ -6,6 +6,7 @@ mod charge;
 mod extras;
 mod games;
 mod guide;
+mod haptics;
 mod menu;
 mod pairing;
 mod settings;

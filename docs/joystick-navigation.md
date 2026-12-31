@@ -21,6 +21,19 @@ All pages work with a stick and one button, so you can use the remote with glove
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
 other.
 
+## What you feel
+
+On remotes with a vibration motor:
+
+| Vibration | When |
+| --- | --- |
+| Click | You press the button, or tap something on the screen. A finger that scrolls or drags gives none |
+| Light tick | The stick moves the mark to another item, or changes a value. None at the end of a list, and none for the first move, which only shows the mark |
+| Soft buzz | You hold a key of the keyboard or the colour slider, at the moment it acts |
+
+Each action gives one vibration, and riding alerts come first. **UI haptics** on the Settings page turns all vibrations
+off but the riding alerts, also those of start, power off and games.
+
 ## Changing a value
 
 Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.
@@ -51,6 +64,7 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 | --- | --- |
 | What an item does with a key | `slint/ui/navigation-focus.slint` |
 | What stick and button do on each page | `crates/screens/src/ui/navigation.rs`, `crates/control/src/input_router.rs` |
+| Clicks and ticks | `slint/ui/haptics.slint`, `crates/services/src/haptic.rs` |
 | Presses, double presses, holds | `crates/core/src/button.rs`, `crates/control/src/remoteinputs.rs` |
 
 The [simulator](simulator.md#controls) has keys for all of this. The tests run the real pages:

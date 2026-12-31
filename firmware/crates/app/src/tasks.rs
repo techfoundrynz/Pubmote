@@ -28,7 +28,7 @@ use pm_services::{
     buzzer::buzzer_task,
     console::{ConsoleHooks, console_task},
     game_store::game_store_console_command,
-    haptic::{haptic_task, haptic_vibrate},
+    haptic::{haptic_tap, haptic_task},
     imu::imu_task,
     led::led_task,
     mem_debug::mem_debug_task,
@@ -66,7 +66,7 @@ pub fn start_executors() {
     spawn(Exec::System, || {
         buttons_task(ButtonHooks {
             activity: reset_sleep_timer,
-            vibrate: haptic_vibrate,
+            vibrate: haptic_tap,
             activate: ui_dispatch_activate,
             activate_edge: ui_dispatch_activate_edge,
         })

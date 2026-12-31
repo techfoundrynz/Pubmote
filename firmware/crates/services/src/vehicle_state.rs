@@ -22,7 +22,7 @@ fn haptic_pattern(status: UtilizationStatus) -> HapticFeedbackPattern {
 fn alert(now: UtilizationStatus, worse: bool) {
     led_set_alert(get_utilization_color(now));
     if worse {
-        haptic_vibrate(haptic_pattern(now));
+        haptic_alert(haptic_pattern(now));
         // Only the worst status has a tone.
         if now == UtilizationStatus::Critical {
             buzzer_set_tone(NOTE_CRITICAL, 200 * now as i32);

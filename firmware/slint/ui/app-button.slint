@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Haptics } from "haptics.slint";
 
 // Common touch button component with variant and size options.
 export component AppButton inherits Rectangle {
@@ -138,6 +139,7 @@ export component AppButton inherits Rectangle {
         enabled: root.enabled;
         clicked => {
             if (!root.was-long-pressed) {
+                Haptics.tap();
                 root.clicked();
             }
         }

@@ -11,7 +11,7 @@ pub struct SettingsSnapshot {
     pub pairing: PairingSettings,
 }
 impl SettingsSnapshot {
-    /// All zero, as the state is before `settings_init` runs.
+    /// All zero but the haptics, as the state is before `settings_init` runs.
     pub const ZERO: Self = SettingsSnapshot {
         device: DeviceSettings {
             bl_level: 0,
@@ -20,6 +20,7 @@ impl SettingsSnapshot {
             temp_units: TempUnits::Celsius,
             distance_units: DistanceUnits::Metric,
             startup_sound: StartupSound::Disabled,
+            haptics: Haptics::On,
             theme_color: 0,
             battery_display: BatteryDisplay::Percent,
             secondary_stat_display: SecondaryStat::Duty,
@@ -98,6 +99,7 @@ pub const SETTINGS_DEVICE_POCKET_MODE: u32 = 1 << 9;
 pub const SETTINGS_DEVICE_DOUBLE_PRESS_ACTION: u32 = 1 << 10;
 pub const SETTINGS_DEVICE_DIMMING_MODE: u32 = 1 << 11;
 pub const SETTINGS_DEVICE_LED_MODE: u32 = 1 << 12;
+pub const SETTINGS_DEVICE_HAPTICS: u32 = 1 << 13;
 
 /// Changes one member, or several with a mask in [`settings_update_device`].
 macro_rules! device_settings {
@@ -134,6 +136,7 @@ device_settings! {
     settings_set_double_press_action, SETTINGS_DEVICE_DOUBLE_PRESS_ACTION, double_press_action, DoublePressAction;
     settings_set_dimming_mode, SETTINGS_DEVICE_DIMMING_MODE, dimming_mode, DimmingMode;
     settings_set_led_mode, SETTINGS_DEVICE_LED_MODE, led_mode, LedMode;
+    settings_set_haptics, SETTINGS_DEVICE_HAPTICS, haptics, Haptics;
 }
 
 pub fn settings_set_calibration(calibration: &CalibrationSettings) -> bool {

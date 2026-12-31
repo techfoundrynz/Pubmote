@@ -2,6 +2,7 @@ import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
 import { Page } from "page.slint";
 import { Navigation } from "navigation-focus.slint";
+import { Haptics } from "haptics.slint";
 
 component KeyboardButton inherits AppButton {
     height: 100%;
@@ -59,7 +60,7 @@ export component Keyboard inherits Page {
                 text: root.keys[row * 3 + col];
                 navigated(x, y) => { root.move-key(row * 3 + col, x, y); }
                 clicked => { root.key(row * 3 + col); }
-                long-clicked => { root.key(row * 3 + col); }
+                long-clicked => { Haptics.hold(); root.key(row * 3 + col); }
                 Timer {
                     interval: 100ms;
                     running: row * 3 + col == 11 && key-button.hold-active;

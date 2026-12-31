@@ -265,7 +265,7 @@ fn scaled(value: f32, scale: f32) -> i64 {
 
 /// All settings, in the order of the reply and in which a patch is applied.
 fn fields() -> Vec<Field> {
-    let mut fields = Vec::with_capacity(38);
+    let mut fields = Vec::with_capacity(39);
     fields.extend([
         Field {
             key: "wifi_ssid",
@@ -441,6 +441,15 @@ fn fields() -> Vec<Field> {
             |device| device.led_mode as u32,
             apply!(LedMode, settings_set_led_mode),
         ),
+        preference(
+            "haptics",
+            "UI haptics",
+            "UI haptics",
+            "Vibrate for touches, the button, the stick and games. Riding alerts always vibrate",
+            Options(off_on_options),
+            |device| device.haptics as u32,
+            apply!(Haptics, settings_set_haptics),
+        ),
         stick!("stick_x_min", "X minimum", x_min),
         stick!("stick_x_max", "X maximum", x_max),
         stick!("stick_x_center", "X centre", x_center),
@@ -543,7 +552,7 @@ fn describe(json: &mut JsonWriter, platform: &SettingsPlatform, id: Option<&str>
     fields.retain(|field| match field.kind {
         Kind::Preference { choice: Dimming, .. } => pm_board::IMU_ENABLED || (platform.supports_hbm)(),
         Kind::Preference { choice: Led, .. } => (platform.supports_led)(),
-        _ => true,
+        _ => field.key != "haptics" || pm_board::HAPTIC_ENABLED,
     });
     json.open('{')?;
     json.member_string("kind", "settings")?;
