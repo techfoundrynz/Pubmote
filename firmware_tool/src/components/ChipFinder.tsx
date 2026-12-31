@@ -162,6 +162,7 @@ function Lookup({
         <input
           id="express-board"
           type="text"
+          autoFocus
           value={text}
           onChange={(e) => {
             setText(e.target.value);
