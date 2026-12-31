@@ -350,6 +350,8 @@ export component AppWindow inherits Window {
         && (root.native-sheet || (screen-y(root.active-screen) == screen-y(root.previous-screen)
             && screen-x(root.active-screen) != screen-x(root.previous-screen)));
 
+    out property <bool> native-pages-move: root.is-animating || root.view-dragging || root.view-drag != 0;
+
     property <Screen> active-screen: UiState.screen;
     property <Screen> previous-screen: Screen.splash;
     property <bool> is-animating: false;

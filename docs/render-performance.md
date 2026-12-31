@@ -36,6 +36,8 @@ once into pictures in PSRAM, and each frame of the slide is put together from th
 - Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
   If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
   slide.
+- Nothing is copied while a page moves under a finger or on its way. When it has come to rest, the screen is drawn once
+  more, for a new picture.
 - A turn of the screen, or a new touch during the slide, ends it, and the ordinary drawing takes over.
 
 ## Numbers

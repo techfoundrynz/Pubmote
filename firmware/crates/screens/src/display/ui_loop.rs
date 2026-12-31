@@ -192,7 +192,8 @@ impl UiLoop {
     /// Draws a frame if something changed. Blocks until the panel has it.
     fn draw_frame(&mut self) {
         let mut state = self.pages.state();
-        if !self.window.needs_redraw.get() && !self.pages.composing && !state.active {
+        if !self.window.needs_redraw.get() && !self.pages.composing && !state.active && !self.pages.wants_frame(&state)
+        {
             return;
         }
         let start = now_us();
