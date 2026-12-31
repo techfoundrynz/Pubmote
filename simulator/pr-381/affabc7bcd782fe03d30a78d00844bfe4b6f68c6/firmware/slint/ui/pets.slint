@@ -169,7 +169,8 @@ export component PetsScreen inherits Page {
                 clicked => { root.find(); }
             }
             AppButton {
-                text: root.button;
+                // The pet shows before its file is complete.
+                text: root.progress >= 0 ? root.progress + "%" : root.button;
                 enabled: root.button-enabled;
                 last-in-group: true;
                 clicked => { root.primary(); }
