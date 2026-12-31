@@ -58,7 +58,7 @@ export component StatusRow inherits Rectangle {
         if root.has-lights: VerticalLayout {
             alignment: center;
             BrightnessIcon {
-                icon-color: root.lights-on ? Theme.color-caution : Theme.text-dim;
+                icon-color: root.lights-on ? Theme.color-caution : Theme.track;
                 icon-size: root.icon-size;
 
                 // Reaches to the lock on the left and down to the edge of the round panel.
