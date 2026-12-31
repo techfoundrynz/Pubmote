@@ -18,7 +18,7 @@ pub(crate) fn set_cached_active_screen(screen: Screen) {
     pairing_set_screen_open(screen == Screen::Pairing);
 }
 /// Every screen, in the order of the `.slint` enum.
-pub const ALL_SCREENS: [Screen; 16] = [
+pub const ALL_SCREENS: [Screen; 17] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -35,6 +35,7 @@ pub const ALL_SCREENS: [Screen; 16] = [
     Screen::Game,
     Screen::Extras,
     Screen::DisplayTest,
+    Screen::BoardLights,
 ];
 pub fn is_about_screen_active() -> bool {
     is(Screen::About)

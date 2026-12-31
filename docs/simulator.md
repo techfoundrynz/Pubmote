@@ -44,7 +44,8 @@ The log of the firmware appears in the terminal.
   previous item.
 - **Button**: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off.
 - **Everything else**: the window with controls sets speed, batteries, charging, signal strength, footpads and the
-  connection. It can also open any page.
+  connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
+  brightness from Refloat, or an old version that does not answer.
 
 When the remote sleeps, Enter or the charger wakes it.
 

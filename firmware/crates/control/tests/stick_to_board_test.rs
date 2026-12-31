@@ -3,12 +3,17 @@ use pm_control::{
     comms::{self, *},
     connection::{self, *},
     input_router::*,
+    lights::*,
     receiver,
     remoteinputs::{self, *},
     stats::{self, stats_publish_board, stats_set_vehicle_type},
     transmitter::{self, *},
 };
-use pm_core::{protocol::command::REM_SET_INPUT_STATE, telemetry_types::BoardTelemetry};
+use pm_core::{
+    control::lights::LightsView,
+    protocol::{LightsChange, command::*, lights::RIDING},
+    telemetry_types::BoardTelemetry,
+};
 use pm_hal::{
     EspErr,
     fake::{self, adc, espnow, exec::run_for_ms, gpio},
@@ -256,4 +261,60 @@ fn nothing_is_sent_when_the_link_is_off() {
     let from = now_ms();
     run_for_ms(3000);
     assert_eq!(frames(from), []);
+}
+
+/// The time and the bytes after the code of all requests about the lights.
+fn light_requests(from: i64) -> Vec<(i64, Vec<u8>)> {
+    let request = |(at, event): &(i64, espnow::Event)| match event {
+        espnow::Event::Send { data, .. } if *at > from && data[1] == REM_SET_LIGHTS => Some((*at, data[6..].to_vec())),
+        _ => None,
+    };
+    espnow::with(|s| s.events.iter().filter_map(request).collect())
+}
+#[test]
+fn requests_about_the_lights_never_delay_the_stick() {
+    let _g = ride();
+    fake::exec::spawn(receiver::receiver_task());
+    receiver::receiver_start().unwrap();
+    fake::exec::spawn(async {
+        loop {
+            stats_publish_board(&BoardTelemetry::default(), now_ms());
+            delay_ticks(50).await;
+        }
+    });
+    run_for_ms(200);
+    let from = now_ms();
+    lights_set_open(true);
+    run_for_ms(60);
+    let (_, request) = light_requests(from)[0].clone();
+    assert_eq!(request[1..], [0; 4]);
+    let answer = [&[169, REM_LIGHTS], &SECRET.to_be_bytes()[..], &[request[0], 4, 80, 30, 100]].concat();
+    espnow::receive(&BOARD, &answer, 6, -50);
+    run_for_ms(20);
+    assert!(matches!(lights_view(), LightsView::Known(lights) if lights.riding == 80));
+
+    // The packets of a stick at rest keep their rhythm, and at most ten changes a second fit between them.
+    fake::exec::spawn(async {
+        for riding in (0..100).cycle() {
+            lights_change(&LightsChange { mask: RIDING, riding, ..Default::default() });
+            delay_ticks(10).await;
+        }
+    });
+    let from = now_ms();
+    run_for_ms(1000);
+    let at_rest = frames(from);
+    assert_eq!(at_rest.len(), 10);
+    assert!(at_rest.windows(2).all(|f| f[1].0 - f[0].0 == 100), "{at_rest:?}");
+    let requests = light_requests(from);
+    assert!((8..=10).contains(&requests.len()), "{requests:?}");
+    assert!(requests.windows(2).all(|r| r[1].0 - r[0].0 >= 100), "{requests:?}");
+
+    // A moving stick has every pass for itself.
+    adc::read_with(Box::new(|pin| Ok(if pin == Y { 2100 + 18 * (now_ms() % 100) as i32 } else { MIDDLE })));
+    run_for_ms(40);
+    let from = now_ms();
+    run_for_ms(400);
+    let moving = frames(from);
+    assert!(moving.len() >= 19 && moving.windows(2).all(|f| f[1].0 - f[0].0 == 20), "{moving:?}");
+    assert_eq!(light_requests(from), []);
 }

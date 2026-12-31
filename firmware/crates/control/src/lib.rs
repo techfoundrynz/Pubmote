@@ -17,6 +17,7 @@ pub mod connection;
 pub mod espnow;
 pub mod events;
 pub mod input_router;
+pub mod lights;
 pub mod pairing;
 pub mod receiver;
 pub mod remoteinputs;

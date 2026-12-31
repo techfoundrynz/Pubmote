@@ -75,3 +75,14 @@ fn pairing() {
     assert_eq!(protocol_decode_pair_complete(&[2]), Some(false));
     assert_eq!(protocol_decode_pair_complete(&[2, 2]), None);
 }
+#[test]
+fn board_lights() {
+    let change = LightsChange { mask: 5, values: 1, riding: 80, idle: 30 };
+    assert_eq!(protocol_encode_lights(SECRET, 9, &change), [151, 0x67, 0x45, 0x23, 0x81, 9, 5, 1, 80, 30]);
+    let answer = [0x81, 0x23, 0x45, 0x67, 9, 13, 80, 30, 90, 77];
+    let state = Some((9, BoardLights { flags: 13, riding: 80, idle: 30, max: 90 }));
+    assert_eq!(protocol_decode_lights(&answer[..9], SECRET), state);
+    assert_eq!(protocol_decode_lights(&answer, SECRET), state); // of a newer board
+    assert_eq!(protocol_decode_lights(&answer[..8], SECRET), None);
+    assert_eq!(protocol_decode_lights(&answer, 1), None);
+}

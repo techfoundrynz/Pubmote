@@ -107,6 +107,15 @@ fn apply_settings(ui: &ComponentInstance) {
         )),
     );
 }
+fn board_lights(ui: &ComponentInstance, kind: &str) {
+    let message = match kind {
+        "none" => "No lights set up",
+        "old" => "Update Float Accessories",
+        _ => "",
+    };
+    set(ui, "board-lights-message", text(message));
+    set(ui, "refloat-brightness", kind == "refloat");
+}
 fn boards(ui: &ComponentInstance, paired: bool) {
     set(
         ui,
@@ -181,12 +190,15 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "stats-swiped-down"
         | "about-back"
         | "boards-back"
+        | "board-lights-back"
         | "wifi-back"
         | "input-calibration-secondary"
         | "imu-calibration-back" => screen(ui, "menu"),
         "open-settings" => screen(ui, "settings"),
         "open-input-calibration" => screen(ui, "input-calibration"),
         "open-pairing" => screen(ui, "boards"),
+        "open-board-lights" => screen(ui, "board-lights"),
+        "board-lights-refresh" | "board-lights-changed" => {}
         "open-about" => screen(ui, "about"),
         "open-wifi" => {
             wifi_scan(ui);
@@ -428,6 +440,8 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "dimming-mode-supported",
         "led-mode-supported",
         "shipping-mode-supported",
+        "board-lights-on",
+        "high-beam-supported",
     ] {
         set(ui, name, true);
     }
@@ -443,6 +457,9 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         set(ui, name, text(value));
     }
     set(ui, "vehicle-type", 1);
+    set(ui, "riding-brightness", 80);
+    set(ui, "idle-brightness", 30);
+    board_lights(ui, "ready");
     set(ui, "theme-h", 207);
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
@@ -541,6 +558,15 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         .set_callback("navigate", move |args| {
             if let Some(ui) = weak.upgrade() {
                 screen(&ui, &string(args[0].clone()));
+            }
+            Value::Void
+        })
+        .unwrap();
+    let weak = ui.as_weak();
+    controls
+        .set_callback("board-lights", move |args| {
+            if let Some(ui) = weak.upgrade() {
+                board_lights(&ui, &string(args[0].clone()));
             }
             Value::Void
         })
@@ -880,8 +906,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         vec![Value::EnumerationValue("Screen".into(), "stats".into())]
                     }
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
-                    "select-board" | "delete-board" | "select-device" | "games-launch" | "update-selected"
-                    | "wifi-select" | "wifi-key" => vec![0.into()],
+                    "board-lights-changed"
+                    | "select-board"
+                    | "delete-board"
+                    | "select-device"
+                    | "games-launch"
+                    | "update-selected"
+                    | "wifi-select"
+                    | "wifi-key" => vec![0.into()],
                     _ => vec![],
                 },
             )
@@ -963,6 +995,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "menu",
             "settings",
             "boards",
+            "board-lights",
             "pairing",
             "wifi",
             "input-calibration",
@@ -1021,6 +1054,7 @@ fn capture_scenarios(
         "settings",
         "boards",
         "boards-empty",
+        "board-lights",
         "pairing",
         "wifi",
         "wifi-keyboard",

@@ -17,12 +17,18 @@ export component SimulatorControls inherits Window {
     in-out property <bool> animate: true;
     callback navigate(string);
     callback input(int);
+    callback board-lights(string);
     VerticalLayout {
         padding: 16px;
         spacing: 10px;
         Text { text: "Real Slint screens • simulated device services"; }
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: "Lights of the board:"; vertical-alignment: center; }
+            ComboBox { model: ["ready", "none", "refloat", "old"]; selected(value) => { root.board-lights(value); } }
+        }
         ComboBox {
-            model: ["stats", "menu", "settings", "boards", "pairing", "wifi", "input-calibration", "imu-calibration", "about", "update", "charge", "extras", "display-test", "games"];
+            model: ["stats", "menu", "settings", "boards", "board-lights", "pairing", "wifi", "input-calibration", "imu-calibration", "about", "update", "charge", "extras", "display-test", "games"];
             selected(value) => { root.navigate(value); }
         }
         HorizontalLayout {

@@ -199,6 +199,8 @@ fn main() -> ExitCode {
     });
     let tell = to(&remote);
     controls.on_navigate(move |screen| tell(&format!("screen {screen}")));
+    let tell = to(&remote);
+    controls.on_board_lights(move |lights| tell(&format!("board-lights {lights}")));
 
     let timer = Timer::default();
     let (weak, shared) = (controls.as_weak(), remote.clone());

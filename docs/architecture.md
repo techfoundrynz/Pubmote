@@ -177,6 +177,8 @@ board -> ESP-NOW or Bluetooth -> queue (10) -> receiver_task -> telemetry -> con
     after 5 ms.
   - Bluetooth: at least 20 ms between packets, and one every 100 ms if nothing changed. After a failed write it pauses
     100 ms. At most six writes wait, so the board gets only a few old stick positions after a stall.
+  - Requests about the lights of the board go out only when no stick packet is due and the stick has not moved. The page
+    **Board lights** asks once a second, and `core/src/control/lights.rs` decides about changes and repeats.
 - **Receiver**: checks the secret code, updates the telemetry, answers pairing. While it looks for a board over
   ESP-NOW, it changes the channel every 200 ms, but stays on the saved channel for the first 3 s after a loss.
 - **Connection**: without data for 1 s the state is "reconnecting", after 30 s the remote gives up.

@@ -7,12 +7,22 @@ export component AppSlider inherits Rectangle {
     in property <float> minimum: 0;
     in property <float> maximum: 100;
     in property <float> step: (root.maximum - root.minimum) / 50;
+    in property <bool> enabled: true;
     in property <bool> first-in-group: false;
+    in property <bool> last-in-group: false;
+    out property <bool> held: touch.pressed;
+    // Only for changes by the user.
+    callback edited;
     nav := NavigationFocus {
         width: 100%; height: 100%;
+        available: root.enabled;
         adjustable: true;
         first-in-group: root.first-in-group;
-        adjusted(direction) => { root.value = clamp(root.value + direction * root.step, root.minimum, root.maximum); }
+        last-in-group: root.last-in-group;
+        adjusted(direction) => {
+            root.value = clamp(root.value + direction * root.step, root.minimum, root.maximum);
+            root.edited();
+        }
     }
     
     height: round(40px / 1px * Theme.scale) * 1px;
@@ -39,9 +49,9 @@ export component AppSlider inherits Rectangle {
             width: round((thumb.x + thumb.width / 2) / 1px) * 1px;
             height: 100%;
             border-radius: self.height / 2;
-            background: Theme.accent;
+            background: root.enabled ? Theme.accent : Theme.color-active;
             border-width: 1px;
-            border-color: Theme.accent;
+            border-color: self.background;
         }
     }
     
@@ -57,9 +67,9 @@ export component AppSlider inherits Rectangle {
         width: round(28px / 1px * Theme.scale) * 1px;
         height: round(28px / 1px * Theme.scale) * 1px;
         border-radius: self.width / 2;
-        background: nav.editing ? Theme.accent : Theme.text;
+        background: !root.enabled ? Theme.text-dim : nav.editing ? Theme.accent : Theme.text;
         border-width: 1px;
-        border-color: nav.has-focus ? Theme.focus-color : Theme.text;
+        border-color: nav.has-focus ? Theme.focus-color : root.enabled ? Theme.text : Theme.text-dim;
         
         // Position logic
         x: round(((root.value - root.minimum) / (root.maximum - root.minimum) * (parent.width - self.width)) / 1px) * 1px;
@@ -67,6 +77,7 @@ export component AppSlider inherits Rectangle {
     }
     
     touch := TouchArea {
+        enabled: root.enabled;
         width: 100%;
         height: 100%;
         
@@ -86,6 +97,7 @@ export component AppSlider inherits Rectangle {
                 let diff = self.mouse-x - self.start-x;
                 let drag-val = (diff / span) * (root.maximum - root.minimum);
                 root.value = Math.max(root.minimum, Math.min(root.maximum, self.start-val + drag-val));
+                root.edited();
             }
         }
     }
