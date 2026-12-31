@@ -450,6 +450,15 @@ fn fields() -> Vec<Field> {
             |device| device.haptics as u32,
             apply!(Haptics, settings_set_haptics),
         ),
+        preference(
+            "conn_alerts",
+            "Connection alerts",
+            "Connection alerts",
+            "Sound and vibration when the board connects, stops answering or disconnects",
+            Options(off_on_options),
+            |device| device.connection_alerts as u32,
+            apply!(ConnectionAlerts, settings_set_connection_alerts),
+        ),
         stick!("stick_x_min", "X minimum", x_min),
         stick!("stick_x_max", "X maximum", x_max),
         stick!("stick_x_center", "X centre", x_center),
@@ -552,7 +561,11 @@ fn describe(json: &mut JsonWriter, platform: &SettingsPlatform, id: Option<&str>
     fields.retain(|field| match field.kind {
         Kind::Preference { choice: Dimming, .. } => pm_board::IMU_ENABLED || (platform.supports_hbm)(),
         Kind::Preference { choice: Led, .. } => (platform.supports_led)(),
-        _ => field.key != "haptics" || pm_board::HAPTIC_ENABLED,
+        _ => match field.key {
+            "haptics" => pm_board::HAPTIC_ENABLED,
+            "conn_alerts" => pm_board::BUZZER_ENABLED || pm_board::HAPTIC_ENABLED,
+            _ => true,
+        },
     });
     json.open('{')?;
     json.member_string("kind", "settings")?;

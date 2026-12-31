@@ -29,6 +29,8 @@ export component SettingsScreen inherits PagedPage {
     in-out property <int> temp-units-index: 0;
     in-out property <int> distance-units-index: 0;
     in-out property <int> startup-sound-index: 0;
+    in property <bool> connection-alerts-supported: false;
+    in-out property <bool> connection-alerts: false;
     in property <bool> haptics-supported: false;
     in-out property <bool> haptics: true;
     in property <[string]> double-press-options: [];
@@ -44,8 +46,9 @@ export component SettingsScreen inherits PagedPage {
 
     callback save;
 
-    // Order must match the SettingPage order below. Boards without a vibration motor have no page for it.
-    property <int> color-page: root.haptics-supported ? 8 : 7;
+    // Order must match the SettingPage order below. A board without a vibration motor has no page
+    // for it, and one without a buzzer too has none for the connection alerts either.
+    property <int> color-page: root.haptics-supported ? 9 : root.connection-alerts-supported ? 8 : 7;
     property <[string]> page-captions: [
         "Screen brightness",
         "Double-press action",
@@ -54,6 +57,7 @@ export component SettingsScreen inherits PagedPage {
         "Temp units",
         "Distance units",
         "Startup sound",
+        "Connection alerts",
         "UI haptics",
     ];
 
@@ -131,6 +135,17 @@ export component SettingsScreen inherits PagedPage {
             first-in-group: !root.show-back;
             model: root.startup-sound-options;
             current-index <=> root.startup-sound-index;
+        }
+    }
+
+    if root.connection-alerts-supported: SettingPage {
+        width: root.width;
+        HorizontalLayout {
+            alignment: center;
+            AppSwitch {
+                first-in-group: !root.show-back;
+                checked <=> root.connection-alerts;
+            }
         }
     }
 

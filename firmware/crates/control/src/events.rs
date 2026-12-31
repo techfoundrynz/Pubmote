@@ -11,12 +11,14 @@ pub enum PairingEvent {
         minimum: u8,
     },
 }
-/// Called on the `Control` executor, or by whoever changed the input pins. They must return at once.
+/// Called on the `Control` executor, or by whoever changed the connection or the input pins. They must return at once.
 #[derive(Clone, Copy)]
 pub struct ControlEvents {
     /// The board sent valid telemetry, so the remote is in use.
     pub activity: fn(),
     pub pairing: fn(PairingEvent),
+    /// The connection state is another one now.
+    pub connection: fn(),
     /// The inputs run on other pins now.
     pub inputs_changed: fn(),
 }
@@ -34,6 +36,11 @@ pub(crate) fn activity() {
 pub(crate) fn pairing(event: PairingEvent) {
     if let Some(events) = LISTENER.get() {
         (events.pairing)(event);
+    }
+}
+pub(crate) fn connection() {
+    if let Some(events) = LISTENER.get() {
+        (events.connection)();
     }
 }
 pub(crate) fn inputs_changed() {

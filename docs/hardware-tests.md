@@ -253,7 +253,7 @@ A wrong register of the SY6970 could charge the battery too fast or too high.
     tone at the same time while Wi-Fi is on: no flicker.
     Tap, scroll and hold on the screen, and go through a list with the stick: a click, nothing, a soft buzz, and a
     light tick that feels clearly weaker than the click. If it does not, compare effects 26, 25 and 24 in
-    `drv2605.rs`. Turn **UI haptics** off: only the riding alerts still vibrate.
+    `drv2605.rs`. Turn **UI haptics** off: only the riding alerts still vibrate, and the connection alerts if on.
 11. **Crash report.** Type `crash`. The remote prints a backtrace and restarts, and the splash screen shows a
     notice. `coredump_info` prints `coredump: found`. Read it with the web tool and with `esp-coredump`, see [core
     dump](development.md#core-dump).
@@ -310,6 +310,9 @@ First for the transport that you use (ESP-NOW or Bluetooth), then for the other.
    with value 0.
 6. **Lost board.** Switch the board off. The remote shows it, vibrates, and connects again when the board is back.
    The log line `Link stale: no data for ...` has the same time as with the old version.
+   Do it again with **Connection alerts** on, and disconnect in the menu: without looking, you can tell the three
+   sounds and vibrations apart. Turn the remote off while connected: no alert. At the edge of the range it does not
+   rattle.
 7. **Charging.** Connect USB while the stats page controls the board: the page stays, and control goes on.
 8. **Telemetry.** Speed, battery, temperature and distance as in VESC Tool, while the wheel turns slowly.
 9. **Pairing.** Delete the board, turn the remote off, start, and pair again. Turn the remote off right after: the
