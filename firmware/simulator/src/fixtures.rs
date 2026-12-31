@@ -4,20 +4,24 @@
 //! `handle`, `capture_scenarios`), so that a picture from here and one from the browser
 //! simulator show the same thing. No firmware logic runs; `tests/tools/compare_ui.py` compares both.
 use pm_board::{HOR_RES, VER_RES};
+use pm_core::pets::PET_FRAME;
 use pm_screens::{
     display::event_loop::fake::{Frame, Ui},
     ui::color_utils::generate_color_slider_track,
 };
 use pm_ui::{
     ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme, UiState, WifiNetwork,
-    slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},
+    slint::{
+        Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel, platform::Key,
+    },
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 36] = [
+pub const SCENARIOS: [&str; 39] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
+    "stats-pet",
     "menu",
     "settings",
     "boards",
@@ -33,10 +37,12 @@ pub const SCENARIOS: [&str; 36] = [
     "charge-full",
     "charge-estimate",
     "charge-no-current",
+    "charge-pet",
     "extras",
     "display-test",
     "display-test-multi-touch",
     "games",
+    "pets",
     "shutdown-dialog",
     "menu-focus",
     "settings-focus",
@@ -103,6 +109,19 @@ pub fn boards(ui: &Ui, paired: bool) {
     let board = PairedBoard { mac: "02:00:00:00:00:01".into(), index: 0, is_active: true, is_ble: false };
     ui.state().set_paired_boards(model(if paired { vec![board] } else { vec![] }));
     ui.state().set_menu_show_connect(paired);
+}
+/// A made-up pet: a round face. The other version is in `browser/main.rs`.
+fn pet() -> Image {
+    let (width, height) = (PET_FRAME.0 as i32, PET_FRAME.1 as i32);
+    let r = width * 2 / 5;
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(width as u32, height as u32);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (i as i32 % width - width / 2, i as i32 / width - height / 2);
+        let eye = (x.abs() - r * 2 / 5).pow(2) + (y + r / 5).pow(2) < (r / 7).pow(2);
+        let face = if eye { Rgba8Pixel::new(0, 0, 0, 255) } else { Rgba8Pixel::new(80, 200, 240, 255) };
+        *pixel = if x * x + y * y < r * r { face } else { Default::default() };
+    }
+    Image::from_rgba8(pixels)
 }
 fn edit_wifi(ui: &Ui, secret: bool) {
     let state = ui.state();
@@ -222,7 +241,7 @@ fn show_telemetry(ui: &Ui, c: Controls) {
 
 fn target(name: &str) -> Screen {
     match name {
-        "stats" | "stats-disconnected" | "stats-low-battery" => Screen::Stats,
+        "stats" | "stats-disconnected" | "stats-low-battery" | "stats-pet" => Screen::Stats,
         "menu" | "menu-focus" | "header-focus" | "shutdown-focus" | "shutdown-dialog" => Screen::Menu,
         "boards" | "boards-empty" | "boards-focus" => Screen::Boards,
         "pairing" => Screen::Pairing,
@@ -231,10 +250,11 @@ fn target(name: &str) -> Screen {
         "imu-calibration" => Screen::ImuCalibration,
         "about" => Screen::About,
         "update" => Screen::Update,
-        "charge" | "charge-full" | "charge-estimate" | "charge-no-current" => Screen::Charge,
+        "charge" | "charge-full" | "charge-estimate" | "charge-no-current" | "charge-pet" => Screen::Charge,
         "extras" => Screen::Extras,
         "display-test" | "display-test-multi-touch" => Screen::DisplayTest,
         "games" => Screen::Games,
+        "pets" => Screen::Pets,
         _ if name.starts_with("settings") => Screen::Settings,
         _ => panic!("unknown scenario {name}"),
     }
@@ -265,7 +285,7 @@ fn open_with(controls: Controls) -> Ui {
 /// Draws one scenario on a new window. Needs the guard of `pm_hal::fake::start()`.
 pub fn render(name: &str) -> Frame {
     let mut controls = CONTROLS;
-    controls.charging = matches!(name, "charge" | "charge-estimate" | "charge-no-current");
+    controls.charging = matches!(name, "charge" | "charge-estimate" | "charge-no-current" | "charge-pet");
     match name {
         "stats-disconnected" => controls.connected = false,
         "stats-low-battery" => (controls.battery, controls.remote_battery, controls.rssi) = (8.0, 12, -92),
@@ -277,13 +297,25 @@ pub fn render(name: &str) -> Frame {
     let state = ui.state();
     match name {
         "charge-full" => state.set_charge_label("Charged".into()),
-        "charge-estimate" => state.set_charge_time_estimate("About 40 min remaining".into()),
+        "charge-estimate" => state.set_charge_time_estimate("~40 min left".into()),
         "switch-focus" => state.set_show_invert_switch(true),
         "boards-empty" => boards(&ui, false),
         "wifi-keyboard" | "keyboard-focus" => {
             edit_wifi(&ui, true);
             state.set_wifi_value("secret".into());
             state.set_wifi_masked_value("******".into());
+        }
+        "charge-pet" => {
+            state.set_charge_time_estimate("~40 min left".into());
+            state.set_pet_image(pet());
+        }
+        "stats-pet" => state.set_pet_image(pet()),
+        "pets" => {
+            state.set_pets_page(2);
+            state.set_pets_pages(3);
+            state.set_pet_image(pet());
+            state.set_pets_name("Simulated pet 2".into());
+            state.set_pets_button("Apply".into());
         }
         "pairing" => {
             state.set_pairing_code("1234".into());

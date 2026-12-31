@@ -39,7 +39,7 @@ pub trait OtaControl: Sync {
 }
 
 /// The internet, through the Wi-Fi station.
-struct Network;
+pub(crate) struct Network;
 impl Connector for Network {
     type Stream = TlsStream<TcpStream>;
     async fn connect_tls(&self, host: &str, port: u16, timeout_ms: u32) -> EspResult<Self::Stream> {
@@ -51,7 +51,9 @@ impl Connector for Network {
 static STACK: task::PsramStack = task::PsramStack::new();
 static BUSY: AtomicBool = AtomicBool::new(false);
 /// One job at a time. When the caller is dropped, the job still runs to its end.
-async fn on_tls_thread<R: Send + 'static>(job: impl FnOnce() -> EspResult<R> + Send + 'static) -> EspResult<R> {
+pub(crate) async fn on_tls_thread<R: Send + 'static>(
+    job: impl FnOnce() -> EspResult<R> + Send + 'static,
+) -> EspResult<R> {
     if BUSY.swap(true, SeqCst) {
         return Err(EspErr::INVALID_STATE);
     }

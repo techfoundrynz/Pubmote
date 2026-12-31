@@ -312,17 +312,22 @@ fn show_editor() {
 }
 fn open_editor(password: bool, initial: &str) {
     EDITING_PASSWORD.with(|e| e.set(password));
-    editor(|e| e.reset(initial, if password { MAX_PASSWORD } else { MAX_SSID }));
+    let (heading, limit) = if password { ("PASSWORD", MAX_PASSWORD) } else { ("NETWORK NAME", MAX_SSID) };
+    open_keyboard(heading, password, initial, limit);
+}
+/// Shows the keyboard on this page or on another one that has called [`setup_keyboard`].
+pub fn open_keyboard(heading: &str, secret: bool, initial: &str, limit: usize) {
+    editor(|e| e.reset(initial, limit));
     ui(|state| {
-        state.set_wifi_secret(password);
+        state.set_wifi_secret(secret);
         state.set_wifi_revealed(false);
-        state.set_wifi_heading(if password { "PASSWORD" } else { "NETWORK NAME" }.into());
+        state.set_wifi_heading(heading.into());
     });
     show_key_labels();
     show_editor();
     ui(|state| state.set_wifi_editing(true));
 }
-fn close_editor() {
+pub fn close_editor() {
     editor(|e| e.reset("", MAX_SSID));
     ui(|state| {
         state.set_wifi_editing(false);
@@ -424,11 +429,26 @@ fn press_key(key: i32) {
     }
     show_editor();
 }
-fn editor_done() {
-    let value = editor(|e| {
+/// What the user has typed.
+pub fn keyboard_text() -> String {
+    editor(|e| {
         e.commit();
         String::from(e.value())
+    })
+}
+/// `done` is for the button of that name.
+pub fn setup_keyboard(state: &UiState, done: fn()) {
+    state.on_wifi_key(press_key);
+    state.on_wifi_mode(|| {
+        editor(Keypad::next_mode);
+        show_key_labels();
+        show_editor();
     });
+    state.on_wifi_cancel(close_editor);
+    state.on_wifi_done(done);
+}
+fn editor_done() {
+    let value = keyboard_text();
     if !EDITING_PASSWORD.with(Cell::get) {
         if value.is_empty() {
             return input_error("Enter a network name.");
@@ -461,14 +481,7 @@ pub fn setup_wifi_properties() {
         state.on_wifi_select(select_network);
         state.on_wifi_connect_saved(connect_saved);
         state.on_wifi_forget(forget_network);
-        state.on_wifi_key(press_key);
-        state.on_wifi_mode(|| {
-            editor(Keypad::next_mode);
-            show_key_labels();
-            show_editor();
-        });
-        state.on_wifi_cancel(close_editor);
-        state.on_wifi_done(editor_done);
+        setup_keyboard(&state, editor_done);
         state.on_wifi_back(|| set_screen(RETURN_SCREEN.with(Cell::get)));
     });
     close_editor();
@@ -480,9 +493,9 @@ pub fn teardown_wifi_properties() {
     SELECTED_SSID.with(|s| s.borrow_mut().clear());
     FOUND.with(|f| f.borrow_mut().clear());
 }
-/// Back leads to the updater, for this visit.
-pub fn wifi_return_to_update() {
-    RETURN_SCREEN.with(|r| r.set(Screen::Update));
+/// Back leads to this screen, for this visit.
+pub fn wifi_return_to(screen: Screen) {
+    RETURN_SCREEN.with(|r| r.set(screen));
 }
 /// True if the page must stay for now. It then changes the screen by itself, once the radio is restored.
 pub fn wifi_screen_prepare_exit(destination: i32) -> bool {

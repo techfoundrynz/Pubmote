@@ -26,6 +26,8 @@ pub mod led;
 pub mod line_editor;
 pub mod log_ring;
 pub mod number_utils;
+pub mod pet_player;
+pub mod pets;
 pub mod protocol;
 pub mod stick;
 pub mod stick_guard;

@@ -2,7 +2,7 @@
 //! the remote off when the cable that woke it is unplugged.
 use crate::{
     display::{display_set_bl_level, display_set_hbm},
-    ui::{screen_status::is_charge_screen_active, slint_window::get_slint_window},
+    ui::{pet::pet_picked_up, screen_status::is_charge_screen_active, slint_window::get_slint_window},
     ui_operation::ui_processing_active,
 };
 use alloc::format;
@@ -66,6 +66,7 @@ fn wake_charge_display(event_ms: u64) -> bool {
     }
     restore_display_preferences();
     reset_sleep_timer();
+    pet_picked_up();
     logi!(TAG, "Charge display awakened");
     true
 }
@@ -113,14 +114,14 @@ pub fn teardown_charge_properties() {
     led_set_effect_charging(LedChargingState::None);
 }
 
-/// "About 25 min remaining", or nothing for 0. Deliberately coarse: this is a
+/// "~25 min left", or nothing for 0. Deliberately coarse: this is a
 /// learned approximation, not a countdown.
 pub fn charge_time_label(seconds: u32) -> alloc::string::String {
     if seconds == 0 {
         return Default::default();
     }
     let minutes = (seconds.wrapping_add(299) / 300) * 5;
-    format!("About {minutes} min remaining")
+    format!("~{minutes} min left")
 }
 
 /// UI task only, including the initial boot sample.

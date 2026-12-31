@@ -4371,6 +4371,7 @@ name = "pm-core"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "miniz_oxide 0.9.1",
  "pm-board",
 ]
 
@@ -4517,6 +4518,7 @@ dependencies = [
  "pm-app",
  "pm-board",
  "pm-control",
+ "pm-core",
  "pm-hal",
  "pm-screens",
  "pm-services",

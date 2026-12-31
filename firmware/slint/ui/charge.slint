@@ -3,6 +3,7 @@
 import { Theme } from "theme.slint";
 import { ArcGauge } from "arc-gauge.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Pet, PetBubble } from "pet.slint";
 
 export component ChargeScreen inherits Rectangle {
     in property <bool> active: true;
@@ -10,6 +11,9 @@ export component ChargeScreen inherits Rectangle {
     in property <string> charge-label: "Charging";
     in property <string> charge-current: "";
     in property <string> time-estimate: "";
+    in property <image> pet;
+    in property <string> pet-cue: "";
+    in property <int> pet-cue-kind: 0;
     callback dismissed();
     background: Theme.bg;
     property <bool> focus-pending: true;
@@ -48,6 +52,24 @@ export component ChargeScreen inherits Rectangle {
     // Text
     VerticalLayout {
         alignment: center;
+        if root.pet.width > 0: Rectangle {
+            width: 100%;
+            height: root.pet.height * 1px + 8px * Theme.scale;
+            property <length> pet-x: Math.round((self.width - root.pet.width * 1px) / 2 / 1px) * 1px;
+            Pet {
+                x: parent.pet-x;
+                y: 0px;
+                source: root.pet;
+            }
+            if root.pet-cue != "": PetBubble {
+                text: root.pet-cue;
+                kind: root.pet-cue-kind;
+                property <length> safe-margin: root.width * 0.16;
+                x: Math.round(clamp(parent.pet-x + root.pet.width * 1px - 6px * Theme.scale,
+                    self.safe-margin, parent.width - self.safe-margin - self.width) / 1px) * 1px;
+                y: Math.round(8px * Theme.scale / 1px) * 1px;
+            }
+        }
         Text {
             text: root.charge-label;
             color: Theme.text;
@@ -72,12 +94,6 @@ export component ChargeScreen inherits Rectangle {
         }
         if root.time-estimate != "": Text {
             text: root.time-estimate;
-            color: Theme.text-dim;
-            font-size: Theme.font-11;
-            horizontal-alignment: center;
-        }
-        Text {
-            text: "Tap or click to dismiss";
             color: Theme.text-dim;
             font-size: Theme.font-11;
             horizontal-alignment: center;

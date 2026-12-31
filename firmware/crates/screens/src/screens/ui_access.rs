@@ -23,7 +23,7 @@ pub fn set_screen(screen: Screen) {
     global(|state| state.set_screen(screen));
 }
 
-const SCREENS: [Screen; 16] = [
+const SCREENS: [Screen; 17] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -40,6 +40,7 @@ const SCREENS: [Screen; 16] = [
     Screen::Game,
     Screen::Extras,
     Screen::DisplayTest,
+    Screen::Pets,
 ];
 /// The screen that `screen as i32` came from.
 pub fn screen_from_raw(raw: i32) -> Option<Screen> {

@@ -1,4 +1,4 @@
-//! The update screen and the Wi-Fi screen with everything below them: the hand-over of the radio, the
+//! The update screen, the Wi-Fi screen and the Pets screen with everything below them: the hand-over of the radio, the
 //! station, the IP stack, TLS and the flash. Only the radio, the access point and the server are simulated.
 #[path = "../../net/tests/common/https.rs"]
 mod https;
@@ -11,6 +11,7 @@ use pm_control::{
     receiver::{self, *},
     transmitter::{self, *},
 };
+use pm_core::pets::*;
 use pm_hal::{
     ApRecord, EspErr, StationEvent,
     fake::{self, exec, flash, nvs, wifi_core, wifi_sta, wifi_sta::Call},
@@ -20,12 +21,13 @@ use pm_net::wifi::{self, *};
 use pm_screens::{
     display::event_loop::fake::Ui,
     screens::{
+        pets_screen::{self, *},
         update_screen::{self, *},
         wifi_screen::{self, *},
     },
     ui_operation::{TEST_HOOKS, ui_processing_active},
 };
-use pm_services::radio_session::*;
+use pm_services::{game_store::game_command, pet_store::*, radio_session::*};
 use pm_settings::{records::*, state::*};
 use pm_ui::{Screen, slint::Model};
 use std::{
@@ -54,7 +56,12 @@ struct Test {
 }
 /// The remote with a running board link, and the splash screen.
 fn start() -> Test {
+    start_with(|| ())
+}
+/// The same, with something in the flash.
+fn start_with(prepare: impl FnOnce()) -> Test {
     let _guard = fake::start();
+    prepare();
     TEST_HOOKS.set(None);
     comms::fake::reset();
     connection::fake::reset();
@@ -63,6 +70,7 @@ fn start() -> Test {
     wifi::reset();
     update_screen::reset();
     wifi_screen::reset();
+    pets_screen::reset();
     settings_state_init(&SettingsSnapshot::ZERO);
     let (stack, _) = router::start();
     let server: Rc<RefCell<https::Handler>> = Rc::new(RefCell::new(Rc::new(releases)));
@@ -86,6 +94,7 @@ fn start() -> Test {
     exec::block_on(radio_start());
     let ui = Ui::new();
     ui.start_navigation();
+    exec::spawn(pets_screen_task());
     Test { ui, server, joins, _guard }
 }
 /// Answers each connect or disconnect call after 50 ms.
@@ -601,4 +610,287 @@ fn leaving_the_wifi_page_ends_a_scan_or_join() {
     assert_eq!(t.screen(), Screen::Wifi);
     wifi_sta::emit(StationEvent::ScanDone);
     t.wait_restored(Screen::Menu);
+}
+
+// ---- Pets screen ------------------------------------------------------------------------
+
+/// Each animation has one color, whose red is `red` + the number of the animation.
+fn pet(red: u8) -> Vec<u8> {
+    test_file(|animation, _| red + animation as u8)
+}
+fn install(red: u8) {
+    exec::block_on(pet_install("Cat".into(), "cat".into(), &pet(red))).unwrap();
+}
+/// Three pages. The pet on page n has the red 10 * n. A search for "two" finds only the second one.
+fn pets(request: &str) -> Vec<u8> {
+    if let Some(rest) = request.strip_prefix("GET /pets/catalog?page=") {
+        let (page, pages) = match rest.split_once("&pageSize=1&q=").unwrap().1.split(' ').next().unwrap() {
+            "" => (&rest[..1], 3),
+            "two" => ("2", 1),
+            _ => return b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\n\r\n{}".to_vec(),
+        };
+        return https::ok(format!(r#"{{"pages":{pages},"pets":[{{"id":"{page}","name":"Pet {page}"}}]}}"#).as_bytes());
+    }
+    let page = request.split_once(".png").unwrap().0.bytes().last().unwrap() - b'0';
+    https::ok(&pet(10 * page))
+}
+fn format_files() {
+    game_command(&["game", "format", "ERASE_LITTLEFS"]).unwrap();
+}
+impl Test {
+    fn pets(self) -> Test {
+        format_files();
+        save_wifi_ssid("home").unwrap();
+        *self.server.borrow_mut() = Rc::new(pets);
+        self.open(Screen::Pets);
+        self
+    }
+    /// Status, text of the button and whether it is on.
+    fn pets_state(&self) -> (String, String, bool) {
+        let state = self.ui.state();
+        (state.get_pets_status().into(), state.get_pets_button().into(), state.get_pets_button_enabled())
+    }
+    /// The red of the pet on the page.
+    fn pet(&self) -> Option<u8> {
+        self.ui.state().get_pet_image().to_rgba8().map(|pixels| pixels.as_bytes()[0])
+    }
+    fn press_pets(&self) {
+        self.ui.state().invoke_pets_primary();
+        self.ui.run_pending();
+    }
+    #[track_caller]
+    fn wait_pet(&self, page: u8) {
+        self.wait_pet_of(page, page, 3);
+    }
+    /// This pet on this page of so many.
+    #[track_caller]
+    fn wait_pet_of(&self, pet: u8, page: u8, pages: i32) {
+        self.wait("pet", |t| t.pets_state() == (String::new(), "Apply".into(), true) && !ui_processing_active());
+        let state = self.ui.state();
+        assert_eq!(
+            (state.get_pets_page(), state.get_pets_pages(), state.get_pets_progress()),
+            (page.into(), pages, -1)
+        );
+        assert_eq!(state.get_pets_name(), format!("Pet {pet}"));
+        for animation in [8, 0] {
+            state.set_pets_animation(animation.into());
+            self.ui.advance_ms(100);
+            assert_eq!(self.pet(), Some(10 * pet + animation));
+        }
+    }
+}
+#[test]
+fn browse_apply_hide_and_leave() {
+    let t = start().pets();
+    let state = t.ui.state();
+    assert_eq!(t.pets_state(), ("Browsing pauses the board link.".into(), "Browse".into(), true));
+    assert!(comms_is_initialized() && state.get_pet_name().is_empty());
+    t.press_pets();
+    assert_eq!(t.pets_state(), ("Loading...".into(), "Apply".into(), false));
+    assert_eq!(state.get_pets_progress(), 0);
+    t.wait_pet(1);
+    // Looking at a pet installs nothing.
+    state.invoke_pets_browse(2);
+    t.wait_pet(2);
+    assert!(state.get_pet_name().is_empty() && pet_installed().is_none());
+    t.press_pets();
+    t.wait("install", |_| !ui_processing_active());
+    let installed = ("On the main screen".into(), "Installed".into(), false);
+    assert_eq!(t.pets_state(), installed);
+    assert_eq!((state.get_pet_name().as_str(), state.get_pet_enabled()), ("Pet 2", true));
+    // Another one in the gallery is not the installed one.
+    state.invoke_pets_browse(3);
+    t.wait_pet(3);
+    state.invoke_pets_browse(2);
+    t.wait("installed pet", |t| t.pets_state() == installed);
+    state.invoke_pets_back();
+    t.wait_restored(Screen::Extras);
+    // It had no room in memory while the gallery was open.
+    t.wait("installed pet", |t| t.pet() == Some(20));
+    // Without a network.
+    t.open(Screen::Pets);
+    for (enabled, shown) in [(false, None), (true, Some(20))] {
+        state.invoke_pets_toggle();
+        t.wait("toggle", |_| !ui_processing_active());
+        t.ui.advance_ms(100);
+        assert_eq!((state.get_pet_enabled(), t.pet()), (enabled, shown));
+        assert_eq!(pet_installed().unwrap().enabled, enabled);
+    }
+    assert!(comms_is_initialized());
+    state.invoke_pets_back();
+    t.ui.run_pending();
+    assert_eq!(t.screen(), Screen::Extras);
+}
+#[test]
+fn the_installed_pet_is_there_after_a_start() {
+    let t = start_with(|| {
+        format_files();
+        install(70);
+    });
+    t.wait("start", |t| t.ui.state().get_pet_enabled());
+    let state = t.ui.state();
+    assert_eq!((state.get_pet_name().as_str(), t.pet()), ("Cat", Some(70)));
+}
+#[test]
+fn fast_turns_load_only_the_last_page() {
+    let t = start().pets();
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let log = requests.clone();
+    *t.server.borrow_mut() = Rc::new(move |request| {
+        log.borrow_mut().push(request.lines().next().unwrap().to_string());
+        pets(request)
+    });
+    t.press_pets();
+    t.wait_pet(1);
+    requests.borrow_mut().clear();
+    for page in [2, 3, 2, 3] {
+        t.ui.state().invoke_pets_browse(page);
+        t.ui.advance_ms(50);
+    }
+    t.wait_pet(3);
+    let picture = format!("GET /pets/{}/3.png HTTP/1.1", PET_FRAME.0);
+    assert_eq!(*requests.borrow(), ["GET /pets/catalog?page=3&pageSize=1&q= HTTP/1.1", &picture]);
+    // One that is loading already stops, and its rest is not shown.
+    t.ui.state().invoke_pets_browse(1);
+    t.wait("name", |t| t.ui.state().get_pets_name() == "Pet 1");
+    t.ui.state().invoke_pets_browse(2);
+    t.wait_pet(2);
+}
+#[test]
+fn search_in_the_gallery() {
+    let t = start().pets();
+    let state = t.ui.state();
+    let find = |keys: &[(i32, u32)], shown: &str| {
+        state.invoke_pets_find();
+        assert!(state.get_wifi_editing());
+        for (key, presses) in keys {
+            for _ in 0..*presses {
+                state.invoke_wifi_key(*key);
+            }
+            t.ui.advance_ms(1100);
+        }
+        assert_eq!(state.get_wifi_value(), shown);
+        state.invoke_wifi_done();
+        assert!(!state.get_wifi_editing());
+    };
+    t.press_pets();
+    t.wait_pet(1);
+    state.invoke_pets_browse(3);
+    t.wait_pet(3);
+    find(&[(6, 2), (7, 2), (4, 3)], "two");
+    assert_eq!((state.get_pets_search().as_str(), state.get_pets_pages()), ("two", 0));
+    t.wait_pet_of(2, 1, 1);
+    // The same again loads nothing, and neither does Back on the keyboard.
+    find(&[], "two");
+    state.invoke_pets_find();
+    state.invoke_wifi_key(11);
+    state.invoke_wifi_cancel();
+    assert_eq!((t.pets_state().1.as_str(), state.get_pets_search().as_str()), ("Apply", "two"));
+    find(&[(11, 1)], "tw");
+    t.wait("no pets", |t| t.pets_state() == ("No pets found.".into(), "Show all".into(), true));
+    t.press_pets();
+    t.wait_pet(1);
+    assert_eq!(state.get_pets_search(), "");
+    // The next visit starts without a search.
+    find(&[(6, 2), (7, 2), (4, 3)], "two");
+    t.wait_pet_of(2, 1, 1);
+    t.press_pets();
+    t.wait("the found pet is installed", |t| t.pets_state().1 == "Installed" && !ui_processing_active());
+    assert_eq!(pet_installed().unwrap().name, "Pet 2");
+    state.invoke_pets_back();
+    t.wait_restored(Screen::Extras);
+    t.open(Screen::Pets);
+    t.press_pets();
+    t.wait_pet(1);
+}
+#[test]
+fn a_failed_download_keeps_the_installed_pet_and_can_be_repeated() {
+    let t = start().pets();
+    install(70);
+    *t.server.borrow_mut() = Rc::new(|request| {
+        let mut answer = pets(request);
+        // The pixels end too early.
+        if answer.len() > 1000 {
+            answer = https::ok(&pet(10)[..pet(10).len() / 2]);
+        }
+        answer
+    });
+    t.press_pets();
+    t.wait("failure", |t| t.pets_state() == ("Could not load this pet.".into(), "Retry".into(), true));
+    assert_eq!(t.pet(), None);
+    assert_eq!(pet_installed().unwrap().name, "Cat");
+    *t.server.borrow_mut() = Rc::new(pets);
+    t.press_pets();
+    t.wait_pet(1);
+    // The flash is full or broken.
+    flash::fail_after(Some(5));
+    t.press_pets();
+    t.wait("failure", |_| !ui_processing_active());
+    assert_eq!(t.ui.state().get_operation_error(), "The operation could not finish. Please try again.");
+    assert_eq!(pet_installed().unwrap().name, "Cat");
+    // Another try has the whole file.
+    flash::fail_after(None);
+    t.ui.state().set_operation_error("".into());
+    t.press_pets();
+    t.wait("second try", |_| !ui_processing_active());
+    assert_eq!(pet_installed().unwrap().name, "Pet 1");
+    assert!(pet_picture(&pet_installed().unwrap()).is_ok());
+}
+#[test]
+fn leaving_the_gallery_while_it_loads() {
+    let t = start().pets();
+    // While Wi-Fi starts.
+    t.press_pets();
+    assert!(pets_screen_prepare_exit(Screen::Extras as i32));
+    t.wait_restored(Screen::Extras);
+    // While it connects.
+    t.open(Screen::Pets);
+    t.joins.set(Join::Ignored);
+    t.press_pets();
+    t.wait("connect", |_| wifi_get_connection_state() == WifiState::Connecting && !ui_processing_active());
+    t.ui.state().invoke_pets_back();
+    t.wait_restored(Screen::Extras);
+    // While the pixels arrive.
+    t.joins.set(Join::Accepted);
+    t.open(Screen::Pets);
+    t.press_pets();
+    t.wait("name", |t| t.ui.state().get_pets_name() == "Pet 1");
+    assert!(pets_screen_prepare_exit(Screen::Extras as i32));
+    t.wait_restored(Screen::Extras);
+    assert_eq!(t.pet(), None);
+    t.open(Screen::Pets);
+    assert_eq!(t.pets_state().1, "Browse");
+}
+#[test]
+fn gallery_without_wifi() {
+    let t = start();
+    t.open(Screen::Pets);
+    assert_eq!(t.pets_state(), ("The gallery needs Wi-Fi.".into(), "Set up".into(), true));
+    t.press_pets();
+    assert_eq!(t.screen(), Screen::Wifi);
+    save_wifi_ssid("home").unwrap();
+    *t.server.borrow_mut() = Rc::new(pets);
+    t.ui.state().invoke_wifi_back();
+    t.ui.run_pending();
+    assert_eq!((t.screen(), t.pets_state().1.as_str()), (Screen::Pets, "Browse"));
+    t.press_pets();
+    t.wait_pet(1);
+    t.ui.state().invoke_pets_back();
+    t.wait_restored(Screen::Extras);
+    // The Wi-Fi driver does not start, and neither does the old link at first.
+    let fail = [(wifi_core::Call::Start, EspErr::NO_MEM), (wifi_core::Call::Init, EspErr::NO_MEM)];
+    wifi_core::with(|s| s.fail.extend(fail));
+    t.open(Screen::Pets);
+    t.press_pets();
+    t.wait("failure", |t| t.pets_state().0 == "Could not start Wi-Fi. Back restores the board radio.");
+    t.wait("overlay", |_| !ui_processing_active());
+    t.press_pets();
+    assert!(!ui_processing_active());
+    t.ui.state().invoke_pets_back();
+    t.wait("failure", |t| {
+        t.pets_state().0 == "Could not restore board radio. Back retries." && !ui_processing_active()
+    });
+    wifi_core::with(|s| s.fail.clear());
+    t.ui.state().invoke_pets_back();
+    t.wait_restored(Screen::Extras);
 }

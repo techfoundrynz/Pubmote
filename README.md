@@ -130,6 +130,7 @@ The receiver on the VESC Express is in another repository, `express_accessories`
 | [Charging](docs/charging.md) | Charge screen, wake by the charger, shipping mode |
 | [Updates over the air](docs/ota.md) | Release list, download, server |
 | [Wi-Fi menu](docs/wifi-menu.md) | Network setup and text entry on the remote |
+| [Pets](docs/pets.md) | Gallery, server, format and memory of the animated pets |
 | [Joystick navigation](docs/joystick-navigation.md) | Using the pages with a stick and one button |
 | [Raise to high brightness](docs/raise-to-hbm.md) | Motion sensor and brightness |
 | [Settings console](docs/settings-console.md) | Settings over USB |

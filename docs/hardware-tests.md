@@ -11,7 +11,7 @@ that can move.
 | [2](#2-normal-firmware-without-a-vehicle) | off | Lost settings, UI, console, crash reports |
 | [3](#3-power-and-sleep) | off | Remote stays on, does not wake, charges wrongly |
 | [4](#4-the-link-on-the-bench) | on, cannot move | Wrong control values, late packets, no failsafe |
-| [5](#5-wi-fi-updates-and-games) | on, cannot move | Update, Wi-Fi, long flash writes |
+| [5](#5-wi-fi-updates-games-and-pets) | on, cannot move | Update, Wi-Fi, long flash writes |
 | [6](#6-long-runs) | on, cannot move | Leaks, rare crashes |
 | [7](#7-first-ride) | rides | What the bench cannot show |
 
@@ -341,7 +341,7 @@ the Rust firmware yet. For ESP-NOW and then for Bluetooth:
 4. Signal and gaps must be as good as at the start, and as with the old version. A link that gets worse while the
    remote gets warm, and is good again after `reboot`, means that the correction does not work.
 
-## 5. Wi-Fi, updates and games
+## 5. Wi-Fi, updates, games and pets
 
 1. Scan, join a WPA2 network, an open one, and one that allows only WPA3. **The last one may fail:** the radio
    library does not support WPA3.
@@ -361,6 +361,22 @@ the Rust firmware yet. For ESP-NOW and then for Bluetooth:
 6. During the download, the UI stays usable, and `diagnostics` shows enough internal memory.
 7. Play each game for five minutes: speed, sound, vibration, high score. Start and leave each game ten times, then
    compare `diagnostics`.
+8. [Pets](pets.md), with ESP-NOW and with Bluetooth:
+   - Browse, turn ten pages slowly and ten fast, tap through the animations. Search for a word, and for one without a
+     pet. Leave during a download. The board connects again each time.
+   - Apply a pet, then another one, and restart: the second one is there. Turn the power off during Apply: the old one
+     or the new one is there, and nothing restarts by itself.
+   - Main screen with `--perf-log`, without a pet and with one, standing and moving: note `render` and `dirty`. The
+     numbers and dials must move as smoothly as without it.
+   - It does what the [tables](pets.md#what-it-does) say: connect, turn the wheel slowly in both directions, tap it, turn
+     the board off, charge. With a warning the text is there at once, and the pet goes away.
+   - Stop for three seconds: the pet has the screen. Turn the wheel: the speed is there at once. Turn the board off while
+     the wheel turns: the speed stays until the board answers or the remote gives up.
+   - From the menu to the main screen, standing and with a turning wheel: only the pet or only the speed is there from
+     the start. Hold the remote up: the pet keeps its pace.
+   - Tap the values and swipe down over the pet: they work as without it. In pocket mode it stands still.
+   - Hide and show the pet while the board is connected: `diagnostics` shows no longer gaps than before.
+   - `diagnostics` before, with a pet on the main screen, in the gallery and afterwards. Internal memory stays the same.
 
 ## 6. Long runs
 

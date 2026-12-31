@@ -3,7 +3,7 @@
 //! Entering the page hands the radio to Wi-Fi, leaving it gives the radio back. In
 //! between [`update_screen_task`] does the work of the current step.
 use crate::screens::ui_access::{global, on_ui, screen_from_raw, set_screen};
-use crate::{screens::wifi_screen::wifi_return_to_update, ui_operation::*};
+use crate::{screens::wifi_screen::wifi_return_to, ui_operation::*};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::{
     ffi::CStr,
@@ -191,10 +191,17 @@ async fn session() {
             exec::on_worker(show_step).await;
         }
         let next = match step {
-            Step::Connecting => match connect(&ssid, &password).await {
-                Ok(()) => Step::CheckingUpdate,
-                Err(_) => Step::Error,
-            },
+            Step::Connecting => {
+                let left = async {
+                    while ACTIVE.load(SeqCst) {
+                        CHANGED.wait().await;
+                    }
+                };
+                match connect(&ssid, &password, left).await {
+                    Ok(()) => Step::CheckingUpdate,
+                    Err(_) => Step::Error,
+                }
+            }
             Step::CheckingUpdate => check_update().await,
             Step::InProgress => install().await,
             // The user decides.
@@ -210,17 +217,13 @@ async fn session() {
         STEP.set(next);
     }
 }
-async fn connect(ssid: &str, password: &str) -> EspResult {
+/// Joins the network, unless it is joined already. Gives up when `left` ends.
+pub(crate) async fn connect(ssid: &str, password: &str, left: impl Future<Output = ()>) -> EspResult {
     if !wifi_is_initialized() {
         // The last start failed, mostly for lack of internal RAM. One more try.
         wifi_init().await?;
     }
     if wifi_get_connection_state() != WifiState::Connected {
-        let left = async {
-            while ACTIVE.load(SeqCst) {
-                CHANGED.wait().await;
-            }
-        };
         match select(left, wifi_connect_to_network(ssid, password)).await {
             Either::First(()) => return Err(EspErr::TIMEOUT),
             Either::Second(result) => result?,
@@ -336,7 +339,7 @@ pub fn handle_update_primary() {
             Step::InProgress
         }
         Step::NoWifi => {
-            wifi_return_to_update();
+            wifi_return_to(Screen::Update);
             return set_screen(Screen::Wifi);
         }
         Step::NoUpdate | Step::StartupError => return set_screen(Screen::About),

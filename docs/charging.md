@@ -53,7 +53,7 @@ If the LED is off in the settings, it stays off.
 
 ## Time left
 
-The page can show **About ... min remaining**, in steps of five minutes. The remote learns this from complete
+The page can show **~... min left**, in steps of five minutes. The remote learns this from complete
 charges, so it shows nothing at first. You do not enter a battery size.
 
 - It needs a chip that measures the charging current, so today only the Pingumote shows it.
@@ -91,7 +91,7 @@ turn off after the ride. See [Design choices](design-choices.md#power).
 ## Extras and shipping mode
 
 Tap the version on the About page five times to open **Extras**: factory reset, shipping mode, a test for display
-and touch, and the games.
+and touch, the games, and the [pets](pets.md).
 
 **Shipping mode** (Pingumote) cuts the battery off, for storage or a parcel. Unplug USB first. The remote saves its
 settings and turns off. USB starts it again. If USB is connected meanwhile or the charger chip does not answer, the

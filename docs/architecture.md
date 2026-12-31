@@ -33,7 +33,7 @@ Each layer is a crate in `firmware/crates`. A crate may only use the crates in t
 | `pm-storage` | `storage` | Formats in flash: LittleFS, installed games, update images | core, hal |
 | `pm-settings` | `settings` | Settings and pairing data: types, defaults, migrations, saving, the JSON schema for the console | board, core, hal |
 | `pm-control` | `control` | The control path: stick, button, transmitter, receiver, connection, pairing, ESP-NOW, Bluetooth, telemetry | board, core, hal, settings |
-| `pm-net` | `net` | Wi-Fi station, IP, TLS, update download | board, core, hal, storage |
+| `pm-net` | `net` | Wi-Fi station, IP, TLS, download of updates and pets | board, core, hal, storage |
 | `pm-services` | `services` | Power, charging, auto-off, LED, buzzer, vibration, motion sensor, console, diagnostics, sharing the radio | board, core, hal, drivers, storage, settings, control, net |
 | `pm-lua` | `lua` | The Lua interpreter | core, hal |
 | `pm-ui` | `ui` | The Rust code that Slint makes from `firmware/slint` | board |
@@ -90,7 +90,7 @@ A higher number is a higher priority.
 A step is the time between two `.await`. A task on `Control` or `System` never blocks: no flash write, no busy loop,
 no long calculation. `exec::on_worker(..)` runs such work on `Worker` and waits for the result. A `Worker` job must
 not wait for another `Worker` job. Work with a large stack gets a thread of its own for the time it runs
-(`exec::run_blocking`, priority 1). Today that is only the TLS part of an update.
+(`exec::run_blocking`, priority 1). Today that is only TLS, for an update or a [pet](pets.md).
 
 Nearly all tasks are permanent. Those that only run at times wait for a start signal. `app/src/tasks.rs` lists them:
 
@@ -108,7 +108,7 @@ Nearly all tasks are permanent. Those that only run at times wait for a start si
 | `System` | `led_task`, `buzzer_task`, `haptic_task` | while there is something to show or play |
 | `System` | `panel_task` | starts the panel, then reads the touch controller |
 | `System` | `sleep_timer_task`, `restart_task`, `log::writer`, `console_task` | on an event |
-| `System` | `radio_session_task`, `update_screen_task`, `wifi_screen_task` | on a request |
+| `System` | `radio_session_task`, `update_screen_task`, `wifi_screen_task`, `pets_screen_task` | on a request |
 | `System` | `wifi_task`, `net_driver_task`, `net_task` | while Wi-Fi is on |
 | `Worker` | `settings_save_task` | when pairing data has changed |
 | `Ui` | `ui_task` | on an event, a touch or for a frame |
@@ -191,7 +191,7 @@ the radio over, one request after the other:
 
 1. Stop connection, transmitter and receiver.
 2. Stop Bluetooth, or keep the Wi-Fi driver of ESP-NOW but stop using it.
-3. Start Wi-Fi as a station, for a scan or an update.
+3. Start Wi-Fi as a station, for a scan, an update or the gallery of pets.
 4. Afterwards: stop Wi-Fi, start the old link, connect again if it was connected before.
 
 A hand-over that fails half-way can be repeated. Other work that must not meet a hand-over, such as replacing the
@@ -221,7 +221,7 @@ Partitions, from `firmware/partitions.csv`:
 | `nvs` | 0x9000 | 20 KB | settings, paired boards, calibration, radio calibration |
 | `otadata` | 0xE000 | 8 KB | which app slot starts |
 | `app0`, `app1` | 0x10000, 0x700000 | 6.9 MB each | the firmware. An update writes the slot that is not running |
-| `littlefs` | 0xDF0000 | 2 MB | games |
+| `littlefs` | 0xDF0000 | 2 MB | games, the installed [pet](pets.md) |
 | `coredump` | 0xFF0000 | 64 KB | registers and stacks of the last crash |
 
 - `hal/src/flash.rs` finds partitions and app slots. `hal/src/nvs_flash` is our own NVS in the format of ESP-IDF,

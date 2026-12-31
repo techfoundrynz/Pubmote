@@ -20,6 +20,7 @@ import { AboutScreen, StatEntry } from "ui/about.slint";
 import { ImuCalibrationScreen } from "ui/imu-calibration.slint";
 import { UpdateScreen } from "ui/update.slint";
 import { WifiScreen, WifiNetwork } from "ui/wifi.slint";
+import { Keyboard } from "ui/keyboard.slint";
 import { ChargeScreen } from "ui/charge.slint";
 import { FpsOverlay } from "ui/fps-overlay.slint";
 import { ColorSliderGenerator } from "ui/color-slider.slint";
@@ -33,6 +34,7 @@ import { DisplayTestScreen, DisplayTouchPoint } from "ui/display-test.slint";
 import { GamesScreen } from "ui/games.slint";
 import { GameScreen, GameDraw, GamePosition } from "ui/game.slint";
 import { EdgeFade } from "ui/edge-fade.slint";
+import { PetsScreen } from "ui/pets.slint";
 
 export enum Screen {
     splash,
@@ -51,6 +53,7 @@ export enum Screen {
     game,
     extras,
     display-test,
+    pets,
 }
 
 // Single binding surface for the firmware.
@@ -99,6 +102,7 @@ export global UiState {
     in property <string> led-mode-label: "";
     in property <bool> led-mode-supported: false;
     in-out property <int> scroll-offset-y: 0;
+    in-out property <int> menu-focus-index: -1;
 
     // --- Settings ---
     in-out property <float> brightness: 128;
@@ -209,6 +213,7 @@ export global UiState {
     in property <string> wifi-status: "Scanning pauses the board connection.";
     in property <string> wifi-saved: "";
     in property <bool> wifi-busy: false;
+    // The keyboard, on the Pets page too.
     in property <bool> wifi-editing: false;
     in property <[string]> wifi-keys: [];
     in property <string> wifi-value: "";
@@ -228,6 +233,37 @@ export global UiState {
     callback wifi-mode();
     callback wifi-done();
     callback wifi-cancel();
+
+    // --- Pets ---
+    // The current frame of the pet. Empty if there is none, or if it is hidden.
+    in property <image> pet-image;
+    in property <bool> pet-stage: false;
+    in property <float> pet-offset-x: 0.0;
+    in property <float> pet-brightness: 1.0;
+    in property <string> pet-cue: "";
+    in property <int> pet-cue-kind: 0;
+    callback pet-tapped();
+    callback pet-stage-tapped(int);
+    // The installed pet.
+    in property <string> pet-name: "";
+    in property <bool> pet-enabled: false;
+    // The page of the gallery, from 1. 0 until the user looks into it.
+    in property <int> pets-page: 0;
+    in property <int> pets-pages: 0;
+    in property <string> pets-search: "";
+    // The row of the picture that the Pets page shows.
+    in-out property <int> pets-animation: 0;
+    in property <int> pets-progress: -1;
+    in property <string> pets-name: "";
+    in property <string> pets-status: "";
+    in property <string> pets-button: "Browse";
+    in property <bool> pets-button-enabled: true;
+    callback open-pets();
+    callback pets-back();
+    callback pets-browse(int);
+    callback pets-find();
+    callback pets-toggle();
+    callback pets-primary();
 
     // --- Charge ---
     in property <int> charge-percent: 0;
@@ -348,6 +384,9 @@ export component AppWindow inherits Window {
     property <Screen> previous-screen: Screen.splash;
     property <bool> is-animating: false;
     property <bool> screen-loaded: true;
+    // A moving page is redrawn as a whole, without time for a pet behind the numbers. On the stage it replaces them.
+    property <image> no-pet;
+    property <image> pet: root.is-animating || root.view-dragging ? root.no-pet : UiState.pet-image;
 
     // Animated viewport position in screen units. Screens are positioned
     // relative to this, so during a transition both the incoming and the
@@ -394,6 +433,7 @@ export component AppWindow inherits Window {
         if (s == Screen.extras) { return 2; }
         if (s == Screen.display-test) { return 3; }
         if (s == Screen.games) { return 3; }
+        if (s == Screen.pets) { return 3; }
         if (s == Screen.game) { return 4; }
         return 0;
     }
@@ -420,7 +460,7 @@ export component AppWindow inherits Window {
         }
         root.view-drag = 0;
         if (self.active-screen == Screen.stats) {
-            root.menu-focus-index = -1;
+            UiState.menu-focus-index = -1;
             UiState.scroll-offset-y = 0;
         }
         root.screen-loaded = false;
@@ -493,7 +533,6 @@ export component AppWindow inherits Window {
     }
 
     // All screen controls bubble the double-click/Escape gesture here.
-    property <int> menu-focus-index: -1;
     navigation-root := FocusScope {
     width: 100%; height: 100%;
     focus-on-tab-navigation: false;
@@ -543,10 +582,9 @@ export component AppWindow inherits Window {
         else if (UiState.screen == Screen.games) { UiState.games-back(); }
         else if (UiState.screen == Screen.game) { UiState.game-back(); }
         else if (UiState.screen == Screen.update) { UiState.update-secondary(); }
-        else if (UiState.screen == Screen.wifi) {
-            if (UiState.wifi-editing) { UiState.wifi-cancel(); }
-            else { UiState.wifi-back(); }
-        }
+        else if (UiState.wifi-editing) { UiState.wifi-cancel(); }
+        else if (UiState.screen == Screen.wifi) { UiState.wifi-back(); }
+        else if (UiState.screen == Screen.pets) { UiState.pets-back(); }
         else if (UiState.screen == Screen.charge) { UiState.charge-tapped(); }
         else if (UiState.screen == Screen.stats && UiState.double-press-index == 1) { UiState.stats-swiped-down(); }
         return accept;
@@ -588,6 +626,14 @@ export component AppWindow inherits Window {
         lights-on: UiState.lights-on;
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
+        pet: UiState.pet-stage ? UiState.pet-image : root.pet;
+        pet-stage: UiState.pet-stage;
+        pet-offset-x: UiState.pet-offset-x;
+        pet-brightness: UiState.pet-brightness;
+        pet-cue: UiState.pet-cue;
+        pet-cue-kind: UiState.pet-cue-kind;
+        pet-tapped => { UiState.pet-tapped(); }
+        pet-stage-tapped(target) => { UiState.pet-stage-tapped(target); }
         menu-drag(d) => {
             if (root.active-screen == Screen.stats) {
                 root.view-dragging = true;
@@ -617,7 +663,7 @@ export component AppWindow inherits Window {
         || root.view-dragging || root.view-drag != 0: MenuScreen {
         visible: !root.native-capture-active || root.native-capture-screen == Screen.menu;
         navigation-active: UiState.screen == Screen.menu;
-        focus-index <=> root.menu-focus-index;
+        focus-index <=> UiState.menu-focus-index;
         width: 100%;
         height: 100%;
         x: root.page-x(Screen.menu);
@@ -633,6 +679,11 @@ export component AppWindow inherits Window {
         reset-scroll: UiState.screen == Screen.stats;
         imu-supported: UiState.imu-supported;
         joystick-supported: UiState.joystick-supported;
+        // Below the last item. Without it the list would get shorter while the page moves.
+        pet: UiState.pet-image;
+        pet-cue: UiState.pet-cue;
+        pet-cue-kind: UiState.pet-cue-kind;
+        pet-tapped => { UiState.pet-tapped(); }
         back => { UiState.menu-back(); }
         connect => { UiState.menu-connect(); }
         pocket-mode => { UiState.menu-pocket-mode(); }
@@ -768,6 +819,7 @@ export component AppWindow inherits Window {
         factory-reset => { UiState.extras-factory-reset(); }
         shipping-mode => { UiState.extras-shipping-mode(); }
         arcade => { UiState.open-games(); }
+        pets => { UiState.open-pets(); }
         display-test => { UiState.screen = Screen.display-test; }
         back => { UiState.extras-back(); }
     }
@@ -888,6 +940,41 @@ export component AppWindow inherits Window {
         cancel => { UiState.wifi-cancel(); }
     }
 
+    if UiState.screen == Screen.pets || root.previous-screen == Screen.pets: PetsScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.pets;
+        navigation-active: UiState.screen == Screen.pets && !UiState.wifi-editing;
+        width: 100%; height: 100%;
+        x: root.page-x(Screen.pets);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.pets) - root.view-y) * self.height;
+        pet: UiState.pet-image;
+        installed-name: UiState.pet-name;
+        installed-enabled: UiState.pet-enabled;
+        current: UiState.pets-page;
+        pages: UiState.pets-pages;
+        search: UiState.pets-search;
+        animation <=> UiState.pets-animation;
+        progress: UiState.pets-progress;
+        name: UiState.pets-name;
+        status: UiState.pets-status;
+        button: UiState.pets-button;
+        button-enabled: UiState.pets-button-enabled;
+        back => { UiState.pets-back(); }
+        browse(page) => { UiState.pets-browse(page); }
+        find => { UiState.pets-find(); }
+        toggle => { UiState.pets-toggle(); }
+        primary => { UiState.pets-primary(); }
+    }
+    if UiState.screen == Screen.pets && UiState.wifi-editing: Keyboard {
+        keys: UiState.wifi-keys;
+        value: UiState.wifi-value;
+        heading: UiState.wifi-heading;
+        mode-label: UiState.wifi-mode-label;
+        key(index) => { UiState.wifi-key(index); }
+        mode => { UiState.wifi-mode(); }
+        done => { UiState.wifi-done(); }
+        cancel => { UiState.wifi-cancel(); }
+    }
+
     if UiState.screen == Screen.charge || root.previous-screen == Screen.charge: ChargeScreen {
         visible: !root.native-capture-active || root.native-capture-screen == Screen.charge;
         active: UiState.screen == Screen.charge;
@@ -899,6 +986,9 @@ export component AppWindow inherits Window {
         charge-label: UiState.charge-label;
         charge-current: UiState.charge-current;
         time-estimate: UiState.charge-time-estimate;
+        pet: UiState.pet-image;
+        pet-cue: UiState.pet-cue;
+        pet-cue-kind: UiState.pet-cue-kind;
         dismissed => { UiState.charge-tapped(); }
     }
 

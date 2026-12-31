@@ -11,8 +11,9 @@ c_enum! { pub enum SwitchState { Off = 0, Left = 1, Right = 2, Both = 3, } }
 /// `state` and `switch_state` keep the raw wire value, also one that this firmware does not know.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct BoardTelemetry {
-    /// Always km/h.
+    /// Always km/h, and never negative.
     pub speed: f32,
+    pub backwards: bool,
     pub duty_cycle: u8,
     /// Motor current as % of the ESC limit; negative is braking.
     pub phase_utilization: i8,

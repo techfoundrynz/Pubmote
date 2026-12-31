@@ -1026,7 +1026,7 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
     assert_eq!(actions.borrow().len(), 12, "Every menu action, including rows below the fold: {:?}", actions.borrow());
     assert_eq!(connects.get(), 2, "Down must not wrap back to Connect");
     assert_eq!(backs.get(), 1, "Down must not jump to Back after the last menu item");
-    for _ in 0..11 {
+    for _ in 0..12 {
         key(&app, Backtab);
         render(&w);
     }
@@ -1184,5 +1184,184 @@ fn dropdown_drag_does_not_select_and_next_tap_still_works() {
     }
 }
 
+#[test]
+fn a_tap_on_the_pet_takes_no_other_touch() {
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let note = |text: &'static str| {
+        let log = log.clone();
+        move || log.borrow_mut().push(text)
+    };
+    state.on_pet_tapped(note("pet"));
+    state.on_secondary_stat_left_clicked(note("stat"));
+    state.on_board_battery_clicked(note("battery"));
+    state.on_stats_swiped_down(note("menu"));
+    state.set_secondary_stat_left_value("42%".into());
+    state.set_board_battery("77%".into());
+    state.set_is_connected(true);
+    state.set_screen(Screen::Stats);
+    app.show().unwrap();
+    settle(&w);
+    // All places of the page, first without a pet.
+    let touch = || {
+        let mut taken = Vec::new();
+        for y in (0..466).step_by(12) {
+            for x in (0..466).step_by(12) {
+                swipe(&app, &[(x as f32, y as f32), (x as f32, y as f32)]);
+                let calls = std::mem::take(&mut *log.borrow_mut());
+                assert!(calls.len() <= 1, "{calls:?}");
+                taken.push(calls.first().copied());
+            }
+        }
+        taken
+    };
+    let before = touch();
+    assert!(before.contains(&Some("stat")) && before.contains(&Some("battery")) && !before.contains(&Some("pet")));
+    state.set_pet_image(slint::Image::from_rgba8(slint::SharedPixelBuffer::new(48, 52)));
+    settle(&w);
+    let after = touch();
+    assert!(after.contains(&Some("pet")));
+    for (before, after) in before.iter().zip(&after) {
+        assert!(before == after || (*before, *after) == (None, Some("pet")), "{before:?} is {after:?} now");
+    }
+    // A swipe that starts on the pet still opens the menu.
+    swipe(&app, &[(233.0, 200.0), (233.0, 230.0), (233.0, 300.0), (233.0, 420.0), (233.0, 420.0)]);
+    assert_eq!(*log.borrow(), ["menu"]);
+}
+
 #[path = "ui_cache.rs"]
 mod ui_cache;
+
+#[test]
+fn pets_gallery_by_stick_and_touch() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let actions = || std::mem::take(&mut *log.borrow_mut());
+    let recorded = log.clone();
+    let weak = app.as_weak();
+    state.on_pets_browse(move |page| {
+        recorded.borrow_mut().push(format!("page {page}"));
+        weak.unwrap().global::<UiState>().set_pets_page(page);
+    });
+    let recorded = log.clone();
+    state.on_pets_primary(move || recorded.borrow_mut().push("primary".into()));
+    let recorded = log.clone();
+    state.on_pets_find(move || recorded.borrow_mut().push("find".into()));
+    let recorded = log.clone();
+    state.on_pets_toggle(move || recorded.borrow_mut().push("toggle".into()));
+    let recorded = log.clone();
+    state.on_pets_back(move || recorded.borrow_mut().push("back".into()));
+    let recorded = log.clone();
+    state.on_open_pets(move || recorded.borrow_mut().push("open".into()));
+    // The last item of the hidden menu.
+    state.set_screen(Screen::Extras);
+    app.show().unwrap();
+    initialize_focus(&app, &w);
+    for _ in 0..8 {
+        key(&app, DownArrow);
+    }
+    key(&app, Return);
+    assert_eq!(actions(), ["open"]);
+    state.set_pet_name("Cat".into());
+    state.set_screen(Screen::Pets);
+    settle(&w);
+    app.global::<Navigation>().set_active(true);
+    settle(&w);
+    // The installed pet, then Browse. The stick stops there.
+    key(&app, Return);
+    key(&app, DownArrow);
+    key(&app, Return);
+    key(&app, DownArrow);
+    key(&app, Return);
+    assert_eq!(actions(), ["toggle", "primary", "primary"]);
+    // The gallery opens, and the focus goes to the pet as soon as there is one.
+    state.set_pets_page(2);
+    state.set_pets_button("Apply".into());
+    state.set_pets_button_enabled(false);
+    settle(&w);
+    key(&app, Return);
+    assert_eq!(actions(), ["find"], "Apply is off while the first pet loads");
+    state.set_pets_pages(3);
+    settle(&w);
+    for direction in [RightArrow, RightArrow, LeftArrow, LeftArrow, LeftArrow] {
+        key(&app, direction);
+    }
+    assert_eq!(actions(), ["page 3", "page 2", "page 1"], "The gallery ends at both sides");
+    // With one axis: press, then up and down turn the pages.
+    key(&app, Return);
+    key(&app, DownArrow);
+    // That one is the installed pet.
+    state.set_pets_button("Installed".into());
+    settle(&w);
+    for step in [UpArrow, Return, DownArrow] {
+        key(&app, step);
+    }
+    assert_eq!(actions(), ["page 2", "page 1"]);
+    state.set_pets_button("Apply".into());
+    state.set_pets_button_enabled(true);
+    settle(&w);
+    key(&app, DownArrow);
+    key(&app, Return);
+    key(&app, DownArrow);
+    key(&app, Return);
+    assert_eq!(actions(), ["find", "primary"]);
+    // The keyboard is in front of the page.
+    state.set_wifi_keys(slint::ModelRc::new(slint::VecModel::from(vec!["a".into(); 12])));
+    let recorded = log.clone();
+    state.on_wifi_key(move |index| recorded.borrow_mut().push(format!("key {index}")));
+    let (recorded, weak) = (log.clone(), app.as_weak());
+    state.on_wifi_cancel(move || {
+        recorded.borrow_mut().push("cancel".into());
+        weak.unwrap().global::<UiState>().set_wifi_editing(false);
+    });
+    state.set_wifi_editing(true);
+    settle(&w);
+    key(&app, Return);
+    key(&app, Escape);
+    settle(&w);
+    assert_eq!(actions(), ["key 0", "cancel"]);
+    key(&app, Escape);
+    assert_eq!(actions(), ["back"]);
+    // Done on the keyboard starts a search. Apply is off until the pet that it finds is complete.
+    let weak = app.as_weak();
+    state.on_wifi_done(move || {
+        let app = weak.unwrap();
+        let state = app.global::<UiState>();
+        state.set_wifi_editing(false);
+        state.set_pets_pages(0);
+        state.set_pets_button_enabled(false);
+        state.set_pets_progress(0);
+    });
+    let (search, apply, done) = ([(170.0, 420.0); 2], [(290.0, 420.0); 2], [(290.0, 395.0); 2]);
+    swipe(&app, &search);
+    assert_eq!(actions(), ["find"]);
+    state.set_wifi_editing(true);
+    settle(&w);
+    swipe(&app, &done);
+    assert!(!state.get_wifi_editing());
+    state.set_pets_pages(1);
+    state.set_pet_image(slint::Image::from_rgba8(slint::SharedPixelBuffer::new(156, 169)));
+    state.set_pets_progress(50);
+    settle(&w);
+    swipe(&app, &apply);
+    assert_eq!(actions(), [""; 0]);
+    state.set_pets_progress(-1);
+    state.set_pets_button_enabled(true);
+    settle(&w);
+    swipe(&app, &apply);
+    assert_eq!(actions(), ["primary"]);
+    state.set_pets_pages(3);
+    settle(&w);
+    // A swipe, and a tap on the arrow at the right.
+    swipe(&app, &[(300.0, 230.0), (270.0, 230.0), (220.0, 230.0), (150.0, 230.0)]);
+    assert_eq!(actions(), ["page 2"]);
+    swipe(&app, &[(440.0, 230.0), (440.0, 230.0)]);
+    assert_eq!(actions(), ["page 3"]);
+}

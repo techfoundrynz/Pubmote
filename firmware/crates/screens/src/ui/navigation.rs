@@ -2,6 +2,7 @@
 use crate::ui::{
     color_utils::generate_color_slider_track,
     device_preferences::ui_apply_theme,
+    pet::{handle_pet_stage_tapped, handle_pet_tapped, pet_screen_changed, pet_update},
     screen_status::{cached_active_screen, set_cached_active_screen},
     slint_window::{get_slint_window, ui_display_ready},
 };
@@ -9,8 +10,8 @@ use crate::{
     display::event_loop::invoke_from_event_loop,
     screens::{
         about_screen::*, boards_screen::*, charge_screen::*, extras_screen::*, game_screen::*, games_screen::*,
-        imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*, settings_screen::*,
-        stats_screen::*, update_screen::*, wifi_screen::*,
+        imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*, pets_screen::*,
+        settings_screen::*, stats_screen::*, update_screen::*, wifi_screen::*,
     },
     ui_operation::ui_processing_active,
 };
@@ -101,6 +102,7 @@ fn screen_changed(screen: Screen) {
             Screen::Update => update_screen_prepare_exit(destination),
             Screen::Pairing => pairing_screen_prepare_exit(destination),
             Screen::Game => game_screen_prepare_exit(destination),
+            Screen::Pets => pets_screen_prepare_exit(destination),
             _ => false,
         }
     {
@@ -122,6 +124,7 @@ fn screen_changed(screen: Screen) {
         Screen::Game => teardown_game_properties(),
         Screen::Extras => teardown_extras_properties(),
         Screen::About => teardown_about_properties(),
+        Screen::Pets => teardown_pets_properties(),
         _ => {}
     }
     // Drops the outgoing screen's claims
@@ -142,8 +145,10 @@ fn screen_changed(screen: Screen) {
         Screen::Extras => setup_extras_properties(),
         Screen::Games => setup_games_properties(),
         Screen::Game => setup_game_properties(),
+        Screen::Pets => setup_pets_properties(),
         _ => {}
     }
+    pet_screen_changed(screen);
 }
 
 fn connect_callbacks(window: &AppWindow) {
@@ -175,8 +180,13 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_screen_changed(screen_changed);
 
     state.on_splash_exit(handle_splash_exit);
-    state.on_charge_poll(poll_charge_screen);
+    state.on_charge_poll(|| {
+        poll_charge_screen();
+        pet_update();
+    });
     state.on_charge_tapped(handle_charge_tapped);
+    state.on_pet_tapped(handle_pet_tapped);
+    state.on_pet_stage_tapped(handle_pet_stage_tapped);
     state.on_stats_swiped_down(handle_stats_swiped_down);
     state.on_menu_back(handle_menu_back);
     state.on_menu_connect(handle_menu_connect);
@@ -188,6 +198,7 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_open_pairing(handle_open_pairing);
     state.on_open_about(handle_open_about);
     state.on_open_wifi(|| set_screen(Screen::Wifi));
+    state.on_open_pets(|| set_screen(Screen::Pets));
     state.on_open_imu_calibration(handle_open_imu_calibration);
     state.on_imu_calibration_back(handle_imu_calibration_back);
     state.on_imu_calibration_primary(handle_imu_calibration_primary);
@@ -218,6 +229,11 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_game_tick(handle_game_tick);
     state.on_game_event(handle_game_event);
     state.on_game_back(handle_game_back);
+    state.on_pets_browse(handle_pets_browse);
+    state.on_pets_primary(handle_pets_primary);
+    state.on_pets_find(handle_pets_find);
+    state.on_pets_toggle(handle_pets_toggle);
+    state.on_pets_back(|| set_screen(Screen::Extras));
 
     window.global::<ColorSliderGenerator>().on_generate_track(generate_color_slider_track);
 }

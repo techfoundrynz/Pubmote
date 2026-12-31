@@ -65,6 +65,31 @@ fn update_global(ui: &ComponentInstance, global: &str, name: &str, value: Value)
 fn number(v: Value) -> f64 {
     if let Value::Number(n) = v { n } else { 0.0 }
 }
+/// A made-up pet: a round face. The other version is in `src/fixtures.rs`.
+fn pet(ui: &ComponentInstance) -> Image {
+    // The same as PET_FRAME in crates/core/src/pets.rs.
+    let theme = |name: &str| ui.get_global_property("Theme", name).unwrap();
+    let percent = if boolean(theme("is-square-mode")) { 45 } else { 37 };
+    let steps = number(theme("panel-width")) as i32 * percent / 100 / 13;
+    let (width, height, r) = (steps * 12, steps * 13, steps * 12 * 2 / 5);
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(width as u32, height as u32);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (i as i32 % width - width / 2, i as i32 / width - height / 2);
+        let eye = (x.abs() - r * 2 / 5).pow(2) + (y + r / 5).pow(2) < (r / 7).pow(2);
+        let face = if eye { Rgba8Pixel::new(0, 0, 0, 255) } else { Rgba8Pixel::new(80, 200, 240, 255) };
+        *pixel = if x * x + y * y < r * r { face } else { Default::default() };
+    }
+    Image::from_rgba8(pixels)
+}
+fn show_pets(ui: &ComponentInstance, page: i32) {
+    set(ui, "pets-page", page);
+    set(ui, "pets-pages", if page > 0 { 3 } else { 0 });
+    set(ui, "pet-image", pet(ui));
+    set(ui, "pets-name", text(&format!("Simulated pet {page}")));
+    set(ui, "pets-status", text(if page > 0 { "" } else { "Browsing pauses the board link." }));
+    set(ui, "pets-button", text(if page > 0 { "Apply" } else { "Browse" }));
+    set(ui, "pets-button-enabled", true);
+}
 fn boolean(v: Value) -> bool {
     matches!(v, Value::Bool(true))
 }
@@ -394,7 +419,11 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             set(ui, "wifi-masked-value", text(&"*".repeat(value.chars().count())));
         }
         "wifi-done" => {
-            if !boolean(get(ui, "wifi-secret")) {
+            if string(get(ui, "wifi-heading")) == "SEARCH PETS" {
+                set(ui, "wifi-editing", false);
+                set(ui, "pets-search", get(ui, "wifi-value"));
+                show_pets(ui, 1);
+            } else if !boolean(get(ui, "wifi-secret")) {
                 set(ui, "wifi-saved", get(ui, "wifi-value"));
                 edit_wifi(ui, true);
             } else {
@@ -403,11 +432,38 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             }
         }
         "wifi-cancel" => set(ui, "wifi-editing", false),
+        "pets-find" => {
+            edit_wifi(ui, false);
+            set(ui, "wifi-heading", text("SEARCH PETS"));
+        }
+        "open-pets" => {
+            set(ui, "pets-search", text(""));
+            show_pets(ui, 0);
+            screen(ui, "pets");
+        }
+        "pets-back" => screen(ui, "extras"),
+        "pets-browse" => show_pets(ui, number(args[0].clone()) as i32),
+        "pets-primary" => {
+            if string(get(ui, "pets-button")) == "Browse" {
+                show_pets(ui, 1);
+            } else {
+                set(ui, "pet-name", get(ui, "pets-name"));
+                set(ui, "pet-enabled", true);
+                set(ui, "pets-status", text("On the main screen"));
+                set(ui, "pets-button", text("Installed"));
+                set(ui, "pets-button-enabled", false);
+            }
+        }
+        "pets-toggle" => {
+            let enabled = !boolean(get(ui, "pet-enabled"));
+            set(ui, "pet-enabled", enabled);
+            set(ui, "pet-image", if enabled { pet(ui) } else { Image::default() });
+        }
         "games-launch" => {
             set(ui, "game-error", text("Use scripts/play_game.py for the desktop Lua game runtime"));
             screen(ui, "game");
         }
-        "game-tick" | "game-event" => {}
+        "game-tick" | "game-event" | "pet-tapped" | "pet-stage-tapped" => {}
         _ => panic!("Simulator has no handler for UiState.{name}"),
     }
 }
@@ -689,6 +745,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "speed-fraction", (speed / 60.0).clamp(0.0, 1.0));
     set(ui, "utilization-fraction", (speed / 65.0).clamp(0.0, 1.0));
     set(ui, "is-connected", connected);
+    set(ui, "pet-stage", speed.abs() < 1.0);
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));
@@ -881,7 +938,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
                     "select-board" | "delete-board" | "select-device" | "games-launch" | "update-selected"
-                    | "wifi-select" | "wifi-key" => vec![0.into()],
+                    | "wifi-select" | "wifi-key" | "pets-browse" | "pet-stage-tapped" => vec![0.into()],
                     _ => vec![],
                 },
             )
@@ -973,6 +1030,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "extras",
             "display-test",
             "games",
+            "pets",
         ] {
             screen(&ui, name);
             i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(600));
@@ -1017,6 +1075,7 @@ fn capture_scenarios(
         "stats",
         "stats-disconnected",
         "stats-low-battery",
+        "stats-pet",
         "menu",
         "settings",
         "boards",
@@ -1032,10 +1091,12 @@ fn capture_scenarios(
         "charge-full",
         "charge-estimate",
         "charge-no-current",
+        "charge-pet",
         "extras",
         "display-test",
         "display-test-multi-touch",
         "games",
+        "pets",
         "shutdown-dialog",
         "menu-focus",
         "settings-focus",
@@ -1070,7 +1131,7 @@ fn capture_scenarios(
         if name == "charge-full" {
             controls.set_property("remote-battery", 100.into())?;
         }
-        if name == "charge" || name == "charge-estimate" || name == "charge-no-current" {
+        if matches!(name, "charge" | "charge-estimate" | "charge-no-current" | "charge-pet") {
             controls.set_property("charging", true.into())?;
         }
         if name == "charge-no-current" {
@@ -1080,8 +1141,11 @@ fn capture_scenarios(
         if name == "charge-full" {
             set(&ui, "charge-label", text("Charged"));
         }
-        if name == "charge-estimate" {
-            set(&ui, "charge-time-estimate", text("About 40 min remaining"));
+        if name == "charge-estimate" || name == "charge-pet" {
+            set(&ui, "charge-time-estimate", text("~40 min left"));
+        }
+        if name.ends_with("-pet") {
+            set(&ui, "pet-image", pet(&ui));
         }
         let target = match name {
             "menu-focus" | "header-focus" | "shutdown-focus" => "menu",
@@ -1097,8 +1161,12 @@ fn capture_scenarios(
                 "input-calibration"
             }
             "boards-focus" => "boards",
-            "stats-disconnected" | "stats-low-battery" => "stats",
-            "charge-full" | "charge-estimate" | "charge-no-current" => "charge",
+            "stats-disconnected" | "stats-low-battery" | "stats-pet" => "stats",
+            "pets" => {
+                show_pets(&ui, 2);
+                "pets"
+            }
+            "charge-full" | "charge-estimate" | "charge-no-current" | "charge-pet" => "charge",
             "boards-empty" => {
                 boards(&ui, false);
                 "boards"

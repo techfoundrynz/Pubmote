@@ -157,6 +157,7 @@ fn stats(voltage: u16, state: i32) -> RemoteStats {
     RemoteStats {
         last_updated: 0,
         speed: 0.0,
+        backwards: false,
         max_speed: 0.0,
         duty_cycle: 0,
         phase_utilization: 0,

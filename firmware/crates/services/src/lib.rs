@@ -17,6 +17,7 @@ pub mod i2c;
 pub mod imu;
 pub mod led;
 pub mod mem_debug;
+pub mod pet_store;
 pub mod powermanagement;
 pub mod preferences;
 pub mod radio_session;

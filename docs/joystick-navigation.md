@@ -42,6 +42,7 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 - **Boards**: pressing on a board shows **Connect** and **Delete** below it. Delete asks first.
 - **About**: press five times on the version for [Extras](charging.md#extras-and-shipping-mode). Press on the values
   to scroll them.
+- **Pets**, in Extras: the arrows at the sides work like page dots, for the next or previous pet.
 - **Games** use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until
   it buzzes. Or tap **Exit**. Holding for one second still turns the remote off.
 

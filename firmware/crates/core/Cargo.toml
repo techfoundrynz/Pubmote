@@ -7,6 +7,11 @@ publish.workspace = true
 [dependencies]
 pm-board.workspace = true
 libm.workspace = true
+miniz_oxide.workspace = true
+
+# To pack test pictures.
+[target.'cfg(not(target_os = "none"))'.dependencies]
+miniz_oxide = { workspace = true, features = ["with-alloc"] }
 
 [lints]
 workspace = true

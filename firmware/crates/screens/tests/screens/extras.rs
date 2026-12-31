@@ -188,7 +188,7 @@ fn leaving_the_screen_drops_the_pending_action() {
 }
 
 #[test]
-fn extras_and_games_lead_back_the_way_they_came() {
+fn extras_games_and_pets_lead_back_the_way_they_came() {
     let _g = fake::start();
     let app = App::new();
     app.open(Screen::About);
@@ -198,6 +198,10 @@ fn extras_and_games_lead_back_the_way_they_came() {
     app.assert_screen(Screen::Games);
     app.operate("Loading games...").unwrap();
     app.state().invoke_games_back();
+    app.assert_screen(Screen::Extras);
+    app.state().invoke_open_pets();
+    app.assert_screen(Screen::Pets);
+    app.state().invoke_pets_back();
     app.assert_screen(Screen::Extras);
     app.state().invoke_extras_back();
     app.assert_screen(Screen::About);

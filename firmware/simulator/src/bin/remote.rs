@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! remote [--new] [--state <directory>] [--script <file>] [--connect <address>] [--woken button|charger] [--console]
-//!        [--games <directory>]
+//!        [--games <directory>] [--pet <file>]
 //! ```
 //! Commands (see `commands.rs`) come from the script and from the connection, which also gets the pictures.
 //! The log goes to the standard output. With `--console` the firmware's console is there too, and it reads the
@@ -11,6 +11,7 @@
 //! The first start is that of a calibrated remote that is paired with the simulated board, or with `--new` that
 //! of a remote from the factory. `--state` keeps the settings, high scores and the pairing for the next start.
 //! The games are the ones in `fs/games` of the repository, or in the directory of `--games`.
+//! `--pet` installs a pet, see docs/pets.md.
 use pm_hal::{fake, sleep::DeepSleep, system::Restarted, time::now_ms};
 use pm_simulator::{
     access_point,
@@ -125,6 +126,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let (mut script, mut connection, mut woken, mut new, mut console) = (None, None, None, false, false);
     let mut games = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fs/games"));
+    let mut pet: Option<PathBuf> = None;
     while let Some(arg) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| panic!("{arg} needs a value"));
         match arg.as_str() {
@@ -135,6 +137,7 @@ fn main() {
             "--woken" => woken = Some(value()),
             "--console" => console = true,
             "--games" => games = value().into(),
+            "--pet" => pet = Some(value().into()),
             _ => panic!("unknown argument {arg}"),
         }
     }
@@ -142,6 +145,9 @@ fn main() {
     let mut simulation = Simulation::default();
     load_state(new, &mut simulation.receiver); // Before the clock runs, so that no executor is needed.
     let mut games = Games::install(games).expect("cannot install the games");
+    if let Some(pet) = pet {
+        firmware::install_pet(&pet).expect("cannot install the pet");
+    }
     fake::time::use_real_clock();
     if let Some(by) = woken {
         hardware::wake(&by, &mut simulation, now_ms());

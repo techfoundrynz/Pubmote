@@ -18,6 +18,7 @@ pub fn test_mode_step(speed: &mut f32, ticks: &mut u32) {
     let last = stats_snapshot();
     let board = BoardTelemetry {
         speed,
+        backwards: false,
         duty_cycle: (speed * 2.0) as u8,
         phase_utilization: (speed * 2.5) as i8,
         // Swing into regen for the second half of the sweep.
