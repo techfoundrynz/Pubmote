@@ -51,7 +51,7 @@ Suggestions for additional hardware targets are welcomed. For new projects, we r
 ## Setup and Usage
 
 - Not sure where to get started with a Pubmote build? Check out an example build like the [Leaf Blaster](/docs/builds/leaf-blaster.md)!
-- For instructions on first-time setup, pairing, and usage, see the [quick start guide](/docs/quick-start.md).
+- For instructions on first-time setup, pairing, and usage, see the [quick start guide](/docs/quick-start.md). All guides are also at [pubmote.com/docs](https://pubmote.com/docs/).
 
 ## Issues
 

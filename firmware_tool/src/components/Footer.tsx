@@ -21,8 +21,7 @@ export function Footer() {
             <li key={url}>
               <a
                 href={url}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...(Icon === SiGithub && { target: '_blank', rel: 'noopener noreferrer' })}
                 className="inline-flex items-center gap-1.5 text-dim transition-colors hover:text-ink"
               >
                 <Icon aria-hidden className="h-3.5 w-3.5" />

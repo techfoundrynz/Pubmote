@@ -1,7 +1,8 @@
-// The About page: version and update button, then a page with diagnostics.
+// The About page: version and update button, the QR code of the guide, then a page with diagnostics.
 
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
+import { GuideCode, GuideHint } from "guide.slint";
 import { PagedPage } from "paged-page.slint";
 import { GestureArea } from "gesture-area.slint";
 import { NavigationFocus } from "navigation-focus.slint";
@@ -57,7 +58,7 @@ export component AboutScreen inherits PagedPage {
 
     title: "ABOUT";
     show-back: true;
-    total-pages: 2;
+    total-pages: 3;
 
     // Page 1: version + update button
     Rectangle {
@@ -115,7 +116,20 @@ export component AboutScreen inherits PagedPage {
             }
         }
     }
-    // Page 2: battery and memory. Scrolls vertically - the section list grows past
+    // Page 2: the guide
+    Rectangle {
+        width: root.width;
+        background: Theme.bg;
+        VerticalLayout {
+            // The page fades out at its edges.
+            padding-top: 6px * Theme.scale;
+            padding-bottom: 6px * Theme.scale;
+            spacing: 4px * Theme.scale;
+            GuideHint { }
+            GuideCode { }
+        }
+    }
+    // Page 3: battery and memory. Scrolls vertically - the section list grows past
     // the viewport on the shorter panels. The Flickable would grab horizontal
     // drags before the Pager saw them, so gestures are arbitrated by hand:
     // the dominant axis decides between scrolling the list and dragging the page.

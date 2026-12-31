@@ -251,7 +251,7 @@ export function FloatAccessoriesSelector() {
         </ol>
         <p className="pt-1 text-sm text-dim">
           After installing, pair your remote with your board — see the{' '}
-          <a href={QUICK_START_URL} target="_blank" rel="noopener noreferrer" className="link">
+          <a href={QUICK_START_URL} className="link">
             Quick start guide
           </a>
           .
