@@ -463,7 +463,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             set(ui, "game-error", text("Use scripts/play_game.py for the desktop Lua game runtime"));
             screen(ui, "game");
         }
-        "game-tick" | "game-event" | "pet-tapped" => {}
+        "game-tick" | "game-event" | "pet-tapped" | "pet-stage-tapped" => {}
         _ => panic!("Simulator has no handler for UiState.{name}"),
     }
 }
@@ -745,6 +745,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "speed-fraction", (speed / 60.0).clamp(0.0, 1.0));
     set(ui, "utilization-fraction", (speed / 65.0).clamp(0.0, 1.0));
     set(ui, "is-connected", connected);
+    set(ui, "pet-stage", speed.abs() < 1.0);
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));
@@ -937,7 +938,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
                     "select-board" | "delete-board" | "select-device" | "games-launch" | "update-selected"
-                    | "wifi-select" | "wifi-key" | "pets-browse" => vec![0.into()],
+                    | "wifi-select" | "wifi-key" | "pets-browse" | "pet-stage-tapped" => vec![0.into()],
                     _ => vec![],
                 },
             )
