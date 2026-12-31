@@ -21,11 +21,13 @@ export component StatsScreen inherits Rectangle {
     in property <string> connection-state-label: "Disconnected";
     in property <string> board-battery: "0%";
     in property <bool> pocket-mode-active: false;
+    in property <bool> has-lights: false;
     in property <bool> lights-on: false;
     in property <string> board-state-message: "";
     in property <int> vehicle-type: 0;
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
+    callback lights-clicked();
 
     in property <string> secondary-stat-left-value: "";
     in property <string> secondary-stat-left-label: "";
@@ -62,6 +64,7 @@ export component StatsScreen inherits Rectangle {
         rssi: root.rssi;
         searching: root.searching;
         pocket-mode-active: root.pocket-mode-active;
+        has-lights: root.has-lights;
         lights-on: root.lights-on;
         board-state-message: root.board-state-message;
         vehicle-type: root.vehicle-type;
@@ -69,6 +72,10 @@ export component StatsScreen inherits Rectangle {
         secondary-stat-left-label: root.secondary-stat-left-label;
         secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
         board-battery-clicked => { root.board-battery-clicked(); }
+        lights-clicked => { root.lights-clicked(); }
+        menu-drag(d) => { root.menu-drag(d); }
+        menu-drag-end(d) => { root.menu-drag-end(d); }
+        menu-drag-cancel => { root.menu-drag-cancel(); }
     }
 
     if root.square-mode : SquareStats {
@@ -88,6 +95,7 @@ export component StatsScreen inherits Rectangle {
         rssi: root.rssi;
         searching: root.searching;
         pocket-mode-active: root.pocket-mode-active;
+        has-lights: root.has-lights;
         lights-on: root.lights-on;
         board-state-message: root.board-state-message;
         vehicle-type: root.vehicle-type;
@@ -95,6 +103,10 @@ export component StatsScreen inherits Rectangle {
         secondary-stat-left-label: root.secondary-stat-left-label;
         secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
         board-battery-clicked => { root.board-battery-clicked(); }
+        lights-clicked => { root.lights-clicked(); }
+        menu-drag(d) => { root.menu-drag(d); }
+        menu-drag-end(d) => { root.menu-drag-end(d); }
+        menu-drag-cancel => { root.menu-drag-cancel(); }
     }
 }
 

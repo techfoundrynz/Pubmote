@@ -249,11 +249,14 @@ fn rotation_replaces_old_native_pixels_then_resumes_incremental_rendering() {
 fn slide_end_repaints_the_whole_panel_over_the_last_composed_frame() {
     let clock = Rc::new(Cell::new(Duration::ZERO));
     slint::platform::set_platform(Box::new(ClockPlatform(clock.clone()))).unwrap();
-    for (n, (from, to)) in
-        [(Screen::Menu, Screen::About), (Screen::About, Screen::Menu), (Screen::Menu, Screen::Extras)]
-            .into_iter()
-            .enumerate()
-    {
+    let slides = [
+        (Screen::Menu, Screen::About),
+        (Screen::About, Screen::Menu),
+        (Screen::Menu, Screen::Extras),
+        (Screen::Stats, Screen::BoardLights),
+        (Screen::BoardLights, Screen::Stats),
+    ];
+    for (n, (from, to)) in slides.into_iter().enumerate() {
         let base = n as u64 * 2000;
         at(&clock, base);
         let w = window();

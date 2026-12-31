@@ -107,15 +107,6 @@ fn apply_settings(ui: &ComponentInstance) {
         )),
     );
 }
-fn board_lights(ui: &ComponentInstance, kind: &str) {
-    let message = match kind {
-        "none" => "No lights set up",
-        "old" => "Update Float Accessories",
-        _ => "",
-    };
-    set(ui, "board-lights-message", text(message));
-    set(ui, "refloat-brightness", kind == "refloat");
-}
 fn boards(ui: &ComponentInstance, paired: bool) {
     set(
         ui,
@@ -186,11 +177,10 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
                 screen(ui, "stats");
             }
         }
-        "menu-back" => screen(ui, "stats"),
+        "menu-back" | "board-lights-back" => screen(ui, "stats"),
         "stats-swiped-down"
         | "about-back"
         | "boards-back"
-        | "board-lights-back"
         | "wifi-back"
         | "input-calibration-secondary"
         | "imu-calibration-back" => screen(ui, "menu"),
@@ -440,7 +430,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "dimming-mode-supported",
         "led-mode-supported",
         "shipping-mode-supported",
-        "board-lights-on",
+        "lights-on",
         "high-beam-supported",
     ] {
         set(ui, name, true);
@@ -459,7 +449,6 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     set(ui, "vehicle-type", 1);
     set(ui, "riding-brightness", 80);
     set(ui, "idle-brightness", 30);
-    board_lights(ui, "ready");
     set(ui, "theme-h", 207);
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
@@ -558,15 +547,6 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         .set_callback("navigate", move |args| {
             if let Some(ui) = weak.upgrade() {
                 screen(&ui, &string(args[0].clone()));
-            }
-            Value::Void
-        })
-        .unwrap();
-    let weak = ui.as_weak();
-    controls
-        .set_callback("board-lights", move |args| {
-            if let Some(ui) = weak.upgrade() {
-                board_lights(&ui, &string(args[0].clone()));
             }
             Value::Void
         })
@@ -715,6 +695,14 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "speed-fraction", (speed / 60.0).clamp(0.0, 1.0));
     set(ui, "utilization-fraction", (speed / 65.0).clamp(0.0, 1.0));
     set(ui, "is-connected", connected);
+    let lights = string(prop("lights"));
+    let message = match lights.as_str() {
+        "none" if connected => "No lights set up",
+        "ready" | "refloat" if connected => "",
+        _ => "No board connected",
+    };
+    set(ui, "board-lights-message", text(message));
+    set(ui, "refloat-brightness", lights == "refloat");
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));

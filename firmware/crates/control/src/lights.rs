@@ -1,20 +1,19 @@
-//! The lights of the board, for the Board lights page. The transmitter asks for them when it has nothing else to send.
-use pm_core::control::lights::{Lights, LightsView};
+//! The lights of the board. The transmitter asks for them when it has nothing else to send.
+use pm_core::control::lights::Lights;
 use pm_core::protocol::*;
-use pm_hal::{sync::Critical, time::now_ms};
+use pm_hal::sync::Critical;
 use pm_settings::state::settings_get_pairing;
 
 static LIGHTS: Critical<Lights> = Critical::new(Lights::new());
 
-pub fn lights_set_open(open: bool) {
-    LIGHTS.with(|lights| lights.set_open(open));
+pub fn lights_set_read_interval(ms: i64) {
+    LIGHTS.with(|lights| lights.set_read_interval(ms));
 }
 pub fn lights_change(change: &LightsChange) {
     LIGHTS.with(|lights| lights.change(change));
 }
-pub fn lights_view() -> LightsView {
-    let now = now_ms();
-    LIGHTS.with(|lights| lights.view(now))
+pub fn lights_view() -> Option<BoardLights> {
+    LIGHTS.with(|lights| lights.view())
 }
 pub(crate) fn lights_link_lost() {
     LIGHTS.with(Lights::link_lost);

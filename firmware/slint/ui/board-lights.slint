@@ -79,6 +79,8 @@ export component BoardLightsScreen inherits Page {
 
         if root.message == "": Flickable {
             content-height: rows.min-height;
+            // A drag has no end if the sliders go away meanwhile.
+            init => { root.held = false; }
             rows := VerticalLayout {
                 padding-top: Theme.seam-size;
                 padding-left: Theme.page-padding-horizontal;

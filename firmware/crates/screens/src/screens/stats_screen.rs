@@ -2,7 +2,7 @@
 use crate::screens::ui_access::{global, on_ui, open_screen};
 use crate::{
     display::*,
-    screens::charge_screen::charge_screen_finish_boot,
+    screens::{board_lights_screen::show_board_lights, charge_screen::charge_screen_finish_boot},
     ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window},
     ui_operation::*,
 };
@@ -243,7 +243,7 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
     set_text!(state, get_board_battery, set_board_battery, &text.board_battery);
     state.set_rssi(telemetry.signal_strength);
     state.set_pocket_mode_active(update.pocket_mode);
-    state.set_lights_on(false);
+    show_board_lights(state);
     set_text!(state, get_board_state_message, set_board_state_message, board_state_message);
     state.set_vehicle_type(telemetry.vehicle_type.into());
 }

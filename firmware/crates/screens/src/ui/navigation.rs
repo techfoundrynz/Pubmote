@@ -118,7 +118,6 @@ fn screen_changed(screen: Screen) {
         Screen::Stats => teardown_stats_properties(),
         Screen::Pairing => teardown_pairing_properties(),
         Screen::Boards => teardown_boards_properties(),
-        Screen::BoardLights => teardown_board_lights_properties(),
         Screen::Menu => teardown_menu_properties(),
         Screen::Game => teardown_game_properties(),
         Screen::Extras => teardown_extras_properties(),
@@ -140,7 +139,6 @@ fn screen_changed(screen: Screen) {
         Screen::ImuCalibration => setup_imu_calibration_properties(),
         Screen::Update => setup_update_properties(),
         Screen::Boards => setup_boards_properties(),
-        Screen::BoardLights => setup_board_lights_properties(),
         Screen::Extras => setup_extras_properties(),
         Screen::Games => setup_games_properties(),
         Screen::Game => setup_game_properties(),
@@ -186,8 +184,8 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_menu_toggle_dimming(handle_menu_toggle_dimming);
     state.on_menu_toggle_led(handle_menu_toggle_led);
     state.on_open_board_lights(|| set_screen(Screen::BoardLights));
-    state.on_board_lights_back(|| set_screen(Screen::Menu));
-    state.on_board_lights_refresh(update_board_lights);
+    state.on_board_lights_back(|| set_screen(Screen::Stats));
+    state.on_board_lights_refresh(handle_board_lights_refresh);
     state.on_board_lights_changed(handle_board_lights_changed);
     state.on_open_settings(handle_open_settings);
     state.on_open_input_calibration(handle_open_input_calibration);

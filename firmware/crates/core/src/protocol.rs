@@ -32,7 +32,7 @@ pub mod lights {
     pub const REFLOAT_BRIGHTNESS: u8 = 16;
 }
 /// The lights of the board. Brightness is in percent.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct BoardLights {
     pub flags: u8,
     pub riding: u8,

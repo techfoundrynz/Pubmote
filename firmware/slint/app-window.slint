@@ -90,7 +90,7 @@ export global UiState {
     in property <string> board-battery: "0%";
     in property <int> rssi: -100;
     in property <bool> pocket-mode-active: false;
-    in property <bool> lights-on: false;
+    in-out property <bool> lights-on: false;
     in property <string> board-state-message: "";
     in property <int> vehicle-type: 0;
 
@@ -142,11 +142,11 @@ export global UiState {
     callback boards-pair-new();
 
     // --- Board lights ---
-    in property <string> board-lights-message: "Reading...";
+    // Empty: the lights can be changed, and the Stats page has their icon.
+    in property <string> board-lights-message: "No board connected";
     in property <bool> high-beam-supported: false;
     in property <bool> refloat-brightness: false;
     in property <float> max-brightness: 100;
-    in-out property <bool> board-lights-on: false;
     in-out property <bool> high-beam-on: false;
     in-out property <float> riding-brightness: 0;
     in-out property <float> idle-brightness: 0;
@@ -379,7 +379,7 @@ export component AppWindow inherits Window {
     //
     // Viewport layout grid:
     // Y= 1:  [splash/charge] (X=0)
-    // Y= 0:  [stats] (X=0)
+    // Y= 0:  [stats] (X=0)  ->  [board-lights] (X=1)
     // Y=-1:  [menu] (X=0)  ->  [settings/calibration/pairing/about] (X=1)  ->  [update] (X=2)
     // Live stats->menu drag, as a fraction of the screen height (0 .. -1).
     // Held at its last value after a committing release until the screen
@@ -425,7 +425,7 @@ export component AppWindow inherits Window {
 
     pure function screen-y(s: Screen) -> int {
         if (s == Screen.splash || s == Screen.charge) { return 1; }
-        if (s == Screen.stats) { return 0; }
+        if (s == Screen.stats || s == Screen.board-lights) { return 0; }
         return -1;
     }
 
@@ -611,6 +611,7 @@ export component AppWindow inherits Window {
         // 1 = CONNECTING, 3 = RECONNECTING (ConnectionState enum)
         searching: UiState.connection-state == 1 || UiState.connection-state == 3;
         pocket-mode-active: UiState.pocket-mode-active;
+        has-lights: UiState.board-lights-message == "";
         lights-on: UiState.lights-on;
         board-state-message: UiState.board-state-message;
         vehicle-type: UiState.vehicle-type;
@@ -637,6 +638,7 @@ export component AppWindow inherits Window {
         }
         secondary-stat-left-clicked => { UiState.secondary-stat-left-clicked(); }
         board-battery-clicked => { UiState.board-battery-clicked(); }
+        lights-clicked => { UiState.open-board-lights(); }
     }
 
     if UiState.screen == Screen.menu || root.previous-screen == Screen.menu
@@ -661,7 +663,6 @@ export component AppWindow inherits Window {
         joystick-supported: UiState.joystick-supported;
         back => { UiState.menu-back(); }
         connect => { UiState.menu-connect(); }
-        board-lights => { UiState.open-board-lights(); }
         pocket-mode => { UiState.menu-pocket-mode(); }
         toggle-dimming => { UiState.menu-toggle-dimming(); }
         toggle-led => { UiState.menu-toggle-led(); }
@@ -756,7 +757,7 @@ export component AppWindow inherits Window {
         high-beam-supported: UiState.high-beam-supported;
         refloat-brightness: UiState.refloat-brightness;
         maximum: UiState.max-brightness;
-        lights-on <=> UiState.board-lights-on;
+        lights-on <=> UiState.lights-on;
         high-beam-on <=> UiState.high-beam-on;
         riding <=> UiState.riding-brightness;
         idle <=> UiState.idle-brightness;

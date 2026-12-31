@@ -300,7 +300,6 @@ fn menu_restores_selected_item_after_returning() {
     });
     app.show().unwrap();
     initialize_focus(&app, &w);
-    key(&app, Tab); // Board lights
     key(&app, Tab); // Pocket mode
     key(&app, Tab); // Settings
     for expected in 1..=2 {
@@ -980,7 +979,6 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
         };
     }
     track!(on_menu_connect, "connect");
-    track!(on_open_board_lights, "board lights");
     track!(on_menu_pocket_mode, "pocket");
     track!(on_menu_toggle_dimming, "dimming");
     track!(on_menu_toggle_led, "led");
@@ -1025,10 +1023,10 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
         render(&w);
         key(&app, Return);
     }
-    assert_eq!(actions.borrow().len(), 13, "Every menu action, including rows below the fold: {:?}", actions.borrow());
+    assert_eq!(actions.borrow().len(), 12, "Every menu action, including rows below the fold: {:?}", actions.borrow());
     assert_eq!(connects.get(), 2, "Down must not wrap back to Connect");
     assert_eq!(backs.get(), 1, "Down must not jump to Back after the last menu item");
-    for _ in 0..12 {
+    for _ in 0..11 {
         key(&app, Backtab);
         render(&w);
     }

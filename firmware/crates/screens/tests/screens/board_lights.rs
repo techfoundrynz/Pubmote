@@ -1,13 +1,13 @@
-//! The Board lights page with a board that answers, by touch and by stick.
+//! The lights of a board that answers: the icon on the Stats page, and the Board lights page by touch and by stick.
 use super::support::*;
 use pm_board::{HOR_RES, VER_RES};
-use pm_control::{connection::*, receiver::receiver_start, stats::stats_publish_board, transmitter::transmitter_start};
+use pm_control::{connection::*, receiver::receiver_start, stats::*, transmitter::transmitter_start};
 use pm_core::protocol::{command::*, lights::*};
 use pm_hal::{fake, time::now_ms};
 use pm_ui::{
     Screen,
     slint::{
-        ComponentHandle, LogicalPosition,
+        ComponentHandle, LogicalPosition, Rgb8Pixel,
         platform::{Key, PointerEventButton, WindowEvent},
     },
 };
@@ -21,27 +21,38 @@ struct Board {
     answers: bool,
     /// The masks of all changes.
     changes: Vec<u8>,
+    reads: usize,
 }
 impl Board {
-    /// The open page of a connected remote.
+    /// The Stats page of a connected remote.
     fn new(lights: [u8; 4], answers: bool) -> Board {
         let app = App::with(|s| pair(s, &[board(0x11, 6)], 0));
         receiver_start().unwrap();
         transmitter_start().unwrap();
         connection_update_state(ConnectionState::Connected);
-        app.open(Screen::BoardLights);
-        let mut board = Board { app, lights, answers, changes: vec![] };
-        assert_eq!(board.message(), "Reading...");
+        app.open(Screen::Stats);
+        SENT.lock().unwrap().clear();
+        let mut board = Board { app, lights, answers, changes: vec![], reads: 0 };
+        board.run(600);
+        board
+    }
+    fn open(lights: [u8; 4]) -> Board {
+        let mut board = Board::new(lights, true);
+        board.app.open(Screen::BoardLights);
         board.run(600);
         board
     }
     fn run(&mut self, ms: i64) {
         for _ in 0..ms / 20 {
             stats_publish_board(&Default::default(), now_ms());
+            stats_update();
             self.app.ui.advance_ms(20);
             for packet in core::mem::take(&mut *SENT.lock().unwrap()) {
-                if packet[0] == REM_SET_LIGHTS && self.answers {
-                    self.answer(&packet);
+                if packet[0] == REM_SET_LIGHTS {
+                    self.reads += (packet[6] == 0) as usize;
+                    if self.answers {
+                        self.answer(&packet);
+                    }
                 }
             }
         }
@@ -56,13 +67,33 @@ impl Board {
         let answer = [&[169, REM_LIGHTS, d, c, b, a, sequence][..], &self.lights].concat();
         RECV.get().unwrap()(&board(0x11, 6).mac, &answer, 6, -50);
     }
+    fn reads_in(&mut self, ms: i64) -> usize {
+        self.reads = 0;
+        self.run(ms);
+        self.reads
+    }
+    /// The middle of the yellow icon. In the lower half, nothing else is yellow.
+    fn icon(&self) -> (f32, f32) {
+        let frame = self.app.ui.render();
+        let (width, height) = (HOR_RES as usize, VER_RES as usize);
+        let dots = (height / 2 * width..height * width).map(|i| (i % width, i / width));
+        let (x, y): (Vec<_>, Vec<_>) = dots.filter(|&(x, y)| colour(frame.pixel(x, y)) == "yellow").unzip();
+        let middle = |of: Vec<usize>| {
+            let (low, high) = (of.iter().min().expect("no yellow icon"), of.iter().max().unwrap());
+            (low + high) as f32 / 2.0 / scale()
+        };
+        (middle(x), middle(y))
+    }
+    fn colour_at(&self, (x, y): (f32, f32)) -> &'static str {
+        colour(self.app.ui.render().pixel((x * scale()) as usize, (y * scale()) as usize))
+    }
     fn message(&self) -> String {
         self.app.state().get_board_lights_message().into()
     }
     /// Lights, high beam, riding and idle brightness on the page.
     fn shown(&self) -> (bool, bool, f32, f32) {
         let s = self.app.state();
-        (s.get_board_lights_on(), s.get_high_beam_on(), s.get_riding_brightness(), s.get_idle_brightness())
+        (s.get_lights_on(), s.get_high_beam_on(), s.get_riding_brightness(), s.get_idle_brightness())
     }
     fn key(&mut self, key: Key) {
         self.app.ui.key(key);
@@ -86,6 +117,14 @@ impl Board {
 fn scale() -> f32 {
     HOR_RES.min(VER_RES) as f32 / 240.0
 }
+fn colour(pixel: Rgb8Pixel) -> &'static str {
+    match (pixel.r, pixel.g, pixel.b) {
+        (0, 0, 0) => "none",
+        (200.., 150..=210, ..100) => "yellow",
+        (r, g, b) if r.abs_diff(g) < 10 && g.abs_diff(b) < 10 => "grey",
+        _ => "other",
+    }
+}
 // Places on the page, for a panel of 240 pixels.
 const SWITCHES: f32 = 180.0;
 const LIGHTS_ROW: f32 = 66.0;
@@ -93,9 +132,83 @@ const HIGH_BEAM_ROW: f32 = 110.0;
 const RIDING_SLIDER: f32 = 175.0;
 
 #[test]
+fn the_icon_shows_the_lights_and_opens_the_page() {
+    let _g = fake::start();
+    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let (x, y) = b.icon();
+    b.tap(x, y - 24.0);
+    b.app.assert_screen(Screen::Stats); // The values above keep their place.
+    // Close to the icon is enough.
+    for (dx, dy) in [(0.0, 0.0), (-12.0, -15.0), (20.0, 12.0)] {
+        b.tap(x + dx, y + dy);
+        b.app.assert_screen(Screen::BoardLights);
+        b.run(400);
+        b.key(Key::Escape);
+        b.app.assert_screen(Screen::Stats);
+        b.run(400);
+    }
+    // Another remote or app turns them off.
+    b.lights[0] = READY;
+    b.run(5000);
+    assert_eq!(b.colour_at((x, y)), "grey");
+    b.lights[0] = READY | ON;
+    b.run(5000);
+    assert_eq!(b.icon(), (x, y));
+
+    connection_update_state(ConnectionState::Reconnecting);
+    b.app.ui.advance_ms(20);
+    assert_eq!(b.colour_at((x, y)), "none");
+    b.lights[0] = ON | HAS_HIGH_BEAM; // Not set up.
+    connection_update_state(ConnectionState::Connected);
+    b.run(600);
+    assert_eq!(b.colour_at((x, y)), "none");
+}
+
+#[test]
+fn a_swipe_that_starts_on_the_icon_drags_the_menu() {
+    let _g = fake::start();
+    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let (x, y) = b.icon();
+    let (start, end) = (y - 15.0, VER_RES as f32 / scale() - 1.0);
+    let before = b.app.ui.render();
+    b.pointer(x, start, Some(true));
+    for step in 1..=((end - start) / 2.0) as u8 {
+        b.pointer(x, start + 2.0 * f32::from(step), None);
+    }
+    assert!(b.app.ui.render().differences(&before) > HOR_RES as usize, "no menu under the finger");
+    b.pointer(x, end, Some(false));
+    // The smallest panel has too little room below the icon for a whole swipe.
+    let enough = (end - start) * scale() > 55.0;
+    b.app.assert_screen(if enough { Screen::Menu } else { Screen::Stats });
+}
+
+#[test]
+fn only_pages_with_the_lights_ask_and_an_old_board_is_left_alone() {
+    let _g = fake::start();
+    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let icon = b.icon();
+    assert_eq!(b.reads_in(10_000), 2);
+    b.app.open(Screen::BoardLights);
+    assert_eq!(b.reads_in(10_000), 10);
+    b.app.open(Screen::Menu);
+    assert_eq!(b.reads_in(10_000), 0);
+    drop(b);
+
+    let mut b = Board::new([READY | ON, 80, 30, 100], false);
+    b.run(10_000);
+    assert_eq!((b.reads, b.colour_at(icon)), (5, "none"));
+    b.app.open(Screen::Menu);
+    b.app.open(Screen::Stats);
+    assert_eq!(b.reads_in(10_000), 0);
+    connection_update_state(ConnectionState::Reconnecting);
+    connection_update_state(ConnectionState::Connected);
+    assert_eq!(b.reads_in(10_000), 5);
+}
+
+#[test]
 fn everything_can_be_changed_by_touch() {
     let _g = fake::start();
-    let mut b = Board::new([READY, 80, 30, 100], true);
+    let mut b = Board::open([READY, 80, 30, 100]);
     assert_eq!((b.message().as_str(), b.shown()), ("", (false, false, 80.0, 30.0)));
     b.tap(SWITCHES, LIGHTS_ROW);
     assert_eq!(b.lights, [READY | ON, 80, 30, 100]);
@@ -123,7 +236,7 @@ fn everything_can_be_changed_by_touch() {
 #[test]
 fn everything_can_be_changed_by_stick() {
     let _g = fake::start();
-    let mut b = Board::new([READY, 80, 30, 100], true);
+    let mut b = Board::open([READY, 80, 30, 100]);
     b.key(Key::Return); // Only shows the mark.
     assert_eq!(b.changes, []);
     b.key(Key::Return);
@@ -144,17 +257,13 @@ fn everything_can_be_changed_by_stick() {
     b.key(Key::Escape); // ends the change
     b.app.assert_screen(Screen::BoardLights);
     b.app.ui.key(Key::Escape);
-    b.app.assert_screen(Screen::Menu);
-    b.changes.clear();
-    SENT.lock().unwrap().clear();
-    b.run(3000);
-    assert!(b.changes.is_empty());
+    b.app.assert_screen(Screen::Stats);
 }
 
 #[test]
 fn an_unanswered_change_goes_back() {
     let _g = fake::start();
-    let mut b = Board::new([READY, 80, 30, 100], true);
+    let mut b = Board::open([READY, 80, 30, 100]);
     b.answers = false;
     b.tap(SWITCHES, LIGHTS_ROW);
     assert!(b.shown().0);
@@ -163,36 +272,28 @@ fn an_unanswered_change_goes_back() {
 }
 
 #[test]
-fn without_lights_the_page_says_why() {
+fn the_open_page_notices_a_lost_link_and_removed_lights() {
     let _g = fake::start();
-    let mut b = Board::new([0, 80, 30, 100], true);
+    let mut b = Board::open([SET_UP | ON, 80, 30, 100]);
+    assert_eq!((b.message().as_str(), b.app.state().get_high_beam_supported()), ("", false));
+    connection_update_state(ConnectionState::Reconnecting);
+    b.app.ui.advance_ms(100);
+    assert_eq!((b.message().as_str(), b.shown().0), ("No board connected", false));
+    connection_update_state(ConnectionState::Connected);
+    b.run(200);
+    assert_eq!((b.message().as_str(), b.shown().0), ("", true));
+    b.lights[0] = 0;
+    b.run(1200);
     assert_eq!(b.message(), "No lights set up");
     b.key(Key::Return);
     b.key(Key::Return); // Only the arrow is there.
-    b.app.assert_screen(Screen::Menu);
-    connection_update_state(ConnectionState::Reconnecting);
-    b.app.open(Screen::BoardLights);
-    assert_eq!(b.message(), "No board connected");
-    b.answers = false;
-    connection_update_state(ConnectionState::Connected);
-    b.run(200);
-    assert_eq!(b.message(), "Reading...");
-    b.run(3000);
-    assert_eq!(b.message(), "Update Float Accessories");
-    b.answers = true;
-    b.lights[0] = SET_UP;
-    b.run(1200);
-    assert_eq!((b.message().as_str(), b.app.state().get_high_beam_supported()), ("", false));
-    // The controls get the mark that was on the arrow.
-    b.key(Key::Return);
-    b.key(Key::Return);
-    assert_eq!(b.changes, [ON]);
+    b.app.assert_screen(Screen::Stats);
 }
 
 #[test]
 fn refloat_keeps_the_brightness() {
     let _g = fake::start();
-    let mut b = Board::new([READY | REFLOAT_BRIGHTNESS, 80, 30, 50], true);
+    let mut b = Board::open([READY | REFLOAT_BRIGHTNESS, 80, 30, 50]);
     assert_eq!(b.shown(), (false, false, 50.0, 30.0), "never above the maximum");
     b.key(Key::Return);
     for _ in 0..4 {
