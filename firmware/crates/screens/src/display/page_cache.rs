@@ -4,7 +4,7 @@
 //! DMA chunks.
 use crate::display::{
     chunks::{ChunkBuffers, Pixel, TAG},
-    event_loop::UiWindowAdapter,
+    event_loop::{UiWindowAdapter, hold_clock},
 };
 use core::ops::Range;
 use pm_hal::{Pool, heap::Buffer, time::now_us};
@@ -89,6 +89,8 @@ pub struct PageSource {
 
 /// A snapshot of the page that moves is refreshed this often, for its own animations.
 const REFRESH_US: i64 = 30_000;
+/// How far the first frame of a slide is into the animation.
+const FIRST_STEP_US: i64 = 16_000;
 
 pub struct PageCache {
     source: PageSource,
@@ -240,6 +242,7 @@ impl PageCache {
             return false;
         }
         if !self.composing || self.composed_from != state.outgoing || self.composed_to != state.current {
+            let start = now_us();
             if self.composing && self.composed_to == state.outgoing {
                 // The next change started early: the incoming page is now the outgoing one.
                 self.swapped = !self.swapped;
@@ -251,7 +254,8 @@ impl PageCache {
             self.composed_to = state.current;
             self.composing = true;
             self.updated_us = now_us();
-            // The snapshots took time, so move the animation on before the first frame.
+            // The snapshots took time. Without them in the clock, the slide does not start with a jump.
+            hold_clock(((now_us() - start - FIRST_STEP_US).max(0) / 1000) as u32);
             update_timers_and_animations();
             *state = self.state();
             if !state.active

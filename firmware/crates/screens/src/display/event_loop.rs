@@ -3,7 +3,7 @@ use crate::ui::slint_window;
 use alloc::{boxed::Box, collections::VecDeque, rc::Rc};
 use core::{
     cell::Cell,
-    sync::atomic::{AtomicBool, Ordering::SeqCst},
+    sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst},
     time::Duration,
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
@@ -140,6 +140,12 @@ crate::ui::ui_local::ui_local! {
     #[cfg(not(target_os = "none"))]
     static CLOCK: Cell<(u64, u64)> = Cell::new((0, 0));
 }
+/// How far the clock of the UI is behind, in ms.
+static HELD_MS: AtomicU32 = AtomicU32::new(0);
+/// Takes this time out of the clock of the UI, so that animations go on where they were.
+pub(super) fn hold_clock(ms: u32) {
+    HELD_MS.fetch_add(ms, SeqCst);
+}
 struct UiPlatform;
 impl Platform for UiPlatform {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
@@ -149,6 +155,7 @@ impl Platform for UiPlatform {
     }
     fn duration_since_start(&self) -> Duration {
         let now = pm_hal::time::now_ms() as u64;
+        let now = now.saturating_sub(HELD_MS.load(SeqCst).into());
         #[cfg(not(target_os = "none"))]
         let now = CLOCK.with(|c| {
             let (last, mut offset) = c.get();
