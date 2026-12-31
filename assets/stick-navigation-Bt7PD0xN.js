@@ -1,0 +1,89 @@
+const t={source:"docs/joystick-navigation.md",route:"stick-navigation",title:"Menus with the stick",group:"Using your remote",description:"Use the menus with the stick and the button instead of touch.",html:`<p>All pages work with a stick and one button, so you can use the remote with gloves. Touch always works too.</p>
+<h2 id="the-basics">The basics</h2>
+<div class="doc-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Do</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Move the stick up or down</td>
+<td>Go to the previous or next item. Hold it to go on: after 750 ms, then every 500 ms</td>
+</tr>
+<tr>
+<td>Press the button</td>
+<td>Use the item: press a button, turn a switch, start or end a change</td>
+</tr>
+<tr>
+<td>Press twice</td>
+<td>Go back. On Settings this saves</td>
+</tr>
+<tr>
+<td>Hold for 1 second</td>
+<td>Turn the remote off</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Nothing is marked at first.</strong> The first move of the stick, or the first press, shows where you are and does
+nothing else. This starts again on each page. Touch alone never shows the mark. A double press works at once.</li>
+<li><strong>The way ends at the first and the last item.</strong> Lists scroll along.</li>
+<li><strong>The arrow for &quot;back&quot; is above the first item.</strong> Move up once to reach it.</li>
+<li>The menu remembers its last item, until you go back to the stats page.</li>
+</ul>
+<p><strong>Remotes with a stick for both directions</strong> can also go left (previous) and right (next). On the keyboard, all four
+directions move to the key in that direction. With one direction, the stick goes through all keys one after the
+other.</p>
+<h2 id="changing-a-value">Changing a value</h2>
+<p>Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.</p>
+<ul>
+<li>Up and right give more, down and left give less.</li>
+<li>A choice from a list applies at once.</li>
+<li><strong>Page dots</strong>: press, then down goes to the next page and up to the one before. Left and right work without a press.</li>
+<li><strong>Colour</strong>: each press goes on to the next part: hue, saturation, lightness, end.</li>
+<li>A double press ends the change first. The next one goes back.</li>
+</ul>
+<h2 id="single-pages">Single pages</h2>
+<ul>
+<li><strong>Stats</strong>: the stick controls the board, not the page. A double press opens the menu, unless you have set it to
+<strong>None</strong>. A tap on the middle or on the battery shows other values.</li>
+<li>When you come back from the menu, the stick must first go to its middle before it controls the board again.</li>
+<li><strong>Dialogs</strong> start on <strong>Cancel</strong>. While the remote is busy, it takes no input.</li>
+<li><strong>Calibration of the stick</strong>: while it measures, only the button works. It goes to the next step, and a double
+press cancels.</li>
+<li><strong>Boards</strong>: pressing on a board shows <strong>Connect</strong> and <strong>Delete</strong> below it. Delete asks first.</li>
+<li><strong>About</strong>: press five times on the version for <a href="/docs/charging/#extras-and-shipping-mode">Extras</a>. Press on the values
+to scroll them.</li>
+<li><strong>Games</strong> use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until
+it buzzes. Or tap <strong>Exit</strong>. Holding for one second still turns the remote off.</li>
+</ul>
+<h2 id="in-the-code">In the code</h2>
+<div class="doc-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>File in <code>firmware</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What an item does with a key</td>
+<td><code>slint/ui/navigation-focus.slint</code></td>
+</tr>
+<tr>
+<td>What stick and button do on each page</td>
+<td><code>crates/screens/src/ui/navigation.rs</code>, <code>crates/control/src/input_router.rs</code></td>
+</tr>
+<tr>
+<td>Presses, double presses, holds</td>
+<td><code>crates/core/src/button.rs</code>, <code>crates/control/src/remoteinputs.rs</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The <a href="/docs/simulator/#controls">simulator</a> has keys for all of this. The tests run the real pages:</p>
+<pre><code class="language-sh">cd firmware
+cargo test -p pm-ui
+</code></pre>
+`,headings:[{id:"the-basics",title:"The basics",level:2},{id:"changing-a-value",title:"Changing a value",level:2},{id:"single-pages",title:"Single pages",level:2},{id:"in-the-code",title:"In the code",level:2}]};export{t as default};

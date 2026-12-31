@@ -6,8 +6,13 @@
     <link rel="alternate icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pubmote</title>
-    <script type="module" crossorigin src="/assets/index-D651vdhp.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-De3Ugugl.css">
+    <script>
+      // Before anything shows. ThemeContext.tsx does the same later.
+      const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
+    </script>
+    <script type="module" crossorigin src="/assets/index-Blv3uo5J.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   </head>
   <body>
     <div id="root"></div>
