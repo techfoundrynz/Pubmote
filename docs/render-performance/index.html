@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-Blv3uo5J.js"></script>
+    <script type="module" crossorigin src="/assets/index-BBdD_aYv.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="How a frame is drawn, and how to measure it." />
     <link rel="canonical" href="https://pubmote.com/docs/render-performance/" />
@@ -43,6 +43,8 @@ once into pictures in PSRAM, and each frame of the slide is put together from th
 <li>Only for horizontal slides.</li>
 <li>The two pictures take 868,624 bytes at 466x466, and 823,280 at 410x502. Dialogs, games and long operations free
 the memory. If there is not enough, slides are drawn the ordinary way.</li>
+<li>Drawing the pictures takes about 60 ms. The clock of the animations stands still meanwhile, so the slide does not
+start with a jump.</li>
 <li>The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still.</li>
 <li>Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
 If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
@@ -82,31 +84,35 @@ slide.</li>
 </tbody>
 </table></div>
 <p>So drawing is the limit, not the bus. Small changes are what makes a page smooth: keep the changed area small.</p>
-<p>The delivered frame rate of version 0.13.0 has not been recorded yet. The last ones of the older firmware, for
-comparison:</p>
+<p>Delivered frames per second. Those of version 0.13.3 come from the same remote:</p>
 <div class="doc-table" tabindex="0"><table>
 <thead>
 <tr>
 <th></th>
-<th style="text-align:right">FPS</th>
-<th>Version</th>
+<th style="text-align:right">0.13.3</th>
+<th style="text-align:right">Older firmware</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Statistics page, values change</td>
-<td style="text-align:right">57 to 58</td>
-<td>0.9.18</td>
+<td>Statistics page, 30 readings per second</td>
+<td style="text-align:right">30, all drawn</td>
+<td style="text-align:right"></td>
+</tr>
+<tr>
+<td>Statistics page, values change as fast as possible</td>
+<td style="text-align:right">85</td>
+<td style="text-align:right">57 to 58 (0.9.18)</td>
 </tr>
 <tr>
 <td>Scrolling the menu</td>
-<td style="text-align:right">48.7</td>
-<td>0.10.4</td>
+<td style="text-align:right">52</td>
+<td style="text-align:right">48.7 (0.10.4)</td>
 </tr>
 <tr>
 <td>Slide between two pages</td>
-<td style="text-align:right">48 to 52</td>
-<td>0.11.7</td>
+<td style="text-align:right">55 to 57</td>
+<td style="text-align:right">48 to 52 (0.11.7)</td>
 </tr>
 </tbody>
 </table></div>
