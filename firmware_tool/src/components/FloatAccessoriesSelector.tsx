@@ -11,6 +11,7 @@ import {
   UNIVERSAL,
 } from '../utils/floatAccessories';
 import { QUICK_START_URL } from '../utils/links';
+import { ChipFinder } from './ChipFinder';
 import { ReleaseBadge } from './ui/Badge';
 import { Notice } from './ui/Notice';
 
@@ -25,7 +26,14 @@ const INSTALL_STEPS = [
 /** Which file is downloaded, and if it is not the one for the chosen chip. */
 function PackageFile({ release, choice }: { release: FloatAccessoriesRelease; choice: string }) {
   const file = choosePackage(release, choice);
-  if (!file) return <p className="text-sm text-dim">Choose your chip to download this version.</p>;
+  if (!file)
+    return (
+      <p className="text-sm text-dim">
+        {choice
+          ? `This version does not run on the ${chipLabel(choice)}.`
+          : 'Choose your chip to download this version.'}
+      </p>
+    );
   return (
     <>
       <p className="break-words font-mono text-sm text-dim">
@@ -42,6 +50,9 @@ function PackageFile({ release, choice }: { release: FloatAccessoriesRelease; ch
           No {chipLabel(choice)} package, this is the universal one.
         </p>
       )}
+      {(!choice || choice === UNIVERSAL) && !release.chips?.length && (
+        <p className="text-sm text-warn">Does not run on the ESP32 and ESP32-S31.</p>
+      )}
     </>
   );
 }
@@ -50,6 +61,12 @@ export function FloatAccessoriesSelector() {
   const { versions, loading, failed } = useFloatAccessories();
   const [showOlder, setShowOlder] = React.useState(false);
   const [choice, setChoice] = React.useState('');
+  // Choosing by hand starts the finder over, as its result is not the choice any more.
+  const [manualChoices, setManualChoices] = React.useState(0);
+  const choose = (chip: string) => {
+    setChoice(chip);
+    setManualChoices((count) => count + 1);
+  };
   const [newest, ...older] = versions;
   const newestFile = newest && choosePackage(newest, choice);
   const chips = availableChips(versions);
@@ -93,15 +110,14 @@ export function FloatAccessoriesSelector() {
         )}
 
         {chips.length > 0 && (
-          <div className="space-y-1.5">
-            <label htmlFor="chip" className="text-sm font-semibold text-ink">
+          <div className="space-y-2.5">
+            <label htmlFor="chip" className="block text-sm font-semibold text-ink">
               Chip of your VESC Express
             </label>
             <select
               id="chip"
               value={choice}
-              onChange={(e) => setChoice(e.target.value)}
-              aria-describedby="chip-help"
+              onChange={(e) => choose(e.target.value)}
               className="field"
             >
               <option value="" disabled>
@@ -114,11 +130,7 @@ export function FloatAccessoriesSelector() {
               ))}
               <option value={UNIVERSAL}>Universal (chip not known)</option>
             </select>
-            <p id="chip-help" className="text-sm leading-relaxed text-dim">
-              To find it, connect to the VESC Express in VESC Tool, open LispBM and send{' '}
-              <code className="whitespace-nowrap font-mono text-ink">(sysinfo 'hw-target)</code>{' '}
-              under “Console” on desktop or “REPL” on mobile.
-            </p>
+            <ChipFinder key={manualChoices} chips={chips} onChoose={setChoice} />
             {choice === UNIVERSAL && (
               <Notice tone="warn" title="The package for your chip is the better choice">
                 <p>

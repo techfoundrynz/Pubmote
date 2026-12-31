@@ -14,8 +14,17 @@ through the API Worker, and a new release shows up within about a minute. A rele
 
 Packages for a single chip are named `float_accessories_<chip>-<version>.vescpkg`, such as
 `float_accessories_esp32s3-4.4.1.vescpkg`. A new `esp32…` chip shows up by itself. The user chooses the
-chip once for all versions. A version without a package for it offers the universal one and says so. A
-version with only the universal package needs no choice.
+chip once for all versions. A version with only the universal package needs no choice, but does not run on
+the ESP32 and ESP32-S31.
 
 The tool shows the date of the tagged commit. If the Worker or GitHub cannot be reached, it links to
 the releases page. See [docs/ota.md](../docs/ota.md) for the endpoint.
+
+### Finding the chip
+
+- **Look it up** works in every browser and without the board. The boards and their chips are in
+  `src/utils/vescBoards.ts`. Only add a board if a source proves its chip, and name the source there.
+- **Ask the board** connects over Web Bluetooth or Web Serial and only reads. It asks for the firmware
+  version, and a VESC Express for `(sysinfo 'hw-target)`. Behind a motor controller, it looks for a
+  VESC Express on CAN. A motor controller is never asked for its chip. Firmware without `hw-target` is
+  known by the name of its hardware.
