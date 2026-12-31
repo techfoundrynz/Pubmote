@@ -8,7 +8,7 @@ use pm_hal::{EspErr, Exec, exec::block_on, fake, lcd_types::Wires, time::now_ms}
 use pm_screens::display::{
     event_loop::fake::Ui,
     panel,
-    perf::{self, SLINT_ESP_DIRTY_PX, SLINT_ESP_FRAME_COUNTER},
+    perf::{self, INCOMING_PAGES_DRAWN, SLINT_ESP_DIRTY_PX, SLINT_ESP_FRAME_COUNTER},
     slint_display, touch,
     ui_loop::{UiLoop, rotate_touch, slint_esp_set_rotation},
 };
@@ -18,8 +18,11 @@ use pm_settings::{
     types::{DeviceSettings, ScreenRotation},
 };
 use pm_ui::{
-    Screen, UiState,
-    slint::{ComponentHandle, Timer, TimerMode, platform::software_renderer::RenderingRotation},
+    Navigation, Screen, UiState,
+    slint::{
+        ComponentHandle, SharedString, Timer, TimerMode,
+        platform::{Key, WindowEvent, software_renderer::RenderingRotation},
+    },
 };
 use std::{
     sync::{
@@ -109,10 +112,41 @@ impl Rig {
     /// The panel must show what a full repaint gives.
     #[track_caller]
     fn assert_panel_is_current(&self, what: &str) {
+        self.assert_panel(what, 0);
+    }
+    #[track_caller]
+    fn assert_panel(&self, what: &str, allowed: usize) {
         let (shown, expected) = (fake::lcd::panel().pixels, self.ui.render_native());
         let wrong: Vec<_> =
             (0..W * H).filter(|&i| shown[i] != expected[i]).map(|i| (i % W, i / W, shown[i], expected[i])).collect();
-        assert!(wrong.is_empty(), "{what}: {} pixels differ, first {:x?}", wrong.len(), &wrong[..wrong.len().min(5)]);
+        assert!(
+            wrong.len() <= allowed,
+            "{what}: {} pixels differ, first {:x?}",
+            wrong.len(),
+            &wrong[..wrong.len().min(5)]
+        );
+    }
+    /// Every frame of the slide that starts now must show what the ordinary drawing gives. Returns how often
+    /// a slide had to wait for the drawing of the new page.
+    #[track_caller]
+    fn assert_slide(&mut self, what: &str, allowed: usize) -> u32 {
+        let (drawn, mut composed) = (INCOMING_PAGES_DRAWN.load(SeqCst), 0);
+        for _ in 0..40 {
+            self.step();
+            if self.ui.window().get_native_capture_active() {
+                composed += 1;
+                // Shows both pages again, as the ordinary drawing does.
+                self.ui.window().set_native_capture_active(false);
+                // Ordinary drawing blends rounded corners a bit differently where the edge of the screen cuts them.
+                let allowed = if self.ui.window().get_native_slide_menu_y() != 0.0 { W } else { allowed };
+                self.assert_panel(&format!("{what}, frame {composed}"), allowed);
+                self.ui.window().set_native_capture_active(true);
+            }
+        }
+        assert!(composed > 5, "{what}: {composed} frames");
+        self.run_ms(300);
+        self.assert_panel_is_current(&format!("{what} at rest"));
+        INCOMING_PAGES_DRAWN.load(SeqCst) - drawn
     }
 }
 fn frames() -> u32 {
@@ -314,24 +348,201 @@ fn every_frame_of_a_page_slide_matches_ordinary_drawing() {
     for rotation in ROTATIONS {
         slint_esp_set_rotation(rotation);
         rig.run_ms(500);
-        for screen in [Screen::Extras, Screen::Menu] {
+        for screen in [Screen::Extras, Screen::Menu, Screen::Stats, Screen::Menu] {
             rig.ui.state().set_screen(screen);
-            let mut composed = 0;
-            for _ in 0..40 {
-                rig.step();
-                if rig.ui.window().get_native_capture_active() {
-                    composed += 1;
-                    // Shows both pages again, as the ordinary drawing does.
-                    rig.ui.window().set_native_capture_active(false);
-                    rig.assert_panel_is_current(&format!("{rotation:?} {screen:?}, frame {composed}"));
-                    rig.ui.window().set_native_capture_active(true);
-                }
-            }
-            assert!(composed > 5, "{rotation:?} {screen:?}: {composed} frames");
-            rig.run_ms(300);
-            rig.assert_panel_is_current(&format!("{rotation:?} {screen:?} at rest"));
+            rig.assert_slide(&format!("{rotation:?} {screen:?}"), 0);
         }
     }
+}
+
+/// The menu is drawn only once for the way there and back, unless it has changed.
+#[test]
+fn the_picture_of_the_menu_is_kept_for_the_way_back() {
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    let (window, state) = (rig.ui.window().as_weak(), rig.ui.state());
+    let go = |screen| {
+        let window = window.clone();
+        move || window.unwrap().global::<UiState>().set_screen(screen)
+    };
+    let weak = window.clone();
+    rig.ui.window().global::<Navigation>().on_focus_step(move |steps| {
+        let text: SharedString = if steps < 0 { Key::Backtab } else { Key::Tab }.into();
+        for _ in 0..steps.abs() {
+            weak.unwrap().window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        }
+    });
+    state.set_menu_show_connect(true);
+    state.on_menu_connect(go(Screen::About));
+    state.on_menu_pocket_mode(go(Screen::About));
+    state.on_menu_toggle_dimming(go(Screen::About));
+    state.on_menu_toggle_led(go(Screen::About));
+    state.on_open_settings(go(Screen::About));
+    rig.run_ms(600);
+    let back = |rig: &mut Rig, what: &str| {
+        rig.ui.state().set_screen(Screen::Menu);
+        rig.assert_slide(what, W)
+    };
+
+    // The page was opened with a marked button.
+    rig.ui.key(Key::DownArrow);
+    rig.run_ms(200);
+    let unmarked = fake::lcd::panel().pixels;
+    rig.ui.key(Key::DownArrow);
+    rig.run_ms(200);
+    assert!(fake::lcd::panel().pixels != unmarked, "no mark");
+    rig.ui.key(Key::Return);
+    assert_eq!(rig.ui.state().get_screen(), Screen::About);
+    assert_eq!(rig.assert_slide("away with a mark", W), 1);
+    assert_eq!(back(&mut rig, "back after a mark"), 0);
+
+    if TOUCH.is_some() {
+        rig.touch(Some((W as u16 / 2, H as u16 / 2)));
+        *rig.finger.lock().unwrap() = None;
+        for _ in 0..20 {
+            if rig.ui.state().get_screen() == Screen::About {
+                break;
+            }
+            rig.step();
+        }
+        assert_eq!(rig.ui.state().get_screen(), Screen::About);
+        rig.assert_slide("away with a pressed button", W);
+        assert_eq!(back(&mut rig, "back after a pressed button"), 0);
+    }
+
+    rig.ui.state().set_screen(Screen::About);
+    rig.assert_slide("away", W);
+    rig.ui.state().set_menu_connect_label("Changed".into());
+    assert_eq!(back(&mut rig, "back to a changed menu"), 1);
+
+    rig.ui.state().set_screen(Screen::About);
+    rig.assert_slide("away before a turn", W);
+    slint_esp_set_rotation(RenderingRotation::Rotate90);
+    rig.run_ms(300);
+    assert_eq!(back(&mut rig, "back after a turn"), 1);
+
+    rig.ui.state().set_screen(Screen::Stats);
+    rig.assert_slide("closed", W);
+    assert_eq!(back(&mut rig, "opened again"), 0);
+    for _ in 0..8 {
+        rig.ui.key(Key::DownArrow);
+        rig.run_ms(100);
+    }
+    rig.run_ms(300);
+    assert!(rig.ui.state().get_scroll_offset_y() > 0.0);
+    rig.ui.state().set_screen(Screen::About);
+    rig.assert_slide("away from a scrolled menu", W);
+    assert_eq!(back(&mut rig, "back to a scrolled menu"), 0);
+    // A closed menu starts at its top again.
+    rig.ui.state().set_screen(Screen::Stats);
+    rig.run_ms(700);
+    assert_eq!(back(&mut rig, "opened again after a scroll"), 1);
+}
+
+/// Snapshots would stop the menu for a moment under the finger or right after it.
+#[test]
+fn a_dragged_menu_is_drawn_live() {
+    if TOUCH.is_none() {
+        return;
+    }
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    let window = rig.ui.window().as_weak();
+    rig.ui.state().on_stats_swiped_down(move || window.unwrap().global::<UiState>().set_screen(Screen::Menu));
+    rig.run_ms(600);
+    rig.ui.state().set_screen(Screen::Stats);
+    rig.run_ms(100);
+    assert!(rig.ui.window().get_native_capture_active());
+    rig.run_ms(500);
+    for tenths in 2..=6 {
+        rig.touch(Some((W as u16 / 2, H as u16 * tenths / 10)));
+        assert!(!rig.ui.window().get_native_capture_active());
+    }
+    *rig.finger.lock().unwrap() = None;
+    for _ in 0..30 {
+        rig.step();
+        assert!(!rig.ui.window().get_native_capture_active());
+    }
+    rig.run_ms(500);
+    assert_eq!(rig.ui.state().get_screen(), Screen::Menu);
+    rig.assert_panel_is_current("menu after a drag");
+}
+
+/// Every frame of a slide shows the panel from before and after it, moved. Drawing the pages here for a comparison
+/// would hide a snapshot that is out of date.
+#[test]
+fn slides_after_a_touch_show_the_right_pages() {
+    if TOUCH.is_none() {
+        return;
+    }
+    #[track_caller]
+    fn slide(rig: &mut Rig, to: Screen, what: &str) {
+        let from = rig.ui.state().get_screen();
+        let before = fake::lcd::panel().pixels;
+        rig.ui.state().set_screen(to);
+        let mut frames = vec![];
+        for _ in 0..30 {
+            rig.step();
+            let w = rig.ui.window();
+            if w.get_native_capture_active() {
+                let x = [w.get_native_slide_outgoing_x() as i32, w.get_native_slide_incoming_x() as i32];
+                frames.push((x, w.get_native_slide_menu_y() as i32, fake::lcd::panel().pixels));
+            }
+        }
+        rig.run_ms(400);
+        let after = fake::lcd::panel().pixels;
+        assert!(frames.len() > 5, "{what}: {} frames", frames.len());
+        for (i, ([out_x, in_x], menu_y, shown)) in frames.iter().enumerate() {
+            let menu_opens = (from, to) == (Screen::Stats, Screen::Menu);
+            let (out_y, in_y) = if menu_opens { (0, *menu_y) } else { (*menu_y, 0) };
+            let mut pages = [(&before, *out_x, out_y), (&after, *in_x, in_y)];
+            if menu_opens {
+                pages.reverse(); // The menu is on top.
+            }
+            let wrong = (0..(W * H) as i32).filter(|i| {
+                let (x, y) = (i % W as i32, i / W as i32);
+                let page =
+                    pages.iter().find(|p| (0..W as i32).contains(&(x - p.1)) && (0..H as i32).contains(&(y - p.2)));
+                page.is_some_and(|p| shown[*i as usize] != p.0[((y - p.2) * W as i32 + x - p.1) as usize])
+            });
+            assert_eq!(wrong.count(), 0, "{what}, frame {i}");
+        }
+    }
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::Menu);
+    let window = rig.ui.window().as_weak();
+    rig.ui.state().on_stats_swiped_down(move || window.unwrap().global::<UiState>().set_screen(Screen::Menu));
+    // In percent of the height.
+    let swipe = |rig: &mut Rig, from: usize, to: usize| {
+        for step in 0..=6 {
+            rig.touch(Some((W as u16 / 2, (H * (from * (6 - step) + to * step) / 600) as u16)));
+        }
+        rig.touch(None);
+        rig.run_ms(700);
+    };
+    rig.run_ms(600);
+    slide(&mut rig, Screen::Stats, "closed");
+    swipe(&mut rig, 20, 70);
+    slide(&mut rig, Screen::About, "left after a swipe");
+    slide(&mut rig, Screen::Menu, "back");
+    swipe(&mut rig, 80, 20);
+    assert!(rig.ui.state().get_scroll_offset_y() > 0.0);
+    slide(&mut rig, Screen::About, "left after a scroll");
+    slide(&mut rig, Screen::Menu, "back to a scrolled menu");
+    rig.ui.state().set_screen(Screen::Stats);
+    rig.run_ms(700);
+    swipe(&mut rig, 20, 70);
+    slide(&mut rig, Screen::Stats, "closed after a swipe");
+    swipe(&mut rig, 20, 25);
+    assert_eq!(rig.ui.state().get_screen(), Screen::Stats);
+    slide(&mut rig, Screen::Menu, "opened after a swipe that was too short");
+    rig.ui.state().set_screen(Screen::About);
+    rig.run_ms(100);
+    rig.touch(Some((W as u16 / 2, H as u16 * 19 / 20)));
+    rig.touch(None);
+    rig.run_ms(700);
+    assert_eq!(rig.ui.state().get_screen(), Screen::About);
+    slide(&mut rig, Screen::Menu, "after a touch during a slide");
 }
 
 /// Snapshots of the old rotation must not show, whenever the change comes.
