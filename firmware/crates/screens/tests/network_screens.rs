@@ -794,6 +794,9 @@ fn search_in_the_gallery() {
     // The next visit starts without a search.
     find(&[(6, 2), (7, 2), (4, 3)], "two");
     t.wait_pet_of(2, 1, 1);
+    t.press_pets();
+    t.wait("the found pet is installed", |t| t.pets_state().1 == "Installed" && !ui_processing_active());
+    assert_eq!(pet_installed().unwrap().name, "Pet 2");
     state.invoke_pets_back();
     t.wait_restored(Screen::Extras);
     t.open(Screen::Pets);
@@ -820,7 +823,7 @@ fn a_failed_download_keeps_the_installed_pet_and_can_be_repeated() {
     t.press_pets();
     t.wait_pet(1);
     // The flash is full or broken.
-    flash::fail_after(Some(20));
+    flash::fail_after(Some(5));
     t.press_pets();
     t.wait("failure", |_| !ui_processing_active());
     assert_eq!(t.ui.state().get_operation_error(), "The operation could not finish. Please try again.");

@@ -10,7 +10,8 @@ Nothing is installed from the start.
   such pet, all are there again.
 - Swipe or use the arrows at the sides for the next pet. A tap on the pet shows its next animation: idle, run right,
   run left, wave, jump, failed, waiting, working, review.
-- While a pet loads, a bar shows how much of it is there. The first animation shows as soon as it is there.
+- While a pet loads, the button at the bottom shows how much of it is there. The first animation shows before that, but
+  **Apply** needs all of it.
 - **Apply** puts the pet on the main screen. Until then the old one stays, also when a download or the save fails. For
   the pet that is on the main screen, the button says **Installed**.
 - **Hide** and **Show** are for the installed pet. Its name is below the title, or "Hidden". They need no Wi-Fi and keep the link
