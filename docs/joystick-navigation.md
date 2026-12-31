@@ -34,7 +34,7 @@ On remotes with a vibration motor:
 Each action gives one vibration, and riding alerts come first. **UI haptics** on the Settings page turns all vibrations
 off but the riding alerts, also those of start, power off and games.
 
-**Connection alerts** has its own switch, off at first. The remote then vibrates and gives a sound, as far as it has the
+**Connection alerts** has its own switch, on at first. The remote then vibrates and gives a sound, as far as it has the
 parts:
 
 | Connection | Sound | Vibration |

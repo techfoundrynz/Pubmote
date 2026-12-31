@@ -133,7 +133,7 @@ fn the_console_changes_settings_that_survive_a_restart() {
 #[test]
 fn wi_fi_takes_the_radio_and_gives_it_back() {
     let remote = Remote::new("wi-fi");
-    let save = r#"console save_settings "{\"wifi_ssid\":\"Workshop\",\"wifi_password\":\"pubmote-1234\",\"conn_alerts\":1}" a1"#;
+    let save = r#"console save_settings "{\"wifi_ssid\":\"Workshop\",\"wifi_password\":\"pubmote-1234\"}" a1"#;
     let next = format!("touch {} {}\nwait 120\nrelease", board::HOR_RES / 2, board::VER_RES * 85 / 100);
     let script = format!(
         "wait 2500\n{save}\nwait 500\nscreen update\nwait 1000\n{next}\nwait 5000\nstatus\nscreenshot update.png\n\

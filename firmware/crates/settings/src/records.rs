@@ -24,7 +24,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     distance_units: DistanceUnits::Metric,
     startup_sound: StartupSound::Beep,
     haptics: Haptics::On,
-    connection_alerts: ConnectionAlerts::Off,
+    connection_alerts: ConnectionAlerts::On,
     theme_color: COLOR_PRIMARY,
     battery_display: BatteryDisplay::Percent,
     secondary_stat_display: SecondaryStat::Duty,

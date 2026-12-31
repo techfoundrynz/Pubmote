@@ -71,7 +71,7 @@ fn replies_match_the_recording() {
     let mut lines = golden.lines();
     // These settings came after the recording.
     let without_new = |mut text: String| {
-        for (key, value) in [("haptics", r#""haptics":1,"#), ("conn_alerts", r#""conn_alerts":0,"#)] {
+        for (key, value) in [("haptics", r#""haptics":1,"#), ("conn_alerts", r#""conn_alerts":1,"#)] {
             if let Some(start) = text.find(&format!(r#"{{"key":"{key}""#)) {
                 let end = start + text[start..].find(r#"},{"key""#).unwrap() + 2;
                 text.replace_range(start..end, "");
@@ -342,12 +342,13 @@ fn device_preferences() {
     let mut expected = [Some(0); 15];
     expected[0] = Some(200);
     expected[13] = Some(1);
+    expected[14] = Some(1);
     assert_eq!(values(), expected);
     // "Screen off" needs an IMU, "HBM always" does not.
     let dimming = if IMU_ENABLED { 2 } else { 4 };
-    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2,"conn_alerts":1}"#;
+    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2,"conn_alerts":0}"#;
     assert_eq!(save(&all.replace("DIMMING", &dimming.to_string())), 0);
-    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1, 1].map(Some);
+    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1, 0].map(Some);
     assert_eq!(values(), all_changed);
     assert_eq!(TIMER_RESETS.load(SeqCst), 1);
     let device = settings_get_device();
