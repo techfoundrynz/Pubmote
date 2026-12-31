@@ -8,9 +8,9 @@ use crate::ui::{
 use crate::{
     display::event_loop::invoke_from_event_loop,
     screens::{
-        about_screen::*, boards_screen::*, charge_screen::*, extras_screen::*, game_screen::*, games_screen::*,
-        imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*, settings_screen::*,
-        stats_screen::*, update_screen::*, wifi_screen::*,
+        about_screen::*, board_lights_screen::*, boards_screen::*, charge_screen::*, extras_screen::*, game_screen::*,
+        games_screen::*, imu_calibration_screen::*, input_calibration_screen::*, menu_screen::*, pairing_screen::*,
+        settings_screen::*, stats_screen::*, update_screen::*, wifi_screen::*,
     },
     ui_operation::ui_processing_active,
 };
@@ -210,6 +210,11 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_menu_pocket_mode(handle_menu_pocket_mode);
     state.on_menu_toggle_dimming(handle_menu_toggle_dimming);
     state.on_menu_toggle_led(handle_menu_toggle_led);
+    state.on_open_board_lights(|| set_screen(Screen::BoardLights));
+    state.on_toggle_board_lights(handle_toggle_board_lights);
+    state.on_board_lights_back(|| set_screen(Screen::Stats));
+    state.on_board_lights_refresh(handle_board_lights_refresh);
+    state.on_board_lights_changed(handle_board_lights_changed);
     state.on_open_settings(handle_open_settings);
     state.on_open_input_calibration(handle_open_input_calibration);
     state.on_open_pairing(handle_open_pairing);

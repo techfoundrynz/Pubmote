@@ -37,6 +37,8 @@ pub struct Pass {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Send {
     Nothing,
+    /// Nothing is due and the input has not changed, so another packet delays none.
+    Spare,
     /// Our version and the request for the version of the receiver, instead of the
     /// input, so that at most two writes go out per pass.
     Version,
@@ -118,6 +120,7 @@ impl Transmitter {
             link_settled && !data_changed && since_send < self.espnow_keepalive_ms
         };
         match (wait, self.should_emit_version) {
+            (true, _) if connected && !data_changed && now >= self.ble_backoff_until => Send::Spare,
             (true, _) => Send::Nothing,
             (_, true) => Send::Version,
             _ => Send::Input,

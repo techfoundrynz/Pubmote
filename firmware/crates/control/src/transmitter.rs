@@ -6,6 +6,7 @@ use crate::{
 use crate::{
     connection::{ConnectionState, connection_get_state},
     input_router::input_router_forwards_to_board,
+    lights::lights_next,
     receiver::receiver_lock_channel,
     remoteinputs::{remote_data, thumbstick_sample_now},
     service::Service,
@@ -85,10 +86,13 @@ fn pass(transmitter: &mut Transmitter) -> u32 {
     };
     let mut failed = false;
     let send = if board::TEST_MODE { Send::Nothing } else { transmitter.next(&pass) };
-    if send != Send::Nothing
+    let lights = if send == Send::Spare { lights_next(pass.now, peer.secret_code) } else { None };
+    if (lights.is_some() || matches!(send, Send::Version | Send::Input))
         && let Some(_lock) = receiver_lock_channel()
     {
-        if send == Send::Version {
+        if let Some(packet) = lights {
+            let _ = comms_send(&peer.remote_addr, &packet); // Unanswered requests are repeated.
+        } else if send == Send::Version {
             let _ = comms_send(&peer.remote_addr, &protocol_encode_version(peer.secret_code, VERSION));
             let _ = comms_send(&peer.remote_addr, &protocol_encode_version_request(peer.secret_code));
             transmitter.version_sent(&pass);

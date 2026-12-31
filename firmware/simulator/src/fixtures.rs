@@ -14,7 +14,7 @@ use pm_ui::{
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 36] = [
+pub const SCENARIOS: [&str; 37] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
@@ -22,6 +22,7 @@ pub const SCENARIOS: [&str; 36] = [
     "settings",
     "boards",
     "boards-empty",
+    "board-lights",
     "pairing",
     "wifi",
     "wifi-keyboard",
@@ -141,6 +142,12 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_version_info("Version: simulator\nType: desktop\nHardware: simulated".into());
     state.set_imu_calibration_step_text("Press Next to begin simulated calibration".into());
     state.set_vehicle_type(1);
+    state.set_lights_on(true);
+    state.set_high_beam_supported(true);
+    state.set_status_bar_supported(true);
+    state.set_riding_brightness(80.0);
+    state.set_idle_brightness(30.0);
+    state.set_status_bar_brightness(20.0);
     state.set_theme_h(207.0);
     state.set_theme_s(86.0);
     state.set_theme_l(95.0);
@@ -203,6 +210,7 @@ fn show_telemetry(ui: &Ui, c: Controls) {
     state.set_speed_fraction((speed / 60.0).clamp(0.0, 1.0) as f32);
     state.set_utilization_fraction((speed / 65.0).clamp(0.0, 1.0) as f32);
     state.set_is_connected(c.connected);
+    state.set_board_lights_message(if c.connected { "" } else { "No board connected" }.into());
     state.set_connection_state(if c.connected { 2 } else { 0 });
     state.set_connection_state_label(if c.connected { "Connected" } else { "Disconnected" }.into());
     state.set_menu_connect_label(if c.connected { "Disconnect" } else { "Connect" }.into());
@@ -226,6 +234,7 @@ fn target(name: &str) -> Screen {
         "stats" | "stats-disconnected" | "stats-low-battery" => Screen::Stats,
         "menu" | "menu-focus" | "header-focus" | "shutdown-focus" | "shutdown-dialog" => Screen::Menu,
         "boards" | "boards-empty" | "boards-focus" => Screen::Boards,
+        "board-lights" => Screen::BoardLights,
         "pairing" => Screen::Pairing,
         "wifi" | "wifi-keyboard" | "keyboard-focus" => Screen::Wifi,
         "input-calibration" | "switch-focus" => Screen::InputCalibration,

@@ -2,6 +2,7 @@ use crate::{
     boards::save_pairing_data,
     commands::process_board_data,
     connection::{PairingState, connection_get_pairing_state, connection_get_state},
+    lights::lights_received,
     pairing::*,
     service::Service,
 };
@@ -123,6 +124,7 @@ fn process_data(event: &CommsEvent) {
             logd!(TAG, "Rec: Set data");
             process_board_data(data);
         }
+        REM_LIGHTS => lights_received(data),
         VESC_LISP_PRINT => {}
         _ => loge!(TAG, "Unknown command: {command}"),
     }

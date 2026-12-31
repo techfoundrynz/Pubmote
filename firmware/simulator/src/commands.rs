@@ -3,6 +3,7 @@
 //! ```text
 //! speed 28            board telemetry: speed (km/h), battery (%), duty (0-100), vehicle (0-4)
 //! remote-battery 40   battery of the remote (%), charge-current (mA), charging on|off, full, fault
+//! board-lights ready  lights of the board: ready, none, refloat (sets their brightness), old (cannot answer)
 //! rssi -70            signal strength (dBm), connected on|off, animate on|off, left-pad, right-pad on|off
 //! stick 0.5 -1        x and y from -1 to 1; joystick-x and joystick-y set one axis
 //! flick 0 1           moves the stick for a moment, as for one step in a menu
@@ -17,7 +18,7 @@
 //! wait 500            only in scripts: milliseconds until the next command
 //! quit
 //! ```
-use crate::devices::Charge;
+use crate::{devices::Charge, receiver::LIGHTS_READY};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Command {
@@ -25,6 +26,8 @@ pub enum Command {
     Battery(f32),
     Duty(f32),
     Vehicle(u8),
+    /// Flags of the answer. `None`: an old version without an answer.
+    BoardLights(Option<u8>),
     RemoteBattery(f32),
     ChargeCurrent(f32),
     Charge(Charge),
@@ -86,6 +89,13 @@ impl Command {
             "battery" => Command::Battery(number()?),
             "duty" => Command::Duty(number()?),
             "vehicle" => Command::Vehicle(number()? as u8),
+            "board-lights" => Command::BoardLights(match rest {
+                "ready" => Some(LIGHTS_READY),
+                "none" => Some(0),
+                "refloat" => Some(LIGHTS_READY | 16),
+                "old" => None,
+                _ => return Err(wrong()),
+            }),
             "remote-battery" => Command::RemoteBattery(number()?),
             "charge-current" => Command::ChargeCurrent(number()?),
             "charging" => Command::Charge(if on()? { Charge::Charging } else { Charge::Unplugged }),
@@ -145,6 +155,7 @@ mod tests {
         assert_eq!(parse("pair 2147483647"), Some(Command::Pair(i32::MAX)));
         assert_eq!(parse("screenshot C:/a b/c.png"), Some(Command::Screenshot("C:/a b/c.png".into())));
         assert_eq!(parse("accel 0 0 1"), Some(Command::Accel([0.0, 0.0, 1.0])));
+        assert_eq!(parse("board-lights none"), Some(Command::BoardLights(Some(0))));
         assert_eq!(parse("# comment"), None);
         assert_eq!(parse(""), None);
     }

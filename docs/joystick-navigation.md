@@ -29,7 +29,7 @@ On remotes with a vibration motor:
 | --- | --- |
 | Click | You press the button, or tap something on the screen. A finger that scrolls or drags gives none |
 | Light tick | The stick moves the mark to another item, or changes a value. None at the end of a list, and none for the first move, which only shows the mark |
-| Soft buzz | You hold a key of the keyboard or the colour slider, at the moment it acts |
+| Soft buzz | You hold a key of the keyboard, the colour slider or the light on the Stats page, at the moment it acts |
 
 Each action gives one vibration, and riding alerts come first. **UI haptics** on the Settings page turns all vibrations
 off but the riding alerts, also those of start, power off and games.
@@ -53,6 +53,9 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 - **Calibration of the stick**: while it measures, only the button works. It goes to the next step, and a double
   press cancels.
 - **Boards**: pressing on a board shows **Connect** and **Delete** below it. Delete asks first.
+- **Board lights**: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
+  0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change
+  applies at once, and the board saves it.
 - **About**: press five times on the version for [Extras](charging.md#extras-and-shipping-mode). Press on the values
   to scroll them.
 - **Games** use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until

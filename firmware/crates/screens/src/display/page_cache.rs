@@ -82,7 +82,7 @@ pub struct PageSlideState {
     pub outgoing_x: f32,
     /// The menu over the stats page.
     pub menu_y: f32,
-    /// The menu is the page that leaves.
+    /// The stats page comes in: under the menu, or beside the lights of the board.
     pub menu_closes: bool,
     pub background: Rgb8Pixel,
 }

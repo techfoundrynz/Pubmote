@@ -25,6 +25,7 @@ slint::slint! {
     import { Page } from "../../../../slint/ui/page.slint";
     import { Keyboard } from "../../../../slint/ui/keyboard.slint";
     import { Haptics } from "../../../../slint/ui/haptics.slint";
+    import { StatusRow } from "../../../../slint/ui/status-row.slint";
     import { AppWindow, UiState, Screen } from "../../../../slint/app-window.slint";
     import { PairedBoard } from "../../../../slint/ui/boards.slint";
     export { UiState, Screen, Navigation, AppWindow, PairedBoard, Haptics }
@@ -48,6 +49,13 @@ slint::slint! {
         slider := AppSlider { x: 0px; y: 200px; width: 400px; minimum: 0; maximum: 10; step: 1; }
         combo := ComboBox { x: 0px; y: 270px; width: 400px; model: ["First", "Second"]; }
         color := ColorSlider { x: 0px; y: 330px; width: 400px; }
+        StatusRow {
+            x: 0px; y: 440px; width: 400px; height: 20px;
+            alignment: start;
+            has-lights: true;
+            lights-clicked => { root.clicks += 10; }
+            lights-long-pressed => { root.clicks += 1000; }
+        }
     }
     export component PagerTest inherits Window {
         width: 466px; height: 466px;

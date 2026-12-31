@@ -177,7 +177,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
                 screen(ui, "stats");
             }
         }
-        "menu-back" => screen(ui, "stats"),
+        "menu-back" | "board-lights-back" => screen(ui, "stats"),
         "stats-swiped-down"
         | "about-back"
         | "boards-back"
@@ -187,6 +187,9 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "open-settings" => screen(ui, "settings"),
         "open-input-calibration" => screen(ui, "input-calibration"),
         "open-pairing" => screen(ui, "boards"),
+        "open-board-lights" => screen(ui, "board-lights"),
+        "toggle-board-lights" => set(ui, "lights-on", !boolean(get(ui, "lights-on"))),
+        "board-lights-refresh" | "board-lights-changed" => {}
         "open-about" => screen(ui, "about"),
         "open-wifi" => {
             wifi_scan(ui);
@@ -429,6 +432,9 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "dimming-mode-supported",
         "led-mode-supported",
         "shipping-mode-supported",
+        "lights-on",
+        "high-beam-supported",
+        "status-bar-supported",
     ] {
         set(ui, name, true);
     }
@@ -444,6 +450,9 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         set(ui, name, text(value));
     }
     set(ui, "vehicle-type", 1);
+    set(ui, "riding-brightness", 80);
+    set(ui, "idle-brightness", 30);
+    set(ui, "status-bar-brightness", 20);
     set(ui, "theme-h", 207);
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
@@ -690,6 +699,14 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "speed-fraction", (speed / 60.0).clamp(0.0, 1.0));
     set(ui, "utilization-fraction", (speed / 65.0).clamp(0.0, 1.0));
     set(ui, "is-connected", connected);
+    let lights = string(prop("lights"));
+    let message = match lights.as_str() {
+        "none" if connected => "No lights set up",
+        "ready" | "refloat" if connected => "",
+        _ => "No board connected",
+    };
+    set(ui, "board-lights-message", text(message));
+    set(ui, "refloat-brightness", lights == "refloat");
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));
@@ -881,8 +898,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         vec![Value::EnumerationValue("Screen".into(), "stats".into())]
                     }
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
-                    "select-board" | "delete-board" | "select-device" | "games-launch" | "update-selected"
-                    | "wifi-select" | "wifi-key" => vec![0.into()],
+                    "board-lights-changed"
+                    | "select-board"
+                    | "delete-board"
+                    | "select-device"
+                    | "games-launch"
+                    | "update-selected"
+                    | "wifi-select"
+                    | "wifi-key" => vec![0.into()],
                     _ => vec![],
                 },
             )
@@ -964,6 +987,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "menu",
             "settings",
             "boards",
+            "board-lights",
             "pairing",
             "wifi",
             "input-calibration",
@@ -1022,6 +1046,7 @@ fn capture_scenarios(
         "settings",
         "boards",
         "boards-empty",
+        "board-lights",
         "pairing",
         "wifi",
         "wifi-keyboard",

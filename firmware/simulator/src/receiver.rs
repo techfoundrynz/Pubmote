@@ -15,7 +15,9 @@ const COMMAND_PAIR_INIT: u8 = 10;
 const COMMAND_PAIR_BOND: u8 = 11;
 const COMMAND_PAIR_COMPLETE: u8 = 12;
 const COMMAND_CORE_DATA: u8 = 100;
+const COMMAND_LIGHTS: u8 = 101;
 const COMMAND_INPUT: u8 = 150;
+const COMMAND_SET_LIGHTS: u8 = 151;
 const PAIRING_TIMEOUT_MS: i64 = 60_000;
 /// Telemetry stops when the remote has been quiet for this long.
 const ACTIVITY_MS: i64 = 1000;
@@ -90,12 +92,16 @@ pub enum Pairing {
     /// The code is on both screens, and the rider has to accept.
     Bonding,
 }
+/// Flags of the answer: on, set up, with a high beam and a status bar.
+pub const LIGHTS_READY: u8 = 1 | 4 | 8 | 32;
 pub struct Receiver {
     pub mac: Mac,
     pub channel: u8,
     pub secret: i32,
     pub vehicle: u8,
     pub telemetry: Telemetry,
+    /// Flags, riding, idle, status bar and maximum brightness. `None`: Float Accessories is too old to know the request.
+    pub lights: Option<[u8; 5]>,
     /// Packets per second, `pubmote-loop-delay` in the Lisp code.
     pub rate: u32,
     /// False: the board is off or out of range.
@@ -120,6 +126,7 @@ impl Receiver {
             secret: -1,
             vehicle: 1,
             telemetry: Telemetry::default(),
+            lights: Some([LIGHTS_READY, 80, 30, 20, 100]),
             rate: 30,
             on: true,
             remote: None,
@@ -180,6 +187,22 @@ impl Receiver {
                 reply.extend(self.secret.to_be_bytes());
                 reply.extend(API_VERSION.to_le_bytes());
                 reply.push(self.vehicle);
+                return Some(Self::packet(from, &reply));
+            }
+            COMMAND_SET_LIGHTS if payload.len() == 11 => {
+                let lights = self.lights.as_mut()?;
+                let [sequence, mask, values, riding, idle, status] = payload[5..] else { return None };
+                lights[0] = lights[0] & !(mask & 3) | values & mask & 3;
+                if mask & 4 != 0 {
+                    lights[1] = riding;
+                }
+                if mask & 8 != 0 {
+                    lights[2] = idle;
+                }
+                if mask & 16 != 0 {
+                    lights[3] = status;
+                }
+                let reply = [&[COMMAND_LIGHTS], &self.secret.to_be_bytes()[..], &[sequence], &lights[..]].concat();
                 return Some(Self::packet(from, &reply));
             }
             COMMAND_INPUT if payload.len() == 17 => {
@@ -361,6 +384,20 @@ mod tests {
             0xCE, 100, 0, 0, 0x80, 0x3F, 71, 82, 1, 2, 3, 4, 100,
         ];
         assert_eq!(receiver.run(0)[0].data, expected);
+    }
+    #[test]
+    fn lights_are_changed_and_reported() {
+        let request = |rest: [u8; 6]| [&[MAGIC, COMMAND_SET_LIGHTS], &1234i32.to_le_bytes()[..], &rest].concat();
+        let reply =
+            |rest: [u8; 6]| Some(Packet { to: REMOTE, data: [&[169, 101, 0, 0, 0x04, 0xD2][..], &rest].concat() });
+        let mut receiver = paired();
+        assert_eq!(receiver.receive(REMOTE, &request([7, 0, 0, 0, 0, 0]), 0), reply([7, 45, 80, 30, 20, 100]));
+        assert_eq!(
+            receiver.receive(REMOTE, &request([8, 1 | 2 | 8 | 16, 2, 5, 20, 40]), 0),
+            reply([8, 46, 80, 20, 40, 100])
+        );
+        receiver.lights = None;
+        assert_eq!(receiver.receive(REMOTE, &request([9, 0, 0, 0, 0, 0]), 0), None);
     }
     #[test]
     fn version_request_is_answered() {
