@@ -40,7 +40,7 @@ pub struct BoardLights {
     pub riding: u8,
     pub idle: u8,
     pub status: u8,
-    /// The board never goes above this, whatever the others say.
+    /// The board never goes above this, whatever the others say. 0: the brightness is not known.
     pub max: u8,
 }
 /// The wanted state of everything in `mask`. An empty mask only asks for the state.

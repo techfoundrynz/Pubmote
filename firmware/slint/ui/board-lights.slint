@@ -43,6 +43,7 @@ export component BoardLightsScreen inherits Page {
     in property <bool> high-beam-supported: false;
     in property <bool> status-bar-supported: false;
     in property <bool> refloat-brightness: false;
+    // 0: the brightness is not known.
     in property <float> maximum: 100;
     in-out property <bool> high-beam-on: false;
     in-out property <float> riding: 0;
@@ -101,14 +102,14 @@ export component BoardLightsScreen inherits Page {
                     }
                 }
 
-                if root.refloat-brightness: Text {
+                if root.refloat-brightness && root.maximum > 0: Text {
                     text: "Refloat sets the brightness";
                     color: Theme.text-dim;
                     font-size: Theme.font-11;
                     wrap: word-wrap;
                 }
 
-                BrightnessRow {
+                if root.maximum > 0: BrightnessRow {
                     text: "Riding brightness";
                     enabled: !root.refloat-brightness;
                     maximum: root.maximum;
@@ -117,7 +118,7 @@ export component BoardLightsScreen inherits Page {
                     held <=> root.held;
                 }
 
-                BrightnessRow {
+                if root.maximum > 0: BrightnessRow {
                     text: "Idle brightness";
                     last-in-group: !root.status-bar-supported;
                     enabled: !root.refloat-brightness;

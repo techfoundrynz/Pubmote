@@ -377,3 +377,19 @@ fn refloat_keeps_the_brightness() {
     b.app.assert_screen(Screen::Stats);
     assert_eq!(b.changes, []);
 }
+
+#[test]
+fn lights_of_refloat_have_no_brightness() {
+    let _g = fake::start();
+    let mut b = Board::open([READY | REFLOAT_BRIGHTNESS, 0, 0, 0, 0]);
+    let frame = b.app.ui.render();
+    let below = (HIGH_BEAM_ROW + 24.0) * scale();
+    let (width, height) = (HOR_RES as usize, VER_RES as usize);
+    let dots = (below as usize * width..height * width).filter(|i| colour(frame.pixel(i % width, i / width)) != "none");
+    assert_eq!(dots.count(), 0);
+    for _ in 0..3 {
+        b.key(Key::Tab); // The high beam is the last one.
+    }
+    b.key(Key::Return);
+    assert_eq!((b.lights[0], &b.changes[..]), (READY | REFLOAT_BRIGHTNESS | HIGH_BEAM, &[HIGH_BEAM][..]));
+}

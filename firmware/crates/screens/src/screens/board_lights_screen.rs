@@ -23,7 +23,7 @@ pub fn show_board_lights(state: &UiState) {
     state.set_status_bar_supported(has(lights::HAS_STATUS_BAR));
     state.set_refloat_brightness(has(lights::REFLOAT_BRIGHTNESS));
     if !state.get_brightness_held() {
-        let max = board.max.clamp(1, 100);
+        let max = board.max.min(100);
         state.set_max_brightness(max.into());
         state.set_riding_brightness(board.riding.min(max).into());
         state.set_idle_brightness(board.idle.min(max).into());
