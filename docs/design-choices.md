@@ -295,7 +295,8 @@ mean something else. A translation of 20,000 lines of C would be `unsafe` all ov
 
 - **`pm-hal` has a version for the computer**, so tests and simulator run the real code of all other crates.
 - **Recorded data is the reference** for packets, stick values, NVS, LittleFS and the charger registers. The files in
-  `firmware/tests/golden` come from the firmware up to 0.12 and from the libraries of ESP-IDF.
+  `firmware/tests/golden` come from the firmware up to 0.12 and from the libraries of ESP-IDF. The button part of
+  `input/inputs.txt` was recorded again when the double click no longer waited for a third press.
 - **The same bits**, not nearly the same: the stick curve uses its own `powf` and `fmaf`, so a computer and the
   remote give equal results. See [Testing](testing.md).
 
