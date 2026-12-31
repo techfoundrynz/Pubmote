@@ -651,8 +651,8 @@ export component AppWindow inherits Window {
         }
         secondary-stat-left-clicked => { UiState.secondary-stat-left-clicked(); }
         board-battery-clicked => { UiState.board-battery-clicked(); }
-        lights-clicked => { UiState.open-board-lights(); }
-        lights-long-pressed => { UiState.toggle-board-lights(); }
+        lights-clicked => { UiState.toggle-board-lights(); }
+        lights-long-pressed => { UiState.open-board-lights(); }
     }
 
     if UiState.screen == Screen.menu || root.previous-screen == Screen.menu

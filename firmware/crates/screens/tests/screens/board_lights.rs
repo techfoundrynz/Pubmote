@@ -143,9 +143,11 @@ fn the_icon_shows_the_lights_and_opens_the_page() {
     let (x, y) = b.icon();
     b.tap(x, y - 24.0);
     b.app.assert_screen(Screen::Stats); // The values above keep their place.
+    assert_eq!(b.changes, []);
     // Close to the icon is enough.
     for (dx, dy) in [(0.0, 0.0), (-12.0, -15.0), (20.0, 12.0)] {
-        b.tap(x + dx, y + dy);
+        b.hold((x + dx, y + dy), 700);
+        b.pointer(x + dx, y + dy, Some(false));
         b.app.assert_screen(Screen::BoardLights);
         b.run(400);
         b.key(Key::Escape);
@@ -291,36 +293,76 @@ fn an_unanswered_change_goes_back() {
     let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let icon = b.icon();
     b.answers = false;
-    b.hold(icon, 620);
+    b.tap(icon.0, icon.1);
     assert_eq!(b.colour_at(icon), "grey");
     b.run(700);
     assert_eq!(b.colour_at(icon), "yellow");
 }
 
 #[test]
-fn holding_the_icon_toggles_the_lights_once() {
+fn a_tap_on_the_icon_switches_the_lights() {
+    let _g = fake::start();
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
+    let icon = b.icon();
+    b.tap(icon.0, icon.1);
+    assert_eq!((&b.changes[..], b.lights[0], b.colour_at(icon)), (&[ON][..], READY, "grey"));
+    b.tap(icon.0, icon.1);
+    assert_eq!((&b.changes[..], b.lights[0], b.icon()), (&[ON, ON][..], READY | ON, icon));
+    b.run(1000);
+    b.app.assert_screen(Screen::Stats);
+}
+
+#[test]
+fn the_page_opens_under_the_finger_and_ignores_it() {
+    let _g = fake::start();
+    // The finger rests, or moves during the slide or after it, and ends on each control.
+    for (wait, end) in [
+        (0, None),
+        (0, Some((100.0, 20.0))),
+        (0, Some((SWITCHES, HIGH_BEAM_ROW))),
+        (100, Some((60.0, RIDING_SLIDER))),
+        (1000, Some((60.0, RIDING_SLIDER))),
+        (1000, Some((SWITCHES, HIGH_BEAM_ROW))),
+        (1000, Some((100.0, 20.0))),
+        (1000, Some((120.0, 235.0))),
+    ] {
+        let mut b = Board::new([READY | ON | HAS_STATUS_BAR, 80, 30, 20, 100], true);
+        let (x, y) = b.icon();
+        b.hold((x, y), 500);
+        b.app.assert_screen(Screen::Stats);
+        b.run(140);
+        b.app.assert_screen(Screen::BoardLights);
+        b.run(wait);
+        let (to_x, to_y) = end.unwrap_or((x, y));
+        for step in 1..=8 {
+            let part = step as f32 / 8.0;
+            b.pointer(x + (to_x - x) * part, y + (to_y - y) * part, None);
+        }
+        b.pointer(to_x, to_y, Some(false));
+        b.run(1000);
+        b.app.assert_screen(Screen::BoardLights);
+        assert_eq!((&b.changes[..], b.lights), (&[][..], [READY | ON | HAS_STATUS_BAR, 80, 30, 20, 100]));
+        // Exactly the page that a screen change shows, so nothing has moved. The next touch counts again.
+        let shown = b.app.ui.render();
+        b.app.open(Screen::Menu);
+        b.app.open(Screen::BoardLights);
+        b.run(1000);
+        assert_eq!(shown.differences(&b.app.ui.render()), 0, "{wait} {end:?}");
+        b.tap(SWITCHES, HIGH_BEAM_ROW);
+        assert_eq!(b.changes, [HIGH_BEAM]);
+    }
+}
+
+#[test]
+fn a_lost_link_ends_the_hold() {
     let _g = fake::start();
     let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let (x, y) = b.icon();
-    b.hold((x, y), 500);
-    assert_eq!(b.changes, []);
-    b.run(3000); // The finger is still there.
-    assert_eq!((&b.changes[..], b.lights[0], b.colour_at((x, y))), (&[ON][..], READY, "grey"));
-    b.pointer(x, y - 40.0, None);
-    b.pointer(x, y - 40.0, Some(false));
-    b.run(400);
-    b.app.assert_screen(Screen::Stats);
-    b.hold((x, y), 700);
-    b.pointer(x, y, Some(false));
-    assert_eq!((&b.changes[..], b.lights[0], b.icon()), (&[ON, ON][..], READY | ON, (x, y)));
-    b.app.assert_screen(Screen::Stats);
-
-    // The link goes away under the finger.
     b.hold((x, y), 300);
     connection_update_state(ConnectionState::Reconnecting);
     b.run(700);
     b.pointer(x, y, Some(false));
-    assert_eq!(b.changes.len(), 2);
+    assert_eq!(b.changes, []);
     b.app.assert_screen(Screen::Stats);
 }
 
