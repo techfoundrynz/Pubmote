@@ -33,7 +33,7 @@ impl Lights {
             sequence: 0,
             sent: None,
             repeats: 0,
-            wanted: LightsChange { mask: 0, values: 0, riding: 0, idle: 0 },
+            wanted: LightsChange { mask: 0, values: 0, riding: 0, idle: 0, status: 0 },
             board: None,
             last_request: None,
             first_reads: 0,
@@ -60,6 +60,9 @@ impl Lights {
         }
         if change.mask & IDLE != 0 {
             wanted.idle = change.idle;
+        }
+        if change.mask & STATUS != 0 {
+            wanted.status = change.status;
         }
         wanted.mask |= change.mask;
     }
@@ -111,7 +114,7 @@ impl Lights {
     /// The state of the board, with the changes that it has not confirmed yet. `None` until its first answer.
     pub fn view(&self) -> Option<BoardLights> {
         let mut lights = self.board?;
-        let LightsChange { mask, values, riding, idle } = self.wanted;
+        let LightsChange { mask, values, riding, idle, status } = self.wanted;
         let switches = mask & (ON | HIGH_BEAM);
         lights.flags = lights.flags & !switches | values & switches;
         if mask & RIDING != 0 {
@@ -119,6 +122,9 @@ impl Lights {
         }
         if mask & IDLE != 0 {
             lights.idle = idle;
+        }
+        if mask & STATUS != 0 {
+            lights.status = status;
         }
         Some(lights)
     }

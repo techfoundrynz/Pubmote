@@ -16,8 +16,8 @@ const READY: u8 = SET_UP | HAS_HIGH_BEAM;
 
 struct Board {
     app: App,
-    /// Flags, riding, idle and maximum brightness.
-    lights: [u8; 4],
+    /// Flags, riding, idle, status bar and maximum brightness.
+    lights: [u8; 5],
     answers: bool,
     /// The masks of all changes.
     changes: Vec<u8>,
@@ -25,7 +25,7 @@ struct Board {
 }
 impl Board {
     /// The Stats page of a connected remote.
-    fn new(lights: [u8; 4], answers: bool) -> Board {
+    fn new(lights: [u8; 5], answers: bool) -> Board {
         let app = App::with(|s| pair(s, &[board(0x11, 6)], 0));
         receiver_start().unwrap();
         transmitter_start().unwrap();
@@ -36,7 +36,7 @@ impl Board {
         board.run(600);
         board
     }
-    fn open(lights: [u8; 4]) -> Board {
+    fn open(lights: [u8; 5]) -> Board {
         let mut board = Board::new(lights, true);
         board.app.open(Screen::BoardLights);
         board.run(600);
@@ -58,11 +58,12 @@ impl Board {
         }
     }
     fn answer(&mut self, packet: &[u8]) {
-        let &[_, a, b, c, d, sequence, mask, values, riding, idle] = packet else { panic!("{packet:?}") };
+        let &[_, a, b, c, d, sequence, mask, values, riding, idle, status] = packet else { panic!("{packet:?}") };
         let lights = &mut self.lights;
         lights[0] = lights[0] & !(mask & 3) | values & mask & 3;
         lights[1] = if mask & RIDING != 0 { riding } else { lights[1] };
         lights[2] = if mask & IDLE != 0 { idle } else { lights[2] };
+        lights[3] = if mask & STATUS != 0 { status } else { lights[3] };
         self.changes.extend((mask != 0).then_some(mask));
         let answer = [&[169, REM_LIGHTS, d, c, b, a, sequence][..], &self.lights].concat();
         RECV.get().unwrap()(&board(0x11, 6).mac, &answer, 6, -50);
@@ -138,7 +139,7 @@ const RIDING_SLIDER: f32 = 131.0;
 #[test]
 fn the_icon_shows_the_lights_and_opens_the_page() {
     let _g = fake::start();
-    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let (x, y) = b.icon();
     b.tap(x, y - 24.0);
     b.app.assert_screen(Screen::Stats); // The values above keep their place.
@@ -171,7 +172,7 @@ fn the_icon_shows_the_lights_and_opens_the_page() {
 #[test]
 fn a_swipe_that_starts_on_the_icon_drags_the_menu() {
     let _g = fake::start();
-    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let (x, y) = b.icon();
     let (start, end) = (y - 15.0, VER_RES as f32 / scale() - 1.0);
     let before = b.app.ui.render();
@@ -191,7 +192,7 @@ fn a_swipe_that_starts_on_the_icon_drags_the_menu() {
 #[test]
 fn only_pages_with_the_lights_ask_and_an_old_board_is_left_alone() {
     let _g = fake::start();
-    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let icon = b.icon();
     assert_eq!(b.reads_in(10_000), 2);
     b.app.open(Screen::BoardLights);
@@ -200,7 +201,7 @@ fn only_pages_with_the_lights_ask_and_an_old_board_is_left_alone() {
     assert_eq!(b.reads_in(10_000), 0);
     drop(b);
 
-    let mut b = Board::new([READY | ON, 80, 30, 100], false);
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], false);
     b.run(10_000);
     assert_eq!((b.reads, b.colour_at(icon)), (5, "none"));
     b.app.open(Screen::Menu);
@@ -214,10 +215,10 @@ fn only_pages_with_the_lights_ask_and_an_old_board_is_left_alone() {
 #[test]
 fn everything_can_be_changed_by_touch() {
     let _g = fake::start();
-    let mut b = Board::open([READY, 80, 30, 100]);
+    let mut b = Board::open([READY, 80, 30, 20, 100]);
     assert_eq!((b.message().as_str(), b.shown()), ("", (false, false, 80.0, 30.0)));
     b.tap(SWITCHES, HIGH_BEAM_ROW);
-    assert_eq!(b.lights, [READY | HIGH_BEAM, 80, 30, 100]);
+    assert_eq!(b.lights, [READY | HIGH_BEAM, 80, 30, 20, 100]);
     assert_eq!((b.shown(), &b.changes[..]), ((false, true, 80.0, 30.0), &[HIGH_BEAM][..]));
 
     b.pointer(150.0, RIDING_SLIDER, Some(true));
@@ -238,11 +239,11 @@ fn everything_can_be_changed_by_touch() {
 #[test]
 fn everything_can_be_changed_by_stick() {
     let _g = fake::start();
-    let mut b = Board::open([READY, 80, 30, 100]);
+    let mut b = Board::open([READY, 80, 30, 20, 100]);
     b.key(Key::Return); // Only shows the mark.
     assert_eq!(b.changes, []);
     b.key(Key::Return);
-    assert_eq!(b.lights, [READY | HIGH_BEAM, 80, 30, 100]);
+    assert_eq!(b.lights, [READY | HIGH_BEAM, 80, 30, 20, 100]);
     b.key(Key::Tab);
     b.key(Key::Return);
     b.key(Key::Backtab);
@@ -253,7 +254,7 @@ fn everything_can_be_changed_by_stick() {
     b.key(Key::Tab); // The way ends here.
     b.key(Key::Return);
     b.key(Key::Tab);
-    assert_eq!(b.lights, [READY | HIGH_BEAM, 90, 25, 100]);
+    assert_eq!(b.lights, [READY | HIGH_BEAM, 90, 25, 20, 100]);
     b.key(Key::Escape); // ends the change
     b.app.assert_screen(Screen::BoardLights);
     b.app.ui.key(Key::Escape);
@@ -261,9 +262,33 @@ fn everything_can_be_changed_by_stick() {
 }
 
 #[test]
+fn the_status_bar_has_the_last_slider() {
+    let _g = fake::start();
+    let mut b = Board::open([READY | HAS_STATUS_BAR, 80, 30, 20, 100]);
+    for _ in 0..5 {
+        b.key(Key::Tab); // The way ends at the status bar.
+    }
+    b.key(Key::Return);
+    b.run(400);
+    let before = b.app.ui.render();
+    b.key(Key::Tab);
+    assert_eq!((b.lights, &b.changes[..]), ([READY | HAS_STATUS_BAR, 80, 30, 15, 100], &[STATUS][..]));
+    assert!(b.app.ui.render().differences(&before) > 0, "out of sight");
+    // The board loses it: the idle brightness is the last one again.
+    b.lights[0] = READY;
+    b.run(1200);
+    for _ in 0..5 {
+        b.key(Key::Tab);
+    }
+    b.key(Key::Return);
+    b.key(Key::Tab);
+    assert_eq!(b.lights, [READY, 80, 25, 15, 100]);
+}
+
+#[test]
 fn an_unanswered_change_goes_back() {
     let _g = fake::start();
-    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let icon = b.icon();
     b.answers = false;
     b.hold(icon, 620);
@@ -275,7 +300,7 @@ fn an_unanswered_change_goes_back() {
 #[test]
 fn holding_the_icon_toggles_the_lights_once() {
     let _g = fake::start();
-    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let mut b = Board::new([READY | ON, 80, 30, 20, 100], true);
     let (x, y) = b.icon();
     b.hold((x, y), 500);
     assert_eq!(b.changes, []);
@@ -302,7 +327,7 @@ fn holding_the_icon_toggles_the_lights_once() {
 #[test]
 fn the_open_page_notices_a_lost_link_and_removed_lights() {
     let _g = fake::start();
-    let mut b = Board::open([SET_UP | ON, 80, 30, 100]);
+    let mut b = Board::open([SET_UP | ON, 80, 30, 20, 100]);
     assert_eq!((b.message().as_str(), b.app.state().get_high_beam_supported()), ("", false));
     connection_update_state(ConnectionState::Reconnecting);
     b.app.ui.advance_ms(100);
@@ -321,7 +346,7 @@ fn the_open_page_notices_a_lost_link_and_removed_lights() {
 #[test]
 fn refloat_keeps_the_brightness() {
     let _g = fake::start();
-    let mut b = Board::open([READY | REFLOAT_BRIGHTNESS, 80, 30, 50]);
+    let mut b = Board::open([READY | REFLOAT_BRIGHTNESS, 80, 30, 20, 50]);
     assert_eq!(b.shown(), (false, false, 50.0, 30.0), "never above the maximum");
     b.key(Key::Return);
     for _ in 0..4 {

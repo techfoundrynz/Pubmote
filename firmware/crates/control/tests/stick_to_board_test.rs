@@ -286,8 +286,8 @@ fn requests_about_the_lights_never_delay_the_stick() {
     lights_set_read_interval(1000);
     run_for_ms(60);
     let (_, request) = light_requests(from)[0].clone();
-    assert_eq!(request[1..], [0; 4]);
-    let answer = [&[169, REM_LIGHTS], &SECRET.to_be_bytes()[..], &[request[0], 4, 80, 30, 100]].concat();
+    assert_eq!(request[1..], [0; 5]);
+    let answer = [&[169, REM_LIGHTS], &SECRET.to_be_bytes()[..], &[request[0], 4, 80, 30, 20, 100]].concat();
     espnow::receive(&BOARD, &answer, 6, -50);
     run_for_ms(20);
     assert!(lights_view().is_some_and(|lights| lights.riding == 80));

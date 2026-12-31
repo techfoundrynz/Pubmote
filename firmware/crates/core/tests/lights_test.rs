@@ -5,8 +5,8 @@ use pm_core::{
 };
 
 const SECRET: u32 = 1234;
-const STATE: BoardLights = BoardLights { flags: SET_UP | HAS_HIGH_BEAM, riding: 80, idle: 30, max: 100 };
-const READ: LightsChange = LightsChange { mask: 0, values: 0, riding: 0, idle: 0 };
+const STATE: BoardLights = BoardLights { flags: SET_UP | HAS_HIGH_BEAM, riding: 80, idle: 30, status: 20, max: 100 };
+const READ: LightsChange = LightsChange { mask: 0, values: 0, riding: 0, idle: 0, status: 0 };
 fn riding(percent: u8) -> LightsChange {
     LightsChange { mask: RIDING, riding: percent, ..READ }
 }
@@ -76,15 +76,15 @@ fn an_answer_does_not_undo_a_newer_change() {
     let mut lights = known();
     lights.change(&riding(50));
     assert_eq!(lights.next(20, SECRET), Some((2, riding(50))));
-    lights.change(&LightsChange { mask: IDLE, idle: 10, ..READ });
+    lights.change(&LightsChange { mask: IDLE | STATUS, idle: 10, status: 5, ..READ });
     lights.change(&riding(60));
     lights.received(2, BoardLights { riding: 50, ..STATE });
-    assert_eq!(lights.view(), Some(BoardLights { riding: 60, idle: 10, ..STATE }));
-    let both = LightsChange { mask: RIDING | IDLE, riding: 60, idle: 10, ..READ };
-    assert_eq!(sent(&mut lights, 40, 120), [(120, 3, both)]);
+    assert_eq!(lights.view(), Some(BoardLights { riding: 60, idle: 10, status: 5, ..STATE }));
+    let all = LightsChange { mask: RIDING | IDLE | STATUS, riding: 60, idle: 10, status: 5, ..READ };
+    assert_eq!(sent(&mut lights, 40, 120), [(120, 3, all)]);
     // Too late: this was before the change.
     lights.received(2, STATE);
-    assert_eq!(lights.view(), Some(BoardLights { riding: 60, idle: 10, ..STATE }));
+    assert_eq!(lights.view(), Some(BoardLights { riding: 60, idle: 10, status: 5, ..STATE }));
     lights.received(3, BoardLights { riding: 55, idle: 10, ..STATE });
     assert_eq!(lights.view(), Some(BoardLights { riding: 55, idle: 10, ..STATE }));
     // The same answer twice changes nothing.

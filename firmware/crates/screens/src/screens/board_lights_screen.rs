@@ -20,12 +20,14 @@ pub fn show_board_lights(state: &UiState) {
     state.set_lights_on(has(lights::ON));
     state.set_high_beam_on(has(lights::HIGH_BEAM));
     state.set_high_beam_supported(has(lights::HAS_HIGH_BEAM));
+    state.set_status_bar_supported(has(lights::HAS_STATUS_BAR));
     state.set_refloat_brightness(has(lights::REFLOAT_BRIGHTNESS));
     if !state.get_brightness_held() {
         let max = board.max.clamp(1, 100);
         state.set_max_brightness(max.into());
         state.set_riding_brightness(board.riding.min(max).into());
         state.set_idle_brightness(board.idle.min(max).into());
+        state.set_status_bar_brightness(board.status.min(max).into());
     }
 }
 
@@ -47,6 +49,7 @@ pub fn handle_board_lights_changed(mask: i32) {
             values: if state.get_high_beam_on() { lights::HIGH_BEAM } else { 0 },
             riding: percent(state.get_riding_brightness()),
             idle: percent(state.get_idle_brightness()),
+            status: percent(state.get_status_bar_brightness()),
         });
     });
 }

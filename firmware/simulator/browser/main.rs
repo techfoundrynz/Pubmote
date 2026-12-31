@@ -434,6 +434,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "shipping-mode-supported",
         "lights-on",
         "high-beam-supported",
+        "status-bar-supported",
     ] {
         set(ui, name, true);
     }
@@ -451,6 +452,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     set(ui, "vehicle-type", 1);
     set(ui, "riding-brightness", 80);
     set(ui, "idle-brightness", 30);
+    set(ui, "status-bar-brightness", 20);
     set(ui, "theme-h", 207);
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);

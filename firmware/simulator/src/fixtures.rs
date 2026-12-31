@@ -144,8 +144,10 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_vehicle_type(1);
     state.set_lights_on(true);
     state.set_high_beam_supported(true);
+    state.set_status_bar_supported(true);
     state.set_riding_brightness(80.0);
     state.set_idle_brightness(30.0);
+    state.set_status_bar_brightness(20.0);
     state.set_theme_h(207.0);
     state.set_theme_s(86.0);
     state.set_theme_l(95.0);
