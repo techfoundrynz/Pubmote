@@ -173,7 +173,16 @@ impl<I: I2c, P: OutputPin> Drv2605<I, P> {
             return;
         }
         logi!(TAG, "Playing vibration pattern: {}", pattern as i32);
-
+        self.play_quietly(pattern).await;
+        if pattern != HapticFeedbackPattern::None {
+            logi!(TAG, "Vibration pattern {} played successfully", pattern as i32);
+        }
+    }
+    /// Without a log line, for vibrations that come many times a second.
+    pub async fn play_quietly(&mut self, pattern: HapticFeedbackPattern) {
+        if !self.is_active() {
+            return;
+        }
         // Clear any existing waveforms
         self.go(false).await;
 
@@ -191,10 +200,10 @@ impl<I: I2c, P: OutputPin> Drv2605<I, P> {
             HapticFeedbackPattern::StrongBuzz => 14,
             HapticFeedbackPattern::Alert750ms => 15,
             HapticFeedbackPattern::Alert1000ms => 16,
+            HapticFeedbackPattern::SharpTick => 26, // The weakest of three. 25 and 24 are stronger.
         };
         self.write(REG_WAVESEQ1, effect).await;
         self.go(true).await;
-        logi!(TAG, "Vibration pattern {} played successfully", pattern as i32);
     }
     pub async fn stop(&mut self) {
         if !self.is_active() {

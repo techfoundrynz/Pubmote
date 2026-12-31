@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Haptics } from "haptics.slint";
 
 export component PageHeader inherits Rectangle {
     in property <string> text;
@@ -91,6 +92,6 @@ export component PageHeader inherits Rectangle {
                 }
             }
         }
-        clicked => { root.back(); }
+        clicked => { Haptics.tap(); root.back(); }
     }
 }

@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
 import { FocusHalo } from "focus-halo.slint";
+import { Haptics } from "haptics.slint";
 
 export component AppSlider inherits Rectangle {
     in-out property <float> value: 0;
@@ -18,7 +19,9 @@ export component AppSlider inherits Rectangle {
         first-in-group: root.first-in-group;
         last-in-group: root.last-in-group;
         adjusted(direction) => {
-            root.value = clamp(root.value + direction * root.step, root.minimum, root.maximum);
+            let next = clamp(root.value + direction * root.step, root.minimum, root.maximum);
+            if (next != root.value) { Haptics.step(); }
+            root.value = next;
             root.edited();
         }
     }

@@ -1,11 +1,7 @@
 //! The Board lights page and its icon on the Stats page. The values come from the board, and nothing is saved here.
 use crate::screens::ui_access::global;
 use pm_control::lights::*;
-use pm_core::{
-    haptic::HapticFeedbackPattern,
-    protocol::{LightsChange, lights},
-};
-use pm_services::haptic::haptic_vibrate;
+use pm_core::protocol::{LightsChange, lights};
 use pm_ui::UiState;
 
 /// Shows what is known about the lights, on both pages.
@@ -40,7 +36,6 @@ pub fn handle_board_lights_refresh() {
 pub fn handle_toggle_board_lights() {
     let Some(board) = lights_view() else { return };
     lights_change(&LightsChange { mask: lights::ON, values: !board.flags & lights::ON, ..Default::default() });
-    haptic_vibrate(HapticFeedbackPattern::DoubleClick);
     handle_board_lights_refresh();
 }
 

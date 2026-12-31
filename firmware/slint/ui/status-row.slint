@@ -4,6 +4,7 @@ import { LockIcon } from "lock-icon.slint";
 import { FootpadSensor } from "footpad-sensor.slint";
 import { BrightnessIcon } from "brightness-icon.slint";
 import { GestureArea } from "gesture-area.slint";
+import { Haptics } from "haptics.slint";
 
 export component StatusRow inherits Rectangle {
     in property <bool> is-connected: false;
@@ -67,8 +68,8 @@ export component StatusRow inherits Rectangle {
                     width: 44px * Theme.scale;
                     height: 40px * Theme.scale;
                     hold-duration: 600ms;
-                    tapped => { root.lights-clicked(); }
-                    long-pressed => { root.lights-long-pressed(); }
+                    tapped => { Haptics.tap(); root.lights-clicked(); }
+                    long-pressed => { Haptics.hold(); root.lights-long-pressed(); }
                     v-drag(d) => { root.menu-drag(d); }
                     v-drag-end(d) => { root.menu-drag-end(d); }
                     drag-cancelled => { root.menu-drag-cancel(); }

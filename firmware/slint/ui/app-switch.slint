@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Haptics } from "haptics.slint";
 
 export component AppSwitch inherits Rectangle {
     in-out property <bool> checked: false;
@@ -36,6 +37,7 @@ export component AppSwitch inherits Rectangle {
     
     TouchArea {
         clicked => {
+            Haptics.tap();
             root.checked = !root.checked;
             root.toggled();
         }

@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { GestureArea } from "gesture-area.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Haptics } from "haptics.slint";
 
 // Page indicator dots; lives in the page footer next to the Pager body
 export component PagerDots inherits Rectangle {
@@ -18,7 +19,11 @@ export component PagerDots inherits Rectangle {
         horizontal-adjustment: -1;
         first-in-group: root.first-in-group;
         last-in-group: root.last-in-group;
-        adjusted(direction) => { root.current-page = clamp(root.current-page - direction, 0, root.total-pages - 1); }
+        adjusted(direction) => {
+            let next = clamp(root.current-page - direction, 0, root.total-pages - 1);
+            if (next != root.current-page) { Haptics.step(); }
+            root.current-page = next;
+        }
     }
 
     Rectangle {

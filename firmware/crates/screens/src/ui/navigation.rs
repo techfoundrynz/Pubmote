@@ -14,17 +14,22 @@ use crate::{
     },
     ui_operation::ui_processing_active,
 };
+use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use pm_control::{
     input_router::*,
     remoteinputs::{
         input_pins_button_enabled, input_pins_joystick_enabled, input_pins_x_enabled, input_pins_y_enabled,
     },
 };
+use pm_core::haptic::HapticFeedbackPattern;
 use pm_hal::ResetReason;
-use pm_services::powermanagement::power_management_take_shipping_error;
+use pm_services::{
+    haptic::{haptic_tap, haptic_tick},
+    powermanagement::power_management_take_shipping_error,
+};
 use pm_settings::{input_state::settings_calibration_needed, state::settings_snapshot};
 use pm_ui::{
-    AppWindow, ColorSliderGenerator, Navigation, Screen, UiState,
+    AppWindow, ColorSliderGenerator, Haptics, Navigation, Screen, UiState,
     slint::{
         ComponentHandle, SharedString,
         platform::{Key, WindowEvent},
@@ -43,7 +48,7 @@ fn send_key(window: &AppWindow, key: Key, press: bool, release: bool) {
         window.window().dispatch_event(WindowEvent::KeyReleased { text });
     }
 }
-fn post_key_event(key: Key, press: bool, release: bool) {
+fn post_input(input: impl FnOnce(&AppWindow) + Send + 'static) {
     // Buttons init before the display; there is nothing to post to before the platform exists.
     if !ui_display_ready() {
         return;
@@ -52,24 +57,39 @@ fn post_key_event(key: Key, press: bool, release: bool) {
         if let Some(window) = get_slint_window()
             && !ui_processing_active()
         {
-            send_key(&window, key, press, release);
+            input(&window);
         }
     });
+}
+fn post_key_event(key: Key, press: bool, release: bool) {
+    post_input(move |window| send_key(window, key, press, release));
 }
 fn nav_dispatch_key(key: Key) {
     post_key_event(key, true, true);
 }
+/// The current key has moved the focus or changed a value. UI task only.
+static STEPPED: AtomicBool = AtomicBool::new(false);
+/// One step of the stick. It is felt once if it did something, even if it passed several items on the way.
+fn nav_step(key: Key) {
+    post_input(move |window| {
+        STEPPED.store(false, SeqCst);
+        send_key(window, key, true, true);
+        if STEPPED.load(SeqCst) {
+            haptic_tick();
+        }
+    });
+}
 fn nav_focus_next() {
-    nav_dispatch_key(if input_pins_x_enabled() { Key::DownArrow } else { Key::Tab });
+    nav_step(if input_pins_x_enabled() { Key::DownArrow } else { Key::Tab });
 }
 fn nav_focus_previous() {
-    nav_dispatch_key(if input_pins_x_enabled() { Key::UpArrow } else { Key::Backtab });
+    nav_step(if input_pins_x_enabled() { Key::UpArrow } else { Key::Backtab });
 }
 fn nav_left() {
-    nav_dispatch_key(Key::LeftArrow);
+    nav_step(Key::LeftArrow);
 }
 fn nav_right() {
-    nav_dispatch_key(Key::RightArrow);
+    nav_step(Key::RightArrow);
 }
 fn nav_back() {
     nav_dispatch_key(Key::Escape);
@@ -158,9 +178,16 @@ fn connect_callbacks(window: &AppWindow) {
         }
     });
 
+    let haptics = window.global::<Haptics>();
+    haptics.on_tap(|| haptic_tap(HapticFeedbackPattern::SingleClick));
+    // As a hold of the button that leaves a game.
+    haptics.on_hold(|| haptic_tap(HapticFeedbackPattern::SoftBuzz));
+    haptics.on_step(|| STEPPED.store(true, SeqCst));
+
     let state = window.global::<UiState>();
     state.set_show_fps(pm_board::SHOW_FPS);
     state.set_imu_supported(pm_board::IMU_ENABLED);
+    state.set_haptics_supported(pm_board::HAPTIC_ENABLED);
     state.set_joystick_supported(input_pins_joystick_enabled());
     state.set_joystick_x_supported(input_pins_x_enabled());
     state.set_joystick_y_supported(input_pins_y_enabled());

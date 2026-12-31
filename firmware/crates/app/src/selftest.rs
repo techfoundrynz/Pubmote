@@ -37,7 +37,7 @@ use pm_services::{
     buzzer::buzzer_set_tone,
     charge::charge_driver::{ChargeDiagnostics, charge_driver_get_diagnostics},
     console::{Command, Reply, console_write},
-    haptic::{haptic_stop_vibration, haptic_vibrate},
+    haptic::{haptic_alert, haptic_stop_vibration},
     i2c::i2c_read,
     imu::{imu_driver_get_raw_data, imu_driver_is_initialized},
     led::{led_clear_alert, led_set_alert},
@@ -854,7 +854,7 @@ async fn haptic() -> Verdict {
     const DRV2605: u8 = 0x5A;
     let mut status = [0];
     i2c_read(DRV2605, 0, &mut status, 500).await.map_err(failed("the driver chip does not answer"))?;
-    haptic_vibrate(HapticFeedbackPattern::Alert750ms);
+    haptic_alert(HapticFeedbackPattern::Alert750ms); // Also with the setting off
     delay_ticks(1000).await;
     haptic_stop_vibration();
     // Bits 7 to 5 are the chip: 3 is the DRV2605, 7 the DRV2605L.
