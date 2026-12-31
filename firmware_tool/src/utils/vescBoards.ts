@@ -41,15 +41,18 @@ export interface Board {
 
 /**
  * Boards by the name that they are sold under, only if their chip is known from a source.
- * Not known: Thor and Floatwheel controllers, CustomWheel module, AvaSpark RGB Gen 3.
+ * Not known: Floatwheel controllers, CustomWheel module, AvaSpark RGB Gen 3.
  */
 const PRODUCTS: Board[] = [
   // "equipped with an esp32 C3": https://avaspark.com/products/avaspark-rgb-mini
   { name: 'AvaSpark RGB Mini', chip: 'esp32c3' },
-  // The chip of these four comes from the maintainers of Pubmote.
+  // The chip of these comes from the maintainers of Pubmote.
   { name: 'ENNOID MK8-LCM', chip: 'esp32c3' },
   { name: 'ENNOID MK9-LCM', chip: 'esp32c3' },
   { name: 'Flipsky VESC Express', chip: 'esp32c3' },
+  { name: 'Fungineers Thor300', chip: 'esp32c3' },
+  { name: 'Fungineers Thor400', chip: 'esp32c3' },
+  { name: 'Fungineers Zeus', chip: 'esp32c3' },
   { name: 'Makerbase VESC Express', chip: 'esp32c3' },
   // hwconf/trampa/hw_xp_t.h
   { name: 'Trampa VESC Express', chip: 'esp32c3' },
