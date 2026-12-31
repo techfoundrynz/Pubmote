@@ -12,6 +12,7 @@ fn main() -> ! {
         Config {
             log_port: if pm_board::CONSOLE_UART { ConsolePort::Uart0 } else { ConsolePort::UsbSerialJtag },
             octal_psram: pm_board::PSRAM_OCTAL,
+            psram_mhz: pm_board::PSRAM_MHZ as u8,
             code_in_psram: pm_board::CODE_IN_PSRAM,
         },
         pm_app::boot::app_main,

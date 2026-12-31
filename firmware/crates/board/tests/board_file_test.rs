@@ -159,6 +159,8 @@ fn impossible_boards_fail() {
         ("data = [6, 7, 8, 9]", "mosi = 6\ndc = 7", "needs `data`"),
         ("\"co5300\"", "\"gc9a01\"", "needs `mosi` and `dc`"),
         ("width = 466", "width = 465", "must be even"),
+        ("psram = \"octal\"", "psram = \"octal\"\npsram_mhz = 100", "`psram_mhz` must be 80, or 120 with octal"),
+        ("psram = \"octal\"", "psram = \"quad\"\npsram_mhz = 120", "`psram_mhz` must be 80, or 120 with octal"),
     ] {
         let error = error(from, to);
         assert!(error.contains(message), "{error}");

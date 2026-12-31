@@ -3,6 +3,7 @@
 [module]
 flash = "qio"
 psram = "octal"
+psram_mhz = 120 # Experimental, see docs/design-choices.md
 code_in_psram = true
 console = "usb"
 

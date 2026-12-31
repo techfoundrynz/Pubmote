@@ -63,6 +63,7 @@ release = false          # true: part of releases and nightly builds, see step 5
 [module]                 # How the ESP32-S3 module is made. Look at its part number and data sheet.
 flash = "qio"            # "qio" is faster and needs all four data lines. "dio" always works
 psram = "octal"          # "octal" for modules with R8 in the name, "quad" for R2
+psram_mhz = 80           # Optional. 120 is experimental and only for octal PSRAM, see design-choices.md
 code_in_psram = true     # Runs the program from PSRAM. true with octal PSRAM, false with quad PSRAM
 console = "usb"          # "usb": the USB port of the chip. "uart": a USB-to-serial chip at GPIO 43 and 44
 

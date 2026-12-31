@@ -28,6 +28,8 @@ pub struct Board {
 struct Module {
     flash: Flash,
     psram: Psram,
+    /// 80 or 120. 120 is experimental, and only for octal PSRAM.
+    psram_mhz: Option<i32>,
     /// Runs the program from PSRAM, which is faster. Only useful with octal PSRAM.
     code_in_psram: bool,
     console: Console,
@@ -331,6 +333,11 @@ impl Board {
         if d.width <= 0 || d.height <= 0 || d.width % 2 != 0 || d.height % 2 != 0 {
             return fail("display: `width` and `height` must be even numbers");
         }
+        match m.psram_mhz {
+            None | Some(80) => {}
+            Some(120) if m.psram == Psram::Octal => {}
+            _ => return fail("module: `psram_mhz` must be 80, or 120 with octal PSRAM"),
+        }
         if p.battery.is_some() != p.battery_divider.is_some() {
             return fail("power: `battery` and `battery_divider` belong together");
         }
@@ -453,6 +460,7 @@ impl Board {
             out += &format!("pub const {name}: bool = {value};\n");
         }
         for (name, value) in [
+            ("PSRAM_MHZ", m.psram_mhz.unwrap_or(80)),
             ("HOR_RES", d.width),
             ("VER_RES", d.height),
             ("I2C_SDA", self.i2c.sda),

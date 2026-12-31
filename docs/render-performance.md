@@ -104,7 +104,6 @@ Measured with the older firmware. The design is the same, so think twice before 
 | Other DMA buffers than three of 14 lines | 18, 20 or 24 lines: at most +0.3 FPS. Four or five buffers: 0.5 FPS less |
 | Smaller DMA buffers (6 to 12 lines) | +0.2 to +1.3 FPS, but picture errors were reported and never explained |
 | Constants in PSRAM too, not only code | +0.12 FPS for 3 MB |
-| PSRAM at 120 MHz | Random crashes. Espressif calls it experimental |
 | Flash at 120 MHz | Does not work together with octal PSRAM |
 | Font tables in PSRAM and not in flash | No gain |
 | 64 KB data cache | Takes 32 KB of internal memory from the heap |

@@ -2,16 +2,23 @@
 //! works at 80 MHz: it does not look for the right moment to sample the data, and it does not test the memory.
 use super::{
     cache::{flush, without_caches},
+    chip_temperature,
     sync::{Critical, IPC},
+    system,
+    timer::Timer,
 };
-use crate::psram_timing::{PsramTuning, SETTINGS, Setting};
+use crate::{
+    ResetReason,
+    psram_timing::{FAST_CLOCKS, FAST_SETTINGS, FastTuning, PsramTuning, SETTINGS, Setting},
+};
 use core::{
     ptr::{self, null, null_mut},
     sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed},
 };
 use esp_hal::{
-    peripherals::PSRAM,
+    peripherals::{CPU_CTRL, PSRAM},
     psram::{Psram, PsramConfig, PsramMode},
+    system::CpuControl,
 };
 
 const TAG: &core::ffi::CStr = c"esp_psram";
@@ -27,9 +34,11 @@ pub fn psram_tuning() -> Option<PsramTuning> {
 static mut FAST_TEST: u32 = 0;
 /// Any number that memory does not hold by chance after power-on.
 const FAST_TEST_RUNS: u32 = 0x5EED_0080;
+/// The same for the test at 120 MHz.
+const FASTEST_TEST_RUNS: u32 = 0x5EED_0120;
 
 /// Returns the address and the size of PSRAM, or a size of 0 if it does not work. Only while one core runs.
-pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize) {
+pub(super) fn start(peripheral: PSRAM<'static>, octal: bool, mhz: u8) -> (*mut u8, usize) {
     let mode = if octal { PsramMode::OctalSpi } else { PsramMode::QuadSpi };
     let psram = Psram::new(peripheral, PsramConfig { mode, ..Default::default() });
     let (start, size) = psram.raw_parts();
@@ -47,7 +56,8 @@ pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize)
         return (start, 0);
     }
     // SAFETY: an aligned word in RTC memory, which only this function uses. The same for the write.
-    let stopped = unsafe { (&raw const FAST_TEST).read_volatile() } == FAST_TEST_RUNS;
+    let last = unsafe { (&raw const FAST_TEST).read_volatile() };
+    let stopped = last == FAST_TEST_RUNS;
     let mark = |value| unsafe { (&raw mut FAST_TEST).write_volatile(value) };
     let mut works = false;
     if octal {
@@ -75,7 +85,22 @@ pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize)
             false => crate::logw!(TAG, "PSRAM tuning fail: {tuning}"),
         }
     }
-    if !(octal && stopped) {
+    if octal && !stopped && mhz == 120 {
+        if last == FASTEST_TEST_RUNS || crashed() {
+            crate::logw!(TAG, "The last run crashed, so no 120 MHz this time");
+            // SAFETY: only this function uses it.
+            unsafe { (&raw mut SAVED).write_volatile([0; 2]) };
+        } else {
+            mark(FASTEST_TEST_RUNS);
+            // SAFETY: nothing uses this memory yet, and only one core runs.
+            works = unsafe { start_fast() && test(start, size) };
+            if !works {
+                go_to_80_mhz();
+            }
+            mark(FAST_TEST_RUNS);
+        }
+    }
+    if !works && !(octal && stopped) {
         // SAFETY: nothing uses this memory yet.
         works = unsafe { test(start, size) };
     }
@@ -93,6 +118,100 @@ pub(super) fn start(peripheral: PSRAM<'static>, octal: bool) -> (*mut u8, usize)
         crate::loge!(TAG, "External RAM failed memory test!");
     }
     (start, if works { size } else { 0 })
+}
+
+/// A wrong read at 120 MHz can look like any other crash.
+fn crashed() -> bool {
+    use ResetReason::*;
+    matches!(system::reset_reason(), Panic | IntWdt | TaskWdt | Wdt | CpuLockup)
+}
+/// The setting for 120 MHz and the temperatures of the chip in °C it is good for. The second word is the first one
+/// inverted. The remote keeps it while it is off, so most starts need no new measurement.
+#[esp_hal::ram(unstable(rtc_slow, persistent))]
+static mut SAVED: [u32; 2] = [0; 2];
+fn saved() -> Option<(u8, i8, i8)> {
+    // SAFETY: only `start` uses it.
+    let [value, inverted] = unsafe { (&raw const SAVED).read_volatile() };
+    let [setting, coldest, warmest, _] = value.to_le_bytes();
+    (value == !inverted && (setting as usize) < FAST_SETTINGS.len()).then_some((setting, coldest as i8, warmest as i8))
+}
+/// What [`follow_temperature`] needs: the setting for 80 MHz and the temperatures in °C that 120 MHz is good for.
+static FAST: Critical<Option<(PsramTuning, i8, i8)>> = Critical::new(None);
+
+/// Goes to 120 MHz if a setting works with enough reserve for other temperatures.
+///
+/// # Safety
+/// Nothing may use PSRAM, and the other core must not run.
+unsafe fn start_fast() -> bool {
+    chip_temperature::start();
+    let (Some(slow), Some(now)) = (TUNING.get(), chip_temperature::read()) else { return false };
+    let known =
+        saved().filter(|(_, coldest, warmest)| (coldest.saturating_add(10)..warmest.saturating_sub(10)).contains(&now));
+    let (setting, coldest, warmest) = match known {
+        Some(known) => known,
+        None => {
+            // SAFETY: promised by the caller. `measure_fast` and `apply` are in RAM.
+            let good = IPC.lock(|| unsafe {
+                let good = measure_fast();
+                apply(&HIGH_SPEED, ram_setting(slow.setting));
+                good
+            });
+            let Some(tuning) = FastTuning::choose(&good) else {
+                crate::logw!(TAG, "No setting for 120 MHz has enough reserve");
+                return false;
+            };
+            let new = (tuning.setting, now.saturating_sub(tuning.colder), now.saturating_add(tuning.warmer));
+            let value = u32::from_le_bytes([new.0, new.1 as u8, new.2 as u8, 0]);
+            // SAFETY: only `start` uses it.
+            unsafe { (&raw mut SAVED).write_volatile([value, !value]) };
+            new
+        }
+    };
+    // SAFETY: promised by the caller. The settings are in RAM.
+    IPC.lock(|| unsafe { apply(&FAST_SPEED, RAM_FAST_SETTINGS[setting as usize]) });
+    let tuning = PsramTuning { setting: Some(setting), mhz: 120, ..slow };
+    TUNING.set(Some(tuning));
+    FAST.set(Some((slow, coldest, warmest)));
+    crate::logi!(TAG, "PSRAM {tuning}, good from {coldest} to {warmest} °C, now {now} °C");
+    true
+}
+/// Only while the other core does not run.
+fn go_to_80_mhz() {
+    if let Some((slow, ..)) = FAST.with(Option::take) {
+        // SAFETY: promised by the caller. `apply` is in RAM.
+        IPC.lock(|| unsafe { apply(&HIGH_SPEED, ram_setting(slow.setting)) });
+        TUNING.set(Some(slow));
+    }
+}
+/// Goes back to 80 MHz before the chip gets too warm or too cold for the setting. Call it after the start.
+pub(super) fn follow_temperature() {
+    if FAST.get().is_none() {
+        return;
+    }
+    // The PHY library uses the sensor too, so a single odd value does not count.
+    static ODD: AtomicU8 = AtomicU8::new(0);
+    let check = || {
+        let (Some((_, coldest, warmest)), Some(now)) = (FAST.get(), chip_temperature::read()) else { return };
+        if (coldest..=warmest).contains(&now) {
+            ODD.store(0, Relaxed);
+        } else if ODD.load(Relaxed) == 0 {
+            ODD.store(1, Relaxed);
+        } else {
+            // SAFETY: core 1 only gets stopped for a moment, and nothing else uses this driver now.
+            let cores = CpuControl::new(unsafe { CPU_CTRL::steal() });
+            let stopped = cores.park_other_core();
+            go_to_80_mhz();
+            drop(stopped);
+            crate::logw!(TAG, "PSRAM goes back to 80 MHz at {now} °C");
+        }
+    };
+    match Timer::new(c"psram", check) {
+        Ok(timer) => {
+            timer.start_now(1_000_000);
+            core::mem::forget(timer);
+        }
+        Err(_) => go_to_80_mhz(),
+    }
 }
 
 /// Slows flash and PSRAM down to 20 MHz. Then both work at any CPU clock. The delays for 80 MHz only fit the
@@ -178,7 +297,8 @@ struct Speed {
 }
 const CORE_80_MHZ: u32 = 0;
 const CORE_160_MHZ: u32 = 2;
-/// The clock registers for a clock of the core divided by `n`, an even number or 1.
+const CORE_240_MHZ: u32 = 3;
+/// The clock registers for a clock of the core divided by `n`, an even number, 1 or 3.
 const fn divided_by(n: u32) -> u32 {
     if n == 1 { 1 << 31 } else { (n - 1) << 16 | (n / 2 - 1) << 8 | (n - 1) }
 }
@@ -188,11 +308,16 @@ static LOW_SPEED: Speed = Speed { core: CORE_80_MHZ, flash: divided_by(4), psram
 /// Both at 80 MHz.
 #[esp_hal::ram]
 static HIGH_SPEED: Speed = Speed { core: CORE_160_MHZ, flash: divided_by(2), psram: divided_by(2) };
+/// Flash at 80 MHz and PSRAM at 120 MHz.
+#[esp_hal::ram]
+static FAST_SPEED: Speed = Speed { core: CORE_240_MHZ, flash: divided_by(3), psram: divided_by(2) };
 /// Flash at 80 MHz and PSRAM at 40 MHz, which needs no tuning in ESP-IDF.
 #[esp_hal::ram]
 static HALF_SPEED: Speed = Speed { core: CORE_80_MHZ, flash: divided_by(1), psram: divided_by(2) };
 #[esp_hal::ram]
 static RAM_SETTINGS: [Setting; SETTINGS.len()] = SETTINGS;
+#[esp_hal::ram]
+static RAM_FAST_SETTINGS: [Setting; FAST_SETTINGS.len()] = FAST_SETTINGS;
 const NO_DELAY: Setting = Setting { din_mode: 0, din_num: 0, extra_dummy: 0 };
 
 fn ram_setting(number: Option<u8>) -> Setting {
@@ -385,68 +510,177 @@ unsafe extern "C" fn __wrap_esp_rom_opiflash_exec_cmd(
     }
 }
 
-/// Writes a pattern at low speed and reads it at high speed with each setting.
-/// Returns the settings that worked, as bits.
+/// Writes the pattern that [`good_settings`] reads.
+///
+/// # Safety
+/// The first 64 bytes of PSRAM must be unused. The caches must be off, and the caller in RAM.
+#[inline(always)]
+unsafe fn write_pattern() {
+    // SAFETY: promised by the caller. The ROM function runs from ROM, and all data is in internal RAM.
+    unsafe {
+        set_speed(&LOW_SPEED);
+        set_delay(NO_DELAY);
+        set_extra_dummy(0);
+        let words = [TEST_WORD; PART];
+        change(SPI1 + DDR, FMEM_VAR_DUMMY, FMEM_VAR_DUMMY);
+        let mut part = 0;
+        while part < PARTS {
+            command(SYNC_WRITE, part, WRITE_DUMMY, words.as_ptr(), null_mut());
+            part += 1;
+        }
+        change(SPI1 + DDR, FMEM_VAR_DUMMY, 0);
+        change(SPI0 + SMEM_TIMING_CALI, 0, TIMING_CLK_ENA);
+    }
+}
+/// Reads the pattern with each setting, at the speed that is set. Returns the settings that worked, as bits.
+///
+/// # Safety
+/// As for [`write_pattern`]. The settings must be in RAM.
+#[inline(always)]
+unsafe fn good_settings(settings: *const Setting) -> u16 {
+    // SAFETY: as above.
+    unsafe {
+        let rom_dummy = &raw mut (*rom_spiflash_legacy_data).dummy_len_plus[1];
+        let own_dummy = rom_dummy.read_volatile();
+        let mut good = 0;
+        let mut number = 0;
+        while number < SETTINGS.len() {
+            let setting = settings.add(number).read_volatile();
+            set_delay(setting);
+            rom_dummy.write_volatile(own_dummy + setting.extra_dummy);
+            let mut words = [0; PART];
+            let mut same = true;
+            let mut part = 0;
+            while part < PARTS {
+                let mut n = 0;
+                while n < 16 {
+                    write(SPI1 + W0 + n * 4, 0);
+                    n += 1;
+                }
+                command(SYNC_READ, part, READ_DUMMY, null(), words.as_mut_ptr());
+                n = 0;
+                while n < PART {
+                    let word = words.as_mut_ptr().add(n);
+                    same &= word.read_volatile() == TEST_WORD;
+                    // Of the pattern, no bit may be left for the next round.
+                    word.write_volatile(0);
+                    n += 1;
+                }
+                part += 1;
+            }
+            if same {
+                good |= 1 << number;
+            }
+            number += 1;
+        }
+        rom_dummy.write_volatile(own_dummy);
+        good
+    }
+}
+/// Safe values before the caches come back.
+#[inline(always)]
+unsafe fn end_measurement() {
+    // SAFETY: as above. The ROM leaves 32-bit addresses on, and the flash has 24 bits.
+    unsafe {
+        change(SPI1 + CACHE_FCTRL, CACHE_USR_CMD_4BYTE, 0);
+        set_speed(&LOW_SPEED);
+        set_delay(NO_DELAY);
+    }
+}
+/// Returns the settings that work at 80 MHz, as bits.
 ///
 /// # Safety
 /// The first 64 bytes of PSRAM must be unused. Interrupts must be off, and the other core must not run.
 #[esp_hal::ram]
 unsafe fn measure() -> u16 {
-    // SAFETY: promised by the caller. The ROM function runs from ROM, and all data is in internal RAM.
+    // SAFETY: promised by the caller.
     unsafe {
         without_caches(|| {
-            set_speed(&LOW_SPEED);
-            set_delay(NO_DELAY);
-            set_extra_dummy(0);
-            let mut words = [TEST_WORD; PART];
-            change(SPI1 + DDR, FMEM_VAR_DUMMY, FMEM_VAR_DUMMY);
-            let mut part = 0;
-            while part < PARTS {
-                command(SYNC_WRITE, part, WRITE_DUMMY, words.as_ptr(), null_mut());
-                part += 1;
-            }
-            change(SPI1 + DDR, FMEM_VAR_DUMMY, 0);
-
+            write_pattern();
             set_speed(&HIGH_SPEED);
-            change(SPI0 + SMEM_TIMING_CALI, 0, TIMING_CLK_ENA);
-            let rom_dummy = &raw mut (*rom_spiflash_legacy_data).dummy_len_plus[1];
-            let own_dummy = rom_dummy.read_volatile();
-            let mut good = 0;
-            let mut number = 0;
-            while number < SETTINGS.len() {
-                let setting = (&raw const RAM_SETTINGS).cast::<Setting>().add(number).read_volatile();
-                set_delay(setting);
-                rom_dummy.write_volatile(own_dummy + setting.extra_dummy);
-                let mut same = true;
-                part = 0;
-                while part < PARTS {
-                    let mut n = 0;
-                    while n < 16 {
-                        write(SPI1 + W0 + n * 4, 0);
-                        n += 1;
-                    }
-                    command(SYNC_READ, part, READ_DUMMY, null(), words.as_mut_ptr());
-                    n = 0;
-                    while n < PART {
-                        let word = words.as_mut_ptr().add(n);
-                        same &= word.read_volatile() == TEST_WORD;
-                        // Of the pattern, no bit may be left for the next round.
-                        word.write_volatile(0);
-                        n += 1;
-                    }
-                    part += 1;
-                }
-                if same {
-                    good |= 1 << number;
-                }
-                number += 1;
+            let good = good_settings((&raw const RAM_SETTINGS).cast());
+            end_measurement();
+            good
+        })
+    }
+}
+
+unsafe extern "C" {
+    fn esp_rom_regi2c_read(block: u8, host: u8, register: u8) -> u8;
+    fn rom_i2c_writeReg(block: u8, host: u8, register: u8, value: u8);
+    fn ets_delay_us(us: u32);
+}
+/// The PLL, from which CPU and memory get their clocks, and its registers.
+const PLL: (u8, u8) = (0x66, 1);
+const PLL_REFERENCE: u8 = 2;
+const PLL_MULTIPLIER: u8 = 3;
+const PLL_BIAS: u8 = 9;
+const PLL_CONTROL: usize = 0x6000_E040;
+const PLL_CALIBRATE: u32 = 1 << 3;
+const PLL_HOLD: u32 = 1 << 2;
+const PLL_CALIBRATED: u32 = 1 << 24;
+const CPU_CLOCK: usize = 0x600C_0010;
+const CPU_CLOCK_SELECT: u32 = 3;
+const CLOCK_SOURCE: usize = 0x600C_0060;
+const FROM_PLL: u32 = 1 << 10;
+const SOURCE: u32 = 3 << 10;
+/// The USB port, whose clock comes from the PLL too, and its pull-up on D+.
+const USB_CONFIG: usize = 0x6003_8018;
+const USB_OWN_PULL: u32 = 1 << 8;
+const USB_PULL_UP: u32 = 1 << 9;
+
+#[inline(always)]
+unsafe fn set_pll(reference: u8, multiplier: u8, bias: u8) {
+    // SAFETY: the caller passes valid values, as `clk_ll_bbpll_set_frequency_for_mspi_tuning` in ESP-IDF does.
+    unsafe {
+        // The CPU must not lose its clock.
+        change(CLOCK_SOURCE, SOURCE, 0);
+        change(PLL_CONTROL, PLL_HOLD, 0);
+        change(PLL_CONTROL, 0, PLL_CALIBRATE);
+        rom_i2c_writeReg(PLL.0, PLL.1, PLL_REFERENCE, reference);
+        rom_i2c_writeReg(PLL.0, PLL.1, PLL_MULTIPLIER, multiplier);
+        rom_i2c_writeReg(PLL.0, PLL.1, PLL_BIAS, bias);
+        while read(PLL_CONTROL) & PLL_CALIBRATED == 0 {}
+        ets_delay_us(10);
+        change(PLL_CONTROL, PLL_CALIBRATE, 0);
+        change(PLL_CONTROL, 0, PLL_HOLD);
+        change(CLOCK_SOURCE, SOURCE, FROM_PLL);
+    }
+}
+/// Tries the settings for 120 MHz with a PLL of 424 to 600 MHz. A quarter of that is the clock of PSRAM. A setting
+/// that works at many clocks also works when the chip gets warmer or colder.
+///
+/// # Safety
+/// As for [`measure`].
+#[esp_hal::ram]
+unsafe fn measure_fast() -> [u16; FAST_CLOCKS] {
+    // SAFETY: promised by the caller.
+    unsafe {
+        without_caches(|| {
+            write_pattern();
+            // A computer must see that the port is gone. Otherwise it no longer answers until someone unplugs it.
+            let usb = read(USB_CONFIG);
+            write(USB_CONFIG, usb & !USB_PULL_UP | USB_OWN_PULL);
+            ets_delay_us(10_000);
+            // Otherwise the CPU would run at up to 300 MHz.
+            let cpu = read(CPU_CLOCK) & CPU_CLOCK_SELECT;
+            change(CPU_CLOCK, CPU_CLOCK_SELECT, 0);
+            let reference = esp_rom_regi2c_read(PLL.0, PLL.1, PLL_REFERENCE);
+            let multiplier = esp_rom_regi2c_read(PLL.0, PLL.1, PLL_MULTIPLIER);
+            let bias = esp_rom_regi2c_read(PLL.0, PLL.1, PLL_BIAS);
+            set_speed(&FAST_SPEED);
+            let mut good = [0u16; FAST_CLOCKS];
+            let mut n = 0;
+            while n < FAST_CLOCKS {
+                // 40 MHz * (multiplier + 4) / 10
+                set_pll(reference & !0xF | 9, (102 + 2 * n) as u8, bias & !3 | 2);
+                good.as_mut_ptr().add(n).write_volatile(good_settings((&raw const RAM_FAST_SETTINGS).cast()));
+                n += 1;
             }
-            rom_dummy.write_volatile(own_dummy);
-            // The ROM leaves 32-bit addresses on, and the flash has 24 bits.
-            change(SPI1 + CACHE_FCTRL, CACHE_USR_CMD_4BYTE, 0);
-            // Safe values again before the caches come back.
-            set_speed(&LOW_SPEED);
-            set_delay(NO_DELAY);
+            set_pll(reference, multiplier, bias);
+            change(CPU_CLOCK, CPU_CLOCK_SELECT, cpu);
+            write(USB_CONFIG, usb);
+            end_measurement();
             good
         })
     }

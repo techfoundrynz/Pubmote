@@ -3,6 +3,7 @@ pub mod adc;
 pub mod ble_port;
 pub mod boot;
 mod cache;
+mod chip_temperature;
 mod code_ram;
 pub mod console;
 pub mod coredump;
