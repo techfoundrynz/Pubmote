@@ -25,7 +25,7 @@ export component MenuScreen inherits Page {
     in property <bool> dimming-mode-supported: false;
     in property <string> led-mode-label: "";
     in property <bool> led-mode-supported: false;
-    in-out property <int> scroll-offset-y: 0;
+    in-out property <length> scroll-offset-y;
     // Returning to Stats resets the menu, which stays visible during the exit animation.
     // Assigning content-y also stops a scroll that a focus move started.
     in property <bool> reset-scroll: false;
@@ -52,10 +52,10 @@ export component MenuScreen inherits Page {
     flick := Flickable {
         content-height: menu-layout.min-height;
         init => {
-            self.content-y = -root.scroll-offset-y * 1px;
+            self.content-y = -root.scroll-offset-y;
         }
         changed content-y => {
-            if (!root.reset-scroll) { root.scroll-offset-y = -self.content-y / 1px; }
+            if (!root.reset-scroll) { root.scroll-offset-y = -self.content-y; }
         }
         menu-layout := VerticalLayout {
             padding-top: Theme.seam-size;

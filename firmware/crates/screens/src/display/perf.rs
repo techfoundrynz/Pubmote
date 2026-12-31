@@ -22,6 +22,8 @@ pub static SLINT_ESP_RENDER_US: AtomicU32 = AtomicU32::new(0);
 /// Waiting for the panel transfer.
 pub static SLINT_ESP_FLUSH_US: AtomicU32 = AtomicU32::new(0);
 pub static SLINT_ESP_DIRTY_PX: AtomicU32 = AtomicU32::new(0);
+/// Slides that had to wait until the new page was drawn.
+pub static INCOMING_PAGES_DRAWN: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Frame {

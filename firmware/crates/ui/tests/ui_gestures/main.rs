@@ -342,14 +342,14 @@ fn returning_to_stats_resets_menu_selection_and_scroll() {
         render(&w);
     }
     settle(&w);
-    assert!(state.get_scroll_offset_y() > 0, "Lower menu items scroll into view");
+    assert!(state.get_scroll_offset_y() > 0.0, "Lower menu items scroll into view");
     state.set_screen(Screen::Stats);
     settle(&w);
-    assert_eq!(state.get_scroll_offset_y(), 0);
+    assert_eq!(state.get_scroll_offset_y(), 0.0);
     assert!(!app.global::<Navigation>().get_active());
     state.set_screen(Screen::Menu);
     settle(&w);
-    assert_eq!(state.get_scroll_offset_y(), 0, "Menu reopens at the top");
+    assert_eq!(state.get_scroll_offset_y(), 0.0, "Menu reopens at the top");
     key(&app, Return); // reveal default focus
     assert_eq!(connects.get(), 0);
     settle(&w);
@@ -381,10 +381,10 @@ fn leaving_the_menu_while_it_scrolls_resets_it() {
         wait(steps);
         state.set_screen(Screen::Stats);
         wait(100);
-        assert_eq!(state.get_scroll_offset_y(), 0, "Left after {steps} steps");
+        assert_eq!(state.get_scroll_offset_y(), 0.0, "Left after {steps} steps");
         state.set_screen(Screen::Menu);
         wait(100);
-        assert_eq!(state.get_scroll_offset_y(), 0, "Menu reopens at the top after {steps} steps");
+        assert_eq!(state.get_scroll_offset_y(), 0.0, "Menu reopens at the top after {steps} steps");
     }
 }
 

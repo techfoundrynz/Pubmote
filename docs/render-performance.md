@@ -38,6 +38,9 @@ once into pictures in PSRAM, and each frame of the slide is put together from th
   slide.
 - Nothing is copied while a page moves under a finger or on its way. When it has come to rest, the screen is drawn once
   more, for a new picture.
+- The picture of the menu is kept for the way back, so that slide does not wait for a drawing. It is only used if the
+  menu still looks the same (`MenuLook`). **A new value on the menu page must be added there**, or the slide shows the old
+  one. When the menu leaves, the focus mark and the pressed look are taken out of its picture first.
 - A turn of the screen, or a new touch during the slide, ends it, and the ordinary drawing takes over.
 
 ## Numbers
