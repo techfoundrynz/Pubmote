@@ -20,12 +20,14 @@ if nothing else has run on this core meanwhile, so that the watchdog is fed.</li
 <p><strong>Slides between pages</strong> (<code>page_cache.rs</code>). Drawing two moving pages in each frame is too slow. So both are drawn
 once into pictures in PSRAM, and each frame of the slide is put together from them, line by line.</p>
 <ul>
-<li>Only for horizontal slides.</li>
+<li>Only for slides to the side, and for the menu over the stats page. While a finger drags the menu, and after it lets go,
+the menu is drawn the ordinary way, because drawing the pictures would stop it for a moment.</li>
 <li>The two pictures take 868,624 bytes at 466x466, and 823,280 at 410x502. Dialogs, games and long operations free
 the memory. If there is not enough, slides are drawn the ordinary way.</li>
 <li>Drawing the pictures takes about 60 ms. The clock of the animations stands still meanwhile, so the slide does not
 start with a jump.</li>
-<li>The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still.</li>
+<li>The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still, and so
+does the stats page while the menu closes: during a ride it changes all the time, and drawing it takes two frames.</li>
 <li>Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
 If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
 slide.</li>

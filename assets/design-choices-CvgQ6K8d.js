@@ -330,7 +330,8 @@ version. See <a href="/docs/settings-console/">Settings console</a>.</li>
 <ul>
 <li><strong><code>pm-hal</code> has a version for the computer</strong>, so tests and simulator run the real code of all other crates.</li>
 <li><strong>Recorded data is the reference</strong> for packets, stick values, NVS, LittleFS and the charger registers. The files in
-<code>firmware/tests/golden</code> come from the firmware up to 0.12 and from the libraries of ESP-IDF.</li>
+<code>firmware/tests/golden</code> come from the firmware up to 0.12 and from the libraries of ESP-IDF. The button part of
+<code>input/inputs.txt</code> was recorded again when the double click no longer waited for a third press.</li>
 <li><strong>The same bits</strong>, not nearly the same: the stick curve uses its own <code>powf</code> and <code>fmaf</code>, so a computer and the
 remote give equal results. See <a href="/docs/testing/">Testing</a>.</li>
 </ul>
