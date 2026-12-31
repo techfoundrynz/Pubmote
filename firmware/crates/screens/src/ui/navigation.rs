@@ -184,6 +184,7 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_menu_toggle_dimming(handle_menu_toggle_dimming);
     state.on_menu_toggle_led(handle_menu_toggle_led);
     state.on_open_board_lights(|| set_screen(Screen::BoardLights));
+    state.on_toggle_board_lights(handle_toggle_board_lights);
     state.on_board_lights_back(|| set_screen(Screen::Stats));
     state.on_board_lights_refresh(handle_board_lights_refresh);
     state.on_board_lights_changed(handle_board_lights_changed);

@@ -109,6 +109,11 @@ impl Board {
         });
         self.run(120);
     }
+    /// Does not lift the finger.
+    fn hold(&mut self, (x, y): (f32, f32), ms: i64) {
+        self.pointer(x, y, Some(true));
+        self.run(ms - 120);
+    }
     fn tap(&mut self, x: f32, y: f32) {
         self.pointer(x, y, Some(true));
         self.pointer(x, y, Some(false));
@@ -127,9 +132,8 @@ fn colour(pixel: Rgb8Pixel) -> &'static str {
 }
 // Places on the page, for a panel of 240 pixels.
 const SWITCHES: f32 = 180.0;
-const LIGHTS_ROW: f32 = 66.0;
-const HIGH_BEAM_ROW: f32 = 110.0;
-const RIDING_SLIDER: f32 = 175.0;
+const HIGH_BEAM_ROW: f32 = 66.0;
+const RIDING_SLIDER: f32 = 131.0;
 
 #[test]
 fn the_icon_shows_the_lights_and_opens_the_page() {
@@ -172,10 +176,12 @@ fn a_swipe_that_starts_on_the_icon_drags_the_menu() {
     let (start, end) = (y - 15.0, VER_RES as f32 / scale() - 1.0);
     let before = b.app.ui.render();
     b.pointer(x, start, Some(true));
-    for step in 1..=((end - start) / 2.0) as u8 {
-        b.pointer(x, start + 2.0 * f32::from(step), None);
+    for step in 1..=((end - start) / 4.0) as u8 {
+        b.pointer(x, start + 4.0 * f32::from(step), None);
     }
     assert!(b.app.ui.render().differences(&before) > HOR_RES as usize, "no menu under the finger");
+    b.run(1000);
+    assert_eq!(b.changes, []);
     b.pointer(x, end, Some(false));
     // The smallest panel has too little room below the icon for a whole swipe.
     let enough = (end - start) * scale() > 55.0;
@@ -210,13 +216,9 @@ fn everything_can_be_changed_by_touch() {
     let _g = fake::start();
     let mut b = Board::open([READY, 80, 30, 100]);
     assert_eq!((b.message().as_str(), b.shown()), ("", (false, false, 80.0, 30.0)));
-    b.tap(SWITCHES, LIGHTS_ROW);
-    assert_eq!(b.lights, [READY | ON, 80, 30, 100]);
     b.tap(SWITCHES, HIGH_BEAM_ROW);
-    assert_eq!(b.lights, [READY | ON | HIGH_BEAM, 80, 30, 100]);
-    b.tap(SWITCHES, LIGHTS_ROW);
-    assert_eq!(b.shown(), (false, true, 80.0, 30.0));
-    assert_eq!(b.changes, [1, 2, 1]);
+    assert_eq!(b.lights, [READY | HIGH_BEAM, 80, 30, 100]);
+    assert_eq!((b.shown(), &b.changes[..]), ((false, true, 80.0, 30.0), &[HIGH_BEAM][..]));
 
     b.pointer(150.0, RIDING_SLIDER, Some(true));
     b.pointer(130.0, RIDING_SLIDER, None);
@@ -230,7 +232,7 @@ fn everything_can_be_changed_by_touch() {
     b.pointer(110.0, RIDING_SLIDER, Some(false));
     b.run(1200);
     assert_eq!(b.shown(), (true, false, 5.0, 30.0));
-    assert!(b.changes[3..].iter().all(|mask| *mask == RIDING), "{:?}", b.changes);
+    assert!(b.changes[1..].iter().all(|mask| *mask == RIDING), "{:?}", b.changes);
 }
 
 #[test]
@@ -240,9 +242,7 @@ fn everything_can_be_changed_by_stick() {
     b.key(Key::Return); // Only shows the mark.
     assert_eq!(b.changes, []);
     b.key(Key::Return);
-    b.key(Key::Tab);
-    b.key(Key::Return);
-    assert_eq!(b.lights, [READY | ON | HIGH_BEAM, 80, 30, 100]);
+    assert_eq!(b.lights, [READY | HIGH_BEAM, 80, 30, 100]);
     b.key(Key::Tab);
     b.key(Key::Return);
     b.key(Key::Backtab);
@@ -253,7 +253,7 @@ fn everything_can_be_changed_by_stick() {
     b.key(Key::Tab); // The way ends here.
     b.key(Key::Return);
     b.key(Key::Tab);
-    assert_eq!(b.lights, [READY | ON | HIGH_BEAM, 90, 25, 100]);
+    assert_eq!(b.lights, [READY | HIGH_BEAM, 90, 25, 100]);
     b.key(Key::Escape); // ends the change
     b.app.assert_screen(Screen::BoardLights);
     b.app.ui.key(Key::Escape);
@@ -263,12 +263,40 @@ fn everything_can_be_changed_by_stick() {
 #[test]
 fn an_unanswered_change_goes_back() {
     let _g = fake::start();
-    let mut b = Board::open([READY, 80, 30, 100]);
+    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let icon = b.icon();
     b.answers = false;
-    b.tap(SWITCHES, LIGHTS_ROW);
-    assert!(b.shown().0);
+    b.hold(icon, 620);
+    assert_eq!(b.colour_at(icon), "grey");
     b.run(700);
-    assert!(!b.shown().0);
+    assert_eq!(b.colour_at(icon), "yellow");
+}
+
+#[test]
+fn holding_the_icon_toggles_the_lights_once() {
+    let _g = fake::start();
+    let mut b = Board::new([READY | ON, 80, 30, 100], true);
+    let (x, y) = b.icon();
+    b.hold((x, y), 500);
+    assert_eq!(b.changes, []);
+    b.run(3000); // The finger is still there.
+    assert_eq!((&b.changes[..], b.lights[0], b.colour_at((x, y))), (&[ON][..], READY, "grey"));
+    b.pointer(x, y - 40.0, None);
+    b.pointer(x, y - 40.0, Some(false));
+    b.run(400);
+    b.app.assert_screen(Screen::Stats);
+    b.hold((x, y), 700);
+    b.pointer(x, y, Some(false));
+    assert_eq!((&b.changes[..], b.lights[0], b.icon()), (&[ON, ON][..], READY | ON, (x, y)));
+    b.app.assert_screen(Screen::Stats);
+
+    // The link goes away under the finger.
+    b.hold((x, y), 300);
+    connection_update_state(ConnectionState::Reconnecting);
+    b.run(700);
+    b.pointer(x, y, Some(false));
+    assert_eq!(b.changes.len(), 2);
+    b.app.assert_screen(Screen::Stats);
 }
 
 #[test]
@@ -314,4 +342,13 @@ fn refloat_keeps_the_brightness() {
     b.pointer(110.0, RIDING_SLIDER, None);
     b.pointer(110.0, RIDING_SLIDER, Some(false));
     assert!(b.changes.len() > 1);
+
+    // Nothing to change is left: only the arrow takes the stick.
+    b.lights[0] = SET_UP | REFLOAT_BRIGHTNESS;
+    b.run(1200);
+    b.changes.clear();
+    b.key(Key::Tab);
+    b.key(Key::Return);
+    b.app.assert_screen(Screen::Stats);
+    assert_eq!(b.changes, []);
 }

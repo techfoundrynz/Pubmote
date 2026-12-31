@@ -28,6 +28,7 @@ export component StatsScreen inherits Rectangle {
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
     callback lights-clicked();
+    callback lights-long-pressed();
 
     in property <string> secondary-stat-left-value: "";
     in property <string> secondary-stat-left-label: "";
@@ -73,6 +74,7 @@ export component StatsScreen inherits Rectangle {
         secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
         board-battery-clicked => { root.board-battery-clicked(); }
         lights-clicked => { root.lights-clicked(); }
+        lights-long-pressed => { root.lights-long-pressed(); }
         menu-drag(d) => { root.menu-drag(d); }
         menu-drag-end(d) => { root.menu-drag-end(d); }
         menu-drag-cancel => { root.menu-drag-cancel(); }
@@ -104,6 +106,7 @@ export component StatsScreen inherits Rectangle {
         secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
         board-battery-clicked => { root.board-battery-clicked(); }
         lights-clicked => { root.lights-clicked(); }
+        lights-long-pressed => { root.lights-long-pressed(); }
         menu-drag(d) => { root.menu-drag(d); }
         menu-drag-end(d) => { root.menu-drag-end(d); }
         menu-drag-cancel => { root.menu-drag-cancel(); }

@@ -1,24 +1,9 @@
-// The Board lights page: the switches and the brightness of the lights on the board, or a message instead.
+// The Board lights page: the high beam and the brightness of the lights on the board, or a message instead.
 
 import { Theme } from "theme.slint";
 import { AppSlider } from "app-slider.slint";
 import { AppSwitch } from "app-switch.slint";
 import { Page } from "page.slint";
-
-component SwitchRow inherits HorizontalLayout {
-    in property <string> text;
-    in property <bool> last-in-group: false;
-    in-out property <bool> checked <=> toggle.checked;
-    callback toggled <=> toggle.toggled;
-    Text {
-        text: root.text;
-        color: Theme.text;
-        font-size: Theme.font-12;
-        vertical-alignment: center;
-        horizontal-stretch: 1;
-    }
-    toggle := AppSwitch { last-in-group: root.last-in-group; }
-}
 
 component BrightnessRow inherits VerticalLayout {
     in property <string> text;
@@ -58,7 +43,6 @@ export component BoardLightsScreen inherits Page {
     in property <bool> high-beam-supported: false;
     in property <bool> refloat-brightness: false;
     in property <float> maximum: 100;
-    in-out property <bool> lights-on: false;
     in-out property <bool> high-beam-on: false;
     in-out property <float> riding: 0;
     in-out property <float> idle: 0;
@@ -74,7 +58,7 @@ export component BoardLightsScreen inherits Page {
 
     title: "BOARD LIGHTS";
     show-back: true;
-    back-is-only: root.message != "";
+    back-is-only: root.message != "" || (root.refloat-brightness && !root.high-beam-supported);
 
     VerticalLayout {
         if root.message != "": Text {
@@ -98,18 +82,19 @@ export component BoardLightsScreen inherits Page {
                 spacing: 8px * Theme.scale;
                 alignment: start;
 
-                SwitchRow {
-                    text: "Lights";
-                    last-in-group: root.refloat-brightness && !root.high-beam-supported;
-                    checked <=> root.lights-on;
-                    toggled => { root.changed-by-user(1); }
-                }
-
-                if root.high-beam-supported: SwitchRow {
-                    text: "High beam";
-                    last-in-group: root.refloat-brightness;
-                    checked <=> root.high-beam-on;
-                    toggled => { root.changed-by-user(2); }
+                if root.high-beam-supported: HorizontalLayout {
+                    Text {
+                        text: "High beam";
+                        color: Theme.text;
+                        font-size: Theme.font-12;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    AppSwitch {
+                        last-in-group: root.refloat-brightness;
+                        checked <=> root.high-beam-on;
+                        toggled => { root.changed-by-user(2); }
+                    }
                 }
 
                 if root.refloat-brightness: Text {

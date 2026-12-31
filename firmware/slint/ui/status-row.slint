@@ -19,6 +19,7 @@ export component StatusRow inherits Rectangle {
     in property <length> icon-size: 14px * Theme.scale;
     in property <bool> is-onewheel: false;
     callback lights-clicked();
+    callback lights-long-pressed();
     callback menu-drag(length);
     callback menu-drag-end(length);
     callback menu-drag-cancel();
@@ -65,7 +66,9 @@ export component StatusRow inherits Rectangle {
                     y: -13px * Theme.scale;
                     width: 44px * Theme.scale;
                     height: 40px * Theme.scale;
+                    hold-duration: 600ms;
                     tapped => { root.lights-clicked(); }
+                    long-pressed => { root.lights-long-pressed(); }
                     v-drag(d) => { root.menu-drag(d); }
                     v-drag-end(d) => { root.menu-drag-end(d); }
                     drag-cancelled => { root.menu-drag-cancel(); }

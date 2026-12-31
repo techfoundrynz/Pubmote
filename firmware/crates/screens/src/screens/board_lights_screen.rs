@@ -1,7 +1,11 @@
 //! The Board lights page and its icon on the Stats page. The values come from the board, and nothing is saved here.
 use crate::screens::ui_access::global;
 use pm_control::lights::*;
-use pm_core::protocol::{LightsChange, lights};
+use pm_core::{
+    haptic::HapticFeedbackPattern,
+    protocol::{LightsChange, lights},
+};
+use pm_services::haptic::haptic_vibrate;
 use pm_ui::UiState;
 
 /// Shows what is known about the lights, on both pages.
@@ -33,13 +37,19 @@ pub fn handle_board_lights_refresh() {
     global(|state| show_board_lights(&state));
 }
 
+pub fn handle_toggle_board_lights() {
+    let Some(board) = lights_view() else { return };
+    lights_change(&LightsChange { mask: lights::ON, values: !board.flags & lights::ON, ..Default::default() });
+    haptic_vibrate(HapticFeedbackPattern::DoubleClick);
+    handle_board_lights_refresh();
+}
+
 pub fn handle_board_lights_changed(mask: i32) {
     global(|state| {
         let percent = |value: f32| (value + 0.5) as u8;
-        let bit = |on, flag| if on { flag } else { 0 };
         lights_change(&LightsChange {
             mask: mask as u8,
-            values: bit(state.get_lights_on(), lights::ON) | bit(state.get_high_beam_on(), lights::HIGH_BEAM),
+            values: if state.get_high_beam_on() { lights::HIGH_BEAM } else { 0 },
             riding: percent(state.get_riding_brightness()),
             idle: percent(state.get_idle_brightness()),
         });

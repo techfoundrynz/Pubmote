@@ -188,6 +188,7 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "open-input-calibration" => screen(ui, "input-calibration"),
         "open-pairing" => screen(ui, "boards"),
         "open-board-lights" => screen(ui, "board-lights"),
+        "toggle-board-lights" => set(ui, "lights-on", !boolean(get(ui, "lights-on"))),
         "board-lights-refresh" | "board-lights-changed" => {}
         "open-about" => screen(ui, "about"),
         "open-wifi" => {

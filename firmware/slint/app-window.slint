@@ -90,7 +90,7 @@ export global UiState {
     in property <string> board-battery: "0%";
     in property <int> rssi: -100;
     in property <bool> pocket-mode-active: false;
-    in-out property <bool> lights-on: false;
+    in property <bool> lights-on: false;
     in property <string> board-state-message: "";
     in property <int> vehicle-type: 0;
 
@@ -152,6 +152,7 @@ export global UiState {
     in-out property <float> idle-brightness: 0;
     in-out property <bool> brightness-held: false;
     callback open-board-lights();
+    callback toggle-board-lights();
     callback board-lights-back();
     callback board-lights-refresh();
     callback board-lights-changed(int);
@@ -646,6 +647,7 @@ export component AppWindow inherits Window {
         secondary-stat-left-clicked => { UiState.secondary-stat-left-clicked(); }
         board-battery-clicked => { UiState.board-battery-clicked(); }
         lights-clicked => { UiState.open-board-lights(); }
+        lights-long-pressed => { UiState.toggle-board-lights(); }
     }
 
     if UiState.screen == Screen.menu || root.previous-screen == Screen.menu
@@ -765,7 +767,6 @@ export component AppWindow inherits Window {
         high-beam-supported: UiState.high-beam-supported;
         refloat-brightness: UiState.refloat-brightness;
         maximum: UiState.max-brightness;
-        lights-on <=> UiState.lights-on;
         high-beam-on <=> UiState.high-beam-on;
         riding <=> UiState.riding-brightness;
         idle <=> UiState.idle-brightness;
