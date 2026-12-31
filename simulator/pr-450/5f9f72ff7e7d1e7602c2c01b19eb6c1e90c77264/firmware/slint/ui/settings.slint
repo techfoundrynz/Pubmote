@@ -1,0 +1,268 @@
+// The Settings page: a row of pages that snap into place when swiped, with one setting on each.
+
+import { Theme } from "theme.slint";
+import { ComboBox } from "combo-box.slint";
+import { AppSwitch } from "app-switch.slint";
+import { AppSlider } from "app-slider.slint";
+import { ColorSlider } from "color-slider.slint";
+import { PagedPage } from "paged-page.slint";
+
+// One settings page: a centered control slot. Its caption shows in the
+// page header's subtitle, keyed by pager position.
+component SettingPage inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        alignment: center;
+        padding-left: round(20px / 1px * Theme.scale) * 1px;
+        padding-right: round(20px / 1px * Theme.scale) * 1px;
+
+        @children
+    }
+}
+
+// Positions in `button-role-options`.
+export struct ButtonActions { press: int, double-press: int, long-press: int }
+
+component ButtonPage inherits SettingPage {
+    in property <bool> first-in-group;
+    in property <[string]> options;
+    in-out property <ButtonActions> actions;
+    callback h-drag(length);
+    callback h-drag-end();
+    callback drag-cancelled();
+
+    VerticalLayout {
+        spacing: round(6px / 1px * Theme.scale) * 1px;
+        ComboBox {
+            first-in-group: root.first-in-group;
+            label: "Press";
+            model: root.options;
+            current-index <=> root.actions.press;
+            h-drag(d) => { root.h-drag(d); }
+            h-drag-end => { root.h-drag-end(); }
+            drag-cancelled => { root.drag-cancelled(); }
+        }
+        ComboBox {
+            label: "Double";
+            model: root.options;
+            current-index <=> root.actions.double-press;
+            h-drag(d) => { root.h-drag(d); }
+            h-drag-end => { root.h-drag-end(); }
+            drag-cancelled => { root.drag-cancelled(); }
+        }
+        ComboBox {
+            label: "Long";
+            model: root.options;
+            current-index <=> root.actions.long-press;
+            h-drag(d) => { root.h-drag(d); }
+            h-drag-end => { root.h-drag-end(); }
+            drag-cancelled => { root.drag-cancelled(); }
+        }
+    }
+}
+
+export component SettingsScreen inherits PagedPage {
+    in-out property <float> brightness: 128;
+    in-out property <int> double-press-index: 0;
+    in-out property <ButtonActions> button2-actions;
+    in-out property <ButtonActions> button3-actions;
+    in-out property <int> rotation-index: 0;
+    in-out property <int> auto-off-index: 0;
+    in-out property <int> temp-units-index: 0;
+    in-out property <int> distance-units-index: 0;
+    in-out property <int> startup-sound-index: 0;
+    in property <bool> connection-alerts-supported: false;
+    in-out property <bool> connection-alerts: false;
+    in property <bool> haptics-supported: false;
+    in-out property <bool> haptics: true;
+    in property <[string]> double-press-options: [];
+    // Names of the buttons that not every remote has. Empty: there is no such button, and no page for it.
+    in property <string> button2-name;
+    in property <string> button3-name;
+    in property <[string]> button-role-options: [];
+    in property <[string]> rotation-options: [];
+    in property <[string]> auto-off-options: [];
+    in property <[string]> temp-units-options: [];
+    in property <[string]> distance-units-options: [];
+    in property <[string]> startup-sound-options: [];
+
+    in-out property <float> theme-h: 0;
+    in-out property <float> theme-s: 100;
+    in-out property <float> theme-l: 50;
+
+    callback save;
+
+    // The pages of these buttons come after the double press.
+    property <int> button-pages: (root.button2-name != "" ? 1 : 0) + (root.button3-name != "" ? 1 : 0);
+    property <bool> on-button-page: root.current-page >= 2 && root.current-page < 2 + root.button-pages;
+    // The page without counting those of the buttons
+    property <int> fixed-page: root.current-page < 2 ? root.current-page : root.current-page - root.button-pages;
+
+    // Order must match the order of the other SettingPages below. A board without a vibration motor has no
+    // page for it, and one without a buzzer too has none for the connection alerts either.
+    property <int> color-page: root.haptics-supported ? 9 : root.connection-alerts-supported ? 8 : 7;
+    property <[string]> page-captions: [
+        "Screen brightness",
+        // With more buttons, each has a page with its name
+        root.button-pages > 0 ? "Primary button" : "Double-press action",
+        "Screen rotation",
+        "Auto-off time",
+        "Temp units",
+        "Distance units",
+        "Startup sound",
+        "Connection alerts",
+        "UI haptics",
+    ];
+
+    title: "SETTINGS";
+    subtitle: root.on-button-page
+        ? (root.current-page == 2 && root.button2-name != "" ? root.button2-name : root.button3-name)
+        : root.fixed-page == root.color-page ? "Theme color" : root.page-captions[root.fixed-page];
+    show-back: true;
+    back => { root.save(); }
+    total-pages: root.color-page + 1 + root.button-pages;
+    page-has-focusable-content: root.on-button-page ? root.button-role-options.length > 0
+        : root.fixed-page == 0 || root.fixed-page >= 7
+        || (root.fixed-page == 1 && root.double-press-options.length > 0)
+        || (root.fixed-page == 2 && root.rotation-options.length > 0)
+        || (root.fixed-page == 3 && root.auto-off-options.length > 0)
+        || (root.fixed-page == 4 && root.temp-units-options.length > 0)
+        || (root.fixed-page == 5 && root.distance-units-options.length > 0)
+        || (root.fixed-page == 6 && root.startup-sound-options.length > 0);
+
+    SettingPage {
+        width: root.width;
+        AppSlider {
+            first-in-group: !root.show-back;
+            minimum: 10;
+            maximum: 255;
+            value <=> root.brightness;
+        }
+    }
+
+    SettingPage {
+        width: root.width;
+        ComboBox {
+            first-in-group: !root.show-back;
+            label: root.button-pages > 0 ? "Double" : "";
+            model: root.double-press-options;
+            current-index <=> root.double-press-index;
+            h-drag(d) => { root.set-drag(d); }
+            h-drag-end => { root.end-drag(); }
+            drag-cancelled => { root.cancel-drag(); }
+        }
+    }
+
+    if root.button2-name != "": ButtonPage {
+        width: root.width;
+        first-in-group: !root.show-back;
+        options: root.button-role-options;
+        actions <=> root.button2-actions;
+        h-drag(d) => { root.set-drag(d); }
+        h-drag-end => { root.end-drag(); }
+        drag-cancelled => { root.cancel-drag(); }
+    }
+
+    if root.button3-name != "": ButtonPage {
+        width: root.width;
+        first-in-group: !root.show-back;
+        options: root.button-role-options;
+        actions <=> root.button3-actions;
+        h-drag(d) => { root.set-drag(d); }
+        h-drag-end => { root.end-drag(); }
+        drag-cancelled => { root.cancel-drag(); }
+    }
+
+    SettingPage {
+        width: root.width;
+        ComboBox {
+            first-in-group: !root.show-back;
+            model: root.rotation-options;
+            current-index <=> root.rotation-index;
+            h-drag(d) => { root.set-drag(d); }
+            h-drag-end => { root.end-drag(); }
+            drag-cancelled => { root.cancel-drag(); }
+        }
+    }
+
+    SettingPage {
+        width: root.width;
+        ComboBox {
+            first-in-group: !root.show-back;
+            model: root.auto-off-options;
+            current-index <=> root.auto-off-index;
+            h-drag(d) => { root.set-drag(d); }
+            h-drag-end => { root.end-drag(); }
+            drag-cancelled => { root.cancel-drag(); }
+        }
+    }
+
+    SettingPage {
+        width: root.width;
+        ComboBox {
+            first-in-group: !root.show-back;
+            model: root.temp-units-options;
+            current-index <=> root.temp-units-index;
+            h-drag(d) => { root.set-drag(d); }
+            h-drag-end => { root.end-drag(); }
+            drag-cancelled => { root.cancel-drag(); }
+        }
+    }
+
+    SettingPage {
+        width: root.width;
+        ComboBox {
+            first-in-group: !root.show-back;
+            model: root.distance-units-options;
+            current-index <=> root.distance-units-index;
+            h-drag(d) => { root.set-drag(d); }
+            h-drag-end => { root.end-drag(); }
+            drag-cancelled => { root.cancel-drag(); }
+        }
+    }
+
+    SettingPage {
+        width: root.width;
+        ComboBox {
+            first-in-group: !root.show-back;
+            model: root.startup-sound-options;
+            current-index <=> root.startup-sound-index;
+            h-drag(d) => { root.set-drag(d); }
+            h-drag-end => { root.end-drag(); }
+            drag-cancelled => { root.cancel-drag(); }
+        }
+    }
+
+    if root.connection-alerts-supported: SettingPage {
+        width: root.width;
+        HorizontalLayout {
+            alignment: center;
+            AppSwitch {
+                first-in-group: !root.show-back;
+                checked <=> root.connection-alerts;
+            }
+        }
+    }
+
+    if root.haptics-supported: SettingPage {
+        width: root.width;
+        HorizontalLayout {
+            alignment: center;
+            AppSwitch {
+                first-in-group: !root.show-back;
+                checked <=> root.haptics;
+            }
+        }
+    }
+
+    SettingPage {
+        width: root.width;
+        ColorSlider {
+            first-in-group: !root.show-back;
+            hue <=> root.theme-h;
+            sat <=> root.theme-s;
+            lit <=> root.theme-l;
+        }
+    }
+}
