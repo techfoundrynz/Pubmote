@@ -1,4 +1,5 @@
-//! Turns the level of a button into events. The timing follows Espressif's `iot_button` 4.2.1.
+//! Turns the level of a button into events. The timing follows Espressif's `iot_button` 4.2.1, except that a double
+//! click does not wait for a third press.
 
 /// Call [`Button::tick`] this often.
 pub const TICK_MS: u32 = 5;
@@ -84,13 +85,11 @@ impl Button {
                 self.state = State::PressedAgain;
                 Some(Event::PressDown)
             }
+            // At once, in the tick after the release. More presses belong to it and do nothing.
+            State::Released if self.presses == 2 && self.ticks == 1 => Some(Event::DoubleClick),
             State::Released if self.ticks > SHORT_TICKS => {
                 self.state = State::Idle;
-                match self.presses {
-                    1 => Some(Event::SingleClick),
-                    2 => Some(Event::DoubleClick),
-                    _ => None,
-                }
+                (self.presses == 1).then_some(Event::SingleClick)
             }
             State::Released => None,
             // A later press never becomes a long press.
