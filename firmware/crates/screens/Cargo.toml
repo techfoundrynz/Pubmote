@@ -30,6 +30,7 @@ embassy-net-driver = "0.2"
 rcgen = "0.14"
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 miniz_oxide = { workspace = true, features = ["with-alloc"] } # To pack test pictures.
+rqrr = { version = "0.11.0", default-features = false } # Reads the QR code of the guide.
 
 [lints]
 workspace = true

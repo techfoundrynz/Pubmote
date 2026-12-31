@@ -2,6 +2,13 @@
 
 This tool is for end-user debugging and flashing of the Pubmote firmware, hosted on GitHub pages
 
+## Docs
+
+The tool shows the guides of the repository at `/docs/`. `docs.json` lists them, with their address, title and group. A
+new file under `docs` belongs there too, or the tests fail. A broken link or a missing picture fails the build.
+
+`/START` leads to the setup guide. The QR code on the remote holds this address, so it must always work.
+
 ## Float Accessories versions
 
 The Float Accessories list needs no commit here for a new version. It comes from the

@@ -101,7 +101,7 @@ remote starts again and shows a message.
 
 Look **before** you unplug or restart, because that can clear the cause.
 
-1. Open **Menu > About** and scroll to the battery. Note voltage, state and current.
+1. Open **Menu > About**, swipe to the last page and scroll to the battery. Note voltage, state and current.
 2. With the SY6970, the last part has more:
 
    | Row | Meaning |

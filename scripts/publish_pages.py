@@ -22,7 +22,7 @@ def destination_path(site, destination):
 
 
 def validate_source(source):
-    allowed = {".html", ".js", ".css", ".json", ".png", ".svg", ".wasm", ".slint", ".ttf", ".md", ".ts", ".txt", ".ico", ".woff", ".woff2", ".map", ".webmanifest", ".vescpkg"}
+    allowed = {".html", ".js", ".css", ".json", ".png", ".jpg", ".gif", ".webp", ".svg", ".wasm", ".slint", ".ttf", ".md", ".ts", ".txt", ".ico", ".woff", ".woff2", ".map", ".webmanifest", ".vescpkg"}
     total = 0
     for entry in source.rglob("*"):
         if entry.is_symlink() or not entry.resolve().is_relative_to(source.resolve()) or ".git" in entry.relative_to(source).parts:

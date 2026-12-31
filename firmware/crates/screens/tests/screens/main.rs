@@ -5,6 +5,7 @@ mod boards;
 mod charge;
 mod extras;
 mod games;
+mod guide;
 mod menu;
 mod pairing;
 mod settings;

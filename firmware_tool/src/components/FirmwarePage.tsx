@@ -248,12 +248,7 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
                 <p className="font-semibold text-ink">First install or erased?</p>
                 <p className="mt-1 text-dim">
                   Calibrate the joystick and pair your board using the{' '}
-                  <a
-                    href={QUICK_START_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="link"
-                  >
+                  <a href={QUICK_START_URL} className="link">
                     Quick start guide
                   </a>
                   .

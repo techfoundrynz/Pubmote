@@ -175,7 +175,7 @@ With `--device-fonts` the second picture has the fonts of the remote. Then lette
 | Format Check (`format-check.yml`) | Pull requests | rustfmt, Clippy |
 | Simulator previews (`simulator.yml`) | Pull requests that change the pages, tags, releases | Browser simulator and its tests, pictures of all pages compared with the base |
 | Game tests (`game-tests.yml`) | Changes of games | `tests/test_games.py` |
-| Firmware Tool (`firmware-tool.yml`) | Changes of the web tool | Format, lint, types, tests, build |
+| Firmware Tool (`firmware-tool.yml`) | Changes of the web tool or of `docs` | Format, lint, types, tests, build |
 | Cloudflare Worker (`cloudflare-worker.yml`) | Changes of the server | The same for `api` |
 
 Firmware CI keeps the images of each pull request for 14 days as artifacts, one for each board.
