@@ -27,6 +27,7 @@ export component StatsScreen inherits Rectangle {
     in property <int> vehicle-type: 0;
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
+    callback board-battery-long-pressed();
     callback lights-clicked();
     callback lights-long-pressed();
 
@@ -73,6 +74,7 @@ export component StatsScreen inherits Rectangle {
         secondary-stat-left-label: root.secondary-stat-left-label;
         secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
         board-battery-clicked => { root.board-battery-clicked(); }
+        board-battery-long-pressed => { root.board-battery-long-pressed(); }
         lights-clicked => { root.lights-clicked(); }
         lights-long-pressed => { root.lights-long-pressed(); }
         menu-drag(d) => { root.menu-drag(d); }
@@ -105,6 +107,7 @@ export component StatsScreen inherits Rectangle {
         secondary-stat-left-label: root.secondary-stat-left-label;
         secondary-stat-left-clicked => { root.secondary-stat-left-clicked(); }
         board-battery-clicked => { root.board-battery-clicked(); }
+        board-battery-long-pressed => { root.board-battery-long-pressed(); }
         lights-clicked => { root.lights-clicked(); }
         lights-long-pressed => { root.lights-long-pressed(); }
         menu-drag(d) => { root.menu-drag(d); }

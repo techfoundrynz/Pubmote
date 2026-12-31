@@ -1,15 +1,14 @@
 //! Sends the stick and button state to the board.
 use crate::{
+    bms::bms_next,
     comms::*,
-    stats::{VehicleType, stats_snapshot},
-};
-use crate::{
     connection::{ConnectionState, connection_get_state},
     input_router::input_router_forwards_to_board,
     lights::lights_next,
     receiver::receiver_lock_channel,
     remoteinputs::{remote_data, thumbstick_sample_now},
     service::Service,
+    stats::{VehicleType, stats_snapshot},
 };
 use core::ffi::CStr;
 use pm_board as board;
@@ -86,12 +85,15 @@ fn pass(transmitter: &mut Transmitter) -> u32 {
     };
     let mut failed = false;
     let send = if board::TEST_MODE { Send::Nothing } else { transmitter.next(&pass) };
-    let lights = if send == Send::Spare { lights_next(pass.now, peer.secret_code) } else { None };
-    if (lights.is_some() || matches!(send, Send::Version | Send::Input))
+    let spare = send == Send::Spare;
+    let lights = if spare { lights_next(pass.now, peer.secret_code) } else { None };
+    let bms = if spare && lights.is_none() { bms_next(pass.now, peer.secret_code) } else { None };
+    let request = lights.as_ref().map(|packet| &packet[..]).or(bms.as_ref().map(|packet| &packet[..]));
+    if (request.is_some() || matches!(send, Send::Version | Send::Input))
         && let Some(_lock) = receiver_lock_channel()
     {
-        if let Some(packet) = lights {
-            let _ = comms_send(&peer.remote_addr, &packet); // Unanswered requests are repeated.
+        if let Some(packet) = request {
+            let _ = comms_send(&peer.remote_addr, packet); // Unanswered requests are repeated.
         } else if send == Send::Version {
             let _ = comms_send(&peer.remote_addr, &protocol_encode_version(peer.secret_code, VERSION));
             let _ = comms_send(&peer.remote_addr, &protocol_encode_version_request(peer.secret_code));

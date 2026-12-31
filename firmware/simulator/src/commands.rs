@@ -4,6 +4,7 @@
 //! speed 28            board telemetry: speed (km/h), battery (%), duty (0-100), vehicle (0-4)
 //! remote-battery 40   battery of the remote (%), charge-current (mA), charging on|off, full, fault
 //! board-lights ready  lights of the board: ready, none, refloat (sets their brightness), old (cannot answer)
+//! bms 20 3.90 0.04    BMS of the board: number of cells, middle voltage, highest minus lowest; old, off
 //! rssi -70            signal strength (dBm), connected on|off, animate on|off, left-pad, right-pad on|off
 //! stick 0.5 -1        x and y from -1 to 1; joystick-x and joystick-y set one axis
 //! flick 0 1           moves the stick for a moment, as for one step in a menu
@@ -28,6 +29,10 @@ pub enum Command {
     Vehicle(u8),
     /// Flags of the answer. `None`: an old version without an answer.
     BoardLights(Option<u8>),
+    /// Number of cells, voltage and spread. 0 cells: no BMS.
+    Bms(usize, f32, f32),
+    /// The board does not hear the BMS any more.
+    BmsOld,
     RemoteBattery(f32),
     ChargeCurrent(f32),
     Charge(Charge),
@@ -96,6 +101,14 @@ impl Command {
                 "old" => None,
                 _ => return Err(wrong()),
             }),
+            "bms" => match (rest, numbers.as_deref()) {
+                ("old", _) => Command::BmsOld,
+                ("off", _) => Command::Bms(0, 0.0, 0.0),
+                (_, Some(&[cells, volts, spread])) if (1.0..=50.0).contains(&cells) => {
+                    Command::Bms(cells as usize, volts, spread)
+                }
+                _ => return Err(wrong()),
+            },
             "remote-battery" => Command::RemoteBattery(number()?),
             "charge-current" => Command::ChargeCurrent(number()?),
             "charging" => Command::Charge(if on()? { Charge::Charging } else { Charge::Unplugged }),
@@ -156,14 +169,15 @@ mod tests {
         assert_eq!(parse("screenshot C:/a b/c.png"), Some(Command::Screenshot("C:/a b/c.png".into())));
         assert_eq!(parse("accel 0 0 1"), Some(Command::Accel([0.0, 0.0, 1.0])));
         assert_eq!(parse("board-lights none"), Some(Command::BoardLights(Some(0))));
+        assert_eq!(parse("bms 50 3.9 0.04"), Some(Command::Bms(50, 3.9, 0.04)));
+        assert_eq!(parse("bms off"), Some(Command::Bms(0, 0.0, 0.0)));
         assert_eq!(parse("# comment"), None);
         assert_eq!(parse(""), None);
     }
     #[test]
     fn wrong_commands_are_rejected() {
-        for line in
-            ["speed", "speed fast", "speed 1 2", "speed NaN", "stick 1", "button", "charging", "fly", "screenshot"]
-        {
+        let wrong = "speed,speed fast,speed 1 2,speed NaN,stick 1,button,charging,fly,screenshot,bms 20,bms 51 4 0";
+        for line in wrong.split(',') {
             assert!(Command::parse(line).is_err(), "{line}");
         }
     }

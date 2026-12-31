@@ -33,7 +33,7 @@ export component SimulatorControls inherits Window {
             }
         }
         ComboBox {
-            model: ["stats", "menu", "settings", "boards", "board-lights", "pairing", "wifi", "input-calibration", "imu-calibration", "about", "update", "charge", "extras", "display-test", "games"];
+            model: ["stats", "menu", "settings", "boards", "board-lights", "bms", "pairing", "wifi", "input-calibration", "imu-calibration", "about", "update", "charge", "extras", "display-test", "games"];
             selected(value) => { root.navigate(value); }
         }
         HorizontalLayout {

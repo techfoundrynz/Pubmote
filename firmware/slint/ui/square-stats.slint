@@ -29,6 +29,7 @@ export component SquareStats inherits Rectangle {
 
     callback secondary-stat-left-clicked();
     callback board-battery-clicked();
+    callback board-battery-long-pressed();
     callback lights-clicked <=> status.lights-clicked;
     callback lights-long-pressed <=> status.lights-long-pressed;
     callback menu-drag <=> status.menu-drag;
@@ -137,6 +138,10 @@ export component SquareStats inherits Rectangle {
                         right-value: root.board-battery;
                         left-clicked => { root.secondary-stat-left-clicked() }
                         right-clicked => { root.board-battery-clicked() }
+                        right-long-pressed => { root.board-battery-long-pressed() }
+                        menu-drag(d) => { root.menu-drag(d) }
+                        menu-drag-end(d) => { root.menu-drag-end(d) }
+                        menu-drag-cancel => { root.menu-drag-cancel() }
                     }
                 }
 

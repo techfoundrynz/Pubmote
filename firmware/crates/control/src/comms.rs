@@ -7,7 +7,7 @@ pub use pm_core::transport::*;
 use pm_hal::{EspResult, Radio, exec, heap, sync::Critical};
 use pm_settings::types::Mac;
 
-/// Longest packet that the receiver looks at. The board sends at most 36 bytes. A
+/// Longest packet that the receiver looks at. The board sends at most 56 bytes. A
 /// longer packet is cut: every length check fails for it as for the full one.
 const MAX_EVENT_BYTES: usize = 64;
 /// A received packet.

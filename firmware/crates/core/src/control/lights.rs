@@ -1,16 +1,15 @@
 //! Reads and changes the lights of the board: what to ask, and what the remote shows meanwhile.
-use crate::protocol::{BoardLights, LightsChange, lights::*};
+use crate::{
+    control::reads::Reads,
+    protocol::{BoardLights, LightsChange, lights::*},
+};
 
-/// Until the first answer. An older version of the board does not know the request, so the remote gives up.
-const FIRST_READ_INTERVAL_MS: i64 = 1000;
-const FIRST_READS: u8 = 5;
 /// Between two changes, and before an unanswered one is repeated.
 const CHANGE_INTERVAL_MS: i64 = 100;
 const CHANGE_REPEATS: u8 = 5;
 
 pub struct Lights {
-    /// 0: the open page does not show the lights.
-    read_interval_ms: i64,
+    reads: Reads,
     /// The code of the board that all of this is about.
     secret: u32,
     /// Of the last request. An answer with another number is too old.
@@ -21,33 +20,30 @@ pub struct Lights {
     /// What the board has not confirmed yet.
     wanted: LightsChange,
     board: Option<BoardLights>,
-    last_request: Option<i64>,
-    first_reads: u8,
     next_change: i64,
 }
 impl Lights {
     pub const fn new() -> Self {
         Lights {
-            read_interval_ms: 0,
+            reads: Reads::new(),
             secret: 0,
             sequence: 0,
             sent: None,
             repeats: 0,
             wanted: LightsChange { mask: 0, values: 0, riding: 0, idle: 0, status: 0 },
             board: None,
-            last_request: None,
-            first_reads: 0,
             next_change: 0,
         }
     }
     /// Forgets the board and all changes. The sequence goes on, so that a late answer is not taken for a new one.
     pub fn link_lost(&mut self) {
-        let Lights { read_interval_ms, secret, sequence, .. } = *self;
-        *self = Lights { read_interval_ms, secret, sequence, ..Self::new() };
+        let Lights { mut reads, secret, sequence, .. } = *self;
+        reads.restart();
+        *self = Lights { reads, secret, sequence, ..Self::new() };
     }
     /// For another page. 0 stops reading, but a last change still goes out.
     pub fn set_read_interval(&mut self, ms: i64) {
-        (self.read_interval_ms, self.last_request) = (ms, None);
+        self.reads.set_interval(ms);
     }
     pub fn change(&mut self, change: &LightsChange) {
         if self.board.is_none() {
@@ -82,23 +78,15 @@ impl Lights {
                     self.repeats += 1;
                     return Some((self.sequence, self.wanted));
                 }
-                (self.wanted, self.sent, self.last_request) = (LightsChange::default(), None, None);
+                (self.wanted, self.sent, self.reads.last) = (LightsChange::default(), None, None);
             }
         }
-        if self.wanted.mask == 0 {
-            let first = self.board.is_none();
-            let interval = if first { FIRST_READ_INTERVAL_MS } else { self.read_interval_ms };
-            if self.read_interval_ms == 0
-                || self.last_request.is_some_and(|at| now - at < interval)
-                || first && self.first_reads == FIRST_READS
-            {
-                return None;
-            }
-            self.first_reads += first as u8;
+        if self.wanted.mask == 0 && !self.reads.due(now, self.board.is_some()) {
+            return None;
         }
         self.sequence = self.sequence.wrapping_add(1);
         (self.sent, self.repeats) = (Some(self.wanted), 0);
-        self.last_request = Some(now);
+        self.reads.last = Some(now);
         Some((self.sequence, self.wanted))
     }
     pub fn received(&mut self, sequence: u8, lights: BoardLights) {
