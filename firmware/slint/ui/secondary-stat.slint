@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { VerticalSeparator } from "vertical-separator.slint";
+import { Haptics } from "haptics.slint";
 
 export component SecondaryStat inherits Rectangle {
     in property <string> variant: "inline"; // "inline" or "full"
@@ -24,7 +25,7 @@ export component SecondaryStat inherits Rectangle {
             spacing: 6px * Theme.scale;
 
             TouchArea {
-                clicked => { root.left-clicked(); }
+                clicked => { Haptics.tap(); root.left-clicked(); }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 4px * Theme.scale;
@@ -46,7 +47,7 @@ export component SecondaryStat inherits Rectangle {
             }
 
             TouchArea {
-                clicked => { root.right-clicked(); }
+                clicked => { Haptics.tap(); root.right-clicked(); }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 4px * Theme.scale;
@@ -73,7 +74,7 @@ export component SecondaryStat inherits Rectangle {
             spacing: 12px * Theme.scale;
 
             TouchArea {
-                clicked => { root.left-clicked(); }
+                clicked => { Haptics.tap(); root.left-clicked(); }
                 VerticalLayout {
                     alignment: center;
                     Text {
@@ -104,7 +105,7 @@ export component SecondaryStat inherits Rectangle {
             }
 
             TouchArea {
-                clicked => { root.right-clicked(); }
+                clicked => { Haptics.tap(); root.right-clicked(); }
                 VerticalLayout {
                     alignment: center;
                     Text {

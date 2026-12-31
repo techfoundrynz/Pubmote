@@ -24,9 +24,31 @@ slint::slint! {
     import { Navigation } from "../../../../slint/ui/navigation-focus.slint";
     import { Page } from "../../../../slint/ui/page.slint";
     import { Keyboard } from "../../../../slint/ui/keyboard.slint";
+    import { Haptics } from "../../../../slint/ui/haptics.slint";
     import { AppWindow, UiState, Screen } from "../../../../slint/app-window.slint";
     import { PairedBoard } from "../../../../slint/ui/boards.slint";
-    export { UiState, Screen, Navigation, AppWindow, PairedBoard }
+    export { UiState, Screen, Navigation, AppWindow, PairedBoard, Haptics }
+    export component HapticsTest inherits Window {
+        width: 466px; height: 466px;
+        out property <int> clicks: 0;
+        out property <bool> checked <=> toggle.checked;
+        out property <float> value <=> slider.value;
+        out property <length> scrolled <=> list.content-y;
+        // The middle of each control.
+        out property <length> slider-y: slider.y + slider.height / 2;
+        out property <length> combo-y: combo.y + combo.height / 2;
+        out property <length> color-y: color.y + color.height / 2;
+        list := Flickable {
+            y: 0px; width: 100%; height: 110px;
+            content-height: 900px;
+            AppButton { y: 0px; width: 400px; height: 40px; enabled: false; clicked => { root.clicks += 100; } }
+            AppButton { y: 60px; width: 400px; height: 40px; clicked => { root.clicks += 1; } }
+        }
+        toggle := AppSwitch { x: 0px; y: 120px; }
+        slider := AppSlider { x: 0px; y: 200px; width: 400px; minimum: 0; maximum: 10; step: 1; }
+        combo := ComboBox { x: 0px; y: 270px; width: 400px; model: ["First", "Second"]; }
+        color := ColorSlider { x: 0px; y: 330px; width: 400px; }
+    }
     export component PagerTest inherits Window {
         width: 466px; height: 466px;
         in-out property <int> page <=> pager.current-page;
@@ -118,6 +140,8 @@ slint::slint! {
         width: 466px; height: 466px;
         out property <int> page <=> settings.current-page;
         out property <float> brightness <=> settings.brightness;
+        in property <bool> haptics-supported <=> settings.haptics-supported;
+        out property <bool> haptics <=> settings.haptics;
         out property <int> saved: 0;
         settings := SettingsScreen {
             width: 100%; height: 100%;
@@ -1184,5 +1208,7 @@ fn dropdown_drag_does_not_select_and_next_tap_still_works() {
     }
 }
 
+#[path = "haptics.rs"]
+mod haptics;
 #[path = "ui_cache.rs"]
 mod ui_cache;

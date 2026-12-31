@@ -37,6 +37,10 @@ pm_core::c_enum! {
 pm_core::c_enum! { pub enum TempUnits { Celsius = 0, Fahrenheit = 1, } }
 pm_core::c_enum! { pub enum DistanceUnits { Metric = 0, Imperial = 1, } }
 pm_core::c_enum! { pub enum StartupSound { Disabled = 0, Beep = 1, Melody = 2, } }
+pm_core::c_enum! {
+    /// Riding alerts vibrate with both.
+    pub enum Haptics { Off = 0, On = 1, }
+}
 pm_core::c_enum! { pub enum BatteryDisplay { Percent = 0, Voltage = 1, } }
 pm_core::c_enum! { pub enum SecondaryStat { Duty = 0, Temps = 1, Distance = 2, } }
 pm_core::c_enum! { pub enum PocketMode { Disabled = 0, Enabled = 1, } }
@@ -50,6 +54,7 @@ pub struct DeviceSettings {
     pub temp_units: TempUnits,
     pub distance_units: DistanceUnits,
     pub startup_sound: StartupSound,
+    pub haptics: Haptics,
     pub theme_color: u32,
     pub battery_display: BatteryDisplay,
     pub secondary_stat_display: SecondaryStat,

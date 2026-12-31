@@ -421,6 +421,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "boot-ready",
         "splash-visible",
         "imu-supported",
+        "haptics-supported",
         "joystick-supported",
         "joystick-x-supported",
         "joystick-y-supported",
@@ -1183,7 +1184,7 @@ fn capture_scenarios(
                         send_key(&ui, slint::platform::Key::Tab);
                         if name != "settings-pages-focus" {
                             send_key(&ui, slint::platform::Key::Return);
-                            for _ in 0..if name.contains("-color-") { 7 } else { 1 } {
+                            for _ in 0..if name.contains("-color-") { 8 } else { 1 } {
                                 send_key(&ui, slint::platform::Key::Tab);
                                 i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(300));
                             }

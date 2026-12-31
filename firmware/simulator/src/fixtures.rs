@@ -127,6 +127,7 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_boot_ready(true);
     state.set_splash_visible(true);
     state.set_imu_supported(true);
+    state.set_haptics_supported(true);
     state.set_joystick_supported(true);
     state.set_joystick_x_supported(true);
     state.set_joystick_y_supported(true);
@@ -348,7 +349,7 @@ fn move_focus(ui: &Ui, name: &str) {
             }
             if options || color {
                 ui.key(Key::Return);
-                for _ in 0..if color { 7 } else { 1 } {
+                for _ in 0..if color { 8 } else { 1 } {
                     ui.key(Key::Tab);
                     ui.advance_ms(300);
                 }

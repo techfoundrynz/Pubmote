@@ -129,6 +129,7 @@ task itself stays and can start again.
 | Panel | the UI loop in `screens/src/display/ui_loop.rs` | brightness, rotation and sleep are requests that it handles between two frames |
 | Slint window | the `Ui` executor | other tasks use `invoke_from_event_loop` |
 | Charger, motion sensor, vibration chip | one service each, behind an async mutex | copies of the last reading |
+| What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **Haptics**, which is only checked there |
 | Flash | the caller, on `Worker` | `exec::on_worker` |
 
 Three kinds of locks:

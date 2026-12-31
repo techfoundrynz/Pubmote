@@ -6,7 +6,8 @@
 
 import { Theme } from "ui/theme.slint";
 import { Navigation } from "ui/navigation-focus.slint";
-export { Theme, Navigation }
+import { Haptics } from "ui/haptics.slint";
+export { Theme, Navigation, Haptics }
 import "fonts/Saira-SemiBold.ttf";
 import "fonts/JetBrainsMono-Medium.ttf";
 import "fonts/lucide-icons.ttf";
@@ -109,6 +110,8 @@ export global UiState {
     in-out property <int> temp-units-index: 0;
     in-out property <int> distance-units-index: 0;
     in-out property <int> startup-sound-index: 0;
+    in property <bool> haptics-supported: false;
+    in-out property <bool> haptics: true;
 
     // Dropdown option labels, filled by the firmware
     in property <[string]> double-press-options: [];
@@ -675,6 +678,8 @@ export component AppWindow inherits Window {
         temp-units-index <=> UiState.temp-units-index;
         distance-units-index <=> UiState.distance-units-index;
         startup-sound-index <=> UiState.startup-sound-index;
+        haptics-supported: UiState.haptics-supported;
+        haptics <=> UiState.haptics;
 
         double-press-options: UiState.double-press-options;
         rotation-options: UiState.rotation-options;
@@ -690,6 +695,7 @@ export component AppWindow inherits Window {
 
         changed brightness => { UiState.settings-changed(); }
         changed rotation-index => { UiState.settings-changed(); }
+        changed haptics => { UiState.settings-changed(); }
         changed theme-h => { UiState.settings-changed(); }
         changed theme-s => { UiState.settings-changed(); }
         changed theme-l => { UiState.settings-changed(); }
