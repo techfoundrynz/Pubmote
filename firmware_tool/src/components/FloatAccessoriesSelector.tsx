@@ -12,6 +12,7 @@ import {
 } from '../utils/floatAccessories';
 import { QUICK_START_URL } from '../utils/links';
 import { ChipFinder } from './ChipFinder';
+import { PackageInstaller } from './PackageInstaller';
 import { ReleaseBadge } from './ui/Badge';
 import { Notice } from './ui/Notice';
 
@@ -67,6 +68,7 @@ export function FloatAccessoriesSelector() {
     setChoice(chip);
     setManualChoices((count) => count + 1);
   };
+  const [installing, setInstalling] = React.useState(false);
   const [newest, ...older] = versions;
   const newestFile = newest && choosePackage(newest, choice);
   const chips = availableChips(versions);
@@ -110,7 +112,8 @@ export function FloatAccessoriesSelector() {
         )}
 
         {chips.length > 0 && (
-          <div className="space-y-2.5">
+          // The finder must not end the connection that the installer uses.
+          <fieldset disabled={installing} className="min-w-0 space-y-2.5">
             <label htmlFor="chip" className="block text-sm font-semibold text-ink">
               Chip of your VESC Express
             </label>
@@ -139,7 +142,7 @@ export function FloatAccessoriesSelector() {
                 </p>
               </Notice>
             )}
-          </div>
+          </fieldset>
         )}
 
         {newest && (
@@ -257,6 +260,13 @@ export function FloatAccessoriesSelector() {
           .
         </p>
       </div>
+
+      <PackageInstaller
+        onBusy={(busy) => {
+          setInstalling(busy);
+          if (busy) setManualChoices((count) => count + 1);
+        }}
+      />
     </div>
   );
 }

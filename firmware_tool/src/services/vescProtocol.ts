@@ -4,6 +4,13 @@
 export const COMM_FW_VERSION = 0;
 export const COMM_FORWARD_CAN = 34;
 export const COMM_PING_CAN = 62;
+export const COMM_GET_QML_UI_APP = 118;
+export const COMM_QMLUI_ERASE = 120;
+export const COMM_QMLUI_WRITE = 121;
+export const COMM_LISP_READ_CODE = 130;
+export const COMM_LISP_WRITE_CODE = 131;
+export const COMM_LISP_ERASE_CODE = 132;
+export const COMM_LISP_SET_RUNNING = 133;
 export const COMM_LISP_PRINT = 135;
 export const COMM_LISP_REPL_CMD = 138;
 

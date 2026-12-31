@@ -1,4 +1,4 @@
-import type { VescLink } from './chipFinder';
+import type { VescLink } from './vescClient';
 
 // The Nordic UART service, which VESC Express boards and the Bluetooth modules of VESC motor
 // controllers have. Source: main/comm_ble.c in https://github.com/vedderb/vesc_express
@@ -6,7 +6,7 @@ const UART_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const UART_WRITE = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 const UART_NOTIFY = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
-// Fits every connection. The MTU is not known here.
+// Fits every connection. The page cannot ask for the MTU.
 const BLE_CHUNK = 20;
 
 // The parts of Web Bluetooth that are used here, as TypeScript does not have it.
@@ -45,9 +45,11 @@ export async function openBluetooth(signal: AbortSignal): Promise<VescLink> {
     const output = await service.getCharacteristic(UART_WRITE);
     const input = await service.getCharacteristic(UART_NOTIFY);
     const link: VescLink = {
+      chunkSize: BLE_CHUNK,
       async write(data) {
-        for (let at = 0; at < data.length; at += BLE_CHUNK)
-          await output.writeValueWithoutResponse(data.slice(at, at + BLE_CHUNK));
+        const size = link.chunkSize!;
+        for (let at = 0; at < data.length; at += size)
+          await output.writeValueWithoutResponse(data.slice(at, at + size));
       },
       async close() {
         signal.removeEventListener('abort', close);

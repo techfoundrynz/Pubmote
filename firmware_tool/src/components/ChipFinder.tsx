@@ -2,22 +2,16 @@ import React from 'react';
 import { Bluetooth, Loader2, Search, Usb } from 'lucide-react';
 import { type ExpressBoard, findExpressBoards } from '../services/chipFinder';
 import { hasWebBluetooth, openBluetooth, openUsb } from '../services/vescLink';
-import { hasWebSerial } from '../utils/connectionError';
+import type { ConnectionError } from '../types';
+import { type BoardConnection, describeBoardError, hasWebSerial } from '../utils/connectionError';
 import { chipLabel, UNIVERSAL } from '../utils/floatAccessories';
 import { chipFromMarking, findBoards } from '../utils/vescBoards';
 import { Notice } from './ui/Notice';
-
-type Way = 'bluetooth' | 'usb';
 
 interface Found {
   chip: string;
   /** How the chip is known. */
   detail: string;
-}
-
-interface Problem {
-  title: string;
-  help: string;
 }
 
 const PANEL = 'space-y-3 rounded-xl border border-line bg-inset p-4 text-sm leading-relaxed';
@@ -29,24 +23,6 @@ const VESC_TOOL_HELP = (
     desktop or “REPL” on mobile.
   </>
 );
-
-function describeError(error: unknown, way: Way): Problem {
-  if (error instanceof Error && error.name === 'NotFoundError')
-    return {
-      title: 'No board chosen',
-      help:
-        way === 'usb'
-          ? 'If your board was not in the list, try another cable. Some can only charge.'
-          : 'If your board was not in the list, check that it is on, that Bluetooth is on in its settings, and that VESC Tool or another app is not connected to it.',
-    };
-  return {
-    title: 'Could not connect',
-    help:
-      way === 'usb'
-        ? 'Another app or browser tab may use this port. Close it, plug the board in again and try again.'
-        : 'Go closer to the board, close VESC Tool and other apps, and try again. If the board has a Bluetooth PIN, enter it when you are asked.',
-  };
-}
 
 /** Finds the chip of a VESC Express, by asking the board or by what the user knows about it. */
 export function ChipFinder({
@@ -248,7 +224,7 @@ function Lookup({
 
 function Connect({ onStart, onFound }: { onStart: () => void; onFound: (found: Found) => void }) {
   const [step, setStep] = React.useState('');
-  const [problem, setProblem] = React.useState<Problem | null>(null);
+  const [problem, setProblem] = React.useState<ConnectionError | null>(null);
   const [boards, setBoards] = React.useState<ExpressBoard[]>([]);
   const search = React.useRef<AbortController | null>(null);
   React.useEffect(() => () => search.current?.abort(), []);
@@ -256,7 +232,7 @@ function Connect({ onStart, onFound }: { onStart: () => void; onFound: (found: F
   const choose = (hardware: string, chip: string) =>
     onFound({ chip, detail: `Your VESC Express is a “${hardware}”.` });
 
-  const start = async (way: Way) => {
+  const start = async (way: BoardConnection) => {
     const controller = new AbortController();
     const { signal } = controller;
     search.current = controller;
@@ -292,7 +268,7 @@ function Connect({ onStart, onFound }: { onStart: () => void; onFound: (found: F
     } catch (error) {
       if (signal.aborted) return;
       console.error('Failed to ask the board for its chip:', error);
-      setProblem(describeError(error, way));
+      setProblem(describeBoardError(error, way));
     } finally {
       if (!signal.aborted) setStep('');
     }
