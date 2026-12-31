@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-CDGjdPWo.js"></script>
+    <script type="module" crossorigin src="/assets/index-3W9Fd4Bl.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="What to try on a real remote before a release." />
     <link rel="canonical" href="https://pubmote.com/docs/hardware-tests/" />
@@ -504,7 +504,10 @@ screen. Compare with the old version. Then swipe between Menu and Settings for a
 <li><strong>Inputs.</strong> Navigate with the stick, the button, a double press and a long press. Calibrate the stick once.</li>
 <li><strong>Motion.</strong> Double tap, raise to wake, lower to dim. Try <code>Pocket mode</code>.</li>
 <li><strong>Sound, light, vibration.</strong> All sounds of the settings page, all LED modes, all vibration patterns. LED and
-tone at the same time while Wi-Fi is on: no flicker.</li>
+tone at the same time while Wi-Fi is on: no flicker.
+Tap, scroll and hold on the screen, and go through a list with the stick: a click, nothing, a soft buzz, and a
+light tick that feels clearly weaker than the click. If it does not, compare effects 26, 25 and 24 in
+<code>drv2605.rs</code>. Turn <strong>UI haptics</strong> off: only the riding alerts still vibrate.</li>
 <li><strong>Crash report.</strong> Type <code>crash</code>. The remote prints a backtrace and restarts, and the splash screen shows a
 notice. <code>coredump_info</code> prints <code>coredump: found</code>. Read it with the web tool and with <code>esp-coredump</code>, see <a href="/docs/development/#core-dump">core
 dump</a>.</li>

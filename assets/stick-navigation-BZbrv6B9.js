@@ -36,6 +36,32 @@ nothing else. This starts again on each page. Touch alone never shows the mark. 
 <p><strong>Remotes with a stick for both directions</strong> can also go left (previous) and right (next). On the keyboard, all four
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
 other.</p>
+<h2 id="what-you-feel">What you feel</h2>
+<p>On remotes with a vibration motor:</p>
+<div class="doc-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Vibration</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Click</td>
+<td>You press the button, or tap something on the screen. A finger that scrolls or drags gives none</td>
+</tr>
+<tr>
+<td>Light tick</td>
+<td>The stick moves the mark to another item, or changes a value. None at the end of a list, and none for the first move, which only shows the mark</td>
+</tr>
+<tr>
+<td>Soft buzz</td>
+<td>You hold a key of the keyboard or the colour slider, at the moment it acts</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each action gives one vibration, and riding alerts come first. <strong>UI haptics</strong> on the Settings page turns all vibrations
+off but the riding alerts, also those of start, power off and games.</p>
 <h2 id="changing-a-value">Changing a value</h2>
 <p>Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.</p>
 <ul>
@@ -77,6 +103,10 @@ it buzzes. Or tap <strong>Exit</strong>. Holding for one second still turns the 
 <td><code>crates/screens/src/ui/navigation.rs</code>, <code>crates/control/src/input_router.rs</code></td>
 </tr>
 <tr>
+<td>Clicks and ticks</td>
+<td><code>slint/ui/haptics.slint</code>, <code>crates/services/src/haptic.rs</code></td>
+</tr>
+<tr>
 <td>Presses, double presses, holds</td>
 <td><code>crates/core/src/button.rs</code>, <code>crates/control/src/remoteinputs.rs</code></td>
 </tr>
@@ -86,4 +116,4 @@ it buzzes. Or tap <strong>Exit</strong>. Holding for one second still turns the 
 <pre><code class="language-sh">cd firmware
 cargo test -p pm-ui
 </code></pre>
-`,headings:[{id:"the-basics",title:"The basics",level:2},{id:"changing-a-value",title:"Changing a value",level:2},{id:"single-pages",title:"Single pages",level:2},{id:"in-the-code",title:"In the code",level:2}]};export{t as default};
+`,headings:[{id:"the-basics",title:"The basics",level:2},{id:"what-you-feel",title:"What you feel",level:2},{id:"changing-a-value",title:"Changing a value",level:2},{id:"single-pages",title:"Single pages",level:2},{id:"in-the-code",title:"In the code",level:2}]};export{t as default};

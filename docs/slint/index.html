@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-CDGjdPWo.js"></script>
+    <script type="module" crossorigin src="/assets/index-3W9Fd4Bl.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="Write and change the pages of the remote." />
     <link rel="canonical" href="https://pubmote.com/docs/slint/" />
@@ -153,6 +153,8 @@ properties. Only our renderer knows these. A stock Slint draws the path.</li>
 <li><strong>Gestures</strong>: use <code>GestureArea</code> and <code>Pager</code>. A finger that goes back by more than 10 pixels cancels the swipe. The
 position at the release counts, also if no move came before it.</li>
 <li><strong>Every page must work with the stick alone.</strong> See <a href="/docs/stick-navigation/">Joystick navigation</a>.</li>
+<li><strong>Vibration</strong>: the shared controls report touches and steps of the stick to <code>Haptics</code> (<code>ui/haptics.slint</code>). A page
+only calls it for its own <code>TouchArea</code> or its own handling of keys.</li>
 <li><strong>Values and callbacks</strong> between Rust and the pages go through the global <code>UiState</code> in <code>app-window.slint</code>. A
 callback without a handler does nothing and gives no error, but a test finds it.</li>
 <li><strong>Slides</strong> between pages of the same row use pictures of both pages, see

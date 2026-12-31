@@ -167,7 +167,7 @@ empty. Use ASCII for texts: other characters may be missing in the font. Put the
 </tbody>
 </table></div>
 <p><code>rect</code>, <code>text</code>, <code>sprite</code>, <code>column</code> and <code>exit</code> only work in <code>draw</code>. There is no sound if the start-up sound is turned
-off in the settings.</p>
+off in the settings, and no vibration if <strong>UI haptics</strong> is.</p>
 <p>Of Lua there are the base functions, <code>math</code>, <code>string</code> and <code>table</code>. There are no files, no network, no <code>require</code>, and
 no <code>load</code>, <code>pcall</code>, <code>setmetatable</code>, <code>print</code> or <code>collectgarbage</code>. Numbers have 32 bits.</p>
 <h2 id="limits">Limits</h2>

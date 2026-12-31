@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-CDGjdPWo.js"></script>
+    <script type="module" crossorigin src="/assets/index-3W9Fd4Bl.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="How the firmware is divided, and what runs where." />
     <link rel="canonical" href="https://pubmote.com/docs/architecture/" />
@@ -390,6 +390,11 @@ task itself stays and can start again.</p>
 <td>Charger, motion sensor, vibration chip</td>
 <td>one service each, behind an async mutex</td>
 <td>copies of the last reading</td>
+</tr>
+<tr>
+<td>What the user feels</td>
+<td><code>services/src/haptic.rs</code></td>
+<td><code>haptic_alert</code> for riding alerts, <code>haptic_vibrate</code>, <code>haptic_tap</code> for a click, <code>haptic_tick</code> for a step of the stick. The first one wins and ignores the setting <strong>UI haptics</strong>, which is only checked there</td>
 </tr>
 <tr>
 <td>Flash</td>

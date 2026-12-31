@@ -372,6 +372,11 @@ task itself stays and can start again.</p>
 <td>copies of the last reading</td>
 </tr>
 <tr>
+<td>What the user feels</td>
+<td><code>services/src/haptic.rs</code></td>
+<td><code>haptic_alert</code> for riding alerts, <code>haptic_vibrate</code>, <code>haptic_tap</code> for a click, <code>haptic_tick</code> for a step of the stick. The first one wins and ignores the setting <strong>UI haptics</strong>, which is only checked there</td>
+</tr>
+<tr>
 <td>Flash</td>
 <td>the caller, on <code>Worker</code></td>
 <td><code>exec::on_worker</code></td>
