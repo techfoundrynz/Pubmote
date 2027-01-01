@@ -138,7 +138,8 @@ threads. The image has 4.56 MB and leaves 37 % of its slot free.
   - The start tries each setting at 106 to 150 MHz, as ESP-IDF does. It takes the one with the most reserve, or stays
     at 80 MHz if none allows 20 °C more and less. A Pingumote takes setting 1, for 30 °C less to 50 °C more. The result
     is kept while the remote is off. The measurement disconnects USB for a moment.
-  - A timer reads the temperature of the chip once a second, and goes back to 80 MHz outside of that range.
+  - A timer reads the temperature of the chip once a second. It goes back to 80 MHz outside of that range, or if the
+    sensor does not answer for 10 s.
   - After a crash, the next start uses 80 MHz.
   - The memory test runs at 120 MHz. If it fails or hangs, the remote uses 80 MHz.
 - **PSRAM of any maker is accepted**, if it keeps data. `esp-hal` alone only takes chips of AP.
