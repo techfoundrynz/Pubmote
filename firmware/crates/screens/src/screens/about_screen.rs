@@ -157,6 +157,8 @@ pub fn update_about_stats() {
         ("PSRAM free", heap::free_size(Pool::Psram)),
     ];
     let chip_temperature = system::temperature().map_or("-".into(), format_temperature);
+    // Changes when the chip gets too warm or too cold for 120 MHz.
+    let psram_speed = heap::psram_tuning().map_or("-".into(), |tuning| format!("{} MHz", tuning.mhz));
     let charge = charge_state_to_string(telemetry.charge_state);
     let show_current = telemetry.charge_state != RemoteChargeState::NotCharging && telemetry.charge_current > 0;
     let charger = charge_driver_get_diagnostics()
@@ -178,6 +180,7 @@ pub fn update_about_stats() {
                 model.push(row(label, &format!("{bytes}")));
             }
             model.push(row("Temperature", &chip_temperature));
+            model.push(row("PSRAM speed", &psram_speed));
             if let Some((chip, values)) = &charger {
                 model.push(header(chip));
                 for (label, value) in CHARGER_LABELS.iter().zip(values) {
@@ -208,9 +211,10 @@ pub fn update_about_stats() {
             update_row(model, memory_start + i, &format!("{bytes}"));
         }
         update_row(model, memory_start + 4, &chip_temperature);
+        update_row(model, memory_start + 5, &psram_speed);
         if let Some((_, values)) = &charger {
             for (i, value) in values.iter().enumerate() {
-                update_row(model, memory_start + 6 + i, value);
+                update_row(model, memory_start + 7 + i, value);
             }
         }
         None
