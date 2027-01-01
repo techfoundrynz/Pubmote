@@ -15,7 +15,7 @@ use embassy_time::{Duration, Instant, Ticker, Timer};
 use pm_board as board;
 use pm_core::haptic::HapticFeedbackPattern;
 use pm_core::{
-    button::{Button, Event, SHORT_PRESS_MS, TICK_MS},
+    button::{Button, Event, LONG_PRESS_MS, SHORT_PRESS_MS, TICK_MS},
     stick::{AxisCalibration, convert_adc_to_axis},
     stick_guard::StickGuard,
 };
@@ -25,8 +25,8 @@ use pm_hal::{
 use pm_settings::input_pins::{input_pins_validate, settings_save_input_pins};
 use pm_settings::{
     input_state::settings_reset_calibration,
-    state::{settings_get_calibration, settings_get_pins, settings_publish_input},
-    types::{INPUT_PIN_DISABLED, InputPinSettings},
+    state::{settings_get_calibration, settings_get_device, settings_get_pins, settings_publish_input},
+    types::{ButtonRole, DoublePressAction, INPUT_PIN_DISABLED, InputPinSettings},
 };
 
 pub use alloc::string::String;
@@ -281,8 +281,8 @@ pub struct ButtonHooks {
     pub activate_edge: fn(bool),
 }
 
-/// A press starting within the double-click window of a release, held this long, is a
-/// double-hold. Kept well short of the long press, which powers off.
+/// A press starting within the double-click window of a release, held this long, is the
+/// double-hold of a page. Kept well short of the long press, which powers off.
 const DOUBLE_HOLD: Duration = Duration::from_millis(400);
 
 struct PrimaryButton {
@@ -324,16 +324,23 @@ impl PrimaryButton {
         let handled = run_callback(ButtonEvent::Down);
         (self.hooks.vibrate)(HapticFeedbackPattern::SingleClick);
         if !handled {
-            REMOTE_DATA.with(|r| r.bt_c = true);
+            send(PRIMARY_PRESS, ButtonRole::ButtonC);
         }
         self.click_consumed = handled || !input_router_is_claimed(InputAction::DoublePress);
 
-        let since_release_us = time::now_us() - self.last_release_us;
-        if !handled
-            && input_router_is_claimed(InputAction::DoubleHold)
-            && since_release_us <= SHORT_PRESS_MS as i64 * 1000
-        {
-            self.double_hold_at = Some(Instant::now() + DOUBLE_HOLD);
+        if !handled && time::now_us() - self.last_release_us <= SHORT_PRESS_MS as i64 * 1000 {
+            let settings = settings_get_device();
+            if settings.double_press_action == DoublePressAction::ButtonZ {
+                send(PRIMARY_DOUBLE, ButtonRole::ButtonZ);
+            }
+            let hold = if input_router_is_claimed(InputAction::DoubleHold) {
+                Some(DOUBLE_HOLD)
+            } else {
+                // Any longer press is no double press.
+                (settings.double_hold_action != ButtonRole::None)
+                    .then_some(Duration::from_millis(SHORT_PRESS_MS as u64))
+            };
+            self.double_hold_at = hold.map(|hold| Instant::now() + hold);
         }
         if !handled && self.click_consumed {
             self.activate_held = true;
@@ -343,8 +350,9 @@ impl PrimaryButton {
     fn up(&mut self) {
         logi!(TAG, "BUTTON UP");
         if !run_callback(ButtonEvent::Up) {
-            REMOTE_DATA.with(|r| r.bt_c = false);
+            send(PRIMARY_PRESS, ButtonRole::None);
         }
+        send(PRIMARY_DOUBLE, ButtonRole::None);
         self.last_release_us = time::now_us();
         self.double_hold_at = None;
         if core::mem::take(&mut self.activate_held) {
@@ -361,29 +369,197 @@ impl PrimaryButton {
         self.double_hold_at = None;
         if input_router_dispatch(InputAction::DoubleHold) {
             (self.hooks.vibrate)(HapticFeedbackPattern::SoftBuzz);
+        } else {
+            act_on_hold(PRIMARY_DOUBLE, settings_get_device().double_hold_action, &self.hooks);
         }
     }
 }
 
-struct Sampling {
+/// What the board gets from each kind of press: button C, button Z or nothing.
+static SENT: Critical<[ButtonRole; 4]> = Critical::new([ButtonRole::None; 4]);
+const PRIMARY_PRESS: usize = 0;
+const PRIMARY_DOUBLE: usize = 1;
+const EXTRA: usize = 2;
+
+/// The board gets a button for as long as any press sends it.
+fn send(from: usize, role: ButtonRole) {
+    let sent = SENT.with(|sent| {
+        sent[from] = role;
+        *sent
+    });
+    REMOTE_DATA.with(|r| {
+        (r.bt_c, r.bt_z) = (sent.contains(&ButtonRole::ButtonC), sent.contains(&ButtonRole::ButtonZ));
+    });
+}
+fn act(from: usize, role: ButtonRole, hooks: &ButtonHooks) {
+    match role {
+        ButtonRole::None => {}
+        ButtonRole::Menu => _ = input_router_dispatch(InputAction::Menu),
+        ButtonRole::NextStat => _ = input_router_dispatch(InputAction::NextStat),
+        ButtonRole::Select => (hooks.activate)(),
+        ButtonRole::ButtonC | ButtonRole::ButtonZ => send(from, role),
+    }
+}
+/// The user feels when a held button acts.
+fn act_on_hold(from: usize, role: ButtonRole, hooks: &ButtonHooks) {
+    if role != ButtonRole::None {
+        (hooks.vibrate)(HapticFeedbackPattern::SoftBuzz);
+        act(from, role, hooks);
+    }
+}
+
+/// What an extra button waits for.
+#[derive(Clone, Copy, PartialEq)]
+enum Waiting {
+    /// The next press. One that is already held at the start does not count.
+    Press,
+    /// The release, or the time of a long press.
+    Release,
+    /// A second press, or the end of the time for one.
+    SecondPress,
+    /// The release of the second press, or the time from which it is held.
+    SecondRelease,
+}
+/// `button2` or `button3`. Its presses do what the user chose. They never wake the remote or turn it off, and
+/// reach the board only as button C or Z.
+struct ExtraButton {
+    index: usize,
     pin: i32,
     active_level: bool,
     button: Button,
+    /// False until the button was up once.
+    released: bool,
+    waiting: Waiting,
+    /// Samples since the last press or release.
+    ticks: u32,
+    /// The press went to the UI, which waits for the release.
+    activate_held: bool,
+}
+impl ExtraButton {
+    fn new(index: usize) -> Option<Self> {
+        let board::ExtraButton { pin, active_level, .. } = board::EXTRA_BUTTONS[index]?;
+        Some(ExtraButton {
+            index,
+            pin,
+            active_level: active_level != 0,
+            button: Button::new(),
+            released: false,
+            waiting: Waiting::Press,
+            ticks: 0,
+            activate_held: false,
+        })
+    }
+    fn tick(&mut self, hooks: &ButtonHooks) {
+        let down = gpio::level(self.pin) == self.active_level;
+        self.released |= !down;
+        self.ticks = self.ticks.saturating_add(1);
+        // Only the edges count here: a second press of any length is a double press.
+        let event = self.button.tick(self.released && down);
+        if let Some(Event::PressDown | Event::PressUp) = event {
+            self.ticks = 0;
+        }
+        if event == Some(Event::PressUp) {
+            self.release(hooks);
+        }
+        const NONE: ButtonRole = ButtonRole::None;
+        let from = EXTRA + self.index;
+        let roles @ [press, double, double_hold, long] = settings_get_device().button_roles[self.index];
+        // The board gets its button at once, all else waits until it is clear what the user does.
+        let split = |role| match role {
+            ButtonRole::ButtonC | ButtonRole::ButtonZ => (role, NONE),
+            _ => (NONE, role),
+        };
+        let next = match (self.waiting, event) {
+            (Waiting::Press, Some(Event::PressDown)) if roles != [NONE; 4] => {
+                logi!(TAG, "BUTTON {} DOWN", self.index + 2);
+                (hooks.activity)();
+                (hooks.vibrate)(HapticFeedbackPattern::SingleClick);
+                if [double, double_hold, long] != [NONE; 3] {
+                    act(from, split(press).0, hooks);
+                    Waiting::Release
+                } else {
+                    // Nothing to wait for. The UI also gets the release, as from the primary button.
+                    self.activate_held = press == ButtonRole::Select;
+                    if self.activate_held {
+                        (hooks.activate_edge)(true)
+                    } else {
+                        act(from, press, hooks)
+                    }
+                    Waiting::Press
+                }
+            }
+            (Waiting::Release, Some(Event::PressUp)) if [double, double_hold] != [NONE; 2] => Waiting::SecondPress,
+            (Waiting::Release, Some(Event::PressUp)) => {
+                act(from, split(press).1, hooks);
+                Waiting::Press
+            }
+            (Waiting::Release, _) if long != NONE && self.ticks >= LONG_PRESS_MS / TICK_MS => {
+                act_on_hold(from, long, hooks);
+                Waiting::Press
+            }
+            (Waiting::SecondPress, Some(Event::PressDown)) => {
+                (hooks.activity)();
+                (hooks.vibrate)(HapticFeedbackPattern::SingleClick);
+                if double_hold != NONE {
+                    act(from, split(double).0, hooks);
+                    Waiting::SecondRelease
+                } else {
+                    act(from, double, hooks);
+                    Waiting::Press
+                }
+            }
+            (Waiting::SecondPress, _) if self.ticks > SHORT_PRESS_MS / TICK_MS => {
+                act(from, split(press).1, hooks);
+                Waiting::Press
+            }
+            (Waiting::SecondRelease, Some(Event::PressUp)) => {
+                act(from, split(double).1, hooks);
+                Waiting::Press
+            }
+            (Waiting::SecondRelease, _) if self.ticks >= SHORT_PRESS_MS / TICK_MS => {
+                act_on_hold(from, double_hold, hooks);
+                Waiting::Press
+            }
+            (waiting, _) => waiting,
+        };
+        self.waiting = next;
+    }
+    /// Ends a press that the UI or the board got.
+    fn release(&mut self, hooks: &ButtonHooks) {
+        if core::mem::take(&mut self.activate_held) {
+            (hooks.activate_edge)(false);
+        }
+        send(EXTRA + self.index, ButtonRole::None);
+    }
+}
+
+/// Pin and active level of the primary button, if there is one.
+type PrimaryPin = Option<(i32, bool)>;
+struct Sampling {
+    primary: PrimaryPin,
+    button: Button,
+    extra: [Option<ExtraButton>; 2],
     ticker: Ticker,
 }
 impl Sampling {
-    async fn next(this: &mut Option<Self>) -> Option<Event> {
+    /// The next sample. The event is that of the primary button.
+    async fn next(this: &mut Option<Self>, hooks: &ButtonHooks) -> Option<Event> {
         let Some(s) = this else { return pending().await };
         s.ticker.next().await;
-        s.button.tick(gpio::level(s.pin) == s.active_level)
+        s.extra.iter_mut().flatten().for_each(|button| button.tick(hooks));
+        let (pin, active_level) = s.primary?;
+        s.button.tick(gpio::level(pin) == active_level)
     }
 }
-/// The pin and the active level, or `None` to stop.
-static BUTTON_CHANGE: Signal<CriticalSectionRawMutex, Option<(i32, bool)>> = Signal::new();
+enum ButtonChange {
+    Start(PrimaryPin),
+    Stop,
+}
+static BUTTON_CHANGE: Signal<CriticalSectionRawMutex, ButtonChange> = Signal::new();
 static BUTTON_STOPPED: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 static BUTTON_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// Permanent, on `System`. Samples the button every 5 ms from `buttons_init` to `buttons_deinit`, and runs the
+/// Permanent, on `System`. Samples the buttons every 5 ms from `buttons_init` to `buttons_deinit`, and runs the
 /// callbacks.
 pub async fn buttons_task(hooks: ButtonHooks) {
     let mut primary =
@@ -391,14 +567,20 @@ pub async fn buttons_task(hooks: ButtonHooks) {
     let mut sampling = None;
     loop {
         // The sample comes first when both are due, because a release then still cancels the double-hold.
-        match select3(BUTTON_CHANGE.wait(), Sampling::next(&mut sampling), primary.double_hold_due()).await {
-            Either3::First(None) => {
+        match select3(BUTTON_CHANGE.wait(), Sampling::next(&mut sampling, &hooks), primary.double_hold_due()).await {
+            Either3::First(ButtonChange::Stop) => {
+                if let Some(Sampling { extra, .. }) = &mut sampling {
+                    extra.iter_mut().flatten().for_each(|button| button.release(&hooks));
+                }
+                primary.double_hold_at = None;
+                send(PRIMARY_DOUBLE, ButtonRole::None);
                 sampling = None;
                 BUTTON_STOPPED.signal(());
             }
-            Either3::First(Some((pin, active_level))) => {
+            Either3::First(ButtonChange::Start(pin)) => {
                 let ticker = Ticker::every(Duration::from_millis(TICK_MS as u64));
-                sampling = Some(Sampling { pin, active_level, button: Button::new(), ticker });
+                let extra = [ExtraButton::new(0), ExtraButton::new(1)];
+                sampling = Some(Sampling { primary: pin, button: Button::new(), extra, ticker });
             }
             Either3::Second(Some(event)) => primary.handle(event),
             Either3::Second(None) => {}
@@ -406,18 +588,10 @@ pub async fn buttons_task(hooks: ButtonHooks) {
         }
     }
 }
-pub fn buttons_init() {
-    let pins = settings_get_pins();
-    if pins.btn1_gpio <= INPUT_PIN_DISABLED {
-        logw!(TAG, "No primary button configured - power off and wake are unavailable");
-        return;
-    }
-    if BUTTON_ACTIVE.swap(true, SeqCst) {
-        logw!(TAG, "Initialize called with existing button config. Please deinit before calling init");
-        return;
-    }
-    let pin = pins.btn1_gpio as i32;
-    let active_level = pins.btn1_active_level != 0;
+fn extra_buttons() -> impl Iterator<Item = board::ExtraButton> {
+    board::EXTRA_BUTTONS.into_iter().flatten()
+}
+fn config_button(pin: i32, active_level: bool) {
     // app_main finishes ULP sampling before releasing the button's RTC configuration.
     if gpio::is_rtc(pin) {
         gpio::hold(pin, false);
@@ -426,16 +600,37 @@ pub fn buttons_init() {
     if gpio::config(pin, Mode::Input, pull, Edge::None).is_err() {
         loge!(TAG, "Button create failed");
     }
+}
+pub fn buttons_init() {
+    let pins = settings_get_pins();
+    let primary = input_pins_button_enabled().then_some((pins.btn1_gpio as i32, pins.btn1_active_level != 0));
+    if primary.is_none() {
+        logw!(TAG, "No primary button configured - power off and wake are unavailable");
+        if extra_buttons().next().is_none() {
+            return;
+        }
+    }
+    if BUTTON_ACTIVE.swap(true, SeqCst) {
+        logw!(TAG, "Initialize called with existing button config. Please deinit before calling init");
+        return;
+    }
+    if let Some((pin, active_level)) = primary {
+        config_button(pin, active_level);
+    }
+    extra_buttons().for_each(|button| config_button(button.pin, button.active_level != 0));
     logi!(c"button", "IoT Button Version: 4.2.1");
-    BUTTON_CHANGE.signal(Some((pin, active_level)));
+    BUTTON_CHANGE.signal(ButtonChange::Start(primary));
 }
 pub async fn buttons_deinit() {
     if !BUTTON_ACTIVE.swap(false, SeqCst) {
         return;
     }
-    BUTTON_CHANGE.signal(None);
+    BUTTON_CHANGE.signal(ButtonChange::Stop);
     BUTTON_STOPPED.wait().await;
-    gpio::reset_pin(settings_get_pins().btn1_gpio as i32);
+    extra_buttons().for_each(|button| gpio::reset_pin(button.pin));
+    if input_pins_button_enabled() {
+        gpio::reset_pin(settings_get_pins().btn1_gpio as i32);
+    }
 }
 
 // ─── Runtime input pin mapping ───────────────────────────────────────────────
@@ -507,6 +702,7 @@ pub mod fake {
     /// The state after a restart.
     pub fn reset() {
         set_remote_data(RemoteData::default());
+        SENT.set([ButtonRole::None; 4]);
         JOYSTICK_DATA.set(JoystickData::default());
         for flag in [&STICK_SHOULD_RUN, &STICK_RUNNING, &BUTTON_ACTIVE] {
             flag.store(false, SeqCst);

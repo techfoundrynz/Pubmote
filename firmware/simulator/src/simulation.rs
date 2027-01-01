@@ -27,6 +27,8 @@ pub struct Simulation {
     pub remote_battery: f32,
     pub stick: (f32, f32),
     pub button: bool,
+    /// `button2` and `button3`.
+    pub extra_buttons: [bool; 2],
     /// g and degrees per second, on the axes of the remote: x to the right, y up, z out of the screen.
     pub accel: [f32; 3],
     pub gyro: [f32; 3],
@@ -48,6 +50,7 @@ impl Default for Simulation {
             remote_battery: 95.0,
             stick: (0.0, 0.0),
             button: false,
+            extra_buttons: [false; 2],
             accel: [0.0, 0.0, 1.0],
             gyro: [0.0; 3],
             animate: true,
@@ -91,6 +94,7 @@ impl Simulation {
                 self.presses.clear();
                 self.button = down;
             }
+            Command::ExtraButton(index, down) => self.extra_buttons[index] = down,
             Command::Clicks(count) => {
                 let mut at = now;
                 for _ in 0..count {

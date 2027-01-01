@@ -23,7 +23,7 @@ use pm_services::{
 };
 use pm_settings::{records::*, state::*, types::*};
 use pm_ui::{
-    Screen, Theme, UiState,
+    ButtonActions, Screen, Theme, UiState,
     slint::{Color, ComponentHandle, ModelRc, SharedString},
 };
 
@@ -56,6 +56,11 @@ pub fn setup_settings_properties() {
         let state = ui.global::<UiState>();
 
         state.set_double_press_options(build_options_model(settings_double_press_options()));
+        state.set_double_hold_options(build_options_model(settings_double_hold_options()));
+        state.set_button_role_options(build_options_model(settings_button_role_options()));
+        let [button2, button3] = pm_board::EXTRA_BUTTONS.map(|button| button.map_or("", |button| button.name));
+        state.set_button2_name(button2.into());
+        state.set_button3_name(button3.into());
         state.set_rotation_options(build_options_model(settings_rotation_options()));
         state.set_auto_off_options(build_options_model(settings_auto_off_options()));
         state.set_temp_units_options(build_options_model(settings_temp_units_options()));
@@ -64,6 +69,15 @@ pub fn setup_settings_properties() {
 
         state.set_brightness(preferences.bl_level.into());
         state.set_double_press_index(preferences.double_press_action as i32);
+        state.set_double_hold_index(preferences.double_hold_action as i32);
+        let [button2, button3] = preferences.button_roles.map(|[press, double, hold, long]| ButtonActions {
+            press: press as i32,
+            double_press: double as i32,
+            double_hold: hold as i32,
+            long_press: long as i32,
+        });
+        state.set_button2_actions(button2);
+        state.set_button3_actions(button3);
         state.set_rotation_index(preferences.screen_rotation as i32);
         state.set_auto_off_index(preferences.auto_off_time as i32);
         state.set_temp_units_index(preferences.temp_units as i32);
@@ -138,6 +152,19 @@ pub fn handle_settings_save() {
                 &mut pending.double_press_action,
             );
             choose(
+                state.get_double_hold_index(),
+                settings_double_hold_options(),
+                ButtonRole::from_raw,
+                &mut pending.double_hold_action,
+            );
+            let actions = [state.get_button2_actions(), state.get_button3_actions()];
+            for (actions, roles) in actions.into_iter().zip(&mut pending.button_roles) {
+                let ButtonActions { press, double_press, double_hold, long_press } = actions;
+                for (index, role) in [press, double_press, double_hold, long_press].into_iter().zip(roles) {
+                    choose(index, settings_button_role_options(), ButtonRole::from_raw, role);
+                }
+            }
+            choose(
                 state.get_rotation_index(),
                 settings_rotation_options(),
                 ScreenRotation::from_raw,
@@ -178,6 +205,8 @@ pub fn handle_settings_save() {
             Box::pin(exec::on_worker(move || {
                 let fields = SETTINGS_DEVICE_BL_LEVEL
                     | SETTINGS_DEVICE_DOUBLE_PRESS_ACTION
+                    | SETTINGS_DEVICE_BUTTON_ROLES
+                    | SETTINGS_DEVICE_DOUBLE_HOLD_ACTION
                     | SETTINGS_DEVICE_SCREEN_ROTATION
                     | SETTINGS_DEVICE_AUTO_OFF_TIME
                     | SETTINGS_DEVICE_TEMP_UNITS

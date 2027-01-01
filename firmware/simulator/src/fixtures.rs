@@ -181,7 +181,12 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_theme_h(207.0);
     state.set_theme_s(86.0);
     state.set_theme_l(95.0);
-    state.set_double_press_options(strings(&["None", "Open menu"]));
+    state.set_double_press_options(strings(&["None", "Open menu", "Z button"]));
+    state.set_double_hold_options(strings(&["None", "Menu / back", "Next stat", "Z button"]));
+    state.set_button_role_options(strings(&["None", "Menu / back", "Next stat", "Z button", "Select", "C button"]));
+    let [button2, button3] = pm_board::EXTRA_BUTTONS.map(|button| button.map_or("", |button| button.name));
+    state.set_button2_name(button2.into());
+    state.set_button3_name(button3.into());
     state.set_rotation_options(strings(&["0°", "90°", "180°", "270°"]));
     state.set_auto_off_options(strings(&["Never", "1 minute", "5 minutes", "10 minutes"]));
     state.set_temp_units_options(strings(&["Celsius", "Fahrenheit"]));

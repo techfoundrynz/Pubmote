@@ -182,7 +182,7 @@ Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> m
 | `display` | | Note the times. Sending 466 x 466 pixels alone takes about 11,000 us |
 | `touch` | Touch the coloured screen, then with two fingers. Look for wrong colours, lines and a shifted edge | `touched at X .. Y ..` fits the place |
 | `stick` | Move it to both ends for 5 s | The raw value moves by more than half of 0 to 4095, `result` goes from about -1 to +1 in the right direction, and back to exactly `+0.000` |
-| `button` | Press shortly, below a second | `pressed for ... ms` |
+| `button` | Press shortly, below a second. If the remote has more buttons, it asks for each | `pressed for ... ms` |
 | `imu` | Lay it down | 0.95 to 1.05 g, and turn rates near 0 |
 | `charger` | | `battery ... mV` as on the About page of the old version, `USB power true`, fault `0x0`. FAIL with `STOP, disconnect USB` means that a register of [1.4](#14-charger-before-you-leave-it-alone) is wrong or cannot be read |
 | `haptic`, `buzzer`, `led` | Feel, hear, look | Vibration, two tones, red then green then blue on all four LEDs. PASS alone only means that the commands went out. `led` says SKIP if the LED is off in the settings |

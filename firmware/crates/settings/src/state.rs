@@ -27,6 +27,8 @@ impl SettingsSnapshot {
             secondary_stat_display: SecondaryStat::Duty,
             pocket_mode: PocketMode::Disabled,
             double_press_action: DoublePressAction::None,
+            double_hold_action: ButtonRole::None,
+            button_roles: [[ButtonRole::None; 4]; 2],
             dimming_mode: DimmingMode::Off,
             led_mode: LedMode::Off,
         },
@@ -102,6 +104,8 @@ pub const SETTINGS_DEVICE_DIMMING_MODE: u32 = 1 << 11;
 pub const SETTINGS_DEVICE_LED_MODE: u32 = 1 << 12;
 pub const SETTINGS_DEVICE_HAPTICS: u32 = 1 << 13;
 pub const SETTINGS_DEVICE_CONNECTION_ALERTS: u32 = 1 << 14;
+pub const SETTINGS_DEVICE_BUTTON_ROLES: u32 = 1 << 15;
+pub const SETTINGS_DEVICE_DOUBLE_HOLD_ACTION: u32 = 1 << 16;
 
 /// Changes one member, or several with a mask in [`settings_update_device`].
 macro_rules! device_settings {
@@ -140,6 +144,8 @@ device_settings! {
     settings_set_led_mode, SETTINGS_DEVICE_LED_MODE, led_mode, LedMode;
     settings_set_haptics, SETTINGS_DEVICE_HAPTICS, haptics, Haptics;
     settings_set_connection_alerts, SETTINGS_DEVICE_CONNECTION_ALERTS, connection_alerts, ConnectionAlerts;
+    settings_set_button_roles, SETTINGS_DEVICE_BUTTON_ROLES, button_roles, [ButtonRoles; 2];
+    settings_set_double_hold_action, SETTINGS_DEVICE_DOUBLE_HOLD_ACTION, double_hold_action, ButtonRole;
 }
 
 pub fn settings_set_calibration(calibration: &CalibrationSettings) -> bool {

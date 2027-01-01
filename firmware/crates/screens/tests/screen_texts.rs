@@ -41,6 +41,7 @@ fn preferences() -> DeviceSettings {
     DeviceSettings {
         bl_level: 200,
         screen_rotation: ScreenRotation::R0,
+        button_roles: [[ButtonRole::None; 4]; 2],
         auto_off_time: AutoOff::from_raw(0).unwrap(),
         temp_units: TempUnits::Celsius,
         distance_units: DistanceUnits::Metric,
@@ -52,6 +53,7 @@ fn preferences() -> DeviceSettings {
         secondary_stat_display: SecondaryStat::Duty,
         pocket_mode: PocketMode::Disabled,
         double_press_action: DoublePressAction::None,
+        double_hold_action: ButtonRole::None,
         dimming_mode: DimmingMode::Off,
         led_mode: LedMode::Off,
     }

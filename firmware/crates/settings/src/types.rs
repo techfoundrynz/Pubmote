@@ -45,7 +45,24 @@ pm_core::c_enum! { pub enum ConnectionAlerts { Off = 0, On = 1, } }
 pm_core::c_enum! { pub enum BatteryDisplay { Percent = 0, Voltage = 1, } }
 pm_core::c_enum! { pub enum SecondaryStat { Duty = 0, Temps = 1, Distance = 2, } }
 pm_core::c_enum! { pub enum PocketMode { Disabled = 0, Enabled = 1, } }
-pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, } }
+pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, ButtonZ = 2, } }
+pm_core::c_enum! {
+    /// What `button2` or `button3` does. The names in the board files are in `board_file.rs`.
+    pub enum ButtonRole {
+        None = 0,
+        /// Opens the menu on Stats and goes back on the other pages.
+        Menu = 1,
+        /// Shows the next secondary statistic on Stats.
+        NextStat = 2,
+        /// The board gets this button for as long as it is held.
+        ButtonZ = 3,
+        /// As a press of the primary button, but the board does not get it.
+        Select = 4,
+        ButtonC = 5,
+    }
+}
+/// For a press, a double press, a double press that is held, and a long press.
+pub type ButtonRoles = [ButtonRole; 4];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DeviceSettings {
@@ -62,6 +79,10 @@ pub struct DeviceSettings {
     pub secondary_stat_display: SecondaryStat,
     pub pocket_mode: PocketMode,
     pub double_press_action: DoublePressAction,
+    /// When the second press of the primary button is held.
+    pub double_hold_action: ButtonRole,
+    /// In the order of `EXTRA_BUTTONS`.
+    pub button_roles: [ButtonRoles; 2],
     pub dimming_mode: DimmingMode,
     pub led_mode: LedMode,
 }

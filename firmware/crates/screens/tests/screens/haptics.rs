@@ -135,7 +135,7 @@ fn off_silences_all_but_alerts() {
     let shown = || state().global::<UiState>().get_haptics();
     remote.stick(StickDown);
     assert_eq!(remote.stick(StickDown), TICK, "the page dots");
-    for _ in 0..8 {
+    for _ in 0..8 + pm_board::EXTRA_BUTTONS.iter().flatten().count() {
         assert_eq!(remote.stick(StickRight), TICK);
     }
     assert_eq!(remote.stick(StickUp), TICK, "the switch");

@@ -56,7 +56,8 @@ pub fn reserved_mask() -> u64 {
         board::ACC2_POWER,
         battery,
     ];
-    pins.into_iter().flatten().filter(|&pin| pin >= 0).fold(mask, |mask, pin| mask | 1 << pin)
+    let buttons = board::EXTRA_BUTTONS.into_iter().flatten().map(|button| button.pin);
+    pins.into_iter().flatten().chain(buttons).filter(|&pin| pin >= 0).fold(mask, |mask, pin| mask | 1 << pin)
 }
 pub fn assignable_mask() -> u64 {
     VALID & !reserved_mask()
