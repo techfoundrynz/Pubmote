@@ -156,6 +156,7 @@ threads. The image has 5.5 MB and leaves 24 % of its slot free.
   end. The division would give "not a number" or full speed.
 - **Unchanged data is repeated only every 100 ms** while the link is up. That saves air time and battery. A change
   goes out within 20 ms. The board counts the remote as lost after 1 s, so several packets in a row may get lost.
+  After a lost ESP-NOW frame the newest position goes out at once.
 - **Only one ESP-NOW frame is on its way.** The next one waits until the driver is done with it, and then has the
   newest stick position. A frame that the board does not answer takes 30 ms, so with a weak link frames queued up and
   the stick lagged by almost half a second.

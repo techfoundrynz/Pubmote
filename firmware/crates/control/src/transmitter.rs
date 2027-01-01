@@ -32,12 +32,13 @@ static SERVICE: Service = Service::new();
 static LAST_LOG_TIME: Critical<i64> = Critical::new(0);
 /// How long to wait for the driver to report a frame. It takes 30 ms if the board does not answer.
 const SENT_TIMEOUT: Duration = Duration::from_millis(100);
-static SENT: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+/// Whether the board got the frame.
+static SENT: Signal<CriticalSectionRawMutex, bool> = Signal::new();
 
 /// Runs on the Wi-Fi task.
 fn on_data_sent(mac: &Mac, success: bool) {
     link_sent(success);
-    SENT.signal(());
+    SENT.signal(success);
     let [a, b, c, d, e, f] = *mac;
     if success {
         logd!(TAG, "Data sent successfully to {a:02X}:{b:02X}:{c:02X}:{d:02X}:{e:02X}:{f:02X}");
@@ -135,8 +136,8 @@ pub async fn transmitter_task() {
             let (ticks, sending) = pass(&mut transmitter);
             delay_ticks(ticks).await;
             // With a weak link, frames would queue up in the driver and the board would get old stick positions.
-            if sending {
-                let _ = with_timeout(SENT_TIMEOUT, SENT.wait()).await;
+            if sending && with_timeout(SENT_TIMEOUT, SENT.wait()).await == Ok(false) {
+                transmitter.frame_lost();
             }
             if SERVICE.should_exit() {
                 break;

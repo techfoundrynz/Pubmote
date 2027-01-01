@@ -200,6 +200,29 @@ fn a_weak_link_does_not_delay_the_stick() {
     assert_eq!(frames(sent).len(), 1);
 }
 
+/// Or the board would keep the old position until the next repetition.
+#[test]
+fn a_lost_position_is_sent_again_at_once() {
+    let _g = ride();
+    stats_publish_board(&BoardTelemetry::default(), now_ms());
+    stick(MIDDLE, 3900);
+    run_for_ms(150);
+    stats_publish_board(&BoardTelemetry::default(), now_ms());
+    run_for_ms(100);
+    espnow::with(|s| s.weak_link = true);
+    let released = now_ms();
+    stick(MIDDLE, MIDDLE);
+    run_for_ms(30);
+    assert_eq!(frames(released).len(), 1);
+    espnow::send_done(&BOARD, false);
+    run_for_ms(5);
+    let sent = frames(released);
+    assert_eq!(sent.iter().map(|f| f.1).collect::<Vec<_>>(), [NEUTRAL; 2]);
+    espnow::send_done(&BOARD, true);
+    run_for_ms(60);
+    assert_eq!(frames(released).len(), 2, "the board has it");
+}
+
 /// What the hooks and the router got from the buttons.
 static CALLS: std::sync::Mutex<Vec<&str>> = std::sync::Mutex::new(Vec::new());
 fn call(name: &'static str) {
