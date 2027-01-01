@@ -24,6 +24,11 @@ pm-hal = { path = "../hal" }
 esp-hal = { version = "1.3.0", default-features = false, features = ["esp32s3", "float-save-restore", "rt", "unstable"] }
 esp-bootloader-esp-idf = { version = "0.7.0", features = ["esp32s3"] }
 
+# Cargo ignores the patches of a dependency, so the one of our Slint fork must be repeated here. Without it, zeno
+# reserves 35 KB of stack for every path.
+[patch.crates-io]
+zeno = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3" }
+
 [lints.rust]
 unused_must_use = "deny"
 

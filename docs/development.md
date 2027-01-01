@@ -323,8 +323,9 @@ This tells Cargo to take the Slint crates from that folder, for this build only 
 **Use a new release** of the fork:
 
 1. Change the tag `mcu-v...` in each `Cargo.toml` that names it: `firmware`, `firmware/simulator`,
-   `firmware/simulator/window` and `firmware/simulator/browser`. All must name the same one.
-2. Run `cargo fetch` in these four folders and `cargo +esp fetch` in `firmware/crates/firmware`. It writes the five
+   `firmware/simulator/window`, `firmware/simulator/browser` and `firmware/crates/firmware`. All must name the same
+   one.
+2. Run `cargo fetch` in the first four folders and `cargo +esp fetch` in `firmware/crates/firmware`. It writes the five
    `Cargo.lock` files.
 3. Run the checks above. Commit the lock files too.
 
