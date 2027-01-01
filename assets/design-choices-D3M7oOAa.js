@@ -96,8 +96,9 @@ follow calls through pointers, so the console command <code>stacks</code> shows 
 also needs 1 KB for interrupts, which use the stack of the running thread.</li>
 <li><strong>32 KB instruction cache, 32 KB data cache with lines of 64 bytes.</strong> 64 KB of data cache would take 32 KB from
 the heap.</li>
-<li><strong>Optimised for size</strong> (<code>s</code>) with link-time optimisation. Only the chip crates use level 3: code that runs while
-the flash is busy must be inlined, or it would end up in flash.</li>
+<li><strong>Optimised for size</strong> (<code>s</code>) with link-time optimisation. The chip crates use level 3: code that runs while the
+flash is busy must be inlined, or it would end up in flash. So do the crates that draw, on boards that run from
+PSRAM (<code>build.py</code>). From flash, the bigger code draws 1 to 3 % slower.</li>
 <li><strong>All fonts and pictures stay in flash.</strong></li>
 </ul>
 <p>Stacks, with the deepest calls from the build and the rest measured by the self-test:</p>
@@ -157,7 +158,7 @@ the flash is busy must be inlined, or it would end up in flash.</li>
 </table></div>
 <p>The self-test connects to nothing. The deepest calls of <code>system</code> need a Wi-Fi connection, those of <code>worker</code> a new game.</p>
 <p>Before the radio starts, 119 KB of internal RAM are free. ESP-NOW and Wi-Fi take 36 KB, Bluetooth 48 KB, with their
-threads. The image has 4.56 MB and leaves 37 % of its slot free.</p>
+threads. The image has 5.5 MB and leaves 24 % of its slot free.</p>
 <h2 id="start-and-psram">Start and PSRAM</h2>
 <ul>
 <li><strong>PSRAM is tuned at each start.</strong> Octal PSRAM at 80 MHz needs a delay that differs between boards and chips. The
@@ -414,6 +415,11 @@ remote give equal results. See <a href="/docs/testing/">Testing</a>.</li>
 <td>No time stamp for each line</td>
 <td>0.8 ms less per frame</td>
 <td>0.9.2</td>
+</tr>
+<tr>
+<td>Level 3 for the crates that draw</td>
+<td>menu from 62.3 to 63.5 FPS, riding from 84.8 to 86.9 FPS at most, for 370 KB</td>
+<td>0.13.3</td>
 </tr>
 <tr>
 <td>I2C future on the heap</td>

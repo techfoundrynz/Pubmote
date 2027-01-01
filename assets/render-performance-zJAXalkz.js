@@ -243,10 +243,6 @@ is being sent at that time may be damaged. Use it only to try the renderer out.<
 <td>Time stamps for each line, to measure better</td>
 <td>0.8 ms per frame. That is why <code>render</code> is computed from the rest</td>
 </tr>
-<tr>
-<td>Highest optimisation level for the core of Slint</td>
-<td>Slightly slower, and 59 KB more</td>
-</tr>
 </tbody>
 </table></div>
 <p><strong>What costs most in the menu is text</strong>: without it, scrolling went from 38.8 to 55.4 FPS before the text caches
