@@ -198,6 +198,29 @@ remote starts again and shows a message.</p>
 but charging does not start, the firmware writes the registers of the chip to the log by itself.</p>
 </li>
 </ol>
+<p>With the SY6970, the page also says why it charges slowly or not at all:</p>
+<div class="doc-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Text</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Charging slowly</strong>, Remote is warm</td>
+<td>Above about 50 °C, it charges with 512 mA and not with 1024 mA, until it is below 47 °C</td>
+</tr>
+<tr>
+<td><strong>Charging paused</strong>, Remote is warm</td>
+<td>Warm and above 4.0 V, until it is below 3.9 V or cooler. Or above about 60 °C</td>
+</tr>
+<tr>
+<td><strong>Charging paused</strong>, Remote is cold</td>
+<td>Below about 0 °C</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="checks-on-a-remote">Checks on a remote</h2>
 <p>For a Pingumote, after a change of this part:</p>
 <ol>
