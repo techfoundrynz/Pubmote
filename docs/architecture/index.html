@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-CmTRAt8S.js"></script>
+    <script type="module" crossorigin src="/assets/index-DFFCcuWA.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="How the firmware is divided, and what runs where." />
     <link rel="canonical" href="https://pubmote.com/docs/architecture/" />
@@ -245,6 +245,14 @@ A higher number is a higher priority.</p>
 <td>a frame</td>
 <td>Slint, all screens, the games</td>
 </tr>
+<tr>
+<td><code>Display</code></td>
+<td>1</td>
+<td>21</td>
+<td>6 KB</td>
+<td>a frame</td>
+<td>Sends whole frames. Only starts on boards with <code>framebuffer = true</code></td>
+</tr>
 </tbody>
 </table></div>
 <p>A step is the time between two <code>.await</code>. A task on <code>Control</code> or <code>System</code> never blocks: no flash write, no busy loop,
@@ -341,6 +349,11 @@ not wait for another <code>Worker</code> job. Work with a large stack gets a thr
 <td><code>ui_task</code></td>
 <td>on an event, a touch or for a frame</td>
 </tr>
+<tr>
+<td><code>Display</code></td>
+<td><code>present_task</code></td>
+<td>for a frame, with a framebuffer</td>
+</tr>
 </tbody>
 </table></div>
 <p>For tests there are also <code>test_mode_task</code>, <code>mem_debug_task</code> and <code>selftest_task</code>.</p>
@@ -378,7 +391,7 @@ task itself stays and can start again.</p>
 </tr>
 <tr>
 <td>Panel</td>
-<td>the UI loop in <code>screens/src/display/ui_loop.rs</code></td>
+<td>the UI loop in <code>screens/src/display/ui_loop.rs</code>, or <code>present_task</code> with a framebuffer</td>
 <td>brightness, rotation and sleep are requests that it handles between two frames</td>
 </tr>
 <tr>

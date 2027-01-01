@@ -2,8 +2,8 @@ const e={source:"docs/render-performance.md",route:"render-performance",title:"R
 <code>firmware/crates/screens/src/display</code>.</p>
 <p>The older firmware had the same design in C++. The full reports of those measurements are in this file at tag <code>v0.12.1</code>.</p>
 <h2 id="how-a-frame-is-drawn">How a frame is drawn</h2>
-<p>There is no frame buffer. A full picture of 466x466 pixels needs 434 KB, which only fits into PSRAM, and PSRAM is
-too slow to draw into.</p>
+<p>On the ESP32-S3 there is no frame buffer. A full picture of 466x466 pixels needs 434 KB, which only fits into PSRAM,
+and PSRAM is too slow to draw into.</p>
 <ol>
 <li>Slint finds out which areas have changed: at most three rectangles, rounded to even pixels because the panels
 need that.</li>
@@ -166,6 +166,25 @@ Slint [60f avg]: ... us/frame (... fps) = prepare ... + render ... + copy 0 + wa
 </tbody>
 </table></div>
 <p>The code is in <code>perf.rs</code>. The self-test image also measures one full redraw, see <a href="/docs/hardware-tests/">Hardware tests</a>.</p>
+<h2 id="with-a-framebuffer-for-faster-chips">With a framebuffer, for faster chips</h2>
+<p><code>framebuffer = true</code> in the board file selects a second renderer (<code>frames.rs</code>). It is made for chips with faster PSRAM,
+such as the ESP32-S31. <strong>No board uses it yet</strong>: Pubmote does not support that chip so far. It has only run on a
+computer, never on a remote, so there are no numbers.</p>
+<ol>
+<li>Slint draws each line into internal RAM, and it is copied into the <em>canvas</em>, a full picture in PSRAM.</li>
+<li>The changed parts are copied into one of two <em>frames</em>, also in PSRAM. A frame has stripes of 16 lines, and only
+changed stripes are copied and sent.</li>
+<li>A task on its own executor, <code>Display</code>, waits for the TE signal and sends the frame. Meanwhile the UI draws the next
+one. If both frames are still waiting, the UI waits too, so it draws at most one picture per refresh.</li>
+<li>Slides between pages are put together directly in a frame.</li>
+</ol>
+<p>Most panels have an output called TE (tearing effect). It gives a pulse each time the panel starts to show the next
+picture. With <code>te</code> in the board file, no picture should tear, as long as the panel takes a frame faster than it shows
+one. If the signal stays away for 50 ms, frames are sent without it, and the next try is 10 s later. Without <code>te</code>,
+frames are sent at once.</p>
+<p>It needs 1,329,032 bytes of PSRAM at 466x466, besides the pictures for slides. On the ESP32-S3 it would run, but slowly:
+see &quot;A frame buffer in PSRAM&quot; <a href="#what-did-not-help">below</a>. A flash write there also stops the PSRAM, so a frame that
+is being sent at that time may be damaged. Use it only to try the renderer out.</p>
 <h2 id="what-did-not-help">What did not help</h2>
 <p>Measured with the older firmware. The design is the same, so think twice before you try one of these again.</p>
 <div class="doc-table" tabindex="0"><table>
@@ -233,4 +252,4 @@ Slint [60f avg]: ... us/frame (... fps) = prepare ... + render ... + copy 0 + wa
 <p><strong>What costs most in the menu is text</strong>: without it, scrolling went from 38.8 to 55.4 FPS before the text caches
 existed. The fade under the header costs 3.2 FPS and was kept, because it looks better.</p>
 <p>What did help is in the table of <a href="/docs/design-choices/#optimisations-and-what-they-gave">Design choices</a>.</p>
-`,headings:[{id:"how-a-frame-is-drawn",title:"How a frame is drawn",level:2},{id:"numbers",title:"Numbers",level:2},{id:"measuring",title:"Measuring",level:2},{id:"what-did-not-help",title:"What did not help",level:2}]};export{e as default};
+`,headings:[{id:"how-a-frame-is-drawn",title:"How a frame is drawn",level:2},{id:"numbers",title:"Numbers",level:2},{id:"measuring",title:"Measuring",level:2},{id:"with-a-framebuffer-for-faster-chips",title:"With a framebuffer, for faster chips",level:2},{id:"what-did-not-help",title:"What did not help",level:2}]};export{e as default};

@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-CmTRAt8S.js"></script>
+    <script type="module" crossorigin src="/assets/index-DFFCcuWA.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="Make the firmware run on other hardware." />
     <link rel="canonical" href="https://pubmote.com/docs/adding-a-board/" />
@@ -159,7 +159,8 @@ y_gap = 0                # a stripe of random colours at an edge
 clock = 10
 select = 9
 reset = 21               # Optional
-te = 41                  # Optional. TE of the panel: it marks the start of a new picture. Not used yet
+te = 41                  # Optional. TE of the panel: it marks the start of a new picture. Only used with a framebuffer
+framebuffer = false      # Optional. Draws whole pictures in PSRAM first. Only for chips with fast PSRAM
 data = [11, 12, 13, 14]  # AMOLED only: SDIO0 to SDIO3
 # mosi = 11              # LCD only, in place of `data`
 # dc = 8                 # LCD only
