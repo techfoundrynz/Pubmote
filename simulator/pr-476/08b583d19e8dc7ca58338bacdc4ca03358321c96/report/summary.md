@@ -130,7 +130,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | square-410x502/motion.png | identical | 0.000% |
 | square-410x502/pairing.png | identical | 0.000% |
 | square-410x502/settings-focus.png | added | — |
-| square-410x502/settings.png | changed | 59.380% |
+| square-410x502/settings.png | changed | 59.376% |
 | square-410x502/shutdown-dialog.png | identical | 0.000% |
 | square-410x502/shutdown-focus.png | added | — |
 | square-410x502/sound.png | changed | 34.322% |

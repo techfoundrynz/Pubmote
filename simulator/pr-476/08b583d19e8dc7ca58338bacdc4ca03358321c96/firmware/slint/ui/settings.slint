@@ -55,7 +55,7 @@ export component SettingsScreen inherits ListPage {
     }
     if root.sound-supported: MenuButton {
         changed has-focus => { if (self.has-focus) { root.focus-index = 3; } }
-        text: !root.haptics-supported ? "Sound" : root.buzzer-supported ? "Sound & vibration" : "Vibration";
+        text: !root.haptics-supported ? "Sound" : root.buzzer-supported ? "Sound and vibration" : "Vibration";
         right-text: "\u{203a}";
         clicked => { root.sound(); }
     }

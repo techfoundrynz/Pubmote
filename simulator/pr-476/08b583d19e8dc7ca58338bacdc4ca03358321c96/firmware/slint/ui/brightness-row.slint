@@ -15,7 +15,7 @@ export component BrightnessRow inherits VerticalLayout {
     callback focused;
     HorizontalLayout {
         alignment: space-between;
-        Text {
+        name := Text {
             text: root.text;
             color: root.enabled ? Theme.text : Theme.text-dim;
             font-size: Theme.font-12;
@@ -28,6 +28,7 @@ export component BrightnessRow inherits VerticalLayout {
     }
     if root.enabled: AppSlider {
         step: 5;
+        focus-room: name.height + Theme.seam-size;
         last-in-group: root.last-in-group;
         minimum: root.minimum;
         maximum: root.maximum;
