@@ -1,0 +1,164 @@
+// How strongly the board gets a stick that is pushed part of the way.
+import { Theme } from "theme.slint";
+import { AppSlider } from "app-slider.slint";
+import { Page } from "page.slint";
+
+export global StickCurve {
+    pure public function name(expo: float) -> string {
+        return expo < 1.05 ? "Linear" : expo < 1.65 ? "Soft" : expo < 2.35 ? "Softer" : "Very soft";
+    }
+    // What the board gets for a push from -1 to 1
+    pure public function output(push: float, expo: float) -> float {
+        return push < 0 ? -Math.pow(-push, expo) : Math.pow(push, expo);
+    }
+}
+
+// The push goes from left to right, and what the board gets from bottom to top.
+component Curve inherits Rectangle {
+    in property <float> expo;
+    in property <float> push;
+    property <length> line: Math.max(1, Math.round(Theme.scale)) * 1px;
+    property <length> dot: Math.round(10 * Theme.scale) * 1px;
+    // From the middle to the ends of the curve
+    property <length> way-x: self.width / 2 - 7px * Theme.scale;
+    property <length> way-y: self.height / 2 - 7px * Theme.scale;
+    pure function out-x(push: float) -> float { return push * root.way-x / 1px; }
+    pure function out-y(push: float) -> float { return -StickCurve.output(push, root.expo) * root.way-y / 1px; }
+    width: 112px * Theme.scale;
+    height: 82px * Theme.scale;
+    border-width: root.line;
+    border-color: Theme.track;
+    border-radius: 6px * Theme.scale;
+    background: #151515;
+
+    Rectangle {
+        width: parent.width - 2 * root.line;
+        height: root.line;
+        background: Theme.track;
+    }
+    Rectangle {
+        width: root.line;
+        height: parent.height - 2 * root.line;
+        background: Theme.track;
+    }
+    // Linear, to compare
+    Path {
+        width: 2 * root.way-x;
+        height: 2 * root.way-y;
+        stroke: Theme.track;
+        stroke-width: root.line;
+        viewbox-width: self.width / 1px;
+        viewbox-height: self.height / 1px;
+        MoveTo { x: 0; y: 2 * root.way-y / 1px; }
+        LineTo { x: 2 * root.way-x / 1px; y: 0; }
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: -self.width / 2px;
+        viewbox-y: -self.height / 2px;
+        viewbox-width: self.width / 1px;
+        viewbox-height: self.height / 1px;
+        stroke: Theme.accent;
+        stroke-width: 2.5px * Theme.scale;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        MoveTo { x: root.out-x(-1); y: root.out-y(-1); }
+        LineTo { x: root.out-x(-0.9167); y: root.out-y(-0.9167); }
+        LineTo { x: root.out-x(-0.8333); y: root.out-y(-0.8333); }
+        LineTo { x: root.out-x(-0.75); y: root.out-y(-0.75); }
+        LineTo { x: root.out-x(-0.6667); y: root.out-y(-0.6667); }
+        LineTo { x: root.out-x(-0.5833); y: root.out-y(-0.5833); }
+        LineTo { x: root.out-x(-0.5); y: root.out-y(-0.5); }
+        LineTo { x: root.out-x(-0.4167); y: root.out-y(-0.4167); }
+        LineTo { x: root.out-x(-0.3333); y: root.out-y(-0.3333); }
+        LineTo { x: root.out-x(-0.25); y: root.out-y(-0.25); }
+        LineTo { x: root.out-x(-0.1667); y: root.out-y(-0.1667); }
+        LineTo { x: root.out-x(-0.0833); y: root.out-y(-0.0833); }
+        LineTo { x: root.out-x(0); y: root.out-y(0); }
+        LineTo { x: root.out-x(0.0833); y: root.out-y(0.0833); }
+        LineTo { x: root.out-x(0.1667); y: root.out-y(0.1667); }
+        LineTo { x: root.out-x(0.25); y: root.out-y(0.25); }
+        LineTo { x: root.out-x(0.3333); y: root.out-y(0.3333); }
+        LineTo { x: root.out-x(0.4167); y: root.out-y(0.4167); }
+        LineTo { x: root.out-x(0.5); y: root.out-y(0.5); }
+        LineTo { x: root.out-x(0.5833); y: root.out-y(0.5833); }
+        LineTo { x: root.out-x(0.6667); y: root.out-y(0.6667); }
+        LineTo { x: root.out-x(0.75); y: root.out-y(0.75); }
+        LineTo { x: root.out-x(0.8333); y: root.out-y(0.8333); }
+        LineTo { x: root.out-x(0.9167); y: root.out-y(0.9167); }
+        LineTo { x: root.out-x(1); y: root.out-y(1); }
+    }
+    Rectangle {
+        x: Math.round(parent.width / 2px + root.out-x(root.push)) * 1px - self.width / 2;
+        y: Math.round(parent.height / 2px + root.out-y(root.push)) * 1px - self.height / 2;
+        width: root.dot;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.text;
+    }
+}
+
+component EndName inherits Text {
+    color: Theme.text-dim;
+    font-size: Theme.font-11;
+}
+
+export component StickCurveScreen inherits Page {
+    in property <bool> has-x;
+    in property <bool> has-y;
+    // From -1 to 1
+    in property <float> push;
+    in-out property <float> expo: 1;
+    pure function percent(value: float) -> string {
+        return Math.round(Math.abs(value) * 100) + "%";
+    }
+
+    title: "STICK CURVE";
+    subtitle: StickCurve.name(root.expo) + (root.expo < 1.05 ? "" : " • " + Math.round(root.expo * 10) / 10);
+    show-back: true;
+    focus-at-start: true;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px * Theme.scale;
+        padding-left: Theme.page-padding-horizontal / 2;
+        padding-right: Theme.page-padding-horizontal / 2;
+        padding-bottom: 8px * Theme.scale;
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                Curve {
+                    expo: root.expo;
+                    push: slider.editing ? 0 : root.push;
+                }
+                HorizontalLayout {
+                    EndName { text: !root.has-y ? "Left" : root.has-x ? "Down / left" : "Down"; }
+                    EndName { text: !root.has-y ? "Right" : root.has-x ? "Up / right" : "Up"; horizontal-alignment: right; }
+                }
+            }
+        }
+        Text {
+            text: slider.editing ? (!root.has-y ? "Right is softer, press to try" : root.has-x ? "Up / right is softer, press to try" : "Up is softer, press to try")
+                : root.push == 0 ? "Push to try, press to change"
+                : "Stick " + percent(root.push) + " • Board " + percent(StickCurve.output(root.push, root.expo));
+            color: Theme.text;
+            font-size: Theme.font-12;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            padding-left: Theme.page-padding-horizontal;
+            padding-right: self.padding-left;
+            // It keeps the focus: until a press, the stick only moves the dot.
+            slider := AppSlider {
+                first-in-group: true;
+                last-in-group: true;
+                minimum: 1;
+                maximum: 3;
+                step: 0.1;
+                snap: true;
+                value <=> root.expo;
+            }
+        }
+    }
+}
