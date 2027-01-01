@@ -1,143 +1,116 @@
-// The Settings page: a row of pages that snap into place when swiped, with one setting on each.
+// The Settings page, and the one for the sounds and the vibration.
+import { ListPage } from "list-page.slint";
+import { MenuButton } from "menu-button.slint";
 
-import { Theme } from "theme.slint";
-import { ComboBox } from "combo-box.slint";
-import { AppSwitch } from "app-switch.slint";
-import { AppSlider } from "app-slider.slint";
-import { ColorSlider } from "color-slider.slint";
-import { PagedPage } from "paged-page.slint";
+// Dimming, hbm, rotation and auto-off open a list. A press switches the others to their next value.
+export enum Setting {
+    dimming,
+    hbm,
+    rotation,
+    auto-off,
+    led-mode,
+    distance,
+    temperature,
+    startup-sound,
+    connection-alerts,
+    haptics,
+}
 
-// One settings page: a centered control slot. Its caption shows in the
-// page header's subtitle, keyed by pager position.
-component SettingPage inherits Rectangle {
-    background: Theme.bg;
+export component SettingsScreen inherits ListPage {
+    in property <bool> inputs-supported;
+    // There is no stick and no second button.
+    in property <bool> only-button;
+    in property <bool> imu-supported;
+    in property <bool> buzzer-supported;
+    in property <bool> haptics-supported;
+    in property <string> distance;
+    in property <string> temperature;
+    in property <string> auto-off;
+    callback inputs;
+    callback motion;
+    callback sound;
+    callback wifi;
+    callback change(Setting);
 
-    VerticalLayout {
-        alignment: center;
-        padding-left: round(20px / 1px * Theme.scale) * 1px;
-        padding-right: round(20px / 1px * Theme.scale) * 1px;
+    // The row to come back to, by a number that does not depend on the others. -1: the first one
+    in-out property <int> focus-index: -1;
+    property <bool> sound-supported: root.buzzer-supported || root.haptics-supported;
+    initial-focus-steps: root.focus-index < 0 ? 1 : root.focus-index
+        - (root.focus-index > 1 && !root.inputs-supported ? 1 : 0)
+        - (root.focus-index > 2 && !root.imu-supported ? 1 : 0)
+        - (root.focus-index > 3 && !root.sound-supported ? 1 : 0);
+    header-focused => { root.focus-index = 0; }
+    title: "SETTINGS";
 
-        @children
+    if root.inputs-supported: MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 1; } }
+        text: root.only-button ? "Button" : "Inputs";
+        right-text: "\u{203a}";
+        clicked => { root.inputs(); }
+    }
+    if root.imu-supported: MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 2; } }
+        text: "Motion";
+        right-text: "\u{203a}";
+        clicked => { root.motion(); }
+    }
+    if root.sound-supported: MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 3; } }
+        text: !root.haptics-supported ? "Sound" : root.buzzer-supported ? "Sound and vibration" : "Vibration";
+        right-text: "\u{203a}";
+        clicked => { root.sound(); }
+    }
+    MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 4; } }
+        text: "Distance";
+        right-text: root.distance;
+        clicked => { root.change(Setting.distance); }
+    }
+    MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 5; } }
+        text: "Temperature";
+        right-text: root.temperature;
+        clicked => { root.change(Setting.temperature); }
+    }
+    MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 6; } }
+        text: "Auto-off";
+        right-text: root.auto-off + " \u{203a}";
+        clicked => { root.change(Setting.auto-off); }
+    }
+    MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 7; } }
+        text: "Wi-Fi";
+        right-text: "\u{203a}";
+        last-in-group: true;
+        clicked => { root.wifi(); }
     }
 }
 
-export component SettingsScreen inherits PagedPage {
-    in-out property <float> brightness: 128;
-    in-out property <int> double-press-index: 0;
-    in-out property <int> rotation-index: 0;
-    in-out property <int> auto-off-index: 0;
-    in-out property <int> temp-units-index: 0;
-    in-out property <int> distance-units-index: 0;
-    in-out property <int> startup-sound-index: 0;
-    in property <[string]> double-press-options: [];
-    in property <[string]> rotation-options: [];
-    in property <[string]> auto-off-options: [];
-    in property <[string]> temp-units-options: [];
-    in property <[string]> distance-units-options: [];
-    in property <[string]> startup-sound-options: [];
+export component SoundScreen inherits ListPage {
+    in property <bool> buzzer-supported;
+    in property <bool> haptics-supported;
+    in property <string> startup-sound;
+    in property <bool> connection-alerts;
+    in property <bool> haptics;
+    callback change(Setting);
+    title: root.buzzer-supported ? "SOUND" : "VIBRATION";
 
-    in-out property <float> theme-h: 0;
-    in-out property <float> theme-s: 100;
-    in-out property <float> theme-l: 50;
-
-    callback save;
-
-    // Order must match the SettingPage order below
-    property <[string]> page-captions: [
-        "Screen brightness",
-        "Double-press action",
-        "Screen rotation",
-        "Auto-off time",
-        "Temp units",
-        "Distance units",
-        "Startup sound",
-        "Theme color",
-    ];
-
-    title: "SETTINGS";
-    subtitle: root.page-captions[root.current-page];
-    show-back: true;
-    back => { root.save(); }
-    total-pages: 8;
-    page-has-focusable-content: root.current-page == 0 || root.current-page == 7
-        || (root.current-page == 1 && root.double-press-options.length > 0)
-        || (root.current-page == 2 && root.rotation-options.length > 0)
-        || (root.current-page == 3 && root.auto-off-options.length > 0)
-        || (root.current-page == 4 && root.temp-units-options.length > 0)
-        || (root.current-page == 5 && root.distance-units-options.length > 0)
-        || (root.current-page == 6 && root.startup-sound-options.length > 0);
-
-    SettingPage {
-        width: root.width;
-        AppSlider {
-            first-in-group: !root.show-back;
-            minimum: 10;
-            maximum: 255;
-            value <=> root.brightness;
-        }
+    if root.buzzer-supported: MenuButton {
+        text: "Startup sound";
+        right-text: root.startup-sound;
+        clicked => { root.change(Setting.startup-sound); }
     }
-
-    SettingPage {
-        width: root.width;
-        ComboBox {
-            first-in-group: !root.show-back;
-            model: root.double-press-options;
-            current-index <=> root.double-press-index;
-        }
+    MenuButton {
+        text: "Connection alerts";
+        right-text: root.connection-alerts ? "On" : "Off";
+        last-in-group: !root.haptics-supported;
+        clicked => { root.change(Setting.connection-alerts); }
     }
-
-    SettingPage {
-        width: root.width;
-        ComboBox {
-            first-in-group: !root.show-back;
-            model: root.rotation-options;
-            current-index <=> root.rotation-index;
-        }
-    }
-
-    SettingPage {
-        width: root.width;
-        ComboBox {
-            first-in-group: !root.show-back;
-            model: root.auto-off-options;
-            current-index <=> root.auto-off-index;
-        }
-    }
-
-    SettingPage {
-        width: root.width;
-        ComboBox {
-            first-in-group: !root.show-back;
-            model: root.temp-units-options;
-            current-index <=> root.temp-units-index;
-        }
-    }
-
-    SettingPage {
-        width: root.width;
-        ComboBox {
-            first-in-group: !root.show-back;
-            model: root.distance-units-options;
-            current-index <=> root.distance-units-index;
-        }
-    }
-
-    SettingPage {
-        width: root.width;
-        ComboBox {
-            first-in-group: !root.show-back;
-            model: root.startup-sound-options;
-            current-index <=> root.startup-sound-index;
-        }
-    }
-
-    SettingPage {
-        width: root.width;
-        ColorSlider {
-            first-in-group: !root.show-back;
-            hue <=> root.theme-h;
-            sat <=> root.theme-s;
-            lit <=> root.theme-l;
-        }
+    if root.haptics-supported: MenuButton {
+        text: "UI haptics";
+        right-text: root.haptics ? "On" : "Off";
+        last-in-group: true;
+        clicked => { root.change(Setting.haptics); }
     }
 }

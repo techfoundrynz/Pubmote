@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { Haptics } from "haptics.slint";
 
 // Reusable tag/chip component with border and press interactions.
 export component AppChip inherits Rectangle {
@@ -50,6 +51,7 @@ export component AppChip inherits Rectangle {
     touch := TouchArea {
         enabled: root.enabled;
         clicked => {
+            Haptics.tap();
             root.clicked();
         }
     }

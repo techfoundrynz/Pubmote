@@ -68,7 +68,7 @@ Rules:
 
 | Hook | Filled in | Goes to |
 | --- | --- | --- |
-| `pm_control::events::ControlEvents` | `boot.rs`, `connect_layers` | auto-off timer, pairing screen, settings page |
+| `pm_control::events::ControlEvents` | `boot.rs`, `connect_layers` | auto-off timer, pairing screen, connection alerts, settings page |
 | `power_management_set_display_off` | `boot.rs`, `connect_layers` | the display, before deep sleep |
 | `ButtonHooks` | `tasks.rs` | auto-off timer, vibration, the UI |
 | `ConsoleHooks` | `tasks.rs` | splash screen, frame counter, further commands |
@@ -86,6 +86,7 @@ A higher number is a higher priority.
 | `System` | 0 | 5 | 12 KB | 5 ms | All other small tasks |
 | `Worker` | 0 | 2 | 10 KB | - | Work that blocks: flash writes, starting the radio |
 | `Ui` | 1 | 20 | 32 KB | a frame | Slint, all screens, the games |
+| `Display` | 1 | 21 | 6 KB | a frame | Sends whole frames. Only starts on boards with `framebuffer = true` |
 
 A step is the time between two `.await`. A task on `Control` or `System` never blocks: no flash write, no busy loop,
 no long calculation. `exec::on_worker(..)` runs such work on `Worker` and waits for the result. A `Worker` job must
@@ -104,7 +105,7 @@ Nearly all tasks are permanent. Those that only run at times wait for a start si
 | `System` | `power_management_task` | every 100 ms and on a request; battery and charger every second |
 | `System` | `buttons_task` | every 5 ms |
 | `System` | `imu_task` | every 50 ms |
-| `System` | `vehicle_monitor_task` | every 100 ms: duty cycle warning |
+| `System` | `vehicle_monitor_task` | every 100 ms and when the connection changes: duty cycle warning, connection alerts |
 | `System` | `led_task`, `buzzer_task`, `haptic_task` | while there is something to show or play |
 | `System` | `panel_task` | starts the panel, then reads the touch controller |
 | `System` | `sleep_timer_task`, `restart_task`, `log::writer`, `console_task` | on an event |
@@ -112,6 +113,7 @@ Nearly all tasks are permanent. Those that only run at times wait for a start si
 | `System` | `wifi_task`, `net_driver_task`, `net_task` | while Wi-Fi is on |
 | `Worker` | `settings_save_task` | when pairing data has changed |
 | `Ui` | `ui_task` | on an event, a touch or for a frame |
+| `Display` | `present_task` | for a frame, with a framebuffer |
 
 For tests there are also `test_mode_task`, `mem_debug_task` and `selftest_task`.
 
@@ -126,9 +128,11 @@ task itself stays and can start again.
 | Telemetry, battery | `control/src/stats.rs` | `stats_snapshot` copies it. `stats_register_update_cb` reports changes |
 | Connection and pairing state | `control/src/connection.rs`, `pairing.rs` | functions to read; two reads are no common snapshot |
 | Stick position | `control/src/remoteinputs.rs`, `input_router.rs` | a copy. The router decides whether the stick belongs to the board, the menu or a game |
-| Panel | the UI loop in `screens/src/display/ui_loop.rs` | brightness, rotation and sleep are requests that it handles between two frames |
+| Panel | the UI loop in `screens/src/display/ui_loop.rs`, or `present_task` with a framebuffer | brightness, rotation and sleep are requests that it handles between two frames |
 | Slint window | the `Ui` executor | other tasks use `invoke_from_event_loop` |
 | Charger, motion sensor, vibration chip | one service each, behind an async mutex | copies of the last reading |
+| What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding and connection alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **UI haptics**, which is only checked there |
+| Connection alerts | `services/src/connection_alerts.rs`, run by `vehicle_monitor_task` | They wait for a riding alert to end, and up to 1 s for another sound, then tell the state of that moment, at most one in 1.5 s. If the other sound goes on, they only vibrate |
 | Flash | the caller, on `Worker` | `exec::on_worker` |
 
 Three kinds of locks:
@@ -177,6 +181,12 @@ board -> ESP-NOW or Bluetooth -> queue (10) -> receiver_task -> telemetry -> con
     after 5 ms.
   - Bluetooth: at least 20 ms between packets, and one every 100 ms if nothing changed. After a failed write it pauses
     100 ms. At most six writes wait, so the board gets only a few old stick positions after a stall.
+  - Requests about the lights and the BMS of the board go out only when no stick packet is due and the stick has not
+    moved, one at a time. The Stats page asks for each once a second, at most five times. Without an answer it stops
+    until the next connection. After an answer it asks every 5 s, and the pages **Board lights** and **BMS** every
+    second for their own values. `core/src/control/reads.rs`, `lights.rs` and `bms.rs` decide this.
+  - One packet has room for 24 cells of the BMS, so 50 cells take three. The remote asks for them 0.1 s apart, and only
+    while the page **BMS** is open.
 - **Receiver**: checks the secret code, updates the telemetry, answers pairing. While it looks for a board over
   ESP-NOW, it changes the channel every 200 ms, but stays on the saved channel for the first 3 s after a loss.
 - **Connection**: without data for 1 s the state is "reconnecting", after 30 s the remote gives up.

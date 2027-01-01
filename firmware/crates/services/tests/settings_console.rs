@@ -2,7 +2,7 @@
 //! from the C++ firmware 0.12.1.
 mod settings_platform;
 use embassy_futures::poll_once;
-use pm_board::IMU_ENABLED;
+use pm_board::{BUZZER_ENABLED, EXTRA_BUTTONS, HAPTIC_ENABLED, IMU_ENABLED};
 use pm_control::adc::*;
 use pm_core::{command_line::split_arguments, json::Json};
 use pm_hal::{
@@ -63,12 +63,29 @@ fn stored(key: &str) -> Option<u32> {
 
 #[test]
 fn replies_match_the_recording() {
-    if !IMU_ENABLED {
-        return println!("Skipped: the recording is for a board with an IMU");
+    if !IMU_ENABLED || EXTRA_BUTTONS.iter().any(Option::is_some) {
+        return println!("Skipped: the recording is for a board with an IMU and one button");
     }
     let _g = start();
     let golden = std::fs::read_to_string(GOLDEN).unwrap();
     let mut lines = golden.lines();
+    // These settings came after the recording.
+    let without_new = |mut text: String| {
+        for (key, value) in
+            [("hbm_mode", r#""hbm_mode":0,"#), ("haptics", r#""haptics":1,"#), ("conn_alerts", r#""conn_alerts":0,"#)]
+        {
+            if let Some(start) = text.find(&format!(r#"{{"key":"{key}""#)) {
+                let end = start + text[start..].find(r#"},{"key""#).unwrap() + 2;
+                text.replace_range(start..end, "");
+            }
+            text = text.replace(value, "");
+        }
+        text
+    };
+    let run = |command: &str| {
+        let (reply, code) = run(command);
+        (without_new(reply), code)
+    };
     assert_eq!(run("settings"), (lines.next().unwrap().into(), 0));
     let (mut commands, mut refreshes) = (0, 0);
     while let Some(command) = lines.next() {
@@ -76,7 +93,7 @@ fn replies_match_the_recording() {
         let (reply, code) = run(command);
         assert_eq!(reply, lines.next().unwrap(), "{command}");
         refreshes += refreshed().is_some() as u32;
-        let state = settings_describe_json(&STUBS, None);
+        let state = without_new(settings_describe_json(&STUBS, None));
         let values = &state[state.find("\"values\"").unwrap()..];
         let timer_resets = TIMER_RESETS.load(SeqCst);
         assert_eq!(format!("{code} {refreshes} {timer_resets} {values}"), lines.next().unwrap(), "{command}");
@@ -226,7 +243,12 @@ fn records_and_pairing() {
     save(r#"{"js_x_gpio":1,"js_y_gpio":2}"#);
     let metadata = describe();
     assert_eq!(metadata.get("version").unwrap().as_number(), Some(SETTINGS_VERSION as f64));
-    assert_eq!(metadata.get("fields").unwrap().as_array().unwrap().len(), if IMU_ENABLED { 38 } else { 31 });
+    let count = 32
+        + if IMU_ENABLED { 8 } else { 0 }
+        + HAPTIC_ENABLED as usize
+        + (BUZZER_ENABLED || HAPTIC_ENABLED) as usize
+        + 4 * EXTRA_BUTTONS.iter().flatten().count();
+    assert_eq!(metadata.get("fields").unwrap().as_array().unwrap().len(), count);
     assert_eq!(field(&metadata, "stick_x_min").get("readOnly"), Some(&Json::Bool(true)));
     assert_eq!(field(&metadata, "bl_level").get("readOnly"), Some(&Json::Bool(false)));
     let led = field(&metadata, "led_mode").get("options").unwrap().as_array().unwrap()[1].clone();
@@ -303,7 +325,7 @@ fn records_and_pairing() {
 #[test]
 fn device_preferences() {
     let _g = start();
-    const KEYS: [&str; 13] = [
+    const KEYS: [&str; 17] = [
         "bl_level",
         "screen_rotation",
         "theme_color",
@@ -317,17 +339,21 @@ fn device_preferences() {
         "startup_sound",
         "stats_dp",
         "led_mode",
+        "haptics",
+        "conn_alerts",
+        "btn1_dblhold",
+        "hbm_mode",
     ];
     let values = || KEYS.map(stored);
     settings_save_device_preferences().unwrap();
-    let mut expected = [Some(0); 13];
+    let mut expected = [Some(0); 17];
     expected[0] = Some(200);
+    expected[13] = Some(1);
     assert_eq!(values(), expected);
-    // "Screen off" needs an IMU, "HBM always" does not.
-    let dimming = if IMU_ENABLED { 2 } else { 4 };
-    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2}"#;
+    let dimming = if IMU_ENABLED { 2 } else { 0 };
+    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2,"conn_alerts":1,"btn1_dblhold":3,"hbm_mode":2}"#;
     assert_eq!(save(&all.replace("DIMMING", &dimming.to_string())), 0);
-    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2].map(Some);
+    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1, 1, 3, 2].map(Some);
     assert_eq!(values(), all_changed);
     assert_eq!(TIMER_RESETS.load(SeqCst), 1);
     let device = settings_get_device();
@@ -347,8 +373,11 @@ fn device_preferences() {
         r#"{"temp_units":2}"#,
         r#"{"distance_units":2}"#,
         r#"{"startup_sound":3}"#,
-        r#"{"stats_dp":2}"#,
-        r#"{"dimming_mode":5}"#,
+        r#"{"stats_dp":3}"#,
+        r#"{"conn_alerts":2}"#,
+        r#"{"btn1_dblhold":4}"#,
+        r#"{"dimming_mode":3}"#,
+        r#"{"hbm_mode":3}"#,
         r#"{"led_mode":3}"#,
         r#"{"battery_display":2}"#,
         r#"{"sec_stat_disp":3}"#,
@@ -377,15 +406,52 @@ fn device_preferences() {
     SUPPORTS_LED.store(false, SeqCst);
     // Dimming also works on displays without HBM, if there is an IMU.
     assert_eq!(save(r#"{"dimming_mode":1}"#) == 0, IMU_ENABLED);
-    for bad in [r#"{"dimming_mode":3}"#, r#"{"dimming_mode":4}"#, r#"{"led_mode":1}"#] {
+    for bad in [r#"{"hbm_mode":1}"#, r#"{"hbm_mode":2}"#, r#"{"led_mode":1}"#] {
         assert_ne!(save(bad), 0);
     }
-    assert_eq!((value("dimming_mode"), value("led_mode")), (IMU_ENABLED.then_some(1.0), None));
+    assert_eq!((value("dimming_mode"), value("hbm_mode")), (IMU_ENABLED.then_some(1.0), None));
+    assert_eq!(value("led_mode"), None);
     // The mode of missing hardware is kept.
     settings_save_device_preferences().unwrap();
     assert_eq!(stored("led_mode"), Some(2));
     settings_set_bl_level(9);
     assert_eq!(settings_save_device_preferences(), Err(EspErr::INVALID_ARG));
+}
+
+/// Only the buttons that the board has are settings.
+#[test]
+fn roles_of_the_other_buttons() {
+    let _g = start();
+    settings_init(&CHECKS);
+    for (index, button) in EXTRA_BUTTONS.into_iter().enumerate() {
+        for (press, name) in ["press", "double", "dblhold", "long"].into_iter().enumerate() {
+            let key = &format!("btn{}_{name}", index + 2);
+            let roles = || settings_get_device().button_roles.map(|roles| roles.map(|role| role as u32));
+            let role = || roles()[index][press];
+            let save = |value: u32| save(&format!("{{\"{key}\":{value}}}")) == 0;
+            let Some(button) = button else {
+                assert!(!save(1));
+                assert_eq!(value(key), None);
+                continue;
+            };
+            let mut expected = roles();
+            for number in [3, 0, 2] {
+                assert!(save(number));
+                expected[index][press] = number;
+                assert_eq!((roles(), stored(key), value(key)), (expected, Some(number), Some(number as f64)));
+            }
+            assert!(!save(ButtonRole::COUNT as u32));
+            settings_init(&CHECKS); // Reads what was written.
+            assert_eq!(roles(), expected);
+            // A new remote has the role of the board file, one from a newer version none.
+            pm_hal::nvs::erase_key("nvs", key).unwrap();
+            settings_init(&CHECKS);
+            assert_eq!(role(), button.roles[press] as u32);
+            pm_hal::nvs::set("nvs", key, &NvsValue::U32(99)).unwrap();
+            settings_init(&CHECKS);
+            assert_eq!(role(), 0);
+        }
+    }
 }
 
 #[test]

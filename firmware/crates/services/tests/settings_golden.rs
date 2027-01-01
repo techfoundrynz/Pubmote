@@ -98,7 +98,8 @@ fn device(i: u32) -> PairedDevice {
 }
 fn init() -> EspResult {
     settings_init(&SettingsChecks {
-        dimming_mode_supported: |mode| mode as i32 <= DimmingMode::ScreenOff as i32,
+        dimming_mode_supported: |_| true,
+        hbm_mode_supported: |mode| mode == HbmMode::Off,
         validate_pins: |pins| {
             let twice = pins.js_x_gpio >= 0 && pins.js_x_gpio == pins.js_y_gpio;
             if twice { Err(format!("Pin {} used twice", pins.js_x_gpio)) } else { Ok(()) }

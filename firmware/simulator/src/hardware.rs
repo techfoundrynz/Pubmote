@@ -87,6 +87,11 @@ pub fn drive_pins(simulation: &Simulation) {
     if let Some(pin) = board::PRIMARY_BUTTON {
         gpio::drive(pin, simulation.button == (board::JOYSTICK_BUTTON_LEVEL != 0));
     }
+    for (button, down) in board::EXTRA_BUTTONS.into_iter().zip(simulation.extra_buttons) {
+        if let Some(button) = button {
+            gpio::drive(button.pin, down == (button.active_level != 0));
+        }
+    }
     let mut world = simulation.world.lock().unwrap();
     world.battery_mv = battery_mv(simulation.remote_battery);
     world.accel = sensor_axes(simulation.accel);

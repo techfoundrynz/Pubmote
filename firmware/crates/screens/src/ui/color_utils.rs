@@ -57,7 +57,7 @@ fn hsv_to_rgb_pixel(h: f32, s: f32, v: f32) -> Rgba8Pixel {
 }
 
 /// The rounded colour track behind the hue (mode 0), saturation (1) and
-/// lightness (2) sliders.
+/// lightness (2, from 40%) sliders.
 pub fn generate_color_slider_track(width: f32, height: f32, mode: i32, hue: f32, sat: f32, lit: f32) -> Image {
     let w = (libm::ceilf(width) as i32).max(1);
     let h = (libm::ceilf(height) as i32).max(1);
@@ -73,7 +73,7 @@ pub fn generate_color_slider_track(width: f32, height: f32, mode: i32, hue: f32,
         let color = match mode {
             0 => hsv_to_rgb_pixel(t * 360.0, sat / 100.0, lit / 100.0),
             1 => hsv_to_rgb_pixel(hue, t, lit / 100.0),
-            _ => hsv_to_rgb_pixel(hue, sat / 100.0, t),
+            _ => hsv_to_rgb_pixel(hue, sat / 100.0, 0.4 + 0.6 * t),
         };
         let dx = if xf < rad {
             Some(xf - rad)

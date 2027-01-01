@@ -189,7 +189,7 @@ fn stationary_snapshots_match_translated_ui_and_keep_incoming_content_live() {
             full(&w);
             state.set_screen(Screen::Menu);
             full(&w);
-            assert!(!app.get_native_slide_active(), "sheet fade must keep ordinary rendering");
+            assert!(app.get_native_slide_active(), "the menu slides from snapshots too");
             app.hide().unwrap();
         }
     }

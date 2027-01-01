@@ -40,12 +40,16 @@ export component RemoteWindow inherits Window {
             if (event.text == Key.RightArrow) { root.input(5); return accept; }
             if (event.text == Key.Return) { root.input(2); return accept; }
             if (event.text == Key.Escape) { root.input(3); return accept; }
+            if (event.text == "2") { root.input(10); return accept; }
+            if (event.text == "3") { root.input(12); return accept; }
             if (event.text == Key.Tab) { root.input(8); return accept; }
             if (event.text == Key.Backtab) { root.input(9); return accept; }
             reject
         }
         key-released(event) => {
             if (event.text == Key.Return) { root.input(7); return accept; }
+            if (event.text == "2") { root.input(11); return accept; }
+            if (event.text == "3") { root.input(13); return accept; }
             if (event.text == Key.UpArrow || event.text == Key.DownArrow || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
                 root.input(6);
                 return accept;

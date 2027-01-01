@@ -1,6 +1,7 @@
 //! Both calibration pages, from the first tap to the saved values, with the real window, tasks and settings.
-use pm_board::{IMU_ENABLED, QMI8658_ADDR};
+use pm_board::{IMU_ENABLED, IMU_INVERT_X, IMU_INVERT_Y, IMU_INVERT_Z, IMU_SWAP_XY, QMI8658_ADDR};
 use pm_control::{adc::*, input_router::*, remoteinputs::*};
+use pm_core::{imu::level::Pose, stick::calibration::STEADY_SAMPLES};
 use pm_hal::{fake, fake::exec};
 use pm_screens::{
     display::event_loop::fake::Ui,
@@ -12,7 +13,7 @@ use pm_settings::input_pins::*;
 use pm_settings::{
     records::settings_init,
     state::*,
-    types::{CalibrationSettings, INPUT_PIN_DISABLED, ImuCalibrationSettings, InputPinSettings},
+    types::{CalibrationSettings, INPUT_PIN_DISABLED, ImuCalibrationSettings, InputPinSettings, ScreenRotation},
 };
 use pm_ui::Screen;
 use std::sync::{Arc, Mutex};
@@ -60,16 +61,11 @@ fn tap_primary(ui: &Ui) {
     ui.state().invoke_input_calibration_primary();
     ui.run_pending();
 }
-/// Label, button, and what else is visible: measuring, expo slider, axis switches.
-fn page(ui: &Ui) -> (String, String, [bool; 3]) {
-    let s = ui.state();
-    let shown = [s.get_input_calibration_measuring(), s.get_show_expo_slider(), s.get_show_invert_switch()];
-    (s.get_input_calibration_step().into(), s.get_input_calibration_primary_text().into(), shown)
-}
-fn expect_page(ui: &Ui, step: &str, button: &str, shown: [bool; 3]) {
-    assert_eq!(page(ui), (step.into(), button.into(), shown));
-    // The stick must not move the focus while it is measured.
-    assert_eq!(input_router_is_claimed(InputAction::StickUp), !shown[0]);
+/// The step, and whether it has what it needs.
+fn expect_step(ui: &Ui, step: i32, ready: bool) {
+    ui.advance_ms(30 * STEADY_SAMPLES as u64);
+    let state = ui.state();
+    assert_eq!((state.get_input_calibration_step(), state.get_input_calibration_ready()), (step, ready));
 }
 
 /// One test, because the stick task keeps its state.
@@ -79,94 +75,65 @@ fn stick_calibration() {
     let ui = Ui::new();
     let Some(stick) = Stick::connect() else { return };
     all_steps(&ui, &stick);
-    limits(&ui, &stick);
-}
-/// With two axes, there are two switches above the values.
-#[test]
-fn the_axis_switches_do_not_cover_the_values() {
-    let _g = fake::start();
-    let ui = Ui::new();
-    let state = ui.state();
-    state.set_show_invert_switch(true);
-    state.set_joystick_x_supported(true);
-    state.set_joystick_y_supported(true);
-    state.set_screen(Screen::InputCalibration);
-    ui.advance_ms(600);
-    // The rows of the panel that differ after a change.
-    let changed = |change: &dyn Fn()| {
-        let before = ui.render();
-        change();
-        ui.advance_ms(300);
-        let after = ui.render();
-        let rows = before.pixels.chunks(before.width).zip(after.pixels.chunks(after.width));
-        let rows: Vec<usize> = rows.enumerate().filter(|(_, (a, b))| a != b).map(|(y, _)| y).collect();
-        (rows[0], rows[rows.len() - 1])
-    };
-    let x = changed(&|| state.set_invert_x(!state.get_invert_x()));
-    let y = changed(&|| state.set_invert_y(!state.get_invert_y()));
-    let values = changed(&|| state.set_input_calibration_readout("".into()));
-    let step = changed(&|| state.set_input_calibration_step("".into()));
-    assert!(x.1 < y.0 && y.1 < values.0 && values.1 < step.0, "{x:?} {y:?} {values:?} {step:?}");
+    one_axis(&ui, &stick);
 }
 fn all_steps(ui: &Ui, stick: &Stick) {
     start(ui);
     stick.move_to(ui, 2100, 1950);
-
-    // "Cancel" keeps the old values, also after a few steps.
+    settings_set_calibration(&CalibrationSettings { expo: 1.5, invert_x: true, ..settings_get_calibration() });
     let before = settings_get_calibration();
+
+    // Back goes to the step before, and from the first one it leaves the page. Nothing changes.
     open(ui, Screen::InputCalibration);
-    expect_page(ui, "Press start to begin calibration", "Start", [false; 3]);
+    assert!(!input_router_is_claimed(InputAction::StickUp), "The stick must not move the focus");
+    expect_step(ui, 0, true);
     tap_primary(ui);
+    expect_step(ui, 1, false);
     tap_primary(ui);
-    ui.state().invoke_input_calibration_secondary();
-    ui.run_pending();
-    assert_eq!(ui.state().get_screen(), Screen::Menu);
+    expect_step(ui, 1, false);
+    for screen in [Screen::InputCalibration, Screen::Inputs] {
+        ui.state().invoke_input_calibration_back();
+        ui.run_pending();
+        assert_eq!(ui.state().get_screen(), screen);
+    }
     assert_eq!(settings_get_calibration(), before);
     ui.advance_ms(100);
     assert!(fake::log::lines().iter().any(|l| l.contains("INPUT_CALIBRATION_SCREEN: Calibration task ended")));
 
     open(ui, Screen::InputCalibration);
-    expect_page(ui, "Press start to begin calibration", "Start", [false; 3]);
+    expect_step(ui, 0, true);
     tap_primary(ui);
-    expect_page(ui, "Move stick to center", "Next", [true, false, false]);
-    ui.advance_ms(100);
-    tap_primary(ui);
-    expect_page(ui, "Move stick to min/max", "Next", [true, false, false]);
-    for (x, y) in [(150, 1950), (3900, 1950), (2100, 220), (2100, 3800), (2100, 1950)] {
+    for (x, y) in [(150, 1950), (3900, 1950), (2100, 220)] {
         stick.move_to(ui, x, y);
     }
-    tap_primary(ui);
-    expect_page(ui, "Move stick within deadband", "Next", [true, false, false]);
-    stick.move_to(ui, 2100 + 60, 1950);
-    stick.move_to(ui, 2100, 1950 - 75);
+    // One direction is missing. Down of the stick is up on this axis of some boards.
+    expect_step(ui, 1, false);
+    let y = ui.state().get_stick_y();
+    assert_eq!([y.low_found, y.high_found], [!before.invert_y, before.invert_y]);
+    stick.move_to(ui, 2100, 3800);
+    expect_step(ui, 1, true);
     stick.move_to(ui, 2100, 1950);
     tap_primary(ui);
-    expect_page(ui, "Set expo factor", "Next", [false, true, false]);
-    assert_eq!(ui.state().get_expo_value(), STICK_EXPO);
-    ui.state().set_expo_value(1.5);
-    ui.advance_ms(30);
-    assert_eq!(ui.state().get_input_calibration_readout(), "Expo: 1.50");
+    // Where the stick comes to rest counts, and not where a finger holds it.
+    for (x, y) in [(2100 + 60, 1950), (3000, 1950), (2100, 1950 - 75), (2100, 1950)] {
+        stick.move_to(ui, x, y);
+        expect_step(ui, 2, true);
+    }
+    assert!((ui.state().get_input_calibration_deadzone() - 75.0 / 1730.0).abs() < 0.001);
     tap_primary(ui);
-    expect_page(ui, "Axis options", "Next", [false, false, true]);
 
-    // The switches show their effect before saving.
+    // The test shows what the board will get.
     stick.move_to(ui, 3900, 1950);
-    let x = ui.state().get_joystick_x();
-    assert_eq!((x.abs(), ui.state().get_joystick_y()), (1.0, 0.0));
-    let shown = ui.state().get_invert_x();
-    ui.state().set_invert_x(!shown);
-    ui.advance_ms(30);
-    assert_eq!(ui.state().get_joystick_x(), -x);
-    assert!(ui.state().get_input_calibration_readout().contains(&format!("X: {:.2} | Y: ", -x)));
-    tap_primary(ui);
-    expect_page(ui, "Calibration complete!", "Save", [false; 3]);
+    expect_step(ui, 3, true);
+    assert_eq!((ui.state().get_stick_x().position, ui.state().get_stick_y().position), (-1.0, 0.0));
     assert_eq!(settings_get_calibration(), before);
     tap_primary(ui);
     assert!(ui_processing_active());
     assert_eq!(ui.state().get_processing_message(), "Saving calibration...");
     ui.advance_ms(600);
-    assert_eq!(ui.state().get_screen(), Screen::Menu);
+    assert_eq!(ui.state().get_screen(), Screen::Inputs);
 
+    // The curve and the directions stay.
     let expected = CalibrationSettings {
         x_min: 150,
         x_center: 2100,
@@ -175,36 +142,41 @@ fn all_steps(ui: &Ui, stick: &Stick) {
         y_center: 1950,
         y_max: 3800,
         deadband: 75.max(STICK_DEADBAND as u16),
-        expo: 1.5,
-        invert_x: !shown,
-        invert_y: settings_get_calibration().invert_y,
+        ..before
     };
     assert_eq!(settings_get_calibration(), expected);
+
+    // The dot on the curve goes as far as the stick that is pushed further, without the curve.
+    open(ui, Screen::StickCurve);
+    for (x, y, push) in [(2100, 1950, 0.0), (3900, 1950, -1.0), (2100, 3800, if before.invert_y { -1.0 } else { 1.0 })]
+    {
+        stick.move_to(ui, x, y);
+        assert_eq!(ui.state().get_stick_push(), push);
+    }
     settings_set_calibration(&before);
     settings_init(&CHECKS); // Reads what was written.
     assert_eq!(settings_get_calibration(), expected);
 }
 
-/// The deadband has a limit, and an axis without a pin keeps its default range.
-fn limits(ui: &Ui, stick: &Stick) {
+/// An axis without a pin keeps its range.
+fn one_axis(ui: &Ui, stick: &Stick) {
     let pins = InputPinSettings { js_y_gpio: INPUT_PIN_DISABLED, ..settings_get_pins() };
     settings_publish_input(&pins, &settings_get_calibration());
+    let before = settings_get_calibration();
     stick.move_to(ui, 2000, 100);
     open(ui, Screen::InputCalibration);
-    tap_primary(ui);
+    expect_step(ui, 0, true);
     tap_primary(ui);
     stick.move_to(ui, 300, 0);
     stick.move_to(ui, 3700, 4095);
-    tap_primary(ui);
-    stick.move_to(ui, 2000 + STICK_DEADBAND_MAX + 100, 100);
-    for _ in 0..3 {
+    for step in 1..4 {
+        expect_step(ui, step, true);
         tap_primary(ui);
     }
-    tap_primary(ui);
     ui.advance_ms(600);
     let c = settings_get_calibration();
-    assert_eq!((c.x_min, c.x_center, c.x_max, c.deadband as i32), (300, 2000, 3700, STICK_DEADBAND_MAX));
-    assert_eq!((c.y_min as i32, c.y_center as i32, c.y_max as i32), (STICK_MIN_VAL, STICK_MID_VAL, STICK_MAX_VAL));
+    assert_eq!((c.x_min, c.x_center, c.x_max, c.deadband as i32), (300, 2000, 3700, STICK_DEADBAND));
+    assert_eq!((c.y_min, c.y_center, c.y_max), (before.y_min, before.y_center, before.y_max));
 }
 
 type Registers = Arc<Mutex<[u8; 256]>>;
@@ -240,103 +212,99 @@ fn tilt(ui: &Ui, regs: &Registers, g: [f32; 3]) {
     }
     ui.advance_ms(150);
 }
-fn tap_imu_primary(ui: &Ui) {
-    ui.state().invoke_imu_calibration_primary();
+/// The readings of the chip when the screen of this board faces up, or down.
+fn lie(ui: &Ui, regs: &Registers, [x, y, up]: [f32; 3]) {
+    tilt(ui, regs, [x, y, if IMU_INVERT_Z { -up } else { up }]);
+    ui.advance_ms(1500);
+}
+fn tap_motion(ui: &Ui) {
+    ui.state().invoke_motion_primary();
     ui.run_pending();
 }
-fn imu_page(ui: &Ui) -> (String, bool) {
-    let s = ui.state();
-    (s.get_imu_calibration_primary_button_text().into(), s.get_imu_calibration_show_axis_controls())
-}
-fn accel(ui: &Ui) -> [f32; 3] {
-    let s = ui.state();
-    [s.get_imu_calibration_accel_x(), s.get_imu_calibration_accel_y(), s.get_imu_calibration_accel_z()]
+fn pose(ui: &Ui) -> i32 {
+    ui.state().get_motion_pose()
 }
 
 #[test]
-fn imu_calibration() {
+fn motion() {
     let _g = fake::start();
     let ui = Ui::new();
     settings_init(&CHECKS);
     start(&ui);
-    open(&ui, Screen::ImuCalibration);
-    assert!(!ui.state().get_imu_calibration_enabled());
-    assert_eq!(imu_page(&ui), ("Next".into(), false));
+    open(&ui, Screen::Motion);
+    assert!(!ui.state().get_motion_works());
     if !IMU_ENABLED {
-        let warning = "IMU is disabled at compile time via IMU_ENABLED";
-        assert!(fake::log::lines().iter().any(|l| l.contains(warning)));
         return;
     }
     open(&ui, Screen::Menu);
 
-    settings_set_imu(&ImuCalibrationSettings::default());
-    let original = settings_get_imu();
+    let original = ImuCalibrationSettings { invert_z: IMU_INVERT_Z, ..Default::default() };
+    settings_set_imu(&original);
     let regs = attach_imu();
     exec::spawn(imu_task());
     pm_hal::exec::block_on(imu_init());
-    tilt(&ui, &regs, [0.25, -0.125, -1.0]);
-    open(&ui, Screen::ImuCalibration);
-    ui.advance_ms(100);
-    assert!(ui.state().get_imu_calibration_enabled());
-    assert_eq!(accel(&ui), [0.25, -0.125, -1.0]);
-    assert_eq!(ui.state().get_imu_calibration_accel_text(), "A: X=0.25 Y=-0.12 Z=-1.00");
-    assert_eq!(ui.state().get_imu_calibration_event_text(), "Orient: Face Down (Z=-1.00)");
+    lie(&ui, &regs, [0.0, 0.0, -1.0]);
+    open(&ui, Screen::Motion);
     ui.advance_ms(1000);
-    assert!(fake::log::lines().iter().any(|l| l.contains("Live IMU - Accel: [0.25, -0.12, -1.00], Gyro: [")));
+    assert!(ui.state().get_motion_works());
+    assert_eq!((pose(&ui), ui.state().get_motion_tilt()), (Pose::FaceDown as i32, 180));
+    lie(&ui, &regs, [0.5, 0.0, 0.875]);
+    assert_eq!((pose(&ui), ui.state().get_motion_tilt()), (Pose::Tilted as i32, 29));
+    tap_motion(&ui);
+    assert!(!ui.state().get_motion_set(), "It does not lie flat");
 
-    // This position becomes level, and up.
-    tap_imu_primary(&ui);
-    assert_eq!(imu_page(&ui), ("Calibrate".into(), false));
-    tap_imu_primary(&ui);
-    assert_eq!(ui.state().get_processing_message(), "Calibrating level...");
-    ui.advance_ms(700);
-    assert_eq!(imu_page(&ui), ("Next".into(), true));
-    let level = settings_get_imu();
-    assert_eq!((level.accel_x_offset, level.accel_y_offset, level.accel_z_offset), (0.25, -0.125, 0.0));
-    assert!(level.invert_z);
-    assert_eq!(accel(&ui), [0.0, 0.0, 1.0]);
-    assert_eq!(ui.state().get_imu_calibration_event_text(), "Orient: Face Up (Z=1.00)");
-
-    // The axis buttons change the preview at once.
-    tilt(&ui, &regs, [0.75, -0.125, -0.5]);
-    assert_eq!(accel(&ui), [0.5, 0.0, 0.5]);
-    assert_eq!(ui.state().get_imu_calibration_event_text(), "Orient: Tilted (Z=0.50)");
-    ui.state().invoke_imu_calibration_toggle_swap_xy();
-    ui.state().invoke_imu_calibration_toggle_invert_y();
+    // The new level counts on the page, but only "Save" stores it.
+    lie(&ui, &regs, [0.125, -0.0625, 1.0]);
+    assert_eq!((pose(&ui), ui.state().get_motion_tilt()), (Pose::Flat as i32, 7));
+    tap_motion(&ui);
     ui.advance_ms(100);
-    assert_eq!(accel(&ui), [0.0, -0.5, 0.5]);
-    assert!(ui.state().get_imu_calibration_swap_xy() && ui.state().get_imu_calibration_invert_y());
-    ui.state().invoke_imu_calibration_toggle_invert_x();
+    assert!(ui.state().get_motion_set());
+    assert_eq!((ui.state().get_motion_x(), ui.state().get_motion_tilt()), (0.0, 0));
+    assert_eq!(settings_get_imu(), original);
+
+    // "Redo" and "Back" forget it.
+    ui.state().invoke_motion_back();
+    ui.advance_ms(100);
+    assert_eq!((ui.state().get_motion_set(), ui.state().get_motion_tilt()), (false, 7));
+    ui.state().invoke_motion_back();
     ui.run_pending();
-    assert!(ui.state().get_imu_calibration_invert_x());
+    assert_eq!((ui.state().get_screen(), settings_get_imu()), (Screen::Settings, original));
 
-    // "Back" restores the old values. Nothing was saved.
-    ui.state().invoke_imu_calibration_back();
-    ui.run_pending();
-    assert_eq!((ui.state().get_screen(), settings_get_imu()), (Screen::Menu, original));
+    // The picture turns with the screen, and the directions can be changed.
+    open(&ui, Screen::Motion);
+    settings_set_screen_rotation(ScreenRotation::from_raw(1).unwrap());
+    lie(&ui, &regs, [0.25, 0.0, 0.96875]);
+    assert_eq!((ui.state().get_motion_x(), ui.state().get_motion_y()), (0.0, 0.25));
+    settings_set_screen_rotation(ScreenRotation::from_raw(0).unwrap());
+    open(&ui, Screen::MotionDetails);
+    for change in 0..3 {
+        ui.state().invoke_motion_change(change);
+    }
+    ui.advance_ms(100);
+    let c = settings_get_imu();
+    assert!(c.invert_x && c.invert_y && c.swap_xy);
+    assert!(ui.state().get_motion_invert_x() && ui.state().get_motion_invert_y() && ui.state().get_motion_swap());
+    assert_eq!((ui.state().get_motion_x(), ui.state().get_motion_y()), (0.0, -0.25));
+    ui.state().invoke_motion_change(3);
+    assert!(ui.state().get_show_confirm_dialog());
+    assert_eq!(settings_get_imu(), c);
+    ui.state().invoke_confirm_dialog_accepted();
+    assert!(!ui.state().get_show_confirm_dialog());
+    let c = settings_get_imu();
+    assert_eq!((c.invert_x, c.invert_y, c.swap_xy), (IMU_INVERT_X, IMU_INVERT_Y, IMU_SWAP_XY));
 
-    // A sensor that fails during the measurement changes nothing.
-    open(&ui, Screen::ImuCalibration);
-    tap_imu_primary(&ui);
-    fake::i2c::reset();
-    tap_imu_primary(&ui);
+    // From the details back to the level, and then the values are in flash.
+    open(&ui, Screen::Motion);
+    lie(&ui, &regs, [0.125, -0.0625, 1.0]);
+    tap_motion(&ui);
+    tap_motion(&ui);
+    assert_eq!(ui.state().get_processing_message(), "Saving level...");
     ui.advance_ms(700);
-    assert_eq!((imu_page(&ui), settings_get_imu()), (("Calibrate".into(), false), original));
-    assert_ne!(ui.state().get_operation_error(), "");
-
-    // All steps, and then the values are in flash.
-    let regs = attach_imu();
-    tilt(&ui, &regs, [0.0, 0.5, 0.75]);
-    tap_imu_primary(&ui);
-    ui.advance_ms(700);
-    tap_imu_primary(&ui);
-    assert_eq!(imu_page(&ui), ("Save".into(), false));
-    tap_imu_primary(&ui);
-    ui.advance_ms(700);
-    assert_eq!(ui.state().get_screen(), Screen::Menu);
+    assert_eq!(ui.state().get_screen(), Screen::Settings);
     let saved = settings_get_imu();
-    assert_eq!((saved.accel_y_offset, saved.accel_z_offset, saved.invert_z), (0.5, -0.25, false));
+    assert_eq!((saved.accel_x_offset, saved.accel_y_offset, saved.accel_z_offset), (0.125, -0.0625, 0.0));
     settings_set_imu(&original);
     settings_init(&CHECKS);
-    assert_eq!(settings_get_imu(), saved);
+    let stored = settings_get_imu();
+    assert_eq!((stored.accel_x_offset, stored.accel_y_offset, stored.invert_z), (0.125, -0.062, IMU_INVERT_Z));
 }

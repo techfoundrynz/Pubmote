@@ -1,22 +1,24 @@
-# Dimming and raise to high brightness
+# Dimming and HBM
 
-**Menu > Dimming** saves power while nobody looks at the display. HBM is the high brightness mode of AMOLED panels.
+Both settings are under **Menu > Display**, and you can use them together.
 
-| Mode | Stats page, remote raised | Stats page, remote lowered | Other pages |
+**Dimming** saves power on the Stats page while the remote is lowered: to half of your brightness, or to a dark screen.
+It needs a motion sensor.
+
+**HBM mode** uses the high brightness mode of AMOLED panels, which is brighter than 100%. The panel must have it.
+
+| HBM mode | Stats page, remote raised | Stats page, remote lowered | Other pages |
 | --- | --- | --- | --- |
 | Off | your brightness | your brightness | your brightness |
-| 50% | your brightness | half of it | your brightness |
-| Screen off | your brightness | dark | your brightness |
-| HBM raised | HBM | your brightness | your brightness |
-| HBM always | HBM | HBM | HBM |
+| Raise | HBM | your brightness | your brightness |
+| Always | HBM | HBM, unless **Dimming** is on | HBM |
 
-- The menu only shows what the remote can do. The three modes in the middle need a motion sensor. HBM needs a panel
-  that has it.
-- Your brightness setting never changes.
-- During a dialog, a long operation and in pocket mode, the display has your brightness. **HBM always** stays on.
+- The Display page only shows what the remote can do. **Raise** also needs a motion sensor.
+- Your brightness setting never changes. If you move its slider, **Always** goes off.
+- During a dialog, a long operation and in pocket mode, nothing is dimmed, and only **Always** gives HBM.
 - The stats page starts as "lowered", until the sensor says something else.
-- Raising the remote also starts the auto-off time again, unless the mode is Off.
-- The [charge page](charging.md#charge-page) goes dark by itself after 30 seconds, whatever the mode.
+- Raising the remote also starts the auto-off time again, if the brightness depends on it.
+- The [charge page](charging.md#charge-page) goes dark by itself after 30 seconds, whatever you chose.
 
 ## How it knows
 
@@ -50,7 +52,7 @@ real rides.**
 | --- | --- |
 | Raised or lowered, change back | `core/src/imu/raise_detector.rs`, `core/src/imu/brightness_switch.rs` |
 | Movement, for the charge page | `core/src/imu/movement_detector.rs` |
-| Which mode gives which brightness | `settings/src/dimming.rs` |
+| Which setting gives which brightness | `settings/src/dimming.rs` |
 | Reading the sensor | `services/src/imu.rs` |
 | Stats page | `screens/src/screens/stats_screen.rs` |
 

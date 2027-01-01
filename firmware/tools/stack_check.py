@@ -34,6 +34,7 @@ TASKS = {
     "control": "thumbstick_task stick_navigation_task connection_task receiver_task transmitter_task",
     "worker": "run_queue settings_save_task",
     "ui": "ui_task start_ui",
+    "display": "present_task start_frames",
     "bluetooth": "ble_task start_executor",
 }
 EXECUTOR_OF = {task: executor for executor, tasks in TASKS.items() for task in tasks.split()}

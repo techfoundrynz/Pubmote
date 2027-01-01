@@ -20,13 +20,41 @@ slint::slint! {
     import { AppSlider } from "../../../../slint/ui/app-slider.slint";
     import { AppSwitch } from "../../../../slint/ui/app-switch.slint";
     import { ColorSlider } from "../../../../slint/ui/color-slider.slint";
-    import { SettingsScreen } from "../../../../slint/ui/settings.slint";
+    import { PagedPage } from "../../../../slint/ui/paged-page.slint";
     import { Navigation } from "../../../../slint/ui/navigation-focus.slint";
     import { Page } from "../../../../slint/ui/page.slint";
     import { Keyboard } from "../../../../slint/ui/keyboard.slint";
-    import { AppWindow, UiState, Screen } from "../../../../slint/app-window.slint";
+    import { Haptics } from "../../../../slint/ui/haptics.slint";
+    import { StatusRow } from "../../../../slint/ui/status-row.slint";
+    import { AppWindow, UiState, Screen, Setting } from "../../../../slint/app-window.slint";
     import { PairedBoard } from "../../../../slint/ui/boards.slint";
-    export { UiState, Screen, Navigation, AppWindow, PairedBoard }
+    export { UiState, Screen, Setting, Navigation, AppWindow, PairedBoard, Haptics }
+    export component HapticsTest inherits Window {
+        width: 466px; height: 466px;
+        out property <int> clicks: 0;
+        out property <bool> checked <=> toggle.checked;
+        out property <float> value <=> slider.value;
+        out property <length> scrolled <=> list.content-y;
+        // The middle of each control.
+        out property <length> slider-y: slider.y + slider.height / 2;
+        out property <length> combo-y: combo.y + combo.height / 2;
+        list := Flickable {
+            y: 0px; width: 100%; height: 110px;
+            content-height: 900px;
+            AppButton { y: 0px; width: 400px; height: 40px; enabled: false; clicked => { root.clicks += 100; } }
+            AppButton { y: 60px; width: 400px; height: 40px; clicked => { root.clicks += 1; } }
+        }
+        toggle := AppSwitch { x: 0px; y: 120px; }
+        slider := AppSlider { x: 0px; y: 200px; width: 400px; minimum: 0; maximum: 10; step: 1; }
+        combo := ComboBox { x: 0px; y: 270px; width: 400px; model: ["First", "Second"]; }
+        StatusRow {
+            x: 0px; y: 440px; width: 400px; height: 20px;
+            alignment: start;
+            has-lights: true;
+            lights-clicked => { root.clicks += 10; }
+            lights-long-pressed => { root.clicks += 1000; }
+        }
+    }
     export component PagerTest inherits Window {
         width: 466px; height: 466px;
         in-out property <int> page <=> pager.current-page;
@@ -100,8 +128,6 @@ slint::slint! {
         out property <int> selections: 0;
         out property <int> clicks: 0;
         out property <float> hue <=> color.hue;
-        out property <float> sat <=> color.sat;
-        out property <float> lit <=> color.lit;
         VerticalLayout {
             AppButton { text: "Disabled"; enabled: false; clicked => { root.clicks += 100; } }
             slider := AppSlider { minimum: 0; maximum: 10; step: 1; }
@@ -114,20 +140,25 @@ slint::slint! {
             AppButton { text: "Last"; clicked => { root.clicks += 1; } }
         }
     }
-    export component SettingsNavigationTest inherits Window {
+    export component PagesTest inherits Window {
         width: 466px; height: 466px;
-        out property <int> page <=> settings.current-page;
-        out property <float> brightness <=> settings.brightness;
-        out property <int> saved: 0;
-        settings := SettingsScreen {
+        out property <int> page <=> pages.current-page;
+        out property <float> value <=> slider.value;
+        out property <int> backs: 0;
+        pages := PagedPage {
             width: 100%; height: 100%;
-            double-press-options: ["None", "Menu"];
-            rotation-options: ["0", "90"];
-            auto-off-options: ["Off", "On"];
-            temp-units-options: ["C", "F"];
-            distance-units-options: ["KM", "MI"];
-            startup-sound-options: ["Off", "On"];
-            save => { root.saved += 1; }
+            total-pages: 3;
+            show-back: true;
+            back => { root.backs += 1; }
+            slider := AppSlider { width: root.width; }
+            Rectangle {
+                width: root.width;
+                AppButton { width: 300px; text: "Second"; }
+            }
+            Rectangle {
+                width: root.width;
+                AppButton { width: 300px; text: "Third"; }
+            }
         }
     }
 }
@@ -257,7 +288,7 @@ fn navigation_focus_resets_on_screen_changes_and_returning_to_pages() {
     key(&app, Return);
     assert_eq!(connects.get(), 1);
     for expected in 2..=3 {
-        state.set_screen(Screen::Settings);
+        state.set_screen(Screen::Display);
         settle(&w);
         assert!(!app.global::<Navigation>().get_active());
         let brightness = state.get_brightness();
@@ -294,20 +325,17 @@ fn menu_restores_selected_item_after_returning() {
         count.set(count.get() + 1);
         weak.upgrade().unwrap().global::<UiState>().set_screen(Screen::Settings);
     });
-    let weak = app.as_weak();
-    state.on_settings_save(move || {
-        weak.upgrade().unwrap().global::<UiState>().set_screen(Screen::Menu);
-    });
     app.show().unwrap();
     initialize_focus(&app, &w);
-    key(&app, Tab); // Pocket mode
-    key(&app, Tab); // Settings
+    for _ in 0..4 {
+        key(&app, Tab); // Pocket mode, Display, Boards, Settings
+    }
     for expected in 1..=2 {
         key(&app, Return);
         assert_eq!(settings.get(), expected);
         settle(&w);
         assert_eq!(state.get_screen(), Screen::Settings);
-        key(&app, Escape); // Back/save returns to menu
+        key(&app, Escape); // Back returns to the menu
         settle(&w);
         assert_eq!(state.get_screen(), Screen::Menu);
         assert!(!app.global::<Navigation>().get_active());
@@ -342,14 +370,14 @@ fn returning_to_stats_resets_menu_selection_and_scroll() {
         render(&w);
     }
     settle(&w);
-    assert!(state.get_scroll_offset_y() > 0, "Lower menu items scroll into view");
+    assert!(state.get_scroll_offset_y() > 0.0, "Lower menu items scroll into view");
     state.set_screen(Screen::Stats);
     settle(&w);
-    assert_eq!(state.get_scroll_offset_y(), 0);
+    assert_eq!(state.get_scroll_offset_y(), 0.0);
     assert!(!app.global::<Navigation>().get_active());
     state.set_screen(Screen::Menu);
     settle(&w);
-    assert_eq!(state.get_scroll_offset_y(), 0, "Menu reopens at the top");
+    assert_eq!(state.get_scroll_offset_y(), 0.0, "Menu reopens at the top");
     key(&app, Return); // reveal default focus
     assert_eq!(connects.get(), 0);
     settle(&w);
@@ -381,10 +409,10 @@ fn leaving_the_menu_while_it_scrolls_resets_it() {
         wait(steps);
         state.set_screen(Screen::Stats);
         wait(100);
-        assert_eq!(state.get_scroll_offset_y(), 0, "Left after {steps} steps");
+        assert_eq!(state.get_scroll_offset_y(), 0.0, "Left after {steps} steps");
         state.set_screen(Screen::Menu);
         wait(100);
-        assert_eq!(state.get_scroll_offset_y(), 0, "Menu reopens at the top after {steps} steps");
+        assert_eq!(state.get_scroll_offset_y(), 0.0, "Menu reopens at the top after {steps} steps");
     }
 }
 
@@ -441,13 +469,13 @@ fn stats_double_press_defaults_to_menu_and_respects_none() {
     state.on_stats_swiped_down(move || count.set(count.get() + 1));
     app.show().unwrap();
     initialize_focus(&app, &w);
-    assert_eq!(state.get_double_press_index(), 1, "Default is Open menu");
+    assert!(state.get_double_press_opens_menu(), "Default is Open menu");
     key(&app, Escape);
     assert_eq!(menus.get(), 1);
-    state.set_double_press_index(0);
+    state.set_double_press_opens_menu(false);
     key(&app, Escape);
     assert_eq!(menus.get(), 1, "None disables the ride-screen double press");
-    state.set_double_press_index(1);
+    state.set_double_press_opens_menu(true);
     key(&app, Escape);
     assert_eq!(menus.get(), 2, "Open menu can be re-enabled");
 }
@@ -533,39 +561,39 @@ fn dual_axis_navigation_edits_values_and_changes_pages_without_wrapping() {
     key(&ui, RightArrow); // color
     key(&ui, Return);
     key(&ui, RightArrow);
-    assert_eq!(ui.get_hue(), 5.0);
+    assert_eq!(ui.get_hue(), 10.0);
     key(&ui, LeftArrow);
     assert_eq!(ui.get_hue(), 0.0);
     key(&ui, Escape);
     ui.hide().unwrap();
 
     let w = window();
-    let settings = SettingsNavigationTest::new().unwrap();
-    settings.show().unwrap();
-    initialize_focus(&settings, &w);
-    key(&settings, DownArrow); // page dots
-    for expected in 1..8 {
-        key(&settings, RightArrow); // changes page without entering editing
+    let pages = PagesTest::new().unwrap();
+    pages.show().unwrap();
+    initialize_focus(&pages, &w);
+    key(&pages, DownArrow); // page dots
+    for expected in 1..3 {
+        key(&pages, RightArrow); // changes page without entering editing
         settle(&w);
-        assert_eq!(settings.get_page(), expected);
+        assert_eq!(pages.get_page(), expected);
     }
-    key(&settings, RightArrow);
-    assert_eq!(settings.get_page(), 7);
-    for expected in (0..7).rev() {
-        key(&settings, LeftArrow);
+    key(&pages, RightArrow);
+    assert_eq!(pages.get_page(), 2);
+    for expected in (0..2).rev() {
+        key(&pages, LeftArrow);
         settle(&w);
-        assert_eq!(settings.get_page(), expected);
+        assert_eq!(pages.get_page(), expected);
     }
-    key(&settings, LeftArrow);
-    assert_eq!(settings.get_page(), 0);
-    key(&settings, UpArrow); // brightness
-    key(&settings, UpArrow); // Back
-    key(&settings, LeftArrow); // must not activate Back
-    assert_eq!(settings.get_saved(), 0);
-    key(&settings, UpArrow);
-    assert_eq!(settings.get_saved(), 0, "Up at Back cannot activate it");
-    key(&settings, Return);
-    assert_eq!(settings.get_saved(), 1);
+    key(&pages, LeftArrow);
+    assert_eq!(pages.get_page(), 0);
+    key(&pages, UpArrow); // the slider
+    key(&pages, UpArrow); // Back
+    key(&pages, LeftArrow); // must not activate Back
+    assert_eq!(pages.get_backs(), 0);
+    key(&pages, UpArrow);
+    assert_eq!(pages.get_backs(), 0, "Up at Back cannot activate it");
+    key(&pages, Return);
+    assert_eq!(pages.get_backs(), 1);
 }
 
 #[test]
@@ -675,13 +703,7 @@ fn single_axis_edits_controls_then_returns_to_focus_navigation() {
     key(&ui, Tab);
     key(&ui, Return); // hue
     key(&ui, Backtab);
-    assert_eq!(ui.get_hue(), 5.0);
-    key(&ui, Return); // saturation
-    key(&ui, Tab);
-    assert_eq!(ui.get_sat(), 98.0);
-    key(&ui, Return); // lightness
-    key(&ui, Backtab);
-    assert_eq!(ui.get_lit(), 52.0);
+    assert_eq!(ui.get_hue(), 10.0);
     key(&ui, Return); // finish
     key(&ui, Tab);
     key(&ui, Return);
@@ -689,27 +711,61 @@ fn single_axis_edits_controls_then_returns_to_focus_navigation() {
 }
 
 #[test]
-fn page_selector_reaches_every_settings_page_and_back() {
+fn each_color_slider_changes_its_own_part() {
     use slint::platform::Key::*;
     slint::platform::set_platform(Box::new(Platform)).unwrap();
     let w = window();
-    let ui = SettingsNavigationTest::new().unwrap();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    let color = || (state.get_theme_h(), state.get_theme_s(), state.get_theme_l());
+    state.set_theme_h(200.0);
+    state.set_theme_s(60.0);
+    state.set_theme_l(99.0);
+    state.set_screen(Screen::ThemeColor);
+    let edits = Rc::new(std::cell::Cell::new(0));
+    let count = edits.clone();
+    state.on_theme_color_edited(move || count.set(count.get() + 1));
+    app.show().unwrap();
+    initialize_focus(&app, &w);
+    settle(&w);
+    for expected in [(210.0, 60.0, 99.0), (210.0, 65.0, 99.0), (210.0, 65.0, 100.0)] {
+        key(&app, Return);
+        key(&app, UpArrow);
+        assert_eq!(color(), expected);
+        key(&app, Return);
+        key(&app, DownArrow);
+    }
+    assert_eq!(edits.get(), 3);
+    key(&app, Return);
+    for _ in 0..20 {
+        key(&app, DownArrow);
+    }
+    assert_eq!(color(), (210.0, 65.0, 40.0), "stays readable");
+    app.hide().unwrap();
+}
+
+#[test]
+fn page_selector_reaches_every_page_and_back() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let ui = PagesTest::new().unwrap();
     ui.show().unwrap();
     initialize_focus(&ui, &w);
     key(&ui, Backtab);
-    assert_eq!(ui.get_saved(), 0, "First Up only highlights Back");
+    assert_eq!(ui.get_backs(), 0, "First Up only highlights Back");
     shift_tab(&ui);
-    assert_eq!(ui.get_saved(), 0, "Further Up stops at Back/save");
+    assert_eq!(ui.get_backs(), 0, "Further Up stops at Back");
     key(&ui, Return);
-    assert_eq!(ui.get_saved(), 1, "Click activates Back/save");
-    key(&ui, Tab); // brightness again
+    assert_eq!(ui.get_backs(), 1, "Click activates Back");
+    key(&ui, Tab); // the slider again
     key(&ui, Return);
     key(&ui, Backtab);
-    assert!(ui.get_brightness() > 128.0);
+    assert!(ui.get_value() > 0.0);
     key(&ui, Return);
     key(&ui, Tab); // footer page selector
     key(&ui, Return);
-    for expected in 1..8 {
+    for expected in 1..3 {
         key(&ui, Tab);
         // Finish the page animation so visibility is representative.
         std::thread::sleep(std::time::Duration::from_millis(260));
@@ -717,19 +773,19 @@ fn page_selector_reaches_every_settings_page_and_back() {
         assert_eq!(ui.get_page(), expected);
     }
     key(&ui, Tab);
-    assert_eq!(ui.get_page(), 7);
+    assert_eq!(ui.get_page(), 2);
     key(&ui, Return); // leave selector editing
     for _ in 0..10 {
         key(&ui, Tab);
     }
-    assert_eq!(ui.get_page(), 7, "Down stops at the footer page selector");
-    key(&ui, Backtab); // theme color
-    key(&ui, Backtab); // header save/back
-    assert_eq!(ui.get_saved(), 1);
+    assert_eq!(ui.get_page(), 2, "Down stops at the footer page selector");
+    key(&ui, Backtab); // the button
+    key(&ui, Backtab); // Back
+    assert_eq!(ui.get_backs(), 1);
     key(&ui, Backtab);
-    assert_eq!(ui.get_saved(), 1);
+    assert_eq!(ui.get_backs(), 1);
     key(&ui, Return);
-    assert_eq!(ui.get_saved(), 2);
+    assert_eq!(ui.get_backs(), 2);
 }
 
 #[test]
@@ -965,10 +1021,6 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
     let state = app.global::<UiState>();
     state.set_screen(Screen::Menu);
     state.set_menu_show_connect(true);
-    state.set_dimming_mode_supported(true);
-    state.set_led_mode_supported(true);
-    state.set_joystick_supported(true);
-    state.set_imu_supported(true);
     let actions = Rc::new(RefCell::new(std::collections::BTreeSet::new()));
     macro_rules! track {
         ($callback:ident, $label:literal) => {
@@ -980,13 +1032,9 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
     }
     track!(on_menu_connect, "connect");
     track!(on_menu_pocket_mode, "pocket");
-    track!(on_menu_toggle_dimming, "dimming");
-    track!(on_menu_toggle_led, "led");
+    track!(on_open_display, "display");
+    track!(on_open_pairing, "boards");
     track!(on_open_settings, "settings");
-    track!(on_open_input_calibration, "inputs");
-    track!(on_open_imu_calibration, "imu");
-    track!(on_open_pairing, "pairing");
-    track!(on_open_wifi, "wifi");
     track!(on_open_about, "about");
     track!(on_menu_shutdown, "shutdown");
     track!(on_menu_back, "back");
@@ -1023,10 +1071,10 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
         render(&w);
         key(&app, Return);
     }
-    assert_eq!(actions.borrow().len(), 12, "Every menu action, including rows below the fold: {:?}", actions.borrow());
+    assert_eq!(actions.borrow().len(), 8, "Every menu action, including rows below the fold: {:?}", actions.borrow());
     assert_eq!(connects.get(), 2, "Down must not wrap back to Connect");
     assert_eq!(backs.get(), 1, "Down must not jump to Back after the last menu item");
-    for _ in 0..11 {
+    for _ in 0..7 {
         key(&app, Backtab);
         render(&w);
     }
@@ -1156,6 +1204,94 @@ fn reversing_swipes_cancels_page_and_menu_navigation() {
 }
 
 #[test]
+fn sliders_work_on_a_page_that_scrolls() {
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    state.set_screen(Screen::Display);
+    state.set_hbm_supported(true);
+    state.set_dimming_mode_supported(true);
+    state.set_led_mode_supported(true);
+    app.show().unwrap();
+    settle(&w);
+    let pos = |x, y| slint::LogicalPosition::new(x, y);
+    let wait = |ms| {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        slint::platform::update_timers_and_animations();
+    };
+    // A finger that goes along `points`, `first` ms after the touch.
+    let slide = |first, points: &[(f32, f32)]| {
+        let (x, y) = points[0];
+        app.window()
+            .dispatch_event(WindowEvent::PointerPressed { position: pos(x, y), button: PointerEventButton::Left });
+        wait(first);
+        for &(x, y) in &points[1..] {
+            app.window().dispatch_event(WindowEvent::PointerMoved { position: pos(x, y) });
+            wait(10);
+        }
+        let (x, y) = points[points.len() - 1];
+        app.window()
+            .dispatch_event(WindowEvent::PointerReleased { position: pos(x, y), button: PointerEventButton::Left });
+        settle(&w);
+    };
+
+    // A tap on the track sets the value, in whole steps.
+    state.set_brightness(20.);
+    let y = (90..260)
+        .step_by(10)
+        .map(|y| y as f32)
+        .find(|&y| {
+            slide(20, &[(300., y)]);
+            state.get_brightness() != 20.
+        })
+        .expect("a slider on the page")
+        + 10.;
+    let tapped = state.get_brightness();
+    assert!(tapped > 50. && tapped < 90. && tapped % 5. == 0., "{tapped}");
+    // A tap on the thumb does not move it.
+    state.set_brightness(tapped + 1.);
+    slide(20, &[(300., y)]);
+    assert_eq!(state.get_brightness(), tapped + 1.);
+
+    // Whether the slider is still where it was before the finger moved.
+    let in_place = || {
+        let value = state.get_brightness();
+        state.set_brightness(20.);
+        slide(20, &[(300., y)]);
+        let moved = state.get_brightness() != 20.;
+        state.set_brightness(value);
+        moved
+    };
+
+    for first in [0, 20, 150] {
+        // Mostly sideways: the slider keeps the finger, and the page stays.
+        state.set_brightness(70.);
+        slide(first, &[(300., y), (285., y + 9.), (260., y + 20.), (200., y + 40.)]);
+        let value = state.get_brightness();
+        assert!(value > 20. && value < 60., "{first} ms: {value}");
+        assert!(in_place(), "{first} ms");
+
+        // Up and down: the page scrolls, and the value stays.
+        slide(first, &[(330., y), (333., y - 6.), (336., y - 30.), (338., y - 80.), (338., y - 100.)]);
+        assert_eq!(state.get_brightness(), value, "{first} ms");
+        assert!(!in_place(), "{first} ms");
+        slide(first, &[(200., 250.), (203., 256.), (206., 280.), (208., 350.), (208., 400.)]);
+        assert!(in_place(), "{first} ms");
+    }
+
+    // A finger that has the thumb keeps it, wherever it goes.
+    state.set_brightness(tapped);
+    slide(150, &[(300., y), (296., y - 20.), (290., y - 80.), (270., y - 100.)]);
+    let value = state.get_brightness();
+    assert!(value < tapped - 2. && value > tapped - 20., "{value}");
+    assert!(in_place());
+    // After that the page scrolls again.
+    slide(20, &[(330., y), (333., y - 6.), (336., y - 30.), (338., y - 80.), (338., y - 100.)]);
+    assert!(!in_place());
+}
+
+#[test]
 fn dropdown_drag_does_not_select_and_next_tap_still_works() {
     slint::platform::set_platform(Box::new(Platform)).unwrap();
     for option_count in [3, 12] {
@@ -1184,5 +1320,80 @@ fn dropdown_drag_does_not_select_and_next_tap_still_works() {
     }
 }
 
+#[test]
+fn rows_are_only_there_for_the_parts() {
+    use slint::platform::Key::*;
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    for parts in [true, false] {
+        let w = window();
+        let app = AppTest::new().unwrap();
+        let state = app.global::<UiState>();
+        state.set_screen(Screen::Menu);
+        state.set_dimming_mode_supported(parts);
+        state.set_hbm_supported(parts);
+        state.set_led_mode_supported(parts);
+        state.set_joystick_supported(parts);
+        state.set_imu_supported(parts);
+        state.set_buzzer_supported(parts);
+        state.set_haptics_supported(parts);
+        let pressed = Rc::new(RefCell::new(Vec::new()));
+        let log = pressed.clone();
+        state.on_change_setting(move |setting| log.borrow_mut().push(format!("{setting:?}")));
+        let log = pressed.clone();
+        state.on_open_inputs(move || log.borrow_mut().push("Inputs".into()));
+        let log = pressed.clone();
+        state.on_open_motion(move || log.borrow_mut().push("Motion".into()));
+        let log = pressed.clone();
+        state.on_open_wifi(move || log.borrow_mut().push("Wifi".into()));
+        app.show().unwrap();
+        initialize_focus(&app, &w);
+        let rows = |page| {
+            state.set_screen(Screen::Menu); // Forgets the rows.
+            settle(&w);
+            state.set_screen(page);
+            settle(&w);
+            key(&app, Return); // Shows the focus.
+            settle(&w);
+            if page == Screen::Display {
+                key(&app, DownArrow); // Over the slider
+            }
+            for _ in 0..9 {
+                key(&app, Return);
+                if state.get_screen() != page {
+                    pressed.borrow_mut().push(format!("{:?}", state.get_screen()));
+                    settle(&w);
+                    key(&app, Escape);
+                    settle(&w);
+                    assert_eq!(state.get_screen(), page);
+                    key(&app, Return); // The same row again
+                    settle(&w);
+                }
+                key(&app, DownArrow);
+            }
+            let mut rows = pressed.take();
+            rows.dedup();
+            rows.join(" ")
+        };
+        let display = rows(Screen::Display);
+        let settings = rows(Screen::Settings);
+        if parts {
+            assert_eq!(display, "Hbm Dimming LedMode Rotation ThemeColor");
+            assert_eq!(settings, "Inputs Motion Sound Distance Temperature AutoOff Wifi");
+            assert_eq!(rows(Screen::Sound), "StartupSound ConnectionAlerts Haptics");
+            state.set_buzzer_supported(false);
+            assert_eq!(rows(Screen::Sound), "ConnectionAlerts Haptics");
+            state.set_buzzer_supported(true);
+            state.set_haptics_supported(false);
+            assert_eq!(rows(Screen::Sound), "StartupSound ConnectionAlerts");
+        } else {
+            assert_eq!(display, "Rotation ThemeColor");
+            assert_eq!(settings, "Distance Temperature AutoOff Wifi");
+        }
+        app.hide().unwrap();
+    }
+}
+
+#[path = "haptics.rs"]
+mod haptics;
 #[path = "ui_cache.rs"]
 mod ui_cache;

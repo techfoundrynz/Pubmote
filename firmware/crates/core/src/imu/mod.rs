@@ -1,6 +1,7 @@
 //! What the remote reads from its motion sensor.
 pub mod brightness_switch;
 pub mod gestures;
+pub mod level;
 pub mod movement_detector;
 pub mod raise_detector;
 pub mod types;

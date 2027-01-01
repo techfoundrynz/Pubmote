@@ -54,7 +54,6 @@ static LEFT: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 ui_local! {
     static DESTINATION: Cell<Screen> = Cell::new(Screen::Menu);
-    static RETURN_SCREEN: Cell<Screen> = Cell::new(Screen::Menu);
     static EDITOR: RefCell<Keypad> = RefCell::default();
     static EDITING_PASSWORD: Cell<bool> = Cell::new(false);
     static SELECTED_SSID: RefCell<String> = RefCell::default();
@@ -469,7 +468,11 @@ pub fn setup_wifi_properties() {
         });
         state.on_wifi_cancel(close_editor);
         state.on_wifi_done(editor_done);
-        state.on_wifi_back(|| set_screen(RETURN_SCREEN.with(Cell::get)));
+        state.on_wifi_back(|| {
+            global(|state| {
+                state.set_screen(if state.get_wifi_for_update() { Screen::Update } else { Screen::Settings })
+            });
+        });
     });
     close_editor();
 }
@@ -480,14 +483,16 @@ pub fn teardown_wifi_properties() {
     SELECTED_SSID.with(|s| s.borrow_mut().clear());
     FOUND.with(|f| f.borrow_mut().clear());
 }
-/// Back leads to the updater, for this visit.
-pub fn wifi_return_to_update() {
-    RETURN_SCREEN.with(|r| r.set(Screen::Update));
+/// `for_update`: Back leads to the updater.
+pub fn open_wifi(for_update: bool) {
+    global(|state| {
+        state.set_wifi_for_update(for_update);
+        state.set_screen(Screen::Wifi);
+    });
 }
 /// True if the page must stay for now. It then changes the screen by itself, once the radio is restored.
 pub fn wifi_screen_prepare_exit(destination: i32) -> bool {
     if !PAUSED.load(SeqCst) {
-        RETURN_SCREEN.with(|r| r.set(Screen::Menu));
         return false;
     }
     if let Some(screen) = screen_from_raw(destination) {

@@ -77,8 +77,31 @@ fn entries_become_constants() {
         "pub const ACC2_POWER_DEFAULT_LEVEL: i32 = 20;",
         "pub const CONSOLE_UART: bool = false;",
         "pub const DISP_TE: Option<i32> = None;",
+        "pub const DISP_FRAMEBUFFER: bool = false;",
+        "pub const DOUBLE_PRESS_MENU: bool = true;",
+        "pub const EXTRA_BUTTONS: [Option<ExtraButton>; 2] = [None, None];",
     ] {
         assert!(constants.lines().any(|l| l == line), "{line}");
+    }
+}
+
+#[test]
+fn a_board_can_have_more_buttons() {
+    let button = "[button3]\npin = 11\nname = \"Stick press\"\npress = \"next_stat\"\ndouble_hold = \"button_z\"\nlong_press = \"menu\"\n";
+    let text = GOOD.replacen("button = 10", "button = 10\ndouble_press = \"none\"", 1) + button;
+    let constants = parse(&text).unwrap().constants();
+    assert!(constants.contains("DOUBLE_PRESS_MENU: bool = false;"));
+    let expected =
+        "[None, Some(ExtraButton { pin: 11, active_level: 0, name: \"Stick press\", roles: [2, 0, 3, 1] })];";
+    assert!(constants.contains(expected), "{constants}");
+    for (from, to, message) in [
+        ("pin = 11", "pin = 10", "button3.pin: GPIO 10 is already used by input.button"),
+        ("\"Stick press\"", "\"\"", "`name` must have"),
+        ("next_stat", "back", "unknown variant `back`"),
+        ("press = \"next_stat\"\n", "", "missing field `press`"),
+    ] {
+        let error = parse(&text.replacen(from, to, 1)).err().unwrap();
+        assert!(error.contains(message), "{error}");
     }
 }
 

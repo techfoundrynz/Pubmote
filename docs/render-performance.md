@@ -7,8 +7,8 @@ The older firmware had the same design in C++. The full reports of those measure
 
 ## How a frame is drawn
 
-There is no frame buffer. A full picture of 466x466 pixels needs 434 KB, which only fits into PSRAM, and PSRAM is
-too slow to draw into.
+On the ESP32-S3 there is no frame buffer. A full picture of 466x466 pixels needs 434 KB, which only fits into PSRAM,
+and PSRAM is too slow to draw into.
 
 1. Slint finds out which areas have changed: at most three rectangles, rounded to even pixels because the panels
    need that.
@@ -25,15 +25,22 @@ too slow to draw into.
 **Slides between pages** (`page_cache.rs`). Drawing two moving pages in each frame is too slow. So both are drawn
 once into pictures in PSRAM, and each frame of the slide is put together from them, line by line.
 
-- Only for horizontal slides.
+- Only for slides to the side, and for the menu over the stats page. While a finger drags the menu, and after it lets go,
+  the menu is drawn the ordinary way, because drawing the pictures would stop it for a moment.
 - The two pictures take 868,624 bytes at 466x466, and 823,280 at 410x502. Dialogs, games and long operations free
   the memory. If there is not enough, slides are drawn the ordinary way.
 - Drawing the pictures takes about 60 ms. The clock of the animations stands still meanwhile, so the slide does not
   start with a jump.
-- The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still.
+- The page that comes in is drawn again every 30 ms, so its values stay live. The page that leaves stands still, and so
+  does the stats page when it comes in: during a ride it changes all the time, and drawing it takes two frames.
 - Between slides, small changes are also copied into the picture of the page, so the next slide can start at once.
   If more than half of the screen changes, that costs more than it saves, and the page is drawn again at the next
   slide.
+- Nothing is copied while a page moves under a finger or on its way. When it has come to rest, the screen is drawn once
+  more, for a new picture.
+- The picture of the menu is kept for the way back, so that slide does not wait for a drawing. It is only used if the
+  menu still looks the same (`MenuLook`). **A new value on the menu page must be added there**, or the slide shows the old
+  one. When the menu leaves, the focus mark and the pressed look are taken out of its picture first.
 - A turn of the screen, or a new touch during the slide, ends it, and the ordinary drawing takes over.
 
 ## Numbers
@@ -93,6 +100,28 @@ Slint [60f avg]: ... us/frame (... fps) = prepare ... + render ... + copy 0 + wa
 | `drawcalls` | Transfers to the panel, and what starting them cost |
 
 The code is in `perf.rs`. The self-test image also measures one full redraw, see [Hardware tests](hardware-tests.md).
+
+## With a framebuffer, for faster chips
+
+`framebuffer = true` in the board file selects a second renderer (`frames.rs`). It is made for chips with faster PSRAM,
+such as the ESP32-S31. **No board uses it yet**: Pubmote does not support that chip so far. It has only run on a
+computer, never on a remote, so there are no numbers.
+
+1. Slint draws each line into internal RAM, and it is copied into the *canvas*, a full picture in PSRAM.
+2. The changed parts are copied into one of two *frames*, also in PSRAM. A frame has stripes of 16 lines, and only
+   changed stripes are copied and sent.
+3. A task on its own executor, `Display`, waits for the TE signal and sends the frame. Meanwhile the UI draws the next
+   one. If both frames are still waiting, the UI waits too, so it draws at most one picture per refresh.
+4. Slides between pages are put together directly in a frame.
+
+Most panels have an output called TE (tearing effect). It gives a pulse each time the panel starts to show the next
+picture. With `te` in the board file, no picture should tear, as long as the panel takes a frame faster than it shows
+one. If the signal stays away for 50 ms, frames are sent without it, and the next try is 10 s later. Without `te`,
+frames are sent at once.
+
+It needs 1,329,032 bytes of PSRAM at 466x466, besides the pictures for slides. On the ESP32-S3 it would run, but slowly:
+see "A frame buffer in PSRAM" [below](#what-did-not-help). A flash write there also stops the PSRAM, so a frame that
+is being sent at that time may be damaged. Use it only to try the renderer out.
 
 ## What did not help
 

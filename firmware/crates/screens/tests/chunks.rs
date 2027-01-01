@@ -209,7 +209,7 @@ fn page_rows_match_a_per_pixel_model() {
                 Rotate270 => (0, -x),
                 _ => (x, 0),
             };
-            let offset = native_page_offset(rotation, x as f32);
+            let offset = native_page_offset(rotation, x as f32, 0.0);
             assert_eq!((offset.x, offset.y), expected);
             offset
         };

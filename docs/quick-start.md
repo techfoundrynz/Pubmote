@@ -23,20 +23,23 @@ The remote then restarts and welcomes you with a QR code that leads to this page
 
 ## Calibrate the stick
 
-Swipe down on the main screen to open the menu, and tap **Inputs**. Then tap **Start**, and **Next** after each step:
+To do it again later, swipe down on the main screen to open the menu, and tap **Settings**, **Inputs** and
+**Calibrate stick**. It has four steps, and **Next** goes to the following one:
 
-1. **Move stick to center**: let go of the stick.
-2. **Move stick to min/max**: move it slowly as far as it goes, in all directions.
-3. **Move stick within deadband**: move it a little around the center. The remote ignores movements as small as these.
-4. **Set expo factor**: leave it at 1.00, or raise it for finer control around the center.
-5. **Axis options**: turn on **Invert Y** if up and down are the wrong way round.
-6. **Calibration complete!**: try the stick, then tap **Save**.
+1. **Center**: let go of the stick, and wait for the green ring.
+2. **Range**: push the stick as far as it goes, in all directions. Each arrow turns green once its side is found.
+3. **Deadzone**: push the stick and let go, a few times. The remote ignores movements as small as the blue part.
+4. **Test**: the picture shows what your board will get. Up must go up. Then tap **Save**.
+
+If up and down are the wrong way round, turn on **Invert stick** on the Inputs page. **Stick curve** makes the stick finer
+around the center.
 
 ![The steps of the calibration on the remote](images/remote-calibration.webp)
 
 ## Change the settings
 
-**Menu > Settings** has several pages. Swipe left for the next one. The arrow at the top saves and goes back.
+**Menu > Display** has everything about the screen, and **Menu > Settings** the rest. An arrow behind a line opens a page
+or a list. All other lines change with each tap. Changes apply at once, and the remote saves them.
 
 ![The settings on the remote](images/remote-settings.webp)
 
@@ -58,7 +61,7 @@ Swipe down on the main screen to open the menu, and tap **Inputs**. Then tap **S
 
 ## Pair the remote
 
-1. On the remote, open **Menu > Pairing** and tap **Pair New**.
+1. On the remote, open **Menu > Boards** and tap **Pair New**.
 2. Choose **ESP-NOW**. It is faster than Bluetooth. If you choose **BLE**, tap your board in the list.
 3. In Float Accessories, open **Configure** and press **Pair Pubmote**.
 4. Compare the code on the remote with the one in VESC Tool. If they are the same, press **Accept**.
@@ -68,7 +71,7 @@ Swipe down on the main screen to open the menu, and tap **Inputs**. Then tap **S
 ![Pair Pubmote and the code in Float Accessories](images/float-accessories-pairing.webp)
 
 The remote now shows the battery of the board, and connects by itself the next time. It can store more than one board:
-tap one in **Menu > Pairing** and then **Connect**.
+tap one in **Menu > Boards** and then **Connect**.
 
 ## Allow the board to use the stick
 
@@ -104,7 +107,7 @@ On the main screen, the stick tilts the board. Riders use it for:
 
 ### The remote does not connect, or loses the board
 
-- Is the right board selected in **Menu > Pairing**?
+- Is the right board selected in **Menu > Boards**?
 - For ESP-NOW, **WiFi Mode** of the VESC Express must be **Access Point**. **Station** makes it search other channels.
 
 ### The remote shows no pairing code
@@ -120,7 +123,7 @@ On the main screen, the stick tilts the board. Riders use it for:
 
 ### The board tilts the wrong way
 
-Change **Invert Throttle** in Refloat, or calibrate the remote again and change **Invert Y**.
+Change **Invert Throttle** in Refloat, or **Menu > Settings > Inputs > Invert stick** on the remote.
 
 ### The battery of the board always shows 0 %
 

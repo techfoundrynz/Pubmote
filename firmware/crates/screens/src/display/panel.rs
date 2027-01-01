@@ -31,17 +31,33 @@ fn request(what: u8) {
     REQUESTS.fetch_or(what, SeqCst);
     event_loop::wake();
 }
-/// Sends what other tasks have asked for. Only between two frames.
-pub(super) fn apply_requests(panel: &mut LcdPanel) {
+/// What other tasks have asked for, with the values of that moment.
+#[derive(Clone, Copy)]
+pub(super) struct Requests {
+    hbm: Option<bool>,
+    brightness: Option<u8>,
+    off: bool,
+}
+/// `None` if nothing is new.
+pub(super) fn take_requests() -> Option<Requests> {
     let requests = REQUESTS.swap(0, SeqCst);
     let hbm = display_get_hbm();
-    if requests & HBM != 0 {
-        panel.set_hbm(hbm);
+    let level = if hbm { 0 } else { display_get_bl_level() };
+    (requests != 0).then(|| Requests {
+        hbm: (requests & HBM != 0).then_some(hbm),
+        brightness: (requests & (HBM | BRIGHTNESS) != 0).then_some(level),
+        off: requests & OFF != 0,
+    })
+}
+/// Sends them. Only between two frames.
+pub(super) fn apply(panel: &mut LcdPanel, requests: Requests) {
+    if let Some(on) = requests.hbm {
+        panel.set_hbm(on);
     }
-    if requests & (HBM | BRIGHTNESS) != 0 {
-        panel.set_brightness(if hbm { 0 } else { display_get_bl_level() });
+    if let Some(level) = requests.brightness {
+        panel.set_brightness(level);
     }
-    if requests & OFF != 0 {
+    if requests.off {
         let _ = panel.disp_on_off(false);
         panel.sleep();
         OFF_DONE.signal(());

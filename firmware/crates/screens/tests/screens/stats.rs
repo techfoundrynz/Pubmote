@@ -2,11 +2,15 @@
 use super::support::*;
 use pm_board::IMU_ENABLED;
 use pm_control::{
-    connection::{ConnectionState, connection_update_state},
+    connection::*,
     input_router::*,
+    receiver::{RSSI_NONE, receiver_start},
     stats::*,
 };
-use pm_core::telemetry_types::*;
+use pm_core::{
+    protocol::{PROTOCOL_BOARD_DATA_BYTES, command::REM_SET_CORE_DATA},
+    telemetry_types::*,
+};
 use pm_hal::{NvsValue, fake};
 use pm_screens::{
     display::{display_get_bl_level, display_get_hbm, display_set_bl_level, display_supports_hbm},
@@ -98,7 +102,8 @@ fn dimming_follows_the_pose_and_never_outlives_the_screen() {
     assert_light((101, false), (101, false));
     assert_eq!(settings_get_device().bl_level, 101); // Temporary overrides never change saved brightness.
 
-    settings_set_dimming_mode(DimmingMode::Hbm);
+    settings_set_dimming_mode(DimmingMode::Off);
+    settings_set_hbm_mode(HbmMode::Raised);
     app.open(Screen::Stats);
     assert_light((101, false), (101, false));
     let hbm = display_supports_hbm();
@@ -111,7 +116,7 @@ fn dimming_follows_the_pose_and_never_outlives_the_screen() {
     pose(&app, Raised, t0 + 5050);
     assert_light((101, false), (101, false)); // Dialog suppresses automatic HBM immediately.
     app.state().set_show_confirm_dialog(false);
-    settings_set_dimming_mode(DimmingMode::HbmAlways);
+    settings_set_hbm_mode(HbmMode::Always);
     stats_screen_refresh_brightness();
     assert_light((101, hbm), (101, hbm)); // Permanent HBM does not require an IMU.
     pose(&app, Lowered, t0 + 6000);
@@ -121,11 +126,13 @@ fn dimming_follows_the_pose_and_never_outlives_the_screen() {
     app.open(Screen::Stats);
     settings_set_dimming_mode(DimmingMode::Dim);
     stats_screen_refresh_brightness();
-    assert_light((50, false), (101, false));
+    assert_light((50, false), (101, hbm)); // Lowered: dark wins over bright.
+    pose(&app, Raised, t0 + 7000);
+    assert_light((101, hbm), (101, hbm));
 }
 
 #[test]
-fn a_raise_keeps_the_remote_awake_only_while_dimming_is_on() {
+fn a_raise_keeps_the_remote_awake_only_if_the_brightness_follows_it() {
     let _g = fake::start();
     let app = App::new();
     app.open(Screen::Stats);
@@ -143,6 +150,11 @@ fn a_raise_keeps_the_remote_awake_only_while_dimming_is_on() {
     settings_set_dimming_mode(DimmingMode::Dim);
     assert!(moved(&|| handle_imu_gesture(Raised)));
     assert!(!moved(&|| handle_imu_gesture(Lowered)));
+    settings_set_dimming_mode(DimmingMode::Off);
+    settings_set_hbm_mode(HbmMode::Always);
+    assert!(!moved(&|| handle_imu_gesture(Raised)));
+    settings_set_hbm_mode(HbmMode::Raised);
+    assert!(moved(&|| handle_imu_gesture(Raised)));
     assert!(moved(&|| handle_imu_gesture(ImuGesture::DoubleTap)));
     settings_set_pocket_mode(PocketMode::Enabled);
     assert!(!moved(&|| handle_imu_gesture(Raised)));
@@ -279,4 +291,58 @@ fn the_stick_drives_the_board_and_a_double_press_opens_the_menu() {
     app.assert_screen(Screen::Menu);
     app.state().invoke_menu_back();
     app.assert_screen(Screen::Stats);
+}
+
+#[test]
+fn the_roles_of_the_other_buttons() {
+    let _g = fake::start();
+    let app = App::with(|s| {
+        s.device.double_press_action = DoublePressAction::None; // Does not matter for them.
+        s.device.secondary_stat_display = SecondaryStat::Distance;
+    });
+    app.open(Screen::Stats);
+    let press = |action| {
+        assert!(input_router_dispatch(action));
+        app.ui.run_pending();
+    };
+    press(InputAction::NextStat);
+    assert_eq!(settings_get_device().secondary_stat_display, SecondaryStat::Duty);
+    press(InputAction::NextStat);
+    assert_eq!(settings_get_device().secondary_stat_display, SecondaryStat::Temps);
+    // Overlays get it first.
+    app.state().set_operation_error("Failed".into());
+    press(InputAction::Menu);
+    app.assert_screen(Screen::Stats);
+    app.state().set_operation_error("".into());
+    press(InputAction::Menu);
+    app.assert_screen(Screen::Menu);
+    assert!(!input_router_dispatch(InputAction::NextStat));
+}
+
+#[test]
+fn the_signal_is_shown_only_while_connected() {
+    let _g = fake::start();
+    let paired = board(0x11, 6);
+    let app = App::with(|s| pair(s, &[paired], 0));
+    receiver_start().unwrap();
+    connection_start().unwrap();
+    app.open(Screen::Stats);
+    app.ui.advance_ms(20);
+    let mut packet = [0; 2 + PROTOCOL_BOARD_DATA_BYTES];
+    packet[..2].copy_from_slice(&[169, REM_SET_CORE_DATA]);
+    packet[2..6].copy_from_slice(&paired.secret_code.to_be_bytes());
+    let receive = |rssi| {
+        RECV.get().unwrap()(&paired.mac, &packet, 6, rssi);
+        app.ui.advance_ms(40);
+        stats_update(); // As the battery does.
+        app.ui.run_pending();
+        (connection_get_state(), app.state().get_rssi())
+    };
+    for _ in 0..2 {
+        connection_connect_to_default_peer();
+        assert_eq!(receive(-60), (ConnectionState::Connected, -60));
+        assert_eq!(receive(-80), (ConnectionState::Connected, -80));
+        connection_update_state(ConnectionState::Disconnected);
+        assert_eq!(receive(-50), (ConnectionState::Disconnected, RSSI_NONE)); // The board still sends.
+    }
 }

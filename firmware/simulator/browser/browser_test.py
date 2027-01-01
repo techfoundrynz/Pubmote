@@ -90,7 +90,7 @@ def main():
                 # Invoke the same callbacks the actual menu buttons call.
                 page.evaluate("simulator.invoke('open-settings')")
                 page.wait_for_function("simulator.state('screen') === 'settings'")
-                page.evaluate("simulator.invoke('settings-save')")
+                page.evaluate("simulator.invoke('stats-swiped-down')")
                 page.wait_for_function("simulator.state('screen') === 'menu'")
                 page.evaluate("simulator.invoke('menu-connect')")
                 page.wait_for_function("simulator.state('is-connected') === false")

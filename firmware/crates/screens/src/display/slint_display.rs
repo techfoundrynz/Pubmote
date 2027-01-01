@@ -2,11 +2,12 @@
 use crate::display::{
     chunks::{ACCUMULATORS, ChunkBuffers},
     event_loop::{self, UiWindowAdapter},
-    page_cache::{PageSlideState, PageSource},
+    frames::FrameBuffers,
+    page_cache::{MenuLook, PageSlideState, PageSource},
     panel::{self, panel_is_initialized},
     perf,
     touch::run_touch,
-    ui_loop::{LoopConfig, UiLoop, slint_esp_set_rotation},
+    ui_loop::{Buffers, LoopConfig, UiLoop, slint_esp_set_rotation},
 };
 use crate::ui::{
     device_preferences::apply_panel_geometry,
@@ -21,7 +22,7 @@ use core::{
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use embassy_time::{Duration, with_timeout};
-use pm_board::{DEBUG_MEMORY, HOR_RES, SHOW_FPS, VER_RES};
+use pm_board::{DEBUG_MEMORY, DISP_FRAMEBUFFER, HOR_RES, SHOW_FPS, VER_RES};
 use pm_control::{input_router::input_router_poll_stick, remoteinputs::remote_data};
 use pm_drivers::{
     panel::{LcdPanel, PANEL},
@@ -36,7 +37,7 @@ use pm_hal::{
 use pm_services::sleep_timer::reset_sleep_timer;
 use pm_settings::{
     state::settings_get_device,
-    types::{DimmingMode, ScreenRotation},
+    types::{HbmMode, ScreenRotation},
 };
 use pm_ui::{
     AppWindow, DisplayTouchPoint, Screen, Theme, UiState,
@@ -58,7 +59,7 @@ static PANEL_READY: Signal<CriticalSectionRawMutex, LcdPanel> = Signal::new();
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 static PREPARED: AtomicBool = AtomicBool::new(false);
 /// Waits here from [`display_prepare`] until the UI task takes them.
-static CHUNK_BUFFERS: Critical<Option<ChunkBuffers>> = Critical::new(None);
+static BUFFERS: Critical<Option<Buffers>> = Critical::new(None);
 
 fn mem_mark(label: &str) {
     if DEBUG_MEMORY {
@@ -125,7 +126,7 @@ fn display_test_touch_points(points: &[(f32, f32)]) {
 fn display_first_frame() {
     let preferences = settings_get_device();
     panel::display_set_bl_level(preferences.bl_level);
-    panel::display_set_hbm(preferences.dimming_mode == DimmingMode::HbmAlways);
+    panel::display_set_hbm(preferences.hbm_mode == HbmMode::Always);
     pm_hal::logi!(c"PUBMOTE-BOOT", "First frame visible");
     if let Some(window) = get_slint_window() {
         window.global::<UiState>().set_splash_visible(true);
@@ -140,10 +141,13 @@ fn page_slide_state() -> PageSlideState {
     PageSlideState {
         available: window.get_native_slide_available(),
         active: window.get_native_slide_active(),
+        moving: window.get_native_pages_move(),
         current: window.get_native_slide_incoming() as i32,
         outgoing: window.get_native_slide_outgoing() as i32,
         incoming_x: window.get_native_slide_incoming_x(),
         outgoing_x: window.get_native_slide_outgoing_x(),
+        menu_y: window.get_native_slide_menu_y(),
+        menu_closes: window.get_native_slide_incoming() == Screen::Stats,
         background: Rgb8Pixel::new(bg.red(), bg.green(), bg.blue()),
     }
 }
@@ -153,6 +157,16 @@ fn capture_page(screen: i32) {
         window.set_native_capture_screen(*screen);
     }
     window.set_native_capture_active(screen >= 0);
+}
+fn menu_look(screen: i32) -> Option<MenuLook> {
+    let window = get_slint_window().filter(|_| screen == Screen::Menu as i32)?;
+    let state = window.global::<UiState>();
+    Some(MenuLook {
+        connect: state.get_menu_show_connect().then(|| state.get_menu_connect_label()),
+        pocket_mode: state.get_pocket_mode_active(),
+        scroll: state.get_scroll_offset_y(),
+        accent: window.global::<Theme>().get_accent(),
+    })
 }
 /// The callbacks and the rotation of the real UI.
 pub fn loop_config() -> LoopConfig {
@@ -166,7 +180,7 @@ pub fn loop_config() -> LoopConfig {
         touch_release: reset_sleep_timer,
         touch_points: display_test_touch_points,
         first_frame: display_first_frame,
-        pages: PageSource { state: page_slide_state, capture: capture_page },
+        pages: PageSource { state: page_slide_state, capture: capture_page, look: menu_look },
     }
 }
 
@@ -191,9 +205,12 @@ pub async fn panel_task() {
 /// The Slint event loop. On `Ui`, from [`display_init`] on. Not `Send`.
 pub async fn ui_task() {
     pm_hal::logi!(TAG, "Slint task started");
-    let buffers = CHUNK_BUFFERS.with(|b| b.take()).expect("display_prepare was not called");
-    // Ordinary frames and cached page rows share the internal SRAM DMA chunks.
-    pm_hal::logi!(TAG, "Using internal SRAM chunked rendering mode");
+    let buffers = BUFFERS.with(|b| b.take()).expect("display_prepare was not called");
+    match &buffers {
+        // Ordinary frames and cached page rows share the internal SRAM DMA chunks.
+        Buffers::Lines(_) => pm_hal::logi!(TAG, "Using internal SRAM chunked rendering mode"),
+        Buffers::Frames(_) => pm_hal::logi!(TAG, "Using PSRAM framebuffer rendering mode"),
+    }
     pm_hal::logi!(TAG, "Initializing Slint ESP platform...");
     event_loop::platform_init();
 
@@ -280,6 +297,16 @@ pub fn display_prepare() {
         return;
     }
     pm_hal::logi!(TAG, "Initializing Slint display wrapper");
+    // Before the stack of the Slint task, which would split the free memory.
+    let buffers = if DISP_FRAMEBUFFER { framebuffers() } else { chunk_buffers() };
+    BUFFERS.with(|b| *b = Some(buffers));
+}
+fn framebuffers() -> Buffers {
+    let (width, height) = (HOR_RES as usize, VER_RES as usize);
+    pm_hal::logi!(TAG, "Framebuffers: {} bytes of PSRAM", FrameBuffers::bytes(width, height));
+    Buffers::Frames(FrameBuffers::new(width, height).expect("no memory for the framebuffers"))
+}
+fn chunk_buffers() -> Buffers {
     let wanted = VER_RES as usize / 30;
     if wanted != CHUNK_LINES {
         pm_hal::logw!(TAG, "slint_chunk_lines {} is odd; using {} so chunks start on even rows", wanted, CHUNK_LINES);
@@ -291,9 +318,8 @@ pub fn display_prepare() {
         CHUNK_LINES,
         HOR_RES as usize * CHUNK_LINES * 2
     );
-    // Before the stack of the Slint task, which would split the free memory.
     match ChunkBuffers::new(HOR_RES as usize, CHUNK_LINES) {
-        Ok(buffers) => CHUNK_BUFFERS.with(|b| *b = Some(buffers)),
+        Ok(buffers) => Buffers::Lines(buffers),
         Err(i) => {
             pm_hal::loge!(TAG, "Failed to allocate chunk buffer {}!", i);
             panic!("no memory for the chunk buffers");
@@ -316,7 +342,7 @@ pub mod fake {
         set_ui_task(None);
         set_platform_ready(false);
         PREPARED.store(false, SeqCst);
-        CHUNK_BUFFERS.with(|b| b.take());
+        BUFFERS.with(|b| b.take());
         PANEL_READY.reset();
         FIRST_FRAME_COMPLETE.reset();
         panel::fake::reset();

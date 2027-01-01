@@ -355,10 +355,11 @@ fn without_a_saved_network_the_page_leads_to_the_wifi_page_and_back() {
     t.ui.run_pending();
     assert_eq!(t.screen(), Screen::Update);
     // The next visit from the menu goes back to the menu.
-    t.open(Screen::Wifi);
+    t.ui.state().invoke_open_wifi();
+    t.ui.run_pending();
     t.ui.state().invoke_wifi_back();
     t.ui.run_pending();
-    assert_eq!(t.screen(), Screen::Menu);
+    assert_eq!(t.screen(), Screen::Settings);
 }
 #[test]
 fn failed_start_and_failed_restore() {
@@ -450,7 +451,7 @@ fn scan_choose_connect_save_and_leave() {
     state.invoke_wifi_back();
     t.ui.run_pending();
     assert_eq!((t.screen(), &*t.status()), (Screen::Wifi, "Restoring board connection..."));
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Settings);
 }
 #[test]
 fn open_network_and_failed_join() {
@@ -591,7 +592,7 @@ fn leaving_the_wifi_page_ends_a_scan_or_join() {
     assert_eq!((&*t.status(), wifi_get_connection_state()), ("Connecting...", WifiState::Connecting));
     t.ui.state().invoke_wifi_back();
     assert!(t.wait("stop", |_| !wifi_is_initialized()) <= 200);
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Settings);
     // A scan is waited for.
     t.open(Screen::Wifi);
     t.ui.state().invoke_wifi_scan();
@@ -600,5 +601,5 @@ fn leaving_the_wifi_page_ends_a_scan_or_join() {
     t.ui.advance_ms(100);
     assert_eq!(t.screen(), Screen::Wifi);
     wifi_sta::emit(StationEvent::ScanDone);
-    t.wait_restored(Screen::Menu);
+    t.wait_restored(Screen::Settings);
 }

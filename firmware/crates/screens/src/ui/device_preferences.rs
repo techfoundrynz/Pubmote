@@ -14,26 +14,17 @@ use pm_control::{
     remoteinputs::{input_pins_button_enabled, input_pins_x_enabled, input_pins_y_enabled},
     stats::stats_update,
 };
-use pm_services::led::{led_apply_mode, led_mode_label};
+use pm_services::led::led_apply_mode;
 use pm_settings::{
     records::is_pocket_mode_enabled,
     state::settings_get_device,
-    types::{DeviceSettings, DimmingMode},
+    types::{DeviceSettings, HbmMode},
 };
 use pm_ui::{
     AppWindow, Screen, Theme, UiState,
     slint::{Color, ComponentHandle, platform::software_renderer::RenderingRotation},
 };
 
-pub fn ui_dimming_mode_label(mode: DimmingMode) -> &'static str {
-    match mode {
-        DimmingMode::Off => "Off",
-        DimmingMode::Dim => "50%",
-        DimmingMode::ScreenOff => "Screen off",
-        DimmingMode::Hbm => "HBM raised",
-        DimmingMode::HbmAlways => "HBM always",
-    }
-}
 /// Any task: the inputs may be on other pins, or gone.
 pub fn ui_refresh_input_support() {
     if !ui_window_exists() {
@@ -80,8 +71,8 @@ pub fn ui_refresh_device_settings(previous: &DeviceSettings) {
         return;
     }
     let old = *previous;
-    setup_settings_properties();
     invoke_from_event_loop(move || {
+        setup_settings_properties();
         let Some(window) = get_slint_window() else { return };
         let state = window.global::<UiState>();
         let preferences = settings_get_device();
@@ -95,7 +86,7 @@ pub fn ui_refresh_device_settings(previous: &DeviceSettings) {
             display_set_rotation(preferences.screen_rotation);
         }
         if state.get_screen() != Screen::Stats {
-            let hbm = !blanked && preferences.dimming_mode == DimmingMode::HbmAlways;
+            let hbm = !blanked && preferences.hbm_mode == HbmMode::Always;
             if display_get_hbm() != hbm {
                 display_set_hbm(hbm);
             }
@@ -103,8 +94,6 @@ pub fn ui_refresh_device_settings(previous: &DeviceSettings) {
         ui_apply_theme();
         led_apply_mode();
         state.set_pocket_mode_active(is_pocket_mode_enabled());
-        state.set_dimming_mode_label(ui_dimming_mode_label(preferences.dimming_mode).into());
-        state.set_led_mode_label(led_mode_label(preferences.led_mode).into());
         stats_update();
     });
 }

@@ -184,6 +184,10 @@ pub fn power_management_enter_shipping_mode() -> EspResult {
     request(&SHIPPING_REQUESTED);
     Ok(())
 }
+/// The remote is on its way to sleep. There is no way back.
+pub fn power_management_is_shutting_down() -> bool {
+    SHUTDOWN_INITIATED.load(SeqCst)
+}
 /// UI task only.
 pub fn power_management_take_shipping_error() -> bool {
     static CHECKED_RESTART: AtomicBool = AtomicBool::new(false);
@@ -261,7 +265,7 @@ fn empty_long_press_hold() -> bool {
     true
 }
 /// Somebody rides the board. The state is reset when the link is given up.
-fn board_is_running() -> bool {
+pub fn board_is_running() -> bool {
     use BoardState::*;
     let state = dep::stats_snapshot().state;
     [Running, RunningFlywheel, RunningTiltback, RunningUpsidedown, RunningWheelslip].iter().any(|s| *s as i32 == state)
@@ -438,6 +442,7 @@ async fn enter_sleep_internal(shipping: bool, wdt: &Wdt) -> ! {
     // The whole sleep-entry sequence takes a few seconds - restart the watchdog
     // window so it can't fire mid-shutdown.
     wdt.feed();
+    SHUTDOWN_INITIATED.store(true, SeqCst); // Not every way here has set it.
 
     // Disable some things so they don't run during wake check.
     dep::connection_update_state(ConnectionState::Disconnected);

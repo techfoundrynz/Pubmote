@@ -3,7 +3,7 @@
 use crate::{
     commands::Command,
     devices::{SharedWorld, World},
-    receiver::{Mac, Receiver},
+    receiver::{Bms, Mac, Receiver},
 };
 use std::{
     collections::VecDeque,
@@ -27,6 +27,8 @@ pub struct Simulation {
     pub remote_battery: f32,
     pub stick: (f32, f32),
     pub button: bool,
+    /// `button2` and `button3`.
+    pub extra_buttons: [bool; 2],
     /// g and degrees per second, on the axes of the remote: x to the right, y up, z out of the screen.
     pub accel: [f32; 3],
     pub gyro: [f32; 3],
@@ -48,6 +50,7 @@ impl Default for Simulation {
             remote_battery: 95.0,
             stick: (0.0, 0.0),
             button: false,
+            extra_buttons: [false; 2],
             accel: [0.0, 0.0, 1.0],
             gyro: [0.0; 3],
             animate: true,
@@ -70,6 +73,9 @@ impl Simulation {
             Command::Battery(percent) => telemetry.battery = (percent / 100.0).clamp(0.0, 1.0),
             Command::Duty(percent) => telemetry.duty = percent / 100.0,
             Command::Vehicle(vehicle) => self.receiver.vehicle = vehicle,
+            Command::BoardLights(flags) => self.receiver.lights = flags.map(|flags| [flags, 80, 30, 20, 100]),
+            Command::Bms(cells, volts, spread) => self.receiver.bms = Bms::new(cells, volts, spread),
+            Command::BmsOld => self.receiver.bms.fresh = false,
             Command::RemoteBattery(percent) => self.remote_battery = percent.clamp(0.0, 100.0),
             Command::ChargeCurrent(ma) => world().charge_ma = ma as u16,
             Command::Charge(charge) => world().charge = charge,
@@ -88,6 +94,7 @@ impl Simulation {
                 self.presses.clear();
                 self.button = down;
             }
+            Command::ExtraButton(index, down) => self.extra_buttons[index] = down,
             Command::Clicks(count) => {
                 let mut at = now;
                 for _ in 0..count {

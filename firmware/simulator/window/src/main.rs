@@ -182,6 +182,10 @@ fn main() -> ExitCode {
             7 => "button up",
             8 => "flick 0 -1",
             9 => "flick 0 1",
+            10 => "button2 down",
+            11 => "button2 up",
+            12 => "button3 down",
+            13 => "button3 up",
             _ => "stick 0 0",
         })
     });
@@ -199,6 +203,8 @@ fn main() -> ExitCode {
     });
     let tell = to(&remote);
     controls.on_navigate(move |screen| tell(&format!("screen {screen}")));
+    let tell = to(&remote);
+    controls.on_board_lights(move |lights| tell(&format!("board-lights {lights}")));
 
     let timer = Timer::default();
     let (weak, shared) = (controls.as_weak(), remote.clone());

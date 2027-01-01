@@ -18,7 +18,8 @@ use pm_ui::Screen;
 
 #[test]
 fn level_hbm_and_supported_modes() {
-    use DimmingMode::*;
+    use DimmingMode::{Dim, Off, ScreenOff};
+    use HbmMode::{Always, Raised};
     for level in [0, 1, 10, 101, 255] {
         assert_eq!(pose_brightness_level(Off, level, false, false, false, true), level);
         assert_eq!(pose_brightness_level(Dim, level, true, false, false, true), level);
@@ -28,19 +29,16 @@ fn level_hbm_and_supported_modes() {
         assert_eq!(pose_brightness_level(ScreenOff, level, false, true, false, true), level);
         assert_eq!(pose_brightness_level(ScreenOff, level, false, false, true, true), level);
         assert_eq!(pose_brightness_level(ScreenOff, level, false, false, false, false), level);
-        assert_eq!(pose_brightness_level(Hbm, level, false, false, false, true), level);
-        assert_eq!(pose_brightness_level(HbmAlways, level, false, false, false, false), level);
     }
-    assert!(pose_brightness_hbm(Hbm, true, false, false, true, true));
-    assert!(!pose_brightness_hbm(Hbm, false, false, false, true, true));
-    assert!(!pose_brightness_hbm(Hbm, true, false, false, false, true));
-    assert!(!pose_brightness_hbm(Hbm, true, false, false, true, false));
-    assert!(pose_brightness_hbm(HbmAlways, false, false, false, false, true));
-    assert!(!pose_brightness_hbm(HbmAlways, false, false, false, true, false));
-    assert!(!pose_brightness_mode_supported(Dim, false, true));
-    assert!(pose_brightness_mode_supported(Dim, true, false));
-    assert!(pose_brightness_mode_supported(HbmAlways, false, true));
-    assert!(!pose_brightness_mode_supported(Hbm, false, true));
+    assert!(pose_brightness_hbm(Raised, true, false, false, true, true));
+    assert!(!pose_brightness_hbm(Raised, false, false, false, true, true));
+    assert!(!pose_brightness_hbm(Raised, true, false, false, false, true));
+    assert!(!pose_brightness_hbm(Raised, true, false, false, true, false));
+    assert!(pose_brightness_hbm(Always, false, false, false, false, true));
+    assert!(!pose_brightness_hbm(Always, false, false, false, true, false));
+    assert!(!dimming_mode_supported(Dim, false) && dimming_mode_supported(Dim, true));
+    assert!(hbm_mode_supported(Always, false, true));
+    assert!(!hbm_mode_supported(Raised, false, true));
 }
 
 /// The gesture arrives at `ms`, and the UI task handles it.
@@ -129,7 +127,8 @@ fn stats_brightness_follows_the_pose() {
     assert_eq!(now(), (101, false));
     assert_eq!(settings_get_device().bl_level, 101); // Temporary overrides never change saved brightness.
 
-    settings_set_dimming_mode(DimmingMode::Hbm);
+    settings_set_dimming_mode(DimmingMode::Off);
+    settings_set_hbm_mode(HbmMode::Raised);
     open(&ui, Screen::Stats);
     assert_eq!(now(), (101, false));
     let hbm = display_supports_hbm();
@@ -142,7 +141,7 @@ fn stats_brightness_follows_the_pose() {
     pose(&ui, Raised, start + 5050);
     assert_eq!(now(), (101, false)); // Dialog suppresses automatic HBM immediately.
     ui.state().set_show_confirm_dialog(false);
-    settings_set_dimming_mode(DimmingMode::HbmAlways);
+    settings_set_hbm_mode(HbmMode::Always);
     stats_screen_refresh_brightness();
     assert_eq!(now(), (101, hbm)); // Permanent HBM does not require an IMU.
     pose(&ui, Lowered, start + 6000);
@@ -152,7 +151,9 @@ fn stats_brightness_follows_the_pose() {
     open(&ui, Screen::Stats);
     settings_set_dimming_mode(DimmingMode::Dim);
     stats_screen_refresh_brightness();
-    assert_eq!(now(), (lowered(50, 101), false));
+    assert_eq!(now(), (lowered(50, 101), hbm && !IMU_ENABLED)); // Lowered: dark wins over bright.
+    pose(&ui, Raised, start + 7000);
+    assert_eq!(now(), (101, hbm));
 }
 
 /// Work that an old visit of Stats queued must not change the next one.
@@ -167,6 +168,7 @@ fn a_pose_from_an_old_stats_session_is_dropped() {
     settings_set_pocket_mode(PocketMode::Disabled);
     settings_set_bl_level(101);
     settings_set_dimming_mode(DimmingMode::ScreenOff);
+    settings_set_hbm_mode(HbmMode::Off); // The other test may have changed it.
     open(&ui, Screen::Stats);
     handle_imu_gesture(ImuGesture::Raised);
     teardown_stats_properties();
@@ -176,27 +178,49 @@ fn a_pose_from_an_old_stats_session_is_dropped() {
     assert_eq!(now(), (lowered(0, 101), false));
 }
 
-/// Which saved mode is used, for hardware with and without an IMU or HBM.
+/// Which saved modes are used, for hardware with and without an IMU or HBM.
 #[test]
 fn saved_mode_loading() {
-    use DimmingMode::*;
+    use DimmingMode::{Dim, Off, ScreenOff};
+    use HbmMode::{Always, Raised};
     let _g = fake::start();
     settings_init(&CHECKS);
-    let load = |saved: Option<u32>, supported: fn(DimmingMode) -> bool| {
-        if let Some(saved) = saved {
-            nvs_write_int("dimming_mode", saved).unwrap();
-        }
-        settings_load(&SettingsChecks { dimming_mode_supported: supported, validate_pins: |_| Ok(()) })
-            .device
-            .dimming_mode
+    let load = |imu: bool, hbm: bool| {
+        let checks = match (imu, hbm) {
+            (true, true) => SettingsChecks {
+                dimming_mode_supported: |mode| dimming_mode_supported(mode, true),
+                hbm_mode_supported: |mode| hbm_mode_supported(mode, true, true),
+                validate_pins: |_| Ok(()),
+            },
+            (false, true) => SettingsChecks {
+                dimming_mode_supported: |mode| dimming_mode_supported(mode, false),
+                hbm_mode_supported: |mode| hbm_mode_supported(mode, false, true),
+                validate_pins: |_| Ok(()),
+            },
+            _ => SettingsChecks {
+                dimming_mode_supported: |mode| dimming_mode_supported(mode, true),
+                hbm_mode_supported: |mode| hbm_mode_supported(mode, true, false),
+                validate_pins: |_| Ok(()),
+            },
+        };
+        let device = settings_load(&checks).device;
+        (device.dimming_mode, device.hbm_mode)
     };
-    let imu: fn(DimmingMode) -> bool = |mode| pose_brightness_mode_supported(mode, true, true);
-    let no_imu: fn(DimmingMode) -> bool = |mode| pose_brightness_mode_supported(mode, false, true);
-    assert_eq!((load(None, imu), load(None, no_imu)), (Off, Off));
-    for (saved, with, without) in
-        [(0, Off, Off), (2, ScreenOff, Off), (3, Hbm, Off), (4, HbmAlways, HbmAlways), (99, Off, Off), (1, Dim, Off)]
-    {
-        assert_eq!((load(Some(saved), imu), load(Some(saved), no_imu)), (with, without), "{saved}");
+    assert_eq!((load(true, true), load(false, true)), ((Off, HbmMode::Off), (Off, HbmMode::Off)));
+    // Firmware up to 0.13 kept the high brightness as the numbers 3 and 4 of the dimming.
+    for (saved, with, without) in [
+        (0, (Off, HbmMode::Off), (Off, HbmMode::Off)),
+        (1, (Dim, HbmMode::Off), (Off, HbmMode::Off)),
+        (2, (ScreenOff, HbmMode::Off), (Off, HbmMode::Off)),
+        (3, (Off, Raised), (Off, HbmMode::Off)),
+        (4, (Off, Always), (Off, Always)),
+        (99, (Off, HbmMode::Off), (Off, HbmMode::Off)),
+    ] {
+        nvs_write_int("dimming_mode", saved).unwrap();
+        assert_eq!((load(true, true), load(false, true)), (with, without), "{saved}");
     }
-    assert_eq!(load(Some(4), |mode| pose_brightness_mode_supported(mode, true, false)), Off);
+    nvs_write_int("dimming_mode", 4).unwrap();
+    assert_eq!(load(true, false), (Off, HbmMode::Off));
+    nvs_write_int("hbm_mode", 1).unwrap(); // Counts more than the old number.
+    assert_eq!(load(true, true), (Off, Raised));
 }

@@ -1,10 +1,9 @@
 //! The Menu screen: labels, quick settings, the link and power off.
 use super::support::*;
-use pm_board::{IMU_ENABLED, PMU_SY6970};
+use pm_board::PMU_SY6970;
 use pm_control::{connection::*, stats::stats_update};
 use pm_hal::{EspErr, fake};
-use pm_screens::display::{display_get_hbm, display_supports_hbm};
-use pm_services::{led::led_is_supported, powermanagement::power_management_enter_shipping_mode};
+use pm_services::powermanagement::power_management_enter_shipping_mode;
 use pm_settings::{state::*, types::*};
 use pm_ui::Screen;
 
@@ -55,7 +54,7 @@ fn the_link_button_follows_the_connection() {
 }
 
 #[test]
-fn quick_settings_change_at_once_and_are_saved_later() {
+fn pocket_mode_changes_at_once_and_is_saved_later() {
     let _g = fake::start();
     let app = App::new();
     app.open(Screen::Menu);
@@ -64,30 +63,6 @@ fn quick_settings_change_at_once_and_are_saved_later() {
     state.invoke_menu_pocket_mode();
     assert!(state.get_pocket_mode_active());
     assert_eq!(settings_get_device().pocket_mode, PocketMode::Enabled);
-
-    let (imu, hbm) = (IMU_ENABLED, display_supports_hbm());
-    assert_eq!(state.get_dimming_mode_supported(), imu || hbm);
-    assert_eq!(state.get_dimming_mode_label(), "Off");
-    let mut labels = vec![];
-    if imu {
-        labels.extend(["50%", "Screen off"]);
-    }
-    if imu && hbm {
-        labels.push("HBM raised");
-    }
-    if hbm {
-        labels.push("HBM always");
-    }
-    for label in labels.into_iter().chain(["Off"]) {
-        state.invoke_menu_toggle_dimming();
-        assert_eq!(state.get_dimming_mode_label(), label);
-        assert_eq!(display_get_hbm(), label == "HBM always");
-    }
-
-    let led = settings_get_device().led_mode;
-    state.invoke_menu_toggle_led();
-    assert_eq!(state.get_led_mode_supported(), led_is_supported());
-    assert_eq!(settings_get_device().led_mode != led, led_is_supported());
 
     app.ui.advance_ms(749);
     assert_eq!(work_count(), 0);

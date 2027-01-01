@@ -81,7 +81,8 @@ y_gap = 0                # a stripe of random colours at an edge
 clock = 10
 select = 9
 reset = 21               # Optional
-te = 41                  # Optional. TE of the panel: it marks the start of a new picture. Not used yet
+te = 41                  # Optional. TE of the panel: it marks the start of a new picture. Only used with a framebuffer
+framebuffer = false      # Optional. Draws whole pictures in PSRAM first. Only for chips with fast PSRAM
 data = [11, 12, 13, 14]  # AMOLED only: SDIO0 to SDIO3
 # mosi = 11              # LCD only, in place of `data`
 # dc = 8                 # LCD only
@@ -109,6 +110,16 @@ joystick_x = 2           # Optional
 joystick_y = 3           # Optional
 invert_x = false         # Optional
 invert_y = false         # Optional
+double_press = "menu"    # Optional, or "none": a double press of the button on the stats page of a new remote
+
+[button2]                # Optional: another button. [button3] is the same for a third one. They cannot wake the remote
+pin = 0
+on_level = 0             # Optional. Level of a pressed button
+name = "Side button"     # The settings page of the button has this name
+press = "menu"           # On a new remote: "menu", "next_stat", "button_z", "select", "button_c" or "none", see joystick-navigation.md
+double_press = "none"    # Optional
+double_hold = "none"     # Optional: the second press is held
+long_press = "none"      # Optional
 
 [imu]
 driver = "qmi8658"
@@ -206,9 +217,9 @@ Keep the remote away from a board that can move until all of this works.
 2. **Black screen:** check `backlight` and the pins of the panel. **Stripe at an edge:** change `x_gap` or `y_gap`.
    **Wrong colours or a picture that jumps:** the `driver` is probably the wrong one of SH8601 and CO5300.
 3. **Touch** must react at the finger. If nothing happens, check `reset` and the address in the self-test log.
-4. **Motion sensor:** open the IMU page and lay the remote flat with the screen up. It must say "Face Up" and Z must be near
-   +1. If it says "Face Down", set `invert_z`. Then tilt the remote. If the bubble moves along the wrong direction, set
-   `swap_xy`. If it moves to the lower side, set `invert_x` or `invert_y`.
+4. **Motion sensor:** open the Motion page and lay the remote flat with the screen up. If it says "Turn it over", set
+   `invert_z`. Then tilt the remote. If the bubble moves along the wrong direction, set `swap_xy`. If it moves to the lower
+   side, set `invert_x` or `invert_y`. You can try these three under **Details**.
 5. **Battery:** compare the voltage in the self-test log with a multimeter. If it is wrong, correct `battery_divider`. Then
    charge the remote and watch the charging page.
 6. **Stick:** calibrate it, and check that neutral, full forward and full backward are right. Then change `invert_y` if forward
