@@ -331,7 +331,7 @@ again, type <code>selftest</code>. <code>selftest imu</code> runs one, <code>sel
 </tr>
 <tr>
 <td><code>button</code></td>
-<td>Press shortly, below a second</td>
+<td>Press shortly, below a second. If the remote has more buttons, it asks for each</td>
 <td><code>pressed for ... ms</code></td>
 </tr>
 <tr>

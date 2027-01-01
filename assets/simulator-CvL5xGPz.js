@@ -90,7 +90,8 @@ its state in <code>build/simulator/state/&lt;board&gt;</code>. Delete this folde
 <li><strong>Touch</strong>: click and drag on the remote.</li>
 <li><strong>Stick</strong>: arrow keys, or the buttons and sliders in the other window. Tab and Shift+Tab go to the next and
 previous item.</li>
-<li><strong>Button</strong>: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off.</li>
+<li><strong>Button</strong>: Enter. Escape is a double press. Hold Enter to turn the remote off, with both footpads off. 2 and 3 are
+the other buttons of the remote, if it has them.</li>
 <li><strong>Everything else</strong>: the window with controls sets speed, batteries, charging, signal strength, footpads and the
 connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
 brightness from Refloat, or an old version that does not answer.</li>
