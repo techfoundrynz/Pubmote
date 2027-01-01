@@ -1,0 +1,22 @@
+import { Theme } from "theme.slint";
+import { Page } from "page.slint";
+
+// A page with a scrolling column of rows.
+export component ListPage inherits Page {
+    in-out property <length> scroll-offset-y;
+    show-back: true;
+
+    Flickable {
+        content-height: rows.min-height;
+        init => { self.content-y = -root.scroll-offset-y; }
+        changed content-y => { root.scroll-offset-y = -self.content-y; }
+        rows := VerticalLayout {
+            padding-top: Theme.seam-size;
+            padding-left: Theme.page-padding-horizontal;
+            padding-right: Theme.page-padding-horizontal;
+            padding-bottom: Theme.scroll-padding-bottom;
+            spacing: 6px * Theme.scale;
+            @children
+        }
+    }
+}

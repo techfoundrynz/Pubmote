@@ -1,0 +1,32 @@
+// A list to choose one option from. The present one has a check mark.
+import { Theme } from "theme.slint";
+import { MenuButton } from "menu-button.slint";
+import { ListPage } from "list-page.slint";
+
+export component ChoiceScreen inherits ListPage {
+    in property <[string]> options;
+    in property <int> current;
+    // Shown at the right of an option
+    pure callback hint(string) -> string;
+    callback choose(int);
+
+    initial-focus-steps: root.current + 1;
+
+    for option[i] in root.options: MenuButton {
+        text: option;
+        right-text: i == root.current ? "" : root.hint(option);
+        last-in-group: i + 1 == root.options.length;
+        clicked => { root.choose(i); }
+        if i == root.current: Path {
+            x: parent.width - self.width - 14px * Theme.scale;
+            width: 14px * Theme.scale;
+            height: 10px * Theme.scale;
+            stroke: Theme.accent;
+            stroke-width: 2.5px * Theme.scale;
+            stroke-line-cap: round;
+            MoveTo { x: 0; y: 5; }
+            LineTo { x: 5; y: 10; }
+            LineTo { x: 14; y: 0; }
+        }
+    }
+}
