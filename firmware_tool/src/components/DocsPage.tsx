@@ -1,39 +1,18 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Pencil } from 'lucide-react';
-import { type DocPage, loadPage, pages } from 'virtual:docs';
+import { Outlet, useMatch } from '@tanstack/react-router';
+import { type DocPage, pages } from 'virtual:docs';
 import { cn } from '../utils/cn';
+import { docUrl } from '../utils/links';
 import { DocsSearch } from './DocsSearch';
 import { Footer } from './Footer';
 import { SiteHeader } from './Header';
 
-const docUrl = (route: string) => `/docs/${route}/`;
 const groups = [...new Set(pages.map(({ group }) => group))];
 
-/** Pages that were shown before open without a wait. */
-const loaded = new Map<string, DocPage | null>();
-export async function preloadPage(route: string) {
-  if (!loaded.has(route)) loaded.set(route, await loadPage(route));
-}
-
-function usePage(route: string) {
-  const [, update] = React.useReducer((count: number) => count + 1, 0);
-  const [failed, setFailed] = React.useState(false);
-  React.useEffect(() => {
-    setFailed(false);
-    if (route) preloadPage(route).then(update, () => setFailed(true));
-  }, [route]);
-  return { page: loaded.get(route), failed };
-}
-
-export function DocsPage({ route }: { route: string }) {
-  const { page, failed } = usePage(route);
-  const title = page?.title ?? (route ? '' : 'Docs');
-
-  React.useEffect(() => {
-    if (title) document.title = `${title} · Pubmote`;
-    const id = decodeURIComponent(location.hash.slice(1));
-    if (id) document.getElementById(id)?.scrollIntoView();
-  }, [title]);
+/** Around all guides, so that the list stays where it is from one to the next. */
+export function DocsLayout() {
+  const page = useMatch({ from: '/docs/$', shouldThrow: false })?.loaderData;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -44,27 +23,9 @@ export function DocsPage({ route }: { route: string }) {
       </SiteHeader>
 
       <div className="mx-auto grid w-full max-w-[1400px] flex-1 grid-cols-1 gap-x-10 px-4 pt-5 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_200px]">
-        <Navigation route={route} />
-        <main className="min-w-0">
-          {!route ? (
-            <Overview />
-          ) : page ? (
-            <Article page={page} />
-          ) : failed ? (
-            <Message title="This page did not load">
-              Check your connection and{' '}
-              <button type="button" className="link" onClick={() => location.reload()}>
-                try again
-              </button>
-              .
-            </Message>
-          ) : (
-            page === null && (
-              <Message title="There is no such page">
-                Look in the list, or search all <a href="/docs/">docs</a>.
-              </Message>
-            )
-          )}
+        <Navigation route={page?.route} />
+        <main className="page-content min-w-0">
+          <Outlet />
         </main>
         {page && <OnThisPage page={page} />}
       </div>
@@ -72,6 +33,22 @@ export function DocsPage({ route }: { route: string }) {
     </div>
   );
 }
+
+export const NoSuchPage = () => (
+  <Message title="There is no such page">
+    Look in the list, or search all <a href="/docs/">docs</a>.
+  </Message>
+);
+
+export const LoadFailed = () => (
+  <Message title="This page did not load">
+    Check your connection and{' '}
+    <button type="button" className="link" onClick={() => location.reload()}>
+      try again
+    </button>
+    .
+  </Message>
+);
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -82,7 +59,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Navigation({ route }: { route: string }) {
+function Navigation({ route }: { route?: string }) {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => setOpen(false), [route]);
   const current = pages.find((page) => page.route === route);
@@ -133,7 +110,7 @@ function Navigation({ route }: { route: string }) {
   );
 }
 
-function Overview() {
+export function Overview() {
   return (
     <div className="mt-6 lg:mt-0">
       <h1 className="text-3xl">Docs</h1>
@@ -162,7 +139,7 @@ function Overview() {
   );
 }
 
-function Article({ page }: { page: DocPage }) {
+export function Article({ page }: { page: DocPage }) {
   const index = pages.findIndex(({ route }) => route === page.route);
   const [previous, next] = [pages[index - 1], pages[index + 1]];
 
