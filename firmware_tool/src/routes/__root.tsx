@@ -9,13 +9,11 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { isSitePath } from '../utils/links';
+import { initTheme } from '../utils/theme';
 import '../index.css';
 
 // A phone that only reads a guide does not load the tool.
 const Tool = lazy(() => import('../App'));
-
-/** Before anything shows, so that the page does not flash in the other colors. */
-const THEME = `document.documentElement.classList.add(localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'))`;
 
 export const Route = createRootRoute({
   head: () => ({
@@ -39,6 +37,8 @@ function Root() {
   const isTool = useMatch({ from: '/', shouldThrow: false }) !== undefined;
   const toolOpened = React.useRef(false);
   toolOpened.current ||= isTool && hydrated;
+  // React draws the whole page again, without the theme, if a browser extension changed it.
+  React.useLayoutEffect(initTheme);
 
   /** Follows a link inside the website without loading it again, which would end the connection to the remote. */
   const followLink = (event: React.MouseEvent) => {
@@ -54,7 +54,11 @@ function Root() {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+        {/* Before anything shows, so that the page does not flash in the other colors. */}
+        <script
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: `(${initTheme.toString()})()` }}
+        />
         <HeadContent />
       </head>
       <body onClick={followLink}>
