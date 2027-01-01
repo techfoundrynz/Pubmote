@@ -103,6 +103,13 @@ impl Touch {
             }
         })
     }
+    /// Starts a controller that hangs again. Returns whether it did. Call it now and then while there is no finger.
+    pub async fn check(&mut self) -> bool {
+        match self {
+            Touch::Ft5x06(chip) => chip.check().await,
+            _ => false,
+        }
+    }
     /// Asks for the contacts. After an error the result is empty, or for the CST9217 the last contact.
     pub async fn read(&mut self) -> Contacts {
         match self {

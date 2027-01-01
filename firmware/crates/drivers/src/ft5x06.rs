@@ -8,6 +8,7 @@ const TAG: &CStr = c"FT5x06";
 const ADDRESS: u8 = 0x38;
 const POINT_BYTES: usize = 6;
 
+const CHIP_ID: u8 = 0xA3;
 const SETUP: [(u8, u8); 9] = [
     (0x80, 70), // Valid touching detect threshold
     (0x81, 60), // Valid touching peak detect threshold
@@ -44,6 +45,16 @@ impl<I: I2c, P: OutputPin> Ft5x06<I, P> {
             pm_hal::loge!(TAG, "Error ({:?})! Touch controller FT5x06 initialization failed!", e);
         }
         result.map_err(|_| InitFailed)
+    }
+    /// Starts the chip again if it hangs: every register is then 0, and it reports no touch. A sleeping chip does not
+    /// answer, which is fine. Returns whether it was started again.
+    pub async fn check(&mut self) -> bool {
+        let mut id = [0];
+        let hangs = self.i2c.write_read(ADDRESS, &[CHIP_ID], &mut id).await.is_ok() && id[0] == 0;
+        if hangs {
+            let _ = self.init().await;
+        }
+        hangs
     }
     /// Asks for the contacts. An error is logged.
     pub async fn read(&mut self) -> Contacts {

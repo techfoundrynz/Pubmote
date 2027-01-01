@@ -41,6 +41,8 @@ struct Rig {
     finger: Arc<Mutex<Option<(u16, u16)>>>,
     /// The touch controller does not answer.
     touch_asleep: Arc<AtomicBool>,
+    /// All registers of the FT3168 are 0 until it is started again.
+    touch_hangs: Arc<AtomicBool>,
     /// Keeps an idle loop from waiting for ever.
     _tick: Timer,
 }
@@ -55,13 +57,20 @@ impl Rig {
         fake::lcd::record(false);
         let finger: Arc<Mutex<Option<(u16, u16)>>> = Arc::default();
         let touch_asleep = Arc::new(AtomicBool::new(touch_asleep));
+        let touch_hangs = Arc::new(AtomicBool::new(false));
         for (kind, addr) in [(TouchKind::Cst816s, 0x15), (TouchKind::Ft5x06, 0x38), (TouchKind::Cst9217, 0x5A)] {
-            let (finger, asleep) = (finger.clone(), touch_asleep.clone());
+            let (finger, asleep, hangs) = (finger.clone(), touch_asleep.clone(), touch_hangs.clone());
             fake::i2c::attach(
                 addr,
                 Box::new(move |write, read| {
                     if asleep.load(SeqCst) {
                         return Err(EspErr::INVALID_RESPONSE);
+                    }
+                    if read.is_empty() {
+                        hangs.store(false, SeqCst);
+                    } else if hangs.load(SeqCst) {
+                        read.fill(0);
+                        return Ok(());
                     }
                     let count = finger.lock().unwrap().is_some() as u8;
                     let (x, y) = finger.lock().unwrap().unwrap_or_default();
@@ -69,6 +78,7 @@ impl Rig {
                     let answer = match (kind, write.first()) {
                         (TouchKind::Cst816s, _) => vec![count, xh, xl, yh, yl],
                         (TouchKind::Ft5x06, Some(2)) => vec![count],
+                        (TouchKind::Ft5x06, Some(0xA3)) => vec![100],
                         (TouchKind::Ft5x06, _) => vec![xh, xl, yh, yl, 0, 0],
                         (TouchKind::Cst9217, _) => {
                             let low = ((x & 15) << 4 | y & 15) as u8;
@@ -89,7 +99,7 @@ impl Rig {
         }
         let tick = Timer::default();
         tick.start(TimerMode::Repeated, Duration::from_millis(10), || {});
-        Rig { ui, event_loop, finger, touch_asleep, _tick: tick }
+        Rig { ui, event_loop, finger, touch_asleep, touch_hangs, _tick: tick }
     }
     fn run_ms(&mut self, ms: i64) {
         let end = now_ms() + ms;
@@ -809,6 +819,26 @@ fn touches_reach_the_ui_through_the_driver() {
     rig.touch(None);
     assert_eq!(points(&rig), []);
     assert_eq!(rig.ui.state().get_display_test_coordinates(), "X 110 Y 50");
+}
+
+#[test]
+fn a_touch_controller_that_hangs_is_started_again() {
+    if TOUCH.is_none_or(|config| config.kind != TouchKind::Ft5x06) {
+        return;
+    }
+    let _g = fake::start();
+    let mut rig = Rig::new(Screen::DisplayTest);
+    let restarts = || fake::log::lines().iter().filter(|l| l.contains("The touch controller hung")).count();
+    rig.run_ms(5000);
+    assert_eq!(restarts(), 0);
+    rig.touch_hangs.store(true, SeqCst);
+    rig.touch(Some((100, 120)));
+    rig.touch(None);
+    assert!(!rig.ui.state().get_display_test_hardware_input());
+    rig.run_ms(5000);
+    assert_eq!(restarts(), 1);
+    rig.touch(Some((100, 120)));
+    assert!(rig.ui.state().get_display_test_hardware_input());
 }
 
 /// A whole start as `boot` does it, with every task on the manual clock.
