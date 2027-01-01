@@ -21,7 +21,7 @@ use pm_services::{
     powermanagement::{enter_sleep, power_management_is_power_connected, power_management_woke_for_charging},
     sleep_timer::reset_sleep_timer,
 };
-use pm_settings::{state::settings_get_device, types::DimmingMode};
+use pm_settings::{state::settings_get_device, types::HbmMode};
 use pm_ui::{Screen, UiState, slint, slint::ComponentHandle};
 
 const TAG: &core::ffi::CStr = c"PUBMOTE-CHARGE_SCREEN";
@@ -57,7 +57,7 @@ fn with_charge<R>(f: impl FnOnce(&mut ChargeScreenState) -> R) -> R {
 fn restore_display_preferences() {
     let preferences = settings_get_device();
     display_set_bl_level(preferences.bl_level);
-    display_set_hbm(preferences.dimming_mode == DimmingMode::HbmAlways);
+    display_set_hbm(preferences.hbm_mode == HbmMode::Always);
 }
 fn wake_charge_display(event_ms: u64) -> bool {
     // Ignore events queued before this screen became dark.

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { FirmwareVersion } from '../types';
-import { fetchFloatAccessoriesReleases } from '../utils/floatAccessories';
+import {
+  type FloatAccessoriesRelease,
+  fetchFloatAccessoriesReleases,
+} from '../utils/floatAccessories';
 
 // Then the page links to the releases instead.
 const TIMEOUT_MS = 10000;
 
 export function useFloatAccessories() {
-  const [versions, setVersions] = useState<FirmwareVersion[]>([]);
+  const [versions, setVersions] = useState<FloatAccessoriesRelease[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 

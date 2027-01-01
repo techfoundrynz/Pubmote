@@ -9,24 +9,36 @@ use pm_screens::{
     ui::color_utils::generate_color_slider_track,
 };
 use pm_ui::{
-    ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme, UiState, WifiNetwork,
+    BmsCell, BmsRow, ColorSliderGenerator, DisplayTouchPoint, GestureAction, Navigation, PairedBoard, Screen,
+    StatEntry, Theme, UiState, WifiNetwork,
     slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 36] = [
+pub const SCENARIOS: [&str; 46] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
     "menu",
+    "display",
+    "theme-color",
+    "choice",
     "settings",
+    "sound",
     "boards",
     "boards-empty",
+    "board-lights",
+    "bms",
     "pairing",
     "wifi",
     "wifi-keyboard",
+    "inputs",
     "input-calibration",
-    "imu-calibration",
+    "stick-curve",
+    "button",
+    "button-action",
+    "motion",
+    "motion-details",
     "about",
     "update",
     "charge",
@@ -40,16 +52,15 @@ pub const SCENARIOS: [&str; 36] = [
     "shutdown-dialog",
     "menu-focus",
     "settings-focus",
-    "settings-edit",
-    "settings-options-focus",
-    "settings-options-edit",
-    "settings-color-focus",
-    "settings-color-edit",
-    "settings-pages-focus",
+    "display-focus",
+    "display-edit",
+    "theme-color-focus",
+    "theme-color-edit",
     "boards-focus",
+    "bms-focus",
     "header-focus",
     "keyboard-focus",
-    "switch-focus",
+    "inputs-focus",
     "shutdown-focus",
 ];
 
@@ -89,6 +100,32 @@ fn hsv(h: f64, s: f64, v: f64) -> Color {
     let byte = |f: f64| ((f + v - c) * 255.0) as u8;
     Color::from_rgb_u8(byte(r), byte(g), byte(b))
 }
+/// 50 cells: number 14 is the lowest one, number 31 the highest one.
+fn bms(ui: &Ui) {
+    let state = ui.state();
+    state.set_bms_charge("82%".into());
+    state.set_bms_voltage("194.92 V".into());
+    let row = |(label, value): (&str, &str)| BmsRow { label: label.into(), value: value.into(), warning: false };
+    let rows = [
+        ("Lowest cell 14", "3.880 V"),
+        ("Highest cell 31", "3.920 V"),
+        ("Difference", "40 mV"),
+        ("Current", "3.2 A"),
+        ("Hottest cell", "31 C"),
+        ("BMS temperature", "28 C"),
+        ("Balancing", "Yes"),
+    ];
+    state.set_bms_rows(model(rows.map(row).into()));
+    let cell = |i| BmsCell {
+        voltage: [3.898, 3.88, 3.92][(i == 13) as usize + 2 * (i == 30) as usize],
+        level: [0.49, 0.4, 0.6][(i == 13) as usize + 2 * (i == 30) as usize],
+        lowest: i == 13,
+        highest: i == 30,
+        balancing: i == 30,
+        warning: false,
+    };
+    state.set_bms_cells(model((0..50).map(cell).collect()));
+}
 fn apply_settings(ui: &Ui) {
     let (state, theme) = (ui.state(), ui.window().global::<Theme>());
     let color =
@@ -127,34 +164,60 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_boot_ready(true);
     state.set_splash_visible(true);
     state.set_imu_supported(true);
+    state.set_buzzer_supported(true);
+    state.set_haptics_supported(true);
     state.set_joystick_supported(true);
     state.set_joystick_x_supported(true);
     state.set_joystick_y_supported(true);
     state.set_button_supported(true);
     state.set_dimming_mode_supported(true);
+    state.set_hbm_supported(true);
     state.set_led_mode_supported(true);
     state.set_shipping_mode_supported(true);
     state.set_dimming_mode_label("Off".into());
+    state.set_hbm_label("Off".into());
     state.set_led_mode_label("Off".into());
+    state.set_rotation_label("None".into());
+    state.set_distance_label("Kilometers".into());
+    state.set_temperature_label("Celsius".into());
+    state.set_auto_off_label("5 minutes".into());
+    state.set_startup_sound_label("Beep".into());
+    state.set_choice_title("DIMMING".into());
+    state.set_choice_options(strings(&["Off", "50%", "Screen off", "HBM raised", "HBM always"]));
     state.set_secondary_stat_left_label("Temp".into());
     state.set_version_info("Version: simulator\nType: desktop\nHardware: simulated".into());
-    state.set_imu_calibration_step_text("Press Next to begin simulated calibration".into());
     state.set_vehicle_type(1);
+    state.set_lights_on(true);
+    state.set_high_beam_supported(true);
+    state.set_status_bar_supported(true);
+    state.set_riding_brightness(80.0);
+    state.set_idle_brightness(30.0);
+    state.set_status_bar_brightness(20.0);
     state.set_theme_h(207.0);
     state.set_theme_s(86.0);
     state.set_theme_l(95.0);
-    state.set_double_press_options(strings(&["None", "Open menu"]));
-    state.set_rotation_options(strings(&["0°", "90°", "180°", "270°"]));
-    state.set_auto_off_options(strings(&["Never", "1 minute", "5 minutes", "10 minutes"]));
-    state.set_temp_units_options(strings(&["Celsius", "Fahrenheit"]));
-    state.set_distance_units_options(strings(&["Kilometres", "Miles"]));
-    state.set_startup_sound_options(strings(&["Off", "On"]));
+    let [button2, button3] = pm_board::EXTRA_BUTTONS.map(|button| button.map_or("", |button| button.name));
+    state.set_button2_name(button2.into());
+    state.set_button3_name(button3.into());
+    let row = |gesture, action: &str, fixed| GestureAction { gesture, action: action.into(), fixed };
+    let rows = [
+        row(1, "Open menu", false),
+        row(2, "Z button", false),
+        row(0, "Press: select or C button", true),
+        row(3, "Hold 1 s: power off", true),
+    ];
+    state.set_button_name("Primary button".into());
+    state.set_button_rows(model(rows.into()));
+    state.set_button_gesture(2);
+    state.set_button_options(strings(&["None", "Menu / back", "Next stat", "Z button"]));
+    state.set_button_option(3);
     let backend = StatEntry { label: "Backend".into(), value: "Desktop simulator".into(), is_header: false };
     state.set_about_stats(model(vec![backend]));
     boards(ui, true);
-    let network = |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Simulated • secured • -45 dBm".into() };
+    let network = |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Lock -45".into() };
     state.set_wifi_networks(model(vec![network("Simulator Wi-Fi"), network("Workshop")]));
     state.set_wifi_status("Two simulated networks found".into());
+    bms(ui);
     apply_settings(ui);
 
     let weak = ui.window().as_weak();
@@ -202,6 +265,8 @@ fn show_telemetry(ui: &Ui, c: Controls) {
     state.set_speed_fraction((speed / 60.0).clamp(0.0, 1.0) as f32);
     state.set_utilization_fraction((speed / 65.0).clamp(0.0, 1.0) as f32);
     state.set_is_connected(c.connected);
+    state.set_board_lights_message(if c.connected { "" } else { "No board connected" }.into());
+    state.set_bms_message(if c.connected { "" } else { "No board connected" }.into());
     state.set_connection_state(if c.connected { 2 } else { 0 });
     state.set_connection_state_label(if c.connected { "Connected" } else { "Disconnected" }.into());
     state.set_menu_connect_label(if c.connected { "Disconnect" } else { "Connect" }.into());
@@ -212,11 +277,11 @@ fn show_telemetry(ui: &Ui, c: Controls) {
     state.set_remote_charging(c.charging);
     state.set_charge_percent(c.remote_battery);
     state.set_board_battery(format!("{:.0}%", c.battery).into());
-    state.set_joystick_x(0.0);
-    state.set_joystick_y(0.0);
-    state.set_input_calibration_readout("X: 0.00 | Y: 0.00".into());
-    state.set_imu_calibration_accel_z(1.0);
-    state.set_imu_calibration_accel_text("A: X=0.00 Y=0.00 Z=1.00".into());
+    state.set_input_calibration_ready(true);
+    state.set_motion_works(true);
+    state.set_motion_pose(0);
+    state.set_motion_accel("0.00  0.00  1.00".into());
+    state.set_motion_gyro("0  0  0".into());
     state.set_secondary_stat_left_value("32°C".into());
 }
 
@@ -225,17 +290,28 @@ fn target(name: &str) -> Screen {
         "stats" | "stats-disconnected" | "stats-low-battery" => Screen::Stats,
         "menu" | "menu-focus" | "header-focus" | "shutdown-focus" | "shutdown-dialog" => Screen::Menu,
         "boards" | "boards-empty" | "boards-focus" => Screen::Boards,
+        "board-lights" => Screen::BoardLights,
+        "bms" | "bms-focus" => Screen::Bms,
         "pairing" => Screen::Pairing,
         "wifi" | "wifi-keyboard" | "keyboard-focus" => Screen::Wifi,
-        "input-calibration" | "switch-focus" => Screen::InputCalibration,
-        "imu-calibration" => Screen::ImuCalibration,
+        "inputs" | "inputs-focus" => Screen::Inputs,
+        "input-calibration" => Screen::InputCalibration,
+        "stick-curve" => Screen::StickCurve,
+        "button" => Screen::Button,
+        "button-action" => Screen::ButtonAction,
+        "motion" => Screen::Motion,
+        "motion-details" => Screen::MotionDetails,
         "about" => Screen::About,
         "update" => Screen::Update,
         "charge" | "charge-full" | "charge-estimate" | "charge-no-current" => Screen::Charge,
         "extras" => Screen::Extras,
         "display-test" | "display-test-multi-touch" => Screen::DisplayTest,
         "games" => Screen::Games,
-        _ if name.starts_with("settings") => Screen::Settings,
+        "display" | "display-focus" | "display-edit" => Screen::Display,
+        "theme-color" | "theme-color-focus" | "theme-color-edit" => Screen::ThemeColor,
+        "choice" => Screen::Choice,
+        "settings" | "settings-focus" => Screen::Settings,
+        "sound" => Screen::Sound,
         _ => panic!("unknown scenario {name}"),
     }
 }
@@ -278,7 +354,6 @@ pub fn render(name: &str) -> Frame {
     match name {
         "charge-full" => state.set_charge_label("Charged".into()),
         "charge-estimate" => state.set_charge_time_estimate("About 40 min remaining".into()),
-        "switch-focus" => state.set_show_invert_switch(true),
         "boards-empty" => boards(&ui, false),
         "wifi-keyboard" | "keyboard-focus" => {
             edit_wifi(&ui, true);
@@ -339,22 +414,18 @@ fn move_focus(ui: &Ui, name: &str) {
             ui.key(Key::Return);
             ui.render();
         }
-        "switch-focus" => {} // The page starts at its first switch.
-        _ => {
-            // Pages start at the first control below Back.
-            let (options, color) = (name.contains("-options-"), name.contains("-color-"));
-            if name == "settings-pages-focus" || options || color {
+        "bms-focus" => {
+            // Scrolls to the cells.
+            ui.key(Key::Return);
+            for _ in 0..4 {
                 ui.key(Key::Tab);
             }
-            if options || color {
-                ui.key(Key::Return);
-                for _ in 0..if color { 7 } else { 1 } {
-                    ui.key(Key::Tab);
-                    ui.advance_ms(300);
-                }
-                ui.key(Key::Return);
-                ui.key(Key::Backtab);
-            }
+        }
+        "inputs-focus" => ui.key(Key::Tab),
+        _ => {
+            // The first press only shows the focus.
+            ui.key(Key::Return);
+            ui.advance_ms(40);
             if name.ends_with("-edit") {
                 ui.key(Key::Return);
             }

@@ -1,5 +1,7 @@
 import { Theme } from "theme.slint";
 import { VerticalSeparator } from "vertical-separator.slint";
+import { Haptics } from "haptics.slint";
+import { GestureArea } from "gesture-area.slint";
 
 export component SecondaryStat inherits Rectangle {
     in property <string> variant: "inline"; // "inline" or "full"
@@ -12,19 +14,24 @@ export component SecondaryStat inherits Rectangle {
 
     callback left-clicked();
     callback right-clicked();
+    callback right-long-pressed();
+    callback menu-drag(length);
+    callback menu-drag-end(length);
+    callback menu-drag-cancel();
 
     width: layout.preferred-width;
     height: layout.preferred-height;
     horizontal-stretch: 0;
     vertical-stretch: 0;
 
+    // The touch areas of the battery fill the free space around it.
     layout := VerticalLayout {
         if (root.variant == "inline"): VerticalLayout {
             alignment: end;
             spacing: 6px * Theme.scale;
 
             TouchArea {
-                clicked => { root.left-clicked(); }
+                clicked => { Haptics.tap(); root.left-clicked(); }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 4px * Theme.scale;
@@ -45,8 +52,7 @@ export component SecondaryStat inherits Rectangle {
                 }
             }
 
-            TouchArea {
-                clicked => { root.right-clicked(); }
+            Rectangle {
                 HorizontalLayout {
                     alignment: end;
                     spacing: 4px * Theme.scale;
@@ -65,6 +71,18 @@ export component SecondaryStat inherits Rectangle {
                         font-family: Theme.font-mono;
                     }
                 }
+                GestureArea {
+                    x: -24px * Theme.scale;
+                    y: -3px * Theme.scale;
+                    width: parent.width + 48px * Theme.scale;
+                    height: parent.height + 27px * Theme.scale;
+                    hold-duration: 600ms;
+                    tapped => { Haptics.tap(); root.right-clicked(); }
+                    long-pressed => { root.right-long-pressed(); }
+                    v-drag(d) => { root.menu-drag(d); }
+                    v-drag-end(d) => { root.menu-drag-end(d); }
+                    drag-cancelled => { root.menu-drag-cancel(); }
+                }
             }
         }
 
@@ -73,7 +91,7 @@ export component SecondaryStat inherits Rectangle {
             spacing: 12px * Theme.scale;
 
             TouchArea {
-                clicked => { root.left-clicked(); }
+                clicked => { Haptics.tap(); root.left-clicked(); }
                 VerticalLayout {
                     alignment: center;
                     Text {
@@ -103,8 +121,7 @@ export component SecondaryStat inherits Rectangle {
                 }
             }
 
-            TouchArea {
-                clicked => { root.right-clicked(); }
+            Rectangle {
                 VerticalLayout {
                     alignment: center;
                     Text {
@@ -124,6 +141,18 @@ export component SecondaryStat inherits Rectangle {
                         font-family: Theme.font-mono;
                         horizontal-alignment: center;
                     }
+                }
+                GestureArea {
+                    x: -10px * Theme.scale;
+                    y: -6px * Theme.scale;
+                    width: parent.width + 38px * Theme.scale;
+                    height: parent.height + 16px * Theme.scale;
+                    hold-duration: 600ms;
+                    tapped => { Haptics.tap(); root.right-clicked(); }
+                    long-pressed => { root.right-long-pressed(); }
+                    v-drag(d) => { root.menu-drag(d); }
+                    v-drag-end(d) => { root.menu-drag-end(d); }
+                    drag-cancelled => { root.menu-drag-cancel(); }
                 }
             }
         }

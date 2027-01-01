@@ -9,6 +9,8 @@ use pm_settings::records::is_pocket_mode_enabled;
 pm_core::c_enum! {
     pub enum InputAction {
         DoublePress = 0, DoubleHold = 1, StickUp = 2, StickDown = 3, StickLeft = 4, StickRight = 5,
+        /// The roles of `button2` and `button3`.
+        Menu = 6, NextStat = 7,
     }
 }
 pub type InputActionCb = fn();

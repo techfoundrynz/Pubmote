@@ -182,7 +182,7 @@ Each check ends with one line, `selftest <number> <name> PASS|FAIL|SKIP <time> m
 | `display` | | Note the times. Sending 466 x 466 pixels alone takes about 11,000 us |
 | `touch` | Touch the coloured screen, then with two fingers. Look for wrong colours, lines and a shifted edge | `touched at X .. Y ..` fits the place |
 | `stick` | Move it to both ends for 5 s | The raw value moves by more than half of 0 to 4095, `result` goes from about -1 to +1 in the right direction, and back to exactly `+0.000` |
-| `button` | Press shortly, below a second | `pressed for ... ms` |
+| `button` | Press shortly, below a second. If the remote has more buttons, it asks for each | `pressed for ... ms` |
 | `imu` | Lay it down | 0.95 to 1.05 g, and turn rates near 0 |
 | `charger` | | `battery ... mV` as on the About page of the old version, `USB power true`, fault `0x0`. FAIL with `STOP, disconnect USB` means that a register of [1.4](#14-charger-before-you-leave-it-alone) is wrong or cannot be read |
 | `haptic`, `buzzer`, `led` | Feel, hear, look | Vibration, two tones, red then green then blue on all four LEDs. PASS alone only means that the commands went out. `led` says SKIP if the LED is off in the settings |
@@ -242,15 +242,18 @@ A wrong register of the SY6970 could charge the battery too fast or too high.
    and restore a backup, change an input pin and change it back.
 5. **Console.** Paste a long line, press Tab, use `help`. Pull the cable while `help` prints, connect again: the
    prompt comes back.
-6. **Rotation.** Pick 90°, 180°, 270° and none on the settings page. The page turns at once, before you save. Each
+6. **Rotation.** Pick 90°, 180°, 270° and none on the Display page. The page turns at once. Each
    time: tap buttons near the edges, swipe between two pages, and look for old parts of the picture. On the
    waveshare the pages are wide at 90° and 270°.
 7. **Screens.** Open every page. Look for torn pictures while a page slides, wrong fonts, and text outside the round
    screen. Compare with the old version. Then swipe between Menu and Settings for a minute.
 8. **Inputs.** Navigate with the stick, the button, a double press and a long press. Calibrate the stick once.
 9. **Motion.** Double tap, raise to wake, lower to dim. Try `Pocket mode`.
-10. **Sound, light, vibration.** All sounds of the settings page, all LED modes, all vibration patterns. LED and
+10. **Sound, light, vibration.** All sounds of the Sound page, all LED modes, all vibration patterns. LED and
     tone at the same time while Wi-Fi is on: no flicker.
+    Tap, scroll and hold on the screen, and go through a list with the stick: a click, nothing, a soft buzz, and a
+    light tick that feels clearly weaker than the click. If it does not, compare effects 26, 25 and 24 in
+    `drv2605.rs`. Turn **UI haptics** off: only the riding alerts still vibrate, and the connection alerts.
 11. **Crash report.** Type `crash`. The remote prints a backtrace and restarts, and the splash screen shows a
     notice. `coredump_info` prints `coredump: found`. Read it with the web tool and with `esp-coredump`, see [core
     dump](development.md#core-dump).
@@ -307,6 +310,9 @@ First for the transport that you use (ESP-NOW or Bluetooth), then for the other.
    with value 0.
 6. **Lost board.** Switch the board off. The remote shows it, vibrates, and connects again when the board is back.
    The log line `Link stale: no data for ...` has the same time as with the old version.
+   With **Connection alerts** on, disconnect in the menu: without looking, you can tell the three
+   sounds and vibrations apart. Turn the remote off while connected: no alert. At the edge of the range it does not
+   rattle.
 7. **Charging.** Connect USB while the stats page controls the board: the page stays, and control goes on.
 8. **Telemetry.** Speed, battery, temperature and distance as in VESC Tool, while the wheel turns slowly.
 9. **Pairing.** Delete the board, turn the remote off, start, and pair again. Turn the remote off right after: the

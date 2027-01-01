@@ -1,5 +1,7 @@
 import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
+import { GestureArea } from "gesture-area.slint";
+import { Haptics } from "haptics.slint";
 
 // Custom ComboBox without image dependencies (uses a text triangle indicator and PopupWindow).
 export component ComboBox inherits Rectangle {
@@ -41,6 +43,7 @@ export component ComboBox inherits Rectangle {
         adjusted(direction) => {
             let next = clamp(root.current-index + direction, 0, root.model.length - 1);
             if (next != root.current-index) {
+                Haptics.step();
                 root.current-index = next;
                 root.selected(root.model[next]);
             }
@@ -51,7 +54,7 @@ export component ComboBox inherits Rectangle {
         padding-left: round(12px / 1px * Theme.scale) * 1px;
         padding-right: round(12px / 1px * Theme.scale) * 1px;
         spacing: round(8px / 1px * Theme.scale) * 1px;
-        
+
         Text {
             text: root.current-index < root.model.length ? root.model[root.current-index] : "";
             color: Theme.text;
@@ -72,8 +75,11 @@ export component ComboBox inherits Rectangle {
         }
     }
 
-    TouchArea {
-        clicked => {
+    GestureArea {
+        width: 100%;
+        height: 100%;
+        tapped => {
+            Haptics.tap();
             popup.show();
         }
     }
@@ -155,6 +161,7 @@ export component ComboBox inherits Rectangle {
                                 self.check-drag();
                                 if (!self.tap-eligible) { return; }
                                 self.tap-eligible = false;
+                                Haptics.tap();
                                 root.current-index = idx;
                                 root.selected(item);
                                 popup.close();

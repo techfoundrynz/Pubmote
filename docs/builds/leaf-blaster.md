@@ -2,7 +2,7 @@
 
 By ZiNc
 
-![](leaf-blaster-assembly.png)
+![The finished Leaf Blaster](leaf-blaster-assembly.png)
 
 ## Parts
 
@@ -23,31 +23,29 @@ By ZiNc
 ## Instructions
 
 1. Print all required case parts
-  - Install 5 x M3 heat set inserts into lid
+   - Install 5 x M3 heat set inserts into lid
 2. Solder PS5 hall effect joystick according to Leaf Blaster configuration (see following), having all wires terminated with 1.27mm header pins
-  - Y AXIS ADC -> IO2
-  - BTN ADC -> IO16
-  - BTN ADC -> 10k-20k Ohm (Pull-Up) -> 3V3
-  - BTN VCC -> 3V3
-  - BTN GND -> GND
+   - Y AXIS ADC -> IO2
+   - BTN ADC -> IO16
+   - BTN ADC -> 10k-20k Ohm (Pull-Up) -> 3V3
+   - BTN VCC -> 3V3
+   - BTN GND -> GND
 
 3. If buzzer is desired, terminate buzzer wires with 1.27mm header pins
-  - BUZZER ADC -> IO45
-  - BUZZER GND -> GND
+   - BUZZER ADC -> IO45
+   - BUZZER GND -> GND
 
 4. Connect PS5 hall effect joystick to WaveShare display GPIO headers (see image)
 5. Connect buzzer to WaveShare display GPIO headers if desired (see image)
 
-![](leaf-blaster-pinout.png)
-![](leaf-blaster-wiring.png)
+![The pins of the WaveShare display](leaf-blaster-pinout.png)
+![The finished wiring in the case](leaf-blaster-wiring.png)
 
 6. Connect 1.25mm JST battery to display
 
-![](leaf-blaster-battery.png)
- 
-8. Assemble all parts and screw case together
-9. Install a lanyard if you like!
+![The battery, connected to the display](leaf-blaster-battery.png)
 
-![](leaf-blaster-assembly.png)
+7. Assemble all parts and screw case together
+8. Install a lanyard if you like!
 
-10. You're ready to start [setting up your Pubmote software](/docs/quick-start.md)!
+9. You're ready to start [setting up your Pubmote software](/docs/quick-start.md)!

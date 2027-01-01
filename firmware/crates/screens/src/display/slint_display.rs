@@ -3,7 +3,7 @@ use crate::display::{
     chunks::{ACCUMULATORS, ChunkBuffers},
     event_loop::{self, UiWindowAdapter},
     frames::FrameBuffers,
-    page_cache::{PageSlideState, PageSource},
+    page_cache::{MenuLook, PageSlideState, PageSource},
     panel::{self, panel_is_initialized},
     perf,
     touch::run_touch,
@@ -37,7 +37,7 @@ use pm_hal::{
 use pm_services::sleep_timer::reset_sleep_timer;
 use pm_settings::{
     state::settings_get_device,
-    types::{DimmingMode, ScreenRotation},
+    types::{HbmMode, ScreenRotation},
 };
 use pm_ui::{
     AppWindow, DisplayTouchPoint, Screen, Theme, UiState,
@@ -126,7 +126,7 @@ fn display_test_touch_points(points: &[(f32, f32)]) {
 fn display_first_frame() {
     let preferences = settings_get_device();
     panel::display_set_bl_level(preferences.bl_level);
-    panel::display_set_hbm(preferences.dimming_mode == DimmingMode::HbmAlways);
+    panel::display_set_hbm(preferences.hbm_mode == HbmMode::Always);
     pm_hal::logi!(c"PUBMOTE-BOOT", "First frame visible");
     if let Some(window) = get_slint_window() {
         window.global::<UiState>().set_splash_visible(true);
@@ -141,10 +141,13 @@ fn page_slide_state() -> PageSlideState {
     PageSlideState {
         available: window.get_native_slide_available(),
         active: window.get_native_slide_active(),
+        moving: window.get_native_pages_move(),
         current: window.get_native_slide_incoming() as i32,
         outgoing: window.get_native_slide_outgoing() as i32,
         incoming_x: window.get_native_slide_incoming_x(),
         outgoing_x: window.get_native_slide_outgoing_x(),
+        menu_y: window.get_native_slide_menu_y(),
+        menu_closes: window.get_native_slide_incoming() == Screen::Stats,
         background: Rgb8Pixel::new(bg.red(), bg.green(), bg.blue()),
     }
 }
@@ -154,6 +157,16 @@ fn capture_page(screen: i32) {
         window.set_native_capture_screen(*screen);
     }
     window.set_native_capture_active(screen >= 0);
+}
+fn menu_look(screen: i32) -> Option<MenuLook> {
+    let window = get_slint_window().filter(|_| screen == Screen::Menu as i32)?;
+    let state = window.global::<UiState>();
+    Some(MenuLook {
+        connect: state.get_menu_show_connect().then(|| state.get_menu_connect_label()),
+        pocket_mode: state.get_pocket_mode_active(),
+        scroll: state.get_scroll_offset_y(),
+        accent: window.global::<Theme>().get_accent(),
+    })
 }
 /// The callbacks and the rotation of the real UI.
 pub fn loop_config() -> LoopConfig {
@@ -167,7 +180,7 @@ pub fn loop_config() -> LoopConfig {
         touch_release: reset_sleep_timer,
         touch_points: display_test_touch_points,
         first_frame: display_first_frame,
-        pages: PageSource { state: page_slide_state, capture: capture_page },
+        pages: PageSource { state: page_slide_state, capture: capture_page, look: menu_look },
     }
 }
 

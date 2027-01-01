@@ -1,27 +1,18 @@
 //! The Menu page: connect and disconnect, quick settings, power off, and the way to the other pages.
 use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
-use crate::{
-    display::{display_set_hbm, display_supports_hbm},
-    ui::{device_preferences::ui_dimming_mode_label, slint_window::ui_display_ready},
-    ui_operation::*,
-};
+use crate::{ui::slint_window::ui_display_ready, ui_operation::*};
 use alloc::boxed::Box;
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, AtomicI32, Ordering::SeqCst},
 };
-use pm_board::IMU_ENABLED;
 use pm_control::{
     comms::{comms_disconnect_peer, comms_get_active_type},
     connection::*,
     stats::{stats_register_update_cb, stats_unregister_update_cb},
 };
-use pm_services::{
-    led::{led_apply_mode, led_is_supported, led_mode_label},
-    powermanagement::enter_sleep,
-    preferences::save_device_settings,
-};
-use pm_settings::{dimming::pose_brightness_mode_supported, records::is_pocket_mode_enabled, state::*, types::*};
+use pm_services::{powermanagement::enter_sleep, preferences::save_device_settings};
+use pm_settings::{records::is_pocket_mode_enabled, state::*, types::*};
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
 const TAG: &CStr = c"PUBMOTE-MENU_SCREEN";
@@ -92,10 +83,6 @@ pub fn setup_menu_properties() {
 
         state.set_menu_show_connect(connection_get_pairing_state() == PairingState::Paired);
         state.set_pocket_mode_active(is_pocket_mode_enabled());
-        state.set_dimming_mode_label(ui_dimming_mode_label(settings_get_device().dimming_mode).into());
-        state.set_dimming_mode_supported(IMU_ENABLED || display_supports_hbm());
-        state.set_led_mode_label(led_mode_label(settings_get_device().led_mode).into());
-        state.set_led_mode_supported(led_is_supported());
     });
     if ready.is_none() {
         return;
@@ -134,43 +121,9 @@ pub fn handle_menu_pocket_mode() {
     ui_save_quietly(save_device_settings);
 }
 
-pub fn handle_menu_toggle_dimming() {
-    if !IMU_ENABLED && !display_supports_hbm() {
-        return;
-    }
-    pm_hal::logi!(TAG, "Dimming button pressed");
-    let mut mode = settings_get_device().dimming_mode;
-    loop {
-        mode = DimmingMode::ALL[(mode as usize + 1) % DimmingMode::COUNT];
-        if pose_brightness_mode_supported(mode, IMU_ENABLED, display_supports_hbm()) {
-            break;
-        }
-    }
-    settings_set_dimming_mode(mode);
-    display_set_hbm(mode == DimmingMode::HbmAlways);
-    setup_menu_properties();
-    ui_save_quietly(save_device_settings);
-}
-
-pub fn handle_menu_toggle_led() {
-    if !led_is_supported() {
-        return;
-    }
-    settings_set_led_mode(LedMode::ALL[(settings_get_device().led_mode as usize + 1) % LedMode::COUNT]);
-    pm_hal::logi!(TAG, "LED mode button pressed - now {}", led_mode_label(settings_get_device().led_mode));
-    led_apply_mode();
-    setup_menu_properties();
-    ui_save_quietly(save_device_settings);
-}
-
 pub fn handle_open_settings() {
     pm_hal::logi!(TAG, "Open settings pressed");
     open_screen(Screen::Settings);
-}
-
-pub fn handle_open_input_calibration() {
-    pm_hal::logi!(TAG, "Open input calibration pressed");
-    open_screen(Screen::InputCalibration);
 }
 
 pub fn handle_open_pairing() {

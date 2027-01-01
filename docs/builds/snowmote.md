@@ -2,7 +2,10 @@
 
 By ZiNc
 
-![](snowmote-7.png)
+**No longer supported:** there is no current firmware for the display of this remote. Build the
+[Snowmote 2](snowmote2.md) instead.
+
+![The finished Snowmote](snowmote-7.png)
 
 ## Parts
 
@@ -20,25 +23,23 @@ By ZiNc
 1. Print all required case parts
 2. Place battery into its case (if desired) and zip tie this to the Floor piece
 
-![](snowmote-1.png)
-![](snowmote-2.png)
+![The cable of the battery and the zip ties on the Floor piece](snowmote-1.png)
+![The battery in its case, tied to the Floor piece](snowmote-2.png)
 
-4. Install data wire between main PCB and joystick breakout board
+3. Install data wire between main PCB and joystick breakout board
 
-![](snowmote-3.png)
+![The data wire between the two boards](snowmote-3.png)
 
-5. Install main PCB and joystick breakout board on Floor piece
+4. Install main PCB and joystick breakout board on Floor piece
 
-![](snowmote-4.png)
+![The two boards on the Floor piece](snowmote-4.png)
 
-6. Connect power to LilyGo display and install onto main PCB with the UCB-C port on the display facing away from the joystick
+5. Connect power to LilyGo display and install onto main PCB with the USB-C port on the display facing away from the joystick
 
-![](snowmote-6.png)
-![](snowmote-5.png)
+![The display on the main PCB, from the side](snowmote-6.png)
+![The display on the main PCB, from above](snowmote-5.png)
 
-7. Close lid over top of assembled board and snap to fit together
+6. Close lid over top of assembled board and snap to fit together
 
-![](snowmote-7.png)
-
-8. Install a lanyard if you like!
-9. You're ready to start [setting up your Pubmote software](/docs/quick-start.md)!
+7. Install a lanyard if you like!
+8. You're ready to start [setting up your Pubmote software](/docs/quick-start.md)!

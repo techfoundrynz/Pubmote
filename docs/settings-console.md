@@ -41,7 +41,7 @@ Each field has `key`, `label`, `group`, `description`, `type` and `readOnly`, an
 | `list` | `maxItems`, `items`: the fields of one entry | List of objects |
 
 - The choices for pins are those of the board.
-- The modes for dimming and LED only appear if the board has the parts for them.
+- The modes for dimming, HBM and LED only appear if the board has the parts for them.
 - **`readOnly`** marks calibration and paired boards. The web tool shows them, but only changes them when it
   restores a backup. You set them on the remote.
 - `stick_expo` is in hundredths, `imu_offset_x` and so on in thousandths.

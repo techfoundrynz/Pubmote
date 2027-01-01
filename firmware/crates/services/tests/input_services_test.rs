@@ -14,8 +14,8 @@ use pm_core::{
 use pm_hal::{EspErr, fake, fake::exec, fake::pwm::Op, time};
 use pm_services::{buzzer::*, haptic::*, imu::*, led::*, startup::startup_cb, vehicle_state::*};
 use pm_settings::{
-    state::{settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
-    types::{ImuCalibrationSettings, LedMode, StartupSound},
+    state::{settings_set_haptics, settings_set_led_mode, settings_set_startup_sound, settings_set_theme_color},
+    types::{Haptics, ImuCalibrationSettings, LedMode, StartupSound},
 };
 use std::sync::{
     Arc, Mutex,
@@ -89,6 +89,116 @@ fn haptic_lifecycle() {
     exec::block_on(haptic_deinit());
     exec::run_for_ms(100);
     assert_eq!(haptic_calls(), HapticCalls { init: 2, play: 1, stop: 1, deinit: 1 });
+}
+
+/// Starts the vibration. The closure gives the effects that the chip has played since the last call.
+fn start_haptics() -> impl FnMut() -> Vec<u8> {
+    fake::i2c::attach(
+        DRV_ADDR,
+        Box::new(|_, read| {
+            read.fill(0xE0);
+            Ok(())
+        }),
+    );
+    exec::spawn(haptic_task());
+    let mut seen = 0;
+    let mut played = move || {
+        exec::run_until_idle();
+        let writes = fake::i2c::writes();
+        let new = &writes[core::mem::replace(&mut seen, writes.len())..];
+        new.iter().filter(|(address, w)| *address == DRV_ADDR && w[0] == 0x04).map(|(_, w)| w[1]).collect()
+    };
+    haptic_tap(HapticFeedbackPattern::SingleClick); // Too early
+    exec::block_on(haptic_init());
+    let _: Vec<u8> = played(); // The start itself writes the register too.
+    played
+}
+#[test]
+fn an_alert_beats_a_tap_and_a_tap_beats_a_tick() {
+    use HapticFeedbackPattern::*;
+    let _g = fake::start();
+    let mut played = start_haptics();
+    let lines = fake::log::lines().len();
+    haptic_tap(SingleClick);
+    if !HAPTIC_ENABLED {
+        haptic_tick();
+        haptic_alert(Alert1000ms);
+        return assert_eq!(played(), []);
+    }
+    assert_eq!(played(), [1]);
+    haptic_tap(SingleClick);
+    assert_eq!(played(), [1], "a tap does not hold up the next one");
+    haptic_tick();
+    assert_eq!(played(), [], "the click still runs");
+    exec::run_for_ms(100);
+    haptic_tick();
+    assert_eq!(played(), [26]);
+    haptic_tick();
+    assert_eq!(played(), [], "dropped, not queued");
+    haptic_tap(SingleClick);
+    assert_eq!(played(), [1], "a tick does not hold up a tap");
+    exec::run_for_ms(100);
+    haptic_tick();
+    haptic_tap(SingleClick);
+    haptic_tick();
+    assert_eq!(played(), [1], "both at the same moment");
+    assert_eq!(fake::log::lines().len(), lines, "neither is in the log");
+
+    for (pattern, effect, length_ms) in [(SoftBuzz, 13, 300), (Alert750ms, 15, 750), (Alert1000ms, 16, 1000)] {
+        // Asked for at the same moment, in both orders.
+        haptic_tap(SingleClick);
+        haptic_alert(pattern);
+        haptic_tap(SingleClick);
+        haptic_tick();
+        assert_eq!(played(), [effect]);
+        exec::run_for_ms(length_ms - 10);
+        haptic_tap(SingleClick);
+        haptic_tick();
+        assert_eq!(played(), [], "{pattern:?} still runs");
+        exec::run_for_ms(10);
+        haptic_tap(SingleClick);
+        assert_eq!(played(), [1], "{pattern:?} has ended");
+    }
+    // A worse alert replaces the one before. The end of the danger lets taps through at once.
+    haptic_alert(SoftBuzz);
+    assert_eq!(played(), [13]);
+    haptic_alert(Alert1000ms);
+    assert_eq!(played(), [16]);
+    haptic_stop_vibration();
+    played();
+    haptic_tap(SingleClick);
+    assert_eq!(played(), [1]);
+    // The vibration of an action takes the place of the click that started it.
+    haptic_tap(SingleClick);
+    haptic_vibrate(DoubleClick);
+    assert_eq!(played(), [10]);
+    exec::block_on(haptic_deinit());
+}
+#[test]
+fn off_leaves_only_alerts() {
+    use HapticFeedbackPattern::*;
+    if !HAPTIC_ENABLED {
+        return;
+    }
+    let _g = fake::start();
+    let mut played = start_haptics();
+    settings_set_haptics(Haptics::Off);
+    startup_cb();
+    assert_eq!(played(), []);
+    for (setting, others) in [(Haptics::Off, false), (Haptics::On, true)] {
+        settings_set_haptics(setting);
+        let calls: [(fn(), u8); 3] =
+            [(|| haptic_tap(SingleClick), 1), (haptic_tick, 26), (|| haptic_vibrate(Alert750ms), 15)];
+        for (call, effect) in calls {
+            call();
+            assert_eq!(played(), if others { vec![effect] } else { vec![] }, "{setting:?}");
+            exec::run_for_ms(1000);
+        }
+        haptic_alert(Alert1000ms);
+        assert_eq!(played(), [16]);
+        exec::run_for_ms(1000);
+    }
+    exec::block_on(haptic_deinit());
 }
 
 const BUZZER_ON: u32 = 511;

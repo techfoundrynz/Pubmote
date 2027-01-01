@@ -267,6 +267,7 @@ impl UiLoop {
             self.touch_ignored = true;
         }
         self.pages.reset(&self.window);
+        self.pages.rotated();
         self.rotation = rotation;
         (self.config.rotated)(rotation);
         self.window.set_rotation(rotation);
@@ -274,7 +275,8 @@ impl UiLoop {
     }
 
     fn frame_wanted(&self) -> bool {
-        self.window.needs_redraw.get() || self.pages.composing || self.pages.state().active
+        let state = self.pages.state();
+        self.window.needs_redraw.get() || self.pages.composing || state.active || self.pages.wants_frame(&state)
     }
     /// Draws a frame. With [`Output::Lines`] it blocks until the panel has it.
     fn draw_frame(&mut self) {

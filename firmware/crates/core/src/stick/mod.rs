@@ -1,4 +1,5 @@
 //! From an ADC reading to the axis value that is sent to the board.
+pub mod calibration;
 mod powf;
 
 /// The range of the ADC, and what an axis uses before its first calibration.

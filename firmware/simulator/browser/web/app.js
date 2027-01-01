@@ -52,7 +52,7 @@ try {
     if (r.ok) document.querySelector("#report-link").hidden = false;
   }).catch(() => {});
   fetch("./build.json").then(r => r.ok ? r.json() : null).then(info => {
-    if (info) document.querySelector("#revision").textContent = `${info.label} · ${info.commit.slice(0, 8)}`;
+    if (info) document.querySelector("#revision").textContent = `${info.label} ${info.commit.slice(0, 8)}`;
   }).catch(() => {});
 } catch (error) {
   status.textContent = `Simulator failed to load: ${error}`;

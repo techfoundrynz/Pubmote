@@ -80,6 +80,14 @@ impl<T: Tone> Buzzer<T> {
     pub fn is_sequence_playing(&self) -> bool {
         self.sequence.is_some()
     }
+    /// A tone, melody or sequence has not ended yet.
+    pub fn is_busy(&self) -> bool {
+        self.pattern != BuzzerPattern::None || self.sequence.is_some()
+    }
+    /// The next tone and the next sequence set the timer, whatever the other kind has left there.
+    pub fn forget_frequency(&mut self) {
+        (self.last_pattern_hz, self.last_sequence_hz) = (0, 0);
+    }
     fn set_duty(&mut self, duty: u32) {
         if self.duty != duty {
             self.out.set_duty(duty);

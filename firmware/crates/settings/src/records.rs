@@ -23,15 +23,28 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     temp_units: TempUnits::Celsius,
     distance_units: DistanceUnits::Metric,
     startup_sound: StartupSound::Beep,
+    haptics: Haptics::On,
+    connection_alerts: ConnectionAlerts::On,
     theme_color: COLOR_PRIMARY,
     battery_display: BatteryDisplay::Percent,
     secondary_stat_display: SecondaryStat::Duty,
     pocket_mode: PocketMode::Disabled,
-    double_press_action: DoublePressAction::OpenMenu,
+    double_press_action: if board::DOUBLE_PRESS_MENU { DoublePressAction::OpenMenu } else { DoublePressAction::None },
+    double_hold_action: ButtonRole::None,
+    button_roles: [default_roles(0), default_roles(1)],
     dimming_mode: DimmingMode::Off,
+    hbm_mode: HbmMode::Off,
     // The behaviour before led_mode was configurable.
     led_mode: LedMode::Solid,
 };
+
+/// The roles that the board file gives a button.
+const fn default_roles(index: usize) -> ButtonRoles {
+    let Some(button) = board::EXTRA_BUTTONS[index] else { return [ButtonRole::None; 4] };
+    let [press, double, hold, long] = button.roles;
+    let all = ButtonRole::ALL;
+    [all[press as usize], all[double as usize], all[hold as usize], all[long as usize]]
+}
 
 /// The board at `index` of the list, if there is one.
 pub fn paired_device(pairing: &PairingSettings, index: i8) -> Option<PairedDevice> {
@@ -55,16 +68,31 @@ pub fn is_pocket_mode_enabled() -> bool {
 }
 
 pub fn settings_double_press_options() -> SettingOptions {
-    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu"];
+    const LABELS: [&str; DoublePressAction::COUNT] = ["None", "Open menu", "Z button"];
     &LABELS
+}
+const ROLE_LABELS: [&str; ButtonRole::COUNT] = ["None", "Menu / back", "Next stat", "Z button", "Select", "C button"];
+pub fn settings_button_role_options() -> SettingOptions {
+    &ROLE_LABELS
+}
+/// Without Select and C, which a press of the primary button already is.
+pub fn settings_double_hold_options() -> SettingOptions {
+    &ROLE_LABELS[..ButtonRole::Select as usize]
 }
 pub fn settings_rotation_options() -> SettingOptions {
     const LABELS: [&str; ScreenRotation::COUNT] = ["None", "90 degrees", "180 degrees", "270 degrees"];
     &LABELS
 }
 pub fn settings_auto_off_options() -> SettingOptions {
-    const LABELS: [&str; AutoOff::COUNT] =
-        ["Disabled", "2 minutes", "5 minutes", "10 minutes", "20 minutes", "30 minutes"];
+    const LABELS: [&str; AutoOff::COUNT] = ["Off", "2 minutes", "5 minutes", "10 minutes", "20 minutes", "30 minutes"];
+    &LABELS
+}
+pub fn settings_dimming_options() -> SettingOptions {
+    const LABELS: [&str; DimmingMode::COUNT] = ["Off", "50%", "Screen off"];
+    &LABELS
+}
+pub fn settings_hbm_options() -> SettingOptions {
+    const LABELS: [&str; HbmMode::COUNT] = ["Off", "Raise", "Always"];
     &LABELS
 }
 pub fn settings_temp_units_options() -> SettingOptions {
@@ -76,7 +104,7 @@ pub fn settings_distance_units_options() -> SettingOptions {
     &LABELS
 }
 pub fn settings_startup_sound_options() -> SettingOptions {
-    const LABELS: [&str; StartupSound::COUNT] = ["Disabled", "Beep", "Melody"];
+    const LABELS: [&str; StartupSound::COUNT] = ["Off", "Beep", "Melody"];
     &LABELS
 }
 
@@ -263,6 +291,7 @@ fn init_nvs() {
 /// Answers of other modules that decide which stored values are used.
 pub struct SettingsChecks {
     pub dimming_mode_supported: fn(DimmingMode) -> bool,
+    pub hbm_mode_supported: fn(HbmMode) -> bool,
     /// The text is the reason for the log.
     pub validate_pins: fn(&InputPinSettings) -> Result<(), String>,
 }
@@ -303,6 +332,13 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
             default.startup_sound,
             StartupSound::Disabled,
         ),
+        haptics: read_enum("haptics", Haptics::from_raw, default.haptics, default.haptics),
+        connection_alerts: read_enum(
+            "conn_alerts",
+            ConnectionAlerts::from_raw,
+            default.connection_alerts,
+            default.connection_alerts,
+        ),
         theme_color: nvs_read_int("theme_color").unwrap_or(default.theme_color),
         battery_display: read_enum(
             "battery_display",
@@ -323,11 +359,33 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
             default.double_press_action,
             DoublePressAction::None,
         ),
-        dimming_mode: read_enum("dimming_mode", DimmingMode::from_raw, default.dimming_mode, DimmingMode::Off),
+        double_hold_action: read_enum(
+            "btn1_dblhold",
+            ButtonRole::from_raw,
+            default.double_hold_action,
+            ButtonRole::None,
+        ),
+        button_roles: core::array::from_fn(|button| {
+            core::array::from_fn(|press| {
+                let default = default.button_roles[button][press];
+                read_enum(schema::ROLE_KEYS[button][press], ButtonRole::from_raw, default, ButtonRole::None)
+            })
+        }),
         ..default
     };
+    // Up to 0.13, 3 and 4 were the high brightness.
+    (device.dimming_mode, device.hbm_mode) = match nvs_read_int("dimming_mode") {
+        Ok(3) => (DimmingMode::Off, HbmMode::Raised),
+        Ok(4) => (DimmingMode::Off, HbmMode::Always),
+        Ok(raw) => (DimmingMode::from_raw(raw as i32).unwrap_or(DimmingMode::Off), HbmMode::Off),
+        Err(_) => (default.dimming_mode, default.hbm_mode),
+    };
+    device.hbm_mode = read_enum("hbm_mode", HbmMode::from_raw, device.hbm_mode, HbmMode::Off);
     if !(checks.dimming_mode_supported)(device.dimming_mode) {
         device.dimming_mode = DimmingMode::Off;
+    }
+    if !(checks.hbm_mode_supported)(device.hbm_mode) {
+        device.hbm_mode = HbmMode::Off;
     }
     device.led_mode = read_enum("led_mode", LedMode::from_raw, default.led_mode, default.led_mode);
     device

@@ -38,6 +38,9 @@ static RADIO: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Makes the driver refuse to disconnect a peer.
 pub static DISCONNECT_ERROR: Critical<EspResult> = Critical::new(Ok(()));
 pub static DISCOVERY: Critical<Option<DiscoveryCb>> = Critical::new(None);
+/// Packets to the board, and the way for its answers.
+pub static SENT: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
+pub static RECV: Critical<Option<RecvCb>> = Critical::new(None);
 
 fn radio(line: String) {
     RADIO.lock().unwrap().push(line);
@@ -54,7 +57,8 @@ impl CommsDriver for Recorder {
     fn is_initialized(&self) -> bool {
         true
     }
-    fn register_recv_cb(&self, _: Option<RecvCb>) -> EspResult {
+    fn register_recv_cb(&self, cb: Option<RecvCb>) -> EspResult {
+        RECV.set(cb);
         Ok(())
     }
     fn register_send_cb(&self, _: Option<SendCb>) -> EspResult {
@@ -65,7 +69,8 @@ impl CommsDriver for Recorder {
         radio(if cb.is_some() { "scan" } else { "stop scan" }.into());
         Ok(())
     }
-    fn send(&self, _: &Mac, _: &[u8]) -> EspResult {
+    fn send(&self, _: &Mac, data: &[u8]) -> EspResult {
+        SENT.lock().unwrap().push(data.into());
         Ok(())
     }
     fn connect_peer(&self, peer: &Mac, channel: u8) -> EspResult {

@@ -7,7 +7,12 @@ pub mod command {
     pub const REM_PAIR_BOND: u8 = 11;
     pub const REM_PAIR_COMPLETE: u8 = 12;
     pub const REM_SET_CORE_DATA: u8 = 100;
+    pub const REM_LIGHTS: u8 = 101;
+    pub const REM_BMS_SUMMARY: u8 = 102;
+    pub const REM_BMS_CELLS: u8 = 103;
     pub const REM_SET_INPUT_STATE: u8 = 150;
+    pub const REM_SET_LIGHTS: u8 = 151;
+    pub const REM_GET_BMS: u8 = 152;
 }
 pub const PROTOCOL_BOARD_DATA_BYTES: usize = 33;
 /// Of receiver API version 1.
@@ -16,6 +21,75 @@ pub const PROTOCOL_INPUT_PACKET_BYTES: usize = 17;
 pub const PROTOCOL_VERSION_PACKET_BYTES: usize = 8;
 pub const PROTOCOL_VERSION_REQUEST_BYTES: usize = 5;
 pub const PROTOCOL_PAIR_RESPONSE_BYTES: usize = 2;
+pub const PROTOCOL_LIGHTS_PACKET_BYTES: usize = 11;
+pub mod lights {
+    pub const ON: u8 = 1;
+    pub const HIGH_BEAM: u8 = 2;
+    /// Only in [`super::LightsChange::mask`].
+    pub const RIDING: u8 = 4;
+    pub const IDLE: u8 = 8;
+    pub const STATUS: u8 = 16;
+    /// Only in [`super::BoardLights::flags`].
+    pub const SET_UP: u8 = 4;
+    pub const HAS_HIGH_BEAM: u8 = 8;
+    /// The brightness of Refloat counts, not that of the board's own settings.
+    pub const REFLOAT_BRIGHTNESS: u8 = 16;
+    pub const HAS_STATUS_BAR: u8 = 32;
+}
+/// The lights of the board. Brightness is in percent.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct BoardLights {
+    pub flags: u8,
+    pub riding: u8,
+    pub idle: u8,
+    pub status: u8,
+    /// The board never goes above this, whatever the others say. 0: the brightness is not known.
+    pub max: u8,
+}
+/// The wanted state of everything in `mask`. An empty mask only asks for the state.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct LightsChange {
+    pub mask: u8,
+    pub values: u8,
+    pub riding: u8,
+    pub idle: u8,
+    pub status: u8,
+}
+pub const PROTOCOL_BMS_REQUEST_BYTES: usize = 6;
+pub const BMS_MAX_CELLS: usize = 50;
+pub const BMS_CELLS_PER_PACKET: usize = 24;
+/// Asks for the summary, in place of the first cell.
+pub const BMS_SUMMARY: u8 = 255;
+/// Of a temperature.
+pub const BMS_UNKNOWN: i8 = -128;
+/// Of [`BoardBms::flags`]. 2 is "charging".
+pub mod bms {
+    pub const FRESH: u8 = 1;
+    pub const BALANCING: u8 = 4;
+    pub const TEMPERATURE_FAULT: u8 = 8;
+    pub const EMPTY: u8 = 16;
+    pub const OVERCHARGED: u8 = 32;
+    pub const CURRENT_KNOWN: u8 = 64;
+}
+/// The summary of the BMS of the board.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct BoardBms {
+    /// 0: no BMS.
+    pub cells: u8,
+    pub flags: u8,
+    /// State of charge in percent.
+    pub charge: u8,
+    /// 0.01 V.
+    pub voltage: i16,
+    /// 0.1 A, negative while charging.
+    pub current: i16,
+    /// mV.
+    pub lowest: i16,
+    pub highest: i16,
+    /// Degrees Celsius of the hottest cell and of the BMS itself.
+    pub cell_temperature: i8,
+    pub temperature: i8,
+}
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ReceiverVersion {
     pub api_version: u16,
@@ -103,6 +177,46 @@ pub fn protocol_encode_version(secret: u32, version: [u8; 3]) -> [u8; PROTOCOL_V
 }
 pub fn protocol_encode_version_request(secret: u32) -> [u8; PROTOCOL_VERSION_REQUEST_BYTES] {
     command(command::REM_RECEIVER_VERSION, secret)
+}
+pub fn protocol_encode_lights(secret: u32, sequence: u8, change: &LightsChange) -> [u8; PROTOCOL_LIGHTS_PACKET_BYTES] {
+    let mut out = command(command::REM_SET_LIGHTS, secret);
+    out[5..].copy_from_slice(&[sequence, change.mask, change.values, change.riding, change.idle, change.status]);
+    out
+}
+/// The sequence number of the request and the state after it. Newer boards may send more bytes.
+pub fn protocol_decode_lights(data: &[u8], expected_secret: u32) -> Option<(u8, BoardLights)> {
+    let &[_, _, _, _, sequence, flags, riding, idle, status, max, ..] = data else { return None };
+    (read_be32(data) == expected_secret).then_some((sequence, BoardLights { flags, riding, idle, status, max }))
+}
+/// `from` is the first wanted cell, or [`BMS_SUMMARY`].
+pub fn protocol_encode_bms_request(secret: u32, from: u8) -> [u8; PROTOCOL_BMS_REQUEST_BYTES] {
+    let mut out = command(command::REM_GET_BMS, secret);
+    out[5] = from;
+    out
+}
+pub fn protocol_decode_bms(data: &[u8], expected_secret: u32) -> Option<BoardBms> {
+    let &[_, _, _, _, cells, flags, charge, v1, v0, a1, a0, l1, l0, h1, h0, hottest, temperature] = data else {
+        return None;
+    };
+    (read_be32(data) == expected_secret && cells as usize <= BMS_MAX_CELLS).then_some(BoardBms {
+        cells,
+        flags,
+        charge,
+        voltage: i16::from_be_bytes([v1, v0]),
+        current: i16::from_be_bytes([a1, a0]),
+        lowest: i16::from_be_bytes([l1, l0]),
+        highest: i16::from_be_bytes([h1, h0]),
+        cell_temperature: hottest as i8,
+        temperature: temperature as i8,
+    })
+}
+/// The index of the first cell, and the cells.
+pub fn protocol_decode_bms_cells(data: &[u8], expected_secret: u32) -> Option<(usize, &[[u8; 2]])> {
+    let &[_, _, _, _, from, ref cells @ ..] = data else { return None };
+    let (cells, []) = cells.as_chunks() else { return None };
+    let from = from as usize;
+    let fits = cells.len() <= BMS_CELLS_PER_PACKET && from + cells.len() <= BMS_MAX_CELLS;
+    (read_be32(data) == expected_secret && fits).then_some((from, cells))
 }
 pub fn protocol_encode_pair_response() -> [u8; PROTOCOL_PAIR_RESPONSE_BYTES] {
     [command::REM_PAIR_BOND, 0]

@@ -1,0 +1,156 @@
+[
+  {
+    "source": "docs/quick-start.md",
+    "route": "getting-started",
+    "title": "Getting started",
+    "group": "Start here",
+    "description": "Install the firmware, calibrate the stick and pair your board."
+  },
+  {
+    "source": "docs/charging.md",
+    "route": "charging",
+    "title": "Charging and power",
+    "group": "Using your remote",
+    "description": "Charge page, sleep, turning the remote off, and shipping mode."
+  },
+  {
+    "source": "docs/raise-to-hbm.md",
+    "route": "brightness",
+    "title": "Dimming and brightness",
+    "group": "Using your remote",
+    "description": "Dim the screen, or raise the remote for high brightness."
+  },
+  {
+    "source": "docs/joystick-navigation.md",
+    "route": "stick-navigation",
+    "title": "Menus with the stick",
+    "group": "Using your remote",
+    "description": "Use the menus with the stick and the button instead of touch."
+  },
+  {
+    "source": "docs/wifi-menu.md",
+    "route": "wifi",
+    "title": "Wi-Fi",
+    "group": "Using your remote",
+    "description": "Join a network and type its password on the remote."
+  },
+  {
+    "source": "docs/installable-games.md",
+    "route": "games",
+    "title": "Games",
+    "group": "Using your remote",
+    "description": "Play the games, install more of them, or write one."
+  },
+  {
+    "source": "docs/builds/leaf-blaster.md",
+    "route": "builds/leaf-blaster",
+    "title": "Leaf Blaster",
+    "group": "Build a remote",
+    "description": "Parts, wiring and assembly."
+  },
+  {
+    "source": "docs/builds/snowmote2.md",
+    "route": "builds/snowmote-2",
+    "title": "Snowmote 2",
+    "group": "Build a remote",
+    "description": "Parts, wiring and assembly."
+  },
+  {
+    "source": "docs/builds/snowmote.md",
+    "route": "builds/snowmote",
+    "title": "Snowmote",
+    "group": "Build a remote",
+    "description": "Parts and assembly."
+  },
+  {
+    "source": "docs/development.md",
+    "route": "development",
+    "title": "Development",
+    "group": "For developers",
+    "description": "Set up the tools, build and flash the firmware, and find crashes."
+  },
+  {
+    "source": "docs/simulator.md",
+    "route": "simulator",
+    "title": "Simulator",
+    "group": "For developers",
+    "description": "Run the whole remote on your computer, or its pages in a browser."
+  },
+  {
+    "source": "docs/architecture.md",
+    "route": "architecture",
+    "title": "Architecture",
+    "group": "For developers",
+    "description": "How the firmware is divided, and what runs where."
+  },
+  {
+    "source": "docs/design-choices.md",
+    "route": "design-choices",
+    "title": "Design choices",
+    "group": "For developers",
+    "description": "Why it is made like this, and what was tried."
+  },
+  {
+    "source": "docs/slint.md",
+    "route": "slint",
+    "title": "Slint pages",
+    "group": "For developers",
+    "description": "Write and change the pages of the remote."
+  },
+  {
+    "source": "docs/adding-a-board.md",
+    "route": "adding-a-board",
+    "title": "Adding a board",
+    "group": "For developers",
+    "description": "Make the firmware run on other hardware."
+  },
+  {
+    "source": "docs/settings-console.md",
+    "route": "settings-console",
+    "title": "Settings console",
+    "group": "For developers",
+    "description": "Read and change the settings over USB."
+  },
+  {
+    "source": "docs/testing.md",
+    "route": "testing",
+    "title": "Testing",
+    "group": "For developers",
+    "description": "The tests on your computer, and how to write one."
+  },
+  {
+    "source": "docs/hardware-tests.md",
+    "route": "hardware-tests",
+    "title": "Hardware tests",
+    "group": "For developers",
+    "description": "What to try on a real remote before a release."
+  },
+  {
+    "source": "docs/render-performance.md",
+    "route": "render-performance",
+    "title": "Render performance",
+    "group": "For developers",
+    "description": "How a frame is drawn, and how to measure it."
+  },
+  {
+    "source": "docs/ota.md",
+    "route": "ota",
+    "title": "Updates over the air",
+    "group": "For developers",
+    "description": "How a remote finds, loads and checks an update."
+  },
+  {
+    "source": "docs/releases.md",
+    "route": "releases",
+    "title": "Releases",
+    "group": "For developers",
+    "description": "Publish a version, and what an update replaces."
+  },
+  {
+    "source": "docs/known-issues.md",
+    "route": "known-issues",
+    "title": "Known issues",
+    "group": "For developers",
+    "description": "What the firmware does wrong or cannot do today."
+  }
+]

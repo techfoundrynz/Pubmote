@@ -21,12 +21,15 @@ pub struct InputPinSettings {
 }
 pm_core::c_enum! { pub enum ScreenRotation { R0 = 0, R90 = 1, R180 = 2, R270 = 3, } }
 pm_core::c_enum! {
-    /// Pose modes apply to Stats; permanent HBM applies to all pages. The order
-    /// is the cycle order shown in the menu.
-    pub enum DimmingMode { Off = 0, Dim = 1, ScreenOff = 2, Hbm = 3, HbmAlways = 4, }
+    /// On Stats, while the remote is lowered. Up to 0.13, 3 and 4 were the high brightness.
+    pub enum DimmingMode { Off = 0, Dim = 1, ScreenOff = 2, }
 }
 pm_core::c_enum! {
-    /// Order is the cycle order shown in the menu.
+    /// The high brightness mode of the panel: on Stats while the remote is raised, or on all pages.
+    pub enum HbmMode { Off = 0, Raised = 1, Always = 2, }
+}
+pm_core::c_enum! {
+    /// In the order of the presses on the Display page.
     pub enum LedMode { Off = 0, Solid = 1, Alerts = 2, }
 }
 pm_core::c_enum! {
@@ -37,10 +40,32 @@ pm_core::c_enum! {
 pm_core::c_enum! { pub enum TempUnits { Celsius = 0, Fahrenheit = 1, } }
 pm_core::c_enum! { pub enum DistanceUnits { Metric = 0, Imperial = 1, } }
 pm_core::c_enum! { pub enum StartupSound { Disabled = 0, Beep = 1, Melody = 2, } }
+pm_core::c_enum! {
+    /// Riding alerts vibrate with both.
+    pub enum Haptics { Off = 0, On = 1, }
+}
+pm_core::c_enum! { pub enum ConnectionAlerts { Off = 0, On = 1, } }
 pm_core::c_enum! { pub enum BatteryDisplay { Percent = 0, Voltage = 1, } }
 pm_core::c_enum! { pub enum SecondaryStat { Duty = 0, Temps = 1, Distance = 2, } }
 pm_core::c_enum! { pub enum PocketMode { Disabled = 0, Enabled = 1, } }
-pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, } }
+pm_core::c_enum! { pub enum DoublePressAction { None = 0, OpenMenu = 1, ButtonZ = 2, } }
+pm_core::c_enum! {
+    /// What `button2` or `button3` does. The names in the board files are in `board_file.rs`.
+    pub enum ButtonRole {
+        None = 0,
+        /// Opens the menu on Stats and goes back on the other pages.
+        Menu = 1,
+        /// Shows the next secondary statistic on Stats.
+        NextStat = 2,
+        /// The board gets this button for as long as it is held.
+        ButtonZ = 3,
+        /// As a press of the primary button, but the board does not get it.
+        Select = 4,
+        ButtonC = 5,
+    }
+}
+/// For a press, a double press, a double press that is held, and a long press.
+pub type ButtonRoles = [ButtonRole; 4];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct DeviceSettings {
@@ -50,12 +75,19 @@ pub struct DeviceSettings {
     pub temp_units: TempUnits,
     pub distance_units: DistanceUnits,
     pub startup_sound: StartupSound,
+    pub haptics: Haptics,
+    pub connection_alerts: ConnectionAlerts,
     pub theme_color: u32,
     pub battery_display: BatteryDisplay,
     pub secondary_stat_display: SecondaryStat,
     pub pocket_mode: PocketMode,
     pub double_press_action: DoublePressAction,
+    /// When the second press of the primary button is held.
+    pub double_hold_action: ButtonRole,
+    /// In the order of `EXTRA_BUTTONS`.
+    pub button_roles: [ButtonRoles; 2],
     pub dimming_mode: DimmingMode,
+    pub hbm_mode: HbmMode,
     pub led_mode: LedMode,
 }
 /// Labels of a settings dropdown, indexed by the setting's enum value.

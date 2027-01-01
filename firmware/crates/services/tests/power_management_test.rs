@@ -108,7 +108,10 @@ fn deps(pmu_int: Option<i32>) -> Deps {
         charge_driver_supports_shipping_mode: || world(|w| w.shipping_supported),
         charge_time_init: || {},
         charge_time_sample: |_| {},
-        connection_update_state: |_| call("disconnect"),
+        connection_update_state: |_| {
+            assert!(power_management_is_shutting_down(), "or it gives a connection alert");
+            call("disconnect")
+        },
         display_off: || later(|| call("display_off")),
         enter_protection_mode: || later(|| call("protection")),
         get_power_state: || {

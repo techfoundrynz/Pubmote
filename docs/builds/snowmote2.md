@@ -2,7 +2,7 @@
 
 By ZiNc
 
-![](snowmote2-assembly.png)
+![The finished Snowmote 2](snowmote2-assembly.jpg)
 
 ## Parts
 
@@ -23,40 +23,38 @@ By ZiNc
 1. Print all required case parts
 2. Install heat set inserts into the printed lid piece in the holes facing the floor
 3. Solder PS5 joystick according to Snowmote 2 configuration (see following), having all wires terminated with 1.27mm header pins or similar
-  - Y AXIS ADC -> IO2
-  - BTN ADC -> IO16
-  - BTN ADC -> 10k-20k Ohm (Pull-Up) -> 3V3
-  - BTN VCC -> 3V3
-  - BTN GND -> GND
+   - Y AXIS ADC -> IO2
+   - BTN ADC -> IO16
+   - BTN ADC -> 10k-20k Ohm (Pull-Up) -> 3V3
+   - BTN VCC -> 3V3
+   - BTN GND -> GND
 
 4. Install prepared PS5 joystick into floor piece, setting it into the receiving seat.
-  - Use silicone or glue as you see fit to fix the joystick in place in the floor piece
+   - Use silicone or glue as you see fit to fix the joystick in place in the floor piece
 
 5. Secure WaveShare display into the lid
-  - Tackle this however you see fit... but in my experience, sliding it into the FRONT of the lid piece at an angle and slowly working the lid lip over the display in a circular fashion was successful
-  - The display should have just enough room to wiggle around and set the direction once it's been slotted into the lid
+   - Tackle this however you see fit... but in my experience, sliding it into the FRONT of the lid piece at an angle and slowly working the lid lip over the display in a circular fashion was successful
+   - The display should have just enough room to wiggle around and set the direction once it's been slotted into the lid
   
-![](snowmote2-display.jpg)
+![The display in the lid](snowmote2-display.jpg)
 
 6. Connect PS5 hall effect joystick to WaveShare display GPIO headers (see image)
-  - Run wires from the back of the lid through the front, into the display GPIO headers. This allows the display to sit in the lid
+   - Run wires from the back of the lid through the front, into the display GPIO headers. This allows the display to sit in the lid
 
-![](snowmote2-pinout.png)
-![](snowmote2-wiring.png)
-![](snowmote2-battery.jpg)
+![The pins of the WaveShare display](snowmote2-pinout.png)
+![The joystick with its wires and the pull-up resistor](snowmote2-wiring.png)
+![The display in the lid, the battery, and the joystick on the floor piece](snowmote2-battery.jpg)
 
 7. Connect 1.25mm JST battery to display
-  - Install battery and route wires similarly
-  - The battery will sit underneath of the PS5 joystick wires and display
+   - Install battery and route wires similarly
+   - The battery will sit underneath of the PS5 joystick wires and display
 
 8. Snap the floor into the lid piece and organize the wires as you see fit
-  - The battery and joystick wires will need to be routed as the case is snapped together
-  - It's never a bad idea to place some insulation between the battery and the GPIO headers on the WaveShare display (Fish paper or otherwise)
+   - The battery and joystick wires will need to be routed as the case is snapped together
+   - It's never a bad idea to place some insulation between the battery and the GPIO headers on the WaveShare display (Fish paper or otherwise)
 
 9. Install the 2 x M3 screws through the floor into the heat set inserts in the lid
 
 10. Install a lanyard and thumb stick cover as you like!
-
-![](snowmote2-assembly.jpg)
 
 11. You're ready to start [setting up your Pubmote software](/docs/quick-start.md)!

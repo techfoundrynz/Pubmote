@@ -81,6 +81,27 @@ fn stick_and_button_reach_the_board_until_the_link_breaks() {
 }
 
 #[test]
+fn the_other_buttons_open_the_menu_and_select() {
+    let with_role = |role: i32| {
+        board::EXTRA_BUTTONS.iter().position(|button| button.is_some_and(|button| button.roles == [role, 0, 0, 0]))
+    };
+    let press = |index: usize| format!("button{0} down\nwait 120\nbutton{0} up\nwait 1000\n", index + 2);
+    let (menu, select) = (with_role(1), with_role(4));
+    let remote = Remote::new("buttons");
+    let open = menu.map_or("screen menu\nwait 1000\n".into(), press);
+    if menu.is_some() {
+        // In the menu, the stick does not reach the board.
+        let run = remote.run(&[], &format!("wait 2500\n{open}stick 0 1\nwait 300\nstatus"));
+        assert_eq!((run.status(0)("y"), run.status(0)("button")), ("0.00".into(), "false".into()));
+    }
+    if let Some(select) = select {
+        // The menu starts at "Disconnect". The first press only shows that.
+        let run = remote.run(&[], &format!("wait 2500\nstatus\n{open}{0}{0}status", press(select)));
+        assert_eq!([0, 1].map(|number| run.status(number)("connected")), ["true", "false"]);
+    }
+}
+
+#[test]
 fn a_new_remote_pairs_and_remembers_the_board() {
     let remote = Remote::new("pairing");
     // The welcome dialog covers the pages, but the pairing goes on below it.
@@ -142,6 +163,10 @@ fn wi_fi_takes_the_radio_and_gives_it_back() {
     let run = remote.run(&["--console"], &script);
     run.logged("Successfully connected to WiFi network: Workshop");
     run.logged("CONNECTED -> DISCONNECTED");
+    if board::BUZZER_ENABLED || board::HAPTIC_ENABLED {
+        run.logged("Connection alert: DISCONNECTED");
+        run.logged("Connection alert: CONNECTED");
+    }
     // The board heard nothing while Wi-Fi had the radio.
     assert_eq!((run.status(0)("connected"), run.status(1)("connected")), ("false".into(), "true".into()));
 }

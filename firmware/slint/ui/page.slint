@@ -18,6 +18,8 @@ export component Page inherits Rectangle {
     in property <bool> back-is-only: false;
     in property <bool> navigation-active: true;
     in property <int> initial-focus-steps: root.back-is-only ? 0 : 1;
+    // For a page where the stick moves no focus: the focus is there from the start, and the first press counts.
+    in property <bool> focus-at-start: false;
     callback header-focused;
     callback header-touch(length, length, bool);
     property <bool> initial-focus-pending: root.show-back;
@@ -47,6 +49,13 @@ export component Page inherits Rectangle {
             if (steps > 0) { Navigation.focus-step(steps); }
             root.initial-focus-pending = false;
         }
+    }
+
+    Timer {
+        interval: 20ms;
+        running: root.focus-at-start && root.navigation-active
+            && !Navigation.active && !Navigation.blocked && !Navigation.modal;
+        triggered => { Navigation.active = true; }
     }
 
     VerticalLayout {

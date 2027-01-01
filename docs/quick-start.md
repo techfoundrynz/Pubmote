@@ -1,122 +1,135 @@
-# Pubmote Quick Start Guide
+# Getting started
 
-## First-Time Pubmote Setup
+From a new remote to the first ride: install the firmware, calibrate the stick, and pair the remote with your board.
 
-1. Ensure you have completed the [Hardware Prerequisites](/README.md#hardware-prerequisites)
-2. Flash your Pubmote's ESP32-S3 controller using the included flashing tool at [pubmote.com](https://pubmote.com/)
-3. Configure Pubmote settings:
-    - On the Pubmote, navigate to the main menu by swiping down from the top of the main screen
-    - Select "Settings" and swipe through the options to set your preferences
-    - Go back with the arrow at the top. This saves your settings
+You need:
 
-![](configure_pubmote_settings.gif)
+- A Pubmote remote. If you still have to build it, see the [Leaf Blaster](builds/leaf-blaster.md), the
+  [Snowmote 2](builds/snowmote2.md), or the [parts](/README.md#hardware-prerequisites)
+- A board with a VESC and a VESC Express, both with firmware 6.05 or newer
+- VESC Tool
+- A USB cable that also carries data, and Chrome or Edge on a computer
 
-4. Calibrate your Pubmote:
-    - On the Pubmote, navigate to the main menu by swiping down from the top of the main screen
-    - Select "Inputs"
-    - Select "Start" and move through the steps, selecting "Next" to continue each step, and "Save" to store your calibration.
-        - For "Move stick to center", allow the joystick to sit steady.
-        - For "Move stick to min/max", move the joystick smoothly to its limits of motion in all directions.
-        - For "Move stick within deadband", move the joystick just slightly off-center. This will set the inner radius the Pubmote treats as no input.
-        - For "Set expo factor", you may leave this at 1.00 or adjust for more or less input to tilt ratio.
-        - For "Axis options", you may turn "Invert Y" on or off to flip the direction of the Y axis input.
-        - View the graph for testing and save your calibration.
+## Install the firmware
 
-![](configure_mote_calibration.gif)
+1. Connect the remote to your computer.
+2. Open [pubmote.com](https://pubmote.com/) and press **Connect**. Choose the port of the remote.
+3. Choose the firmware for your remote and press the button to flash it. Leave the cable in until it is done.
+   For the Leaf Blaster and the Snowmote 2, choose **Leafblaster**. There are two, one for each display they come with: if
+   the screen stays dark or the picture is shifted, take the other.
 
-5. Pair the remote to your VESC Express:
-    
-    1. If you haven't already, install Float Accessories on your VESC Express:
-        - Instructions for this may be found at the bottom of [pubmote.com](https://pubmote.com)
-    2. Configure your VESC Express wifi and bluetooth settings:
-        - Navigate to VESC Express > WiFi > WiFi Mode: Set this to "Access Point"
-        - Navigate to VESC Express > Bluetooth > Bluetooth Mode: Set this to "Enabled" or "Enabled with Scripting" (if needed)
+The remote then restarts and welcomes you with a QR code that leads to this page. **Calibrate** starts the next step.
+**Later** closes it until the next start. You find the code again on the second page of **Menu > About**.
 
-    ![](configure_ve_wifi.png)
-    ![](configure_ve_bluetooth.png)
+## Calibrate the stick
 
-    3. Configure your VESC Express Float Accessories settings:
-        - Navigate to App UI > Settings > Pubmote Enabled
-        - Ensure this is checked
-        - Save and restart as necessary
+To do it again later, swipe down on the main screen to open the menu, and tap **Settings**, **Inputs** and
+**Calibrate stick**. It has four steps, and **Next** goes to the following one:
 
-    ![](configure_ve_fa_settings.png)
+1. **Center**: let go of the stick, and wait for the green ring.
+2. **Range**: push the stick as far as it goes, in all directions. Each arrow turns green once its side is found.
+3. **Deadzone**: push the stick and let go, a few times. The remote ignores movements as small as the blue part.
+4. **Test**: the picture shows what your board will get. Up must go up. Then tap **Save**.
 
-    4. Launch Pubmote pairing:
-        - On the Pubmote, navigate to the main menu by swiping down from the top of the main screen
-        - Select "Pairing", then "Pair New"
-    5. Launch VESC Express Pubmote pairing:
-        - Navigate to App UI > Config > Pair Pubmote
+If up and down are the wrong way round, turn on **Invert stick** on the Inputs page. **Stick curve** makes the stick finer
+around the center.
 
-    ![](configure_ve_fa_pairing.png)
-    ![](configure_mote_pairing.gif)
+![The steps of the calibration on the remote](images/remote-calibration.webp)
 
-    6. Confirm the pairing code on both the Pubmote and VESC Express
-    7. You should now be connected!
+## Change the settings
 
-6. Ensure you've completed the package-side setup. For refloat:
-    1. Navigate to Refloat Cfg > Remote
-    2. Ensure Remote Type is set to "UART"
-    3. Ensure Tiltback Angle Limit is above 0 degrees
-    4. Ensure Tiltback Speed is above 0 degrees/second
-    5. Ensure Input Deadband is below 100%, but at least 1%.
-    6. Set Throttle Current Maximum to 0, unless you intend to use remote throttle for fun
-    
-    ![](configure_vesc_refloat.png)
+**Menu > Display** has everything about the screen, and **Menu > Settings** the rest. An arrow behind a line opens a page
+or a list. All other lines change with each tap. Changes apply at once, and the remote saves them.
 
-7. Go ride!
+![The settings on the remote](images/remote-settings.webp)
 
-## Usage
+## Prepare the board
 
-While the homescreen is active, tilting the joystick will apply remote input to your VESC.
+1. Install Float Accessories on your VESC Express. [pubmote.com](https://pubmote.com/) has the package and the steps, under
+   **Float Accessories**.
+2. In VESC Tool, open **VESC Express > WiFi**, set **WiFi Mode** to **Access Point** and press **Write**. The remote can
+   also connect over Bluetooth. For this, open **VESC Express > Bluetooth**, set **Bluetooth Mode** to **Enabled** and
+   press **Write**.
+3. Open Float Accessories in VESC Tool, under **App UI**. In **Settings**, turn on **Pubmote Remote** and press
+   **Save Config**.
 
-Some common scenarios where a tilt remote may be useful:
-- Going up a hill, raising the nose angle
-- Going down a hill, lowering the nose angle
-- Accelerating quickly, raising the nose angle
-- Decelerating quickly, lowering the nose angle
-- Riding into headwind, lowering the nose angle to require less leaning into the wind
-- Landing drops more level, lowering the nose
-- Bonks or climbs over large objects, to gain clearance on the approach and exit
-- Putting your friends through a Bucking Bronco mini game on your board
-- Nose slides
-- Tail drags
-- Balance recovery
-- And whatever else you might come up with!
+![WiFi Mode in VESC Tool](images/vesc-express-wifi.webp)
 
-## Common Issues and Mistakes
+![Bluetooth Mode in VESC Tool](images/vesc-express-bluetooth.webp)
 
-### The Pubmote won't connect / stay connected
+![Pubmote Remote and Save Config in Float Accessories](images/float-accessories-settings.webp)
 
-1. If VESC Express -> WiFi -> WiFi Mode is set to "Station Mode", it will cause connection failures with Pubmote.
+## Pair the remote
 
-The fix: It must be set to "Access Point"
+1. On the remote, open **Menu > Boards** and tap **Pair New**.
+2. Choose **ESP-NOW**. It is faster than Bluetooth. If you choose **BLE**, tap your board in the list.
+3. In Float Accessories, open **Configure** and press **Pair Pubmote**.
+4. Compare the code on the remote with the one in VESC Tool. If they are the same, press **Accept**.
 
-### The Pubmote is connected but not doing anything to the board tilt
+![Pairing on the remote](images/remote-pairing.webp)
 
-1. If VESC Controller -> Refloat Cfg -> Remote ->
-      - Remote Type is not set to UART
-      - Tiltback Angle Limit is set to 0 °
-      - Tiltback Speed is set to 0 °/s
-      - Input Deadband is set to a very high %
+![Pair Pubmote and the code in Float Accessories](images/float-accessories-pairing.webp)
 
-The fix: Ensure Remote Type of  UART, Tiltback Angle Limit of >0 °, Tiltback Speed of >0 °/s, and a relatively low Input Deadband
+The remote now shows the battery of the board, and connects by itself the next time. It can store more than one board:
+tap one in **Menu > Boards** and then **Connect**.
 
-### My Float Accessories package isn't connecting to my Refloat/Float package
+## Allow the board to use the stick
 
-1. If your VESC Express and VESC Controller firmware versions are different, this will prevent communication
-2. If your CAN communication between the VESC Express and VESC Controller is not functioning properly, this will prevent communication
+For Refloat, connect VESC Tool to the VESC, not to the VESC Express. Open **Refloat Cfg > Remote**:
 
-### Pairing on the remote is stuck on 0000 when trying to pair to controller
+- **Remote Type**: UART
+- **Tiltback Angle Limit**: how far the stick can tilt the board. At 0 it does nothing
+- **Smoothing Time Constant**: how softly the board follows the stick. Older versions have **Tiltback Speed**, which must
+  be more than 0
+- **Invert Throttle**: which way the board tilts
+- **Input Deadband**: at least 1 %, and far below 100 %
+- **Maximum Move Speed**: 0, unless you want to drive the motor with the remote. In older versions this is
+  **Throttle Current Maximum**
 
-The fix: Ensure that...
-1. Both the VESC Express and your VESC are on at least version 6.05, as this is necessary for Float Accessories
-2. Float Accessories is not crashing (check the LispBM Scripting tab in VESC Tool for information)
+Then press **Write**.
 
-### The direction of the tilt is backwards
+![The settings for the remote in Refloat](images/refloat-remote.webp)
 
-The fix: Re-run calibration and check "Invert Y"
+Hold the board and move the stick before you ride: the board must tilt the way you want, and return when you let go.
 
-### My remote is showing 0% board battery all the time
+## What it is good for
 
-This is a known incompatibility with versions of Refloat package before 1.1, and all Float package versions. Update to Refloat 1.1 to resolve.
+On the main screen, the stick tilts the board. Riders use it for:
+
+- Hills: nose up on the way up, nose down on the way down
+- Hard acceleration and braking
+- Headwind: nose down, so that you lean less
+- Drops, bonks, nose slides, tail drags and climbing over things
+- Finding your balance again
+- Bucking friends off your board
+
+## If something does not work
+
+### The remote does not connect, or loses the board
+
+- Is the right board selected in **Menu > Boards**?
+- For ESP-NOW, **WiFi Mode** of the VESC Express must be **Access Point**. **Station** makes it search other channels.
+
+### The remote shows no pairing code
+
+- The VESC and the VESC Express need firmware 6.05 or newer.
+- **Pubmote Remote** must be on in Float Accessories, and saved.
+- See if Float Accessories stopped with an error: VESC Tool shows it under **LispBM Scripting**.
+
+### It is connected, but the board does not tilt
+
+- Check the [settings of Refloat](#allow-the-board-to-use-the-stick).
+- The VESC and the VESC Express need the same firmware version, and a working CAN connection.
+
+### The board tilts the wrong way
+
+Change **Invert Throttle** in Refloat, or **Menu > Settings > Inputs > Invert stick** on the remote.
+
+### The battery of the board always shows 0 %
+
+Refloat before version 1.1 and all versions of the Float package do not send it. Update to Refloat 1.1 or newer.
+
+### Something else
+
+[Open an issue](https://github.com/techfoundrynz/Pubmote/issues) with your remote, its version from **Menu > About**, and
+the step that does not work.

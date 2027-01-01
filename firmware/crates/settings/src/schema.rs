@@ -3,7 +3,7 @@
 //!
 //! [`settings_apply_json`] runs on `System` and sends its flash writes to `Worker`. The other functions here read
 //! or write flash themselves: call them on `Worker`.
-use crate::{dimming::pose_brightness_mode_supported, state::*, store::*, types::*};
+use crate::{dimming::hbm_mode_supported, state::*, store::*, types::*};
 use crate::{input_state::settings_store_input_state, records::*};
 use alloc::{
     boxed::Box,
@@ -69,6 +69,7 @@ enum Choice {
     Options(fn() -> SettingOptions),
     /// Not every mode works on every board.
     Dimming,
+    Hbm,
     Led,
     Range(i64, i64),
     Color,
@@ -127,7 +128,6 @@ impl PinValue<'_> {
     }
 }
 
-const DIMMING_LABELS: [&str; DimmingMode::COUNT] = ["Off", "50%", "Screen off", "HBM raised", "HBM always"];
 const LED_LABELS: [&str; LedMode::COUNT] = ["Off", "Solid", "Alerts"];
 fn battery_options() -> SettingOptions {
     const LABELS: [&str; BatteryDisplay::COUNT] = ["Percentage", "Voltage"];
@@ -152,14 +152,16 @@ impl Choice {
     fn options(self, platform: &SettingsPlatform) -> Option<Vec<(i32, &'static str)>> {
         let labels: SettingOptions = match self {
             Options(options) => options(),
-            Dimming => &DIMMING_LABELS,
+            Dimming if pm_board::IMU_ENABLED => settings_dimming_options(),
+            Dimming => &settings_dimming_options()[..1],
+            Hbm => settings_hbm_options(),
             Led if (platform.supports_led)() => &LED_LABELS,
             Led => &LED_LABELS[..1],
             Range(..) | Color => return None,
         };
         let options = labels.iter().enumerate().map(|(value, label)| (value as i32, *label));
         Some(match self {
-            Dimming => options.filter(|(value, _)| dimming_supported(*value, platform)).collect(),
+            Hbm => options.filter(|(value, _)| hbm_supported(*value, platform)).collect(),
             _ => options.collect(),
         })
     }
@@ -179,16 +181,17 @@ impl Choice {
     fn may_be_stored(self, value: i64) -> bool {
         let count = match self {
             Options(options) => options().len(),
-            Dimming => DIMMING_LABELS.len(),
+            Dimming => settings_dimming_options().len(),
+            Hbm => settings_hbm_options().len(),
             Led => LED_LABELS.len(),
             Range(..) | Color => return (self.range().0..=self.range().1).contains(&value),
         };
         (0..count as i64).contains(&value)
     }
 }
-fn dimming_supported(value: i32, platform: &SettingsPlatform) -> bool {
-    DimmingMode::from_raw(value)
-        .is_some_and(|mode| pose_brightness_mode_supported(mode, pm_board::IMU_ENABLED, (platform.supports_hbm)()))
+fn hbm_supported(value: i32, platform: &SettingsPlatform) -> bool {
+    HbmMode::from_raw(value)
+        .is_some_and(|mode| hbm_mode_supported(mode, pm_board::IMU_ENABLED, (platform.supports_hbm)()))
 }
 
 const DISPLAY: &str = "Display";
@@ -263,9 +266,51 @@ fn scaled(value: f32, scale: f32) -> i64 {
     libm::roundf(value * scale) as i64
 }
 
+/// Where the roles of `button2` and `button3` are stored.
+pub(crate) const ROLE_KEYS: [[&str; 4]; 2] = [
+    ["btn2_press", "btn2_double", "btn2_dblhold", "btn2_long"],
+    ["btn3_press", "btn3_double", "btn3_dblhold", "btn3_long"],
+];
+/// Reads and sets one role.
+type RoleAccess = (fn(&DeviceSettings) -> u32, fn(u32));
+const fn role<const BUTTON: usize, const PRESS: usize>() -> RoleAccess {
+    (
+        |device| device.button_roles[BUTTON][PRESS] as u32,
+        |value| {
+            if let Some(role) = ButtonRole::from_raw(value as i32) {
+                let mut roles = settings_get_device().button_roles;
+                roles[BUTTON][PRESS] = role;
+                settings_set_button_roles(roles);
+            }
+        },
+    )
+}
+/// The roles of the buttons that this board has.
+fn role_fields() -> impl Iterator<Item = Field> {
+    const ACCESS: [[RoleAccess; 4]; 2] = [
+        [role::<0, 0>(), role::<0, 1>(), role::<0, 2>(), role::<0, 3>()],
+        [role::<1, 0>(), role::<1, 1>(), role::<1, 2>(), role::<1, 3>()],
+    ];
+    const TEXTS: [(&str, &str); 4] = [
+        ("Press", "Action of a press. It waits for the end of the press if another kind of press has an action"),
+        ("Double press", "Action when pressing the button twice"),
+        ("Double press and hold", "Action when holding the second press"),
+        ("Long press", "Action when holding the button for a second"),
+    ];
+    pm_board::EXTRA_BUTTONS.into_iter().enumerate().filter_map(|(index, button)| Some((index, button?))).flat_map(
+        |(index, button)| {
+            (0..4).map(move |press| {
+                let ((label, text), (read, apply)) = (TEXTS[press], ACCESS[index][press]);
+                let options = Options(settings_button_role_options);
+                preference(ROLE_KEYS[index][press], label, button.name, text, options, read, apply)
+            })
+        },
+    )
+}
+
 /// All settings, in the order of the reply and in which a patch is applied.
 fn fields() -> Vec<Field> {
-    let mut fields = Vec::with_capacity(38);
+    let mut fields = Vec::with_capacity(48);
     fields.extend([
         Field {
             key: "wifi_ssid",
@@ -372,11 +417,19 @@ fn fields() -> Vec<Field> {
             "dimming_mode",
             "Dimming",
             DISPLAY,
-            "Pose modes apply to Stats and require an IMU. HBM requires a supported display; HBM always applies \
-             across pages",
+            "On the Stats page, while the remote is lowered",
             Dimming,
             |device| device.dimming_mode as u32,
             apply!(DimmingMode, settings_set_dimming_mode),
+        ),
+        preference(
+            "hbm_mode",
+            "HBM mode",
+            DISPLAY,
+            "On the Stats page while the remote is raised, or always",
+            Hbm,
+            |device| device.hbm_mode as u32,
+            apply!(HbmMode, settings_set_hbm_mode),
         ),
         preference(
             "auto_off_time",
@@ -433,6 +486,18 @@ fn fields() -> Vec<Field> {
             apply!(DoublePressAction, settings_set_double_press_action),
         ),
         preference(
+            "btn1_dblhold",
+            "Double press and hold",
+            "Buttons",
+            "Action when holding the second press of the button",
+            Options(settings_double_hold_options),
+            |device| device.double_hold_action as u32,
+            apply!(ButtonRole, settings_set_double_hold_action),
+        ),
+    ]);
+    fields.extend(role_fields());
+    fields.extend([
+        preference(
             "led_mode",
             "LED behaviour",
             "LEDs",
@@ -440,6 +505,24 @@ fn fields() -> Vec<Field> {
             Led,
             |device| device.led_mode as u32,
             apply!(LedMode, settings_set_led_mode),
+        ),
+        preference(
+            "haptics",
+            "UI haptics",
+            "UI haptics",
+            "Vibrate for touches, the button, the stick and games. Riding alerts always vibrate",
+            Options(off_on_options),
+            |device| device.haptics as u32,
+            apply!(Haptics, settings_set_haptics),
+        ),
+        preference(
+            "conn_alerts",
+            "Connection alerts",
+            "Connection alerts",
+            "Sound and vibration when the board connects, stops answering or disconnects",
+            Options(off_on_options),
+            |device| device.connection_alerts as u32,
+            apply!(ConnectionAlerts, settings_set_connection_alerts),
         ),
         stick!("stick_x_min", "X minimum", x_min),
         stick!("stick_x_max", "X maximum", x_max),
@@ -541,9 +624,14 @@ fn describe(json: &mut JsonWriter, platform: &SettingsPlatform, id: Option<&str>
     let mut fields = fields();
     // A choice of one is not worth a line in the web tool.
     fields.retain(|field| match field.kind {
-        Kind::Preference { choice: Dimming, .. } => pm_board::IMU_ENABLED || (platform.supports_hbm)(),
+        Kind::Preference { choice: Dimming, .. } => pm_board::IMU_ENABLED,
+        Kind::Preference { choice: Hbm, .. } => (platform.supports_hbm)(),
         Kind::Preference { choice: Led, .. } => (platform.supports_led)(),
-        _ => true,
+        _ => match field.key {
+            "haptics" => pm_board::HAPTIC_ENABLED,
+            "conn_alerts" => pm_board::BUZZER_ENABLED || pm_board::HAPTIC_ENABLED,
+            _ => true,
+        },
     });
     json.open('{')?;
     json.member_string("kind", "settings")?;

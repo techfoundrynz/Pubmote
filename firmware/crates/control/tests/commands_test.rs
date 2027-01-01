@@ -42,6 +42,7 @@ fn board_telemetry() {
     control_set_listener(ControlEvents {
         activity: || _ = SLEEP_RESETS.fetch_add(1, SeqCst),
         pairing: |_| (),
+        connection: || (),
         inputs_changed: || (),
     });
     fake::time::set_us(NOW as u64 * 1000);

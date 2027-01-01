@@ -1,151 +1,84 @@
-// The calibration of the stick: live values in the header, the position in a circle with a cross, and the
-// instruction for each step.
-
+// The calibration of the stick in four steps. The stick is measured on all of them, so it moves no focus, and the
+// button always goes on.
 import { Theme } from "theme.slint";
 import { AppButton } from "app-button.slint";
-import { AppSlider } from "app-slider.slint";
-import { AppSwitch } from "app-switch.slint";
 import { PageFooter } from "page-footer.slint";
 import { Page } from "page.slint";
-import { JoystickDial } from "joystick-dial.slint";
+import { StickView, StickAxis } from "stick-view.slint";
 
 export component InputCalibrationScreen inherits Page {
-    in property <string> readout-text: "X: 0.0 | Y: 0.0";
-    in property <string> step-text: "Press start to begin calibration";
-    in property <string> primary-text: "Start";
-    in property <bool> measuring: false;
-    property <bool> focus-primary: root.measuring;
-    changed measuring => { if (root.measuring) { root.focus-primary = true; } }
-    Timer {
-        interval: 280ms;
-        running: root.focus-primary;
-        triggered => {
-            if (!primary-button.navigation-enabled) { return; }
-            primary-button.focus();
-            if (primary-button.has-focus) { root.focus-primary = false; }
-        }
-    }
-    in property <float> joystick-x: 0;   // -1..1
-    in property <float> joystick-y: 0;   // -1..1
-    in property <bool> show-expo-slider: false;
-    in property <bool> show-invert-switch: false;
-    in property <bool> x-axis-supported: false;
-    in property <bool> y-axis-supported: false;
-    in-out property <float> expo-value: 1.0;
-    in-out property <bool> invert-x: false;
-    in-out property <bool> invert-y: false;
+    // 0: center, 1: range, 2: deadzone, 3: test
+    in property <int> step;
+    // The step has what it needs.
+    in property <bool> ready;
+    in property <bool> has-x;
+    in property <bool> has-y;
+    in property <StickAxis> stick-x;
+    in property <StickAxis> stick-y;
+    // Part of the way, from 0 to 1
+    in property <float> deadzone;
     callback primary;
-    callback secondary;
 
-    title: "INPUTS";
+    property <bool> both: root.has-x && root.has-y;
+    // The first direction that is still missing
+    property <string> missing:
+        root.has-y && !root.stick-y.high-found ? "Up" : root.has-y && !root.stick-y.low-found ? "Down" :
+        root.has-x && !root.stick-x.low-found ? "Left" : root.has-x && !root.stick-x.high-found ? "Right" : "";
+    pure function percent(value: float) -> string {
+        return (value >= 0.005 ? "+" : value <= -0.005 ? "-" : "") + Math.round(Math.abs(value) * 100) + "%";
+    }
+
+    title: "CALIBRATE";
+    subtitle: "Step " + (root.step + 1) + " of 4";
     show-back: true;
-    footer-inset: footer.height;
-    back => { root.secondary(); }
-
-    property <length> dial: Math.round((64px * Theme.scale) / 1px) * 1px;
+    focus-at-start: true;
 
     VerticalLayout {
-        // Body
         VerticalLayout {
             alignment: center;
-            spacing: 8px * Theme.scale;
+            padding-left: Theme.page-padding-horizontal / 2;
+            padding-right: Theme.page-padding-horizontal / 2;
 
-            // Circle with the position
-            if !root.show-expo-slider && !root.show-invert-switch: HorizontalLayout {
+            HorizontalLayout {
                 alignment: center;
-                JoystickDial {
-                    joystick-x: root.joystick-x;
-                    joystick-y: root.joystick-y;
-                    dial-size: root.dial;
+                StickView {
+                    has-x: root.has-x;
+                    has-y: root.has-y;
+                    stick-x: root.stick-x;
+                    stick-y: root.stick-y;
+                    show-range: root.step == 1;
+                    deadzone: root.step == 2 ? root.deadzone : 0;
+                    show-deadzone: root.step == 2;
+                    frame-color: root.step <= 1 && root.ready ? Theme.color-success : Theme.track;
                 }
             }
-
-            if root.show-expo-slider: Rectangle {
-                width: 100%;
-                height: root.dial;
-                AppSlider {
-                    first-in-group: !root.show-back;
-                    width: 80%;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    minimum: 1.0;
-                    maximum: 5.0;
-                    value <=> root.expo-value;
-                }
+            Text {
+                text: root.step == 0 ? "Let go of the stick"
+                    : root.step == 1 ? (root.both ? "Move it around the edge" : root.has-y ? "Push fully up and down" : "Push fully left and right")
+                    : root.step == 2 ? "Push and let go a few times"
+                    : "Push the stick to try it";
+                color: Theme.text;
+                font-size: Theme.font-12;
+                horizontal-alignment: center;
+                wrap: word-wrap;
             }
-
-            // One row per axis the remote actually has
-            if root.show-invert-switch: Rectangle {
-                width: 100%;
-                height: max(root.dial, switches.preferred-height); // Two rows are taller than the dial.
-                switches := VerticalLayout {
-                    alignment: center;
-                    spacing: 6px * Theme.scale;
-
-                    if root.x-axis-supported: HorizontalLayout {
-                        alignment: center;
-                        spacing: 10px * Theme.scale;
-                        Text {
-                            text: "Invert X";
-                            color: Theme.text;
-                            font-size: Theme.font-12;
-                            vertical-alignment: center;
-                        }
-
-                        AppSwitch {
-                            first-in-group: !root.show-back && !root.show-expo-slider;
-                            checked <=> root.invert-x;
-                        }
-                    }
-
-                    if root.y-axis-supported: HorizontalLayout {
-                        alignment: center;
-                        spacing: 10px * Theme.scale;
-                        Text {
-                            text: "Invert Y";
-                            color: Theme.text;
-                            font-size: Theme.font-12;
-                            vertical-alignment: center;
-                        }
-
-                        AppSwitch {
-                            first-in-group: !root.show-back && !root.show-expo-slider && !root.x-axis-supported;
-                            checked <=> root.invert-y;
-                        }
-                    }
-                }
-            }
-
-            // Instruction and values
-            VerticalLayout {
-                spacing: 6px * Theme.scale;
-                alignment: center;
-
-                Text {
-                    text: root.readout-text;
-                    color: Theme.text;
-                    font-size: Theme.font-12;
-                    font-family: Theme.font-mono;
-                    horizontal-alignment: center;
-                }
-
-                Text {
-                    width: 100%;
-                    text: root.step-text;
-                    color: Theme.text-dim;
-                    font-size: Theme.font-12;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
+            Text {
+                text: root.step == 0 ? (root.ready ? "Steady" : "Moving...")
+                    : root.step == 1 ? (root.ready ? "All directions found" : root.missing + " is missing")
+                    : root.step == 2 ? Math.round(root.deadzone * 100) + "% ignored at the center"
+                    : root.both ? "X " + percent(root.stick-x.position) + "  Y " + percent(root.stick-y.position)
+                    : percent(root.has-y ? root.stick-y.position : root.stick-x.position);
+                color: root.step <= 1 && root.ready ? Theme.color-success : Theme.text-dim;
+                font-size: Theme.font-12;
+                horizontal-alignment: center;
             }
         }
 
-        // Footer
-        footer := PageFooter {
-            primary-button := AppButton {
-                first-in-group: !root.show-back && !root.show-expo-slider && (!root.show-invert-switch || (!root.x-axis-supported && !root.y-axis-supported));
+        PageFooter {
+            AppButton {
                 last-in-group: true;
-                text: root.primary-text;
+                locked: !root.ready;
+                text: root.step == 3 ? "Save" : "Next";
                 clicked => { root.primary(); }
             }
         }

@@ -1,5 +1,7 @@
 //! One module per screen.
 pub mod about_screen;
+pub mod bms_screen;
+pub mod board_lights_screen;
 pub mod boards_screen;
 pub mod charge_screen;
 pub mod display_test;
@@ -7,9 +9,10 @@ pub mod extras_screen;
 mod game_api;
 pub mod game_screen;
 pub mod games_screen;
-pub mod imu_calibration_screen;
 pub mod input_calibration_screen;
+pub mod inputs_screen;
 pub mod menu_screen;
+pub mod motion_screen;
 pub mod pairing_screen;
 pub mod settings_screen;
 pub mod stats_screen;

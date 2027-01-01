@@ -1,8 +1,8 @@
 //! The Stats page: shows the telemetry of the board, and dims the display by the pose of the remote.
-use crate::screens::ui_access::{global, on_ui, open_screen};
+use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
 use crate::{
     display::*,
-    screens::charge_screen::charge_screen_finish_boot,
+    screens::{board_lights_screen::show_board_lights, charge_screen::charge_screen_finish_boot},
     ui::{screen_status::is_stats_screen_active, slint_window::get_slint_window},
     ui_operation::*,
 };
@@ -12,8 +12,10 @@ use core::{
 };
 use pm_board::IMU_ENABLED;
 use pm_control::{
+    bms::bms_available,
     connection::{ConnectionState, connection_get_state},
     input_router::*,
+    receiver::RSSI_NONE,
     stats::*,
 };
 use pm_core::cformat::{Text, Value, printf};
@@ -36,7 +38,7 @@ use pm_settings::{
     types::*,
 };
 use pm_ui::{
-    Screen, UiState,
+    Haptics, Screen, UiState,
     slint::{ComponentHandle, SharedString, platform::Key, platform::WindowEvent},
 };
 
@@ -241,16 +243,19 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
     set_text!(state, get_secondary_stat_left_value, set_secondary_stat_left_value, &text.secondary_value);
     set_text!(state, get_secondary_stat_left_label, set_secondary_stat_left_label, text.secondary_label);
     set_text!(state, get_board_battery, set_board_battery, &text.board_battery);
-    state.set_rssi(telemetry.signal_strength);
+    state.set_rssi(if connected { telemetry.signal_strength } else { RSSI_NONE });
     state.set_pocket_mode_active(update.pocket_mode);
-    state.set_lights_on(false);
+    show_board_lights(state);
     set_text!(state, get_board_state_message, set_board_state_message, board_state_message);
     state.set_vehicle_type(telemetry.vehicle_type.into());
 }
 
-/// Double press follows the saved action; overlays still receive Escape/back.
+/// Double press follows the saved action.
 fn double_press_handler() {
-    let open_menu = settings_get_device().double_press_action == DoublePressAction::OpenMenu;
+    dismiss_or_menu(settings_get_device().double_press_action == DoublePressAction::OpenMenu);
+}
+/// Overlays receive Escape/back. Without one, the menu opens if `open_menu` is set.
+fn dismiss_or_menu(open_menu: bool) {
     on_ui(move |ui| {
         if ui_processing_active() {
             return;
@@ -270,6 +275,18 @@ fn double_press_handler() {
     });
 }
 
+fn next_secondary_stat() {
+    let next = (settings_get_device().secondary_stat_display as i32 + 1) % SecondaryStat::COUNT as i32;
+    if let Some(next) = SecondaryStat::from_raw(next) {
+        settings_set_secondary_stat_display(next);
+    }
+    stats_update_screen_display();
+    ui_save_quietly(save_device_settings);
+}
+
+fn follows_pose(preferences: &DeviceSettings) -> bool {
+    preferences.dimming_mode != DimmingMode::Off || preferences.hbm_mode == HbmMode::Raised
+}
 fn update_stats_brightness(immediate: bool) {
     let Some(ui) = get_slint_window() else { return };
     let state = ui.global::<UiState>();
@@ -279,13 +296,14 @@ fn update_stats_brightness(immediate: bool) {
     let preferences = settings_get_device();
     let dialog = state.get_show_confirm_dialog() || ui_processing_active();
     let raised = STATS_RAISED.load(SeqCst);
-    let mode = preferences.dimming_mode;
-    let level =
-        pose_brightness_level(mode, preferences.bl_level, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED);
-    let hbm = pose_brightness_hbm(mode, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED, display_supports_hbm());
+    let (dimming, hbm_mode) = (preferences.dimming_mode, preferences.hbm_mode);
+    let pocket = is_pocket_mode_enabled();
+    let level = pose_brightness_level(dimming, preferences.bl_level, raised, pocket, dialog, IMU_ENABLED);
+    let dimmed = level != preferences.bl_level;
+    let hbm = !dimmed && pose_brightness_hbm(hbm_mode, raised, pocket, dialog, IMU_ENABLED, display_supports_hbm());
     // Dialogs, explicit setting changes and disabling dimming must restore normal
     // brightness immediately rather than waiting out the pose bounce guard.
-    if immediate || dialog || is_pocket_mode_enabled() || mode == DimmingMode::Off {
+    if immediate || dialog || pocket || !follows_pose(&preferences) {
         POSE_BRIGHTNESS_SWITCH.with(|s| s.reset());
     }
     // 256 represents panel HBM, outside the normal 0..255 brightness range.
@@ -311,11 +329,7 @@ fn apply_imu_pose(raised: bool) {
     STATS_RAISED.store(raised, SeqCst);
     update_stats_brightness(false);
     let dialog = global(|state| state.get_show_confirm_dialog()).unwrap_or(false);
-    if raised
-        && settings_get_device().dimming_mode != DimmingMode::Off
-        && !is_pocket_mode_enabled()
-        && !dialog
-        && !ui_processing_active()
+    if raised && follows_pose(&settings_get_device()) && !is_pocket_mode_enabled() && !dialog && !ui_processing_active()
     {
         reset_sleep_timer();
     }
@@ -357,6 +371,18 @@ pub fn setup_stats_properties() {
     UI_UPDATE_PENDING.store(false, SeqCst);
     stats_register_update_cb(stats_update_screen_display);
     input_router_claim(InputAction::DoublePress, Some(double_press_handler), INPUT_ONCE);
+    input_router_claim(InputAction::Menu, Some(|| dismiss_or_menu(true)), INPUT_ONCE);
+    input_router_claim(
+        InputAction::NextStat,
+        Some(|| {
+            on_ui(|_| {
+                if is_stats_screen_active() && !ui_processing_active() {
+                    next_secondary_stat();
+                }
+            })
+        }),
+        INPUT_ONCE,
+    );
     // The stick is throttle here, not focus.
     input_router_claim(InputAction::StickUp, None, INPUT_ONCE);
     input_router_claim(InputAction::StickDown, None, INPUT_ONCE);
@@ -375,15 +401,13 @@ pub fn setup_stats_properties() {
             stats_update_screen_display();
             ui_save_quietly(save_device_settings);
         });
-        state.on_secondary_stat_left_clicked(|| {
-            // Cycle secondary stat.
-            let next = (settings_get_device().secondary_stat_display as i32 + 1) % 3;
-            if let Some(next) = SecondaryStat::from_raw(next) {
-                settings_set_secondary_stat_display(next);
+        state.on_board_battery_long_pressed(|| {
+            if bms_available() {
+                on_ui(|ui| ui.global::<Haptics>().invoke_hold());
+                set_screen(Screen::Bms);
             }
-            stats_update_screen_display();
-            ui_save_quietly(save_device_settings);
         });
+        state.on_secondary_stat_left_clicked(next_secondary_stat);
     });
 
     stats_update_screen_display();
@@ -394,7 +418,7 @@ pub fn teardown_stats_properties() {
     ui_save_quietly_flush();
     stats_unregister_update_cb(stats_update_screen_display);
     let _ = imu_unregister_gesture_callback(handle_imu_gesture);
-    display_set_hbm(settings_get_device().dimming_mode == DimmingMode::HbmAlways);
+    display_set_hbm(settings_get_device().hbm_mode == HbmMode::Always);
     display_set_bl_level(settings_get_device().bl_level);
 }
 

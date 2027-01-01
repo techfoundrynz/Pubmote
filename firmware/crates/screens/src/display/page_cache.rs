@@ -1,17 +1,18 @@
 //! Slides between two full pages from snapshots in PSRAM, instead of rendering both each frame.
 //!
-//! Only for opaque horizontal page changes. The two snapshots are composed line by line into the ordinary
+//! Only for opaque pages: sideways, and for the menu over the stats page unless a finger drags it. The two snapshots are composed line by line into the ordinary
 //! DMA chunks.
 use crate::display::{
     chunks::{Pixel, TAG},
-    event_loop::UiWindowAdapter,
+    event_loop::{UiWindowAdapter, hold_clock},
+    perf::INCOMING_PAGES_DRAWN,
 };
-use core::ops::Range;
+use core::{ops::Range, sync::atomic::Ordering::SeqCst};
 use pm_hal::{Pool, heap::Buffer, time::now_us};
 use pm_ui::slint::{
-    Rgb8Pixel,
+    Color, Rgb8Pixel, SharedString,
     platform::{
-        software_renderer::{LineBufferProvider, RenderingRotation},
+        software_renderer::{LineBufferProvider, RenderingRotation, RepaintBufferType},
         update_timers_and_animations,
     },
 };
@@ -57,14 +58,14 @@ pub fn compose_page_row<P: Copy>(
         row[b as usize..to as usize].fill(background);
     }
 }
-/// Pages slide along the logical x axis; this turns the distance into panel pixels.
-pub fn native_page_offset(rotation: RenderingRotation, x: f32) -> PageOffset {
-    let offset = libm::roundf(x) as i32;
+/// Turns the distance on the upright screen into panel pixels.
+pub fn native_page_offset(rotation: RenderingRotation, x: f32, y: f32) -> PageOffset {
+    let (x, y) = (libm::roundf(x) as i32, libm::roundf(y) as i32);
     match rotation {
-        RenderingRotation::Rotate90 => PageOffset { x: 0, y: offset },
-        RenderingRotation::Rotate180 => PageOffset { x: -offset, y: 0 },
-        RenderingRotation::Rotate270 => PageOffset { x: 0, y: -offset },
-        _ => PageOffset { x: offset, y: 0 },
+        RenderingRotation::Rotate90 => PageOffset { x: -y, y: x },
+        RenderingRotation::Rotate180 => PageOffset { x: -x, y: -y },
+        RenderingRotation::Rotate270 => PageOffset { x: y, y: -x },
+        _ => PageOffset { x, y },
     }
 }
 
@@ -73,11 +74,25 @@ pub fn native_page_offset(rotation: RenderingRotation, x: f32) -> PageOffset {
 pub struct PageSlideState {
     pub available: bool,
     pub active: bool,
+    /// A page is not at its place: under a finger, or on its way.
+    pub moving: bool,
     pub current: i32,
     pub outgoing: i32,
     pub incoming_x: f32,
     pub outgoing_x: f32,
+    /// The menu over the stats page.
+    pub menu_y: f32,
+    /// The stats page comes in: under the menu, or beside the lights or the BMS of the board.
+    pub menu_closes: bool,
     pub background: Rgb8Pixel,
+}
+/// Everything on the menu page that can change, except the focus mark and a pressed button.
+#[derive(Clone, PartialEq, Debug)]
+pub struct MenuLook {
+    pub connect: Option<SharedString>,
+    pub pocket_mode: bool,
+    pub scroll: f32,
+    pub accent: Color,
 }
 /// The window properties that the cache works with.
 #[derive(Clone, Copy)]
@@ -85,10 +100,14 @@ pub struct PageSource {
     pub state: fn() -> PageSlideState,
     /// Shows only this page at rest. -1 restores normal layout and hit testing.
     pub capture: fn(i32),
+    /// `None` for all pages but the menu: their pictures are not kept.
+    pub look: fn(i32) -> Option<MenuLook>,
 }
 
 /// A snapshot of the page that moves is refreshed this often, for its own animations.
 const REFRESH_US: i64 = 30_000;
+/// How far the first frame of a slide is into the animation.
+const FIRST_STEP_US: i64 = 16_000;
 
 pub struct PageCache {
     source: PageSource,
@@ -104,7 +123,17 @@ pub struct PageCache {
     refresh_origin: bool,
     pub composing: bool,
     suppressed: bool,
+    /// Pages have moved in ordinary frames, so there is no picture of the page at rest.
+    moved: bool,
     origin_page: i32,
+    /// How the origin looked when it was drawn last.
+    origin_look: Option<MenuLook>,
+    /// How the outgoing image looks during a slide, if it is worth keeping.
+    outgoing_look: Option<MenuLook>,
+    /// The incoming image still shows the menu from the slide before, with this look.
+    kept: Option<MenuLook>,
+    /// The incoming image is that kept picture.
+    reused: bool,
     captured_page: i32,
     composed_from: i32,
     composed_to: i32,
@@ -128,7 +157,12 @@ impl PageCache {
             refresh_origin: true,
             composing: false,
             suppressed: false,
+            moved: false,
             origin_page: -1,
+            origin_look: None,
+            outgoing_look: None,
+            kept: None,
+            reused: false,
             captured_page: -1,
             composed_from: -1,
             composed_to: -1,
@@ -137,6 +171,10 @@ impl PageCache {
     }
     pub fn state(&self) -> PageSlideState {
         (self.source.state)()
+    }
+    /// The pages have come to rest: one full frame gives the picture for the next slide.
+    pub(crate) fn wants_frame(&self, state: &PageSlideState) -> bool {
+        self.moved && !state.moving
     }
     fn image_range(&self, image: usize) -> Range<usize> {
         let pixels = self.width * self.height;
@@ -162,10 +200,22 @@ impl PageCache {
     /// Goes back to ordinary rendering and repaints everything.
     pub(crate) fn reset(&mut self, window: &UiWindowAdapter) {
         self.select(-1);
+        if self.composing {
+            self.keep_outgoing();
+        }
         self.composing = false;
         self.origin_valid = false;
         self.refresh_origin = true;
         window.repaint_all();
+    }
+    /// The outgoing image becomes the incoming one, for the way back.
+    fn keep_outgoing(&mut self) {
+        self.swapped = !self.swapped;
+        self.kept = self.outgoing_look.take();
+    }
+    /// The images have the old rotation.
+    pub(crate) fn rotated(&mut self) {
+        self.kept = None;
     }
     /// Restores the live layout before a new touch is hit-tested.
     pub(crate) fn prepare_pointer(&mut self, window: &UiWindowAdapter) {
@@ -174,7 +224,21 @@ impl PageCache {
             self.suppressed = true;
         }
     }
+    /// Draws the whole page, also if nothing on it has changed since the last frame.
     fn capture(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
+        window.renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
+        self.draw(window, line, page, image);
+        window.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+    }
+    /// Draws the page again if something on it has changed. Rounded edges blend differently when only a part is
+    /// repainted, so a change repaints the whole page.
+    fn refresh(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
+        window.set_full_alignment();
+        self.draw(window, line, page, image);
+        window.renderer.set_dirty_region_alignment(2, 2);
+    }
+    /// Draws into the image only what has changed since the last drawing.
+    fn draw(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
         struct Capture<'a> {
             line: &'a mut [Pixel],
             image: &'a mut [Pixel],
@@ -188,13 +252,9 @@ impl PageCache {
                 self.image[start + range.start..start + range.end].copy_from_slice(&self.line[range]);
             }
         }
-        // Rounded edges blend differently when only a part is repainted, so a change repaints the
-        // whole page. A page that does not change still renders nothing.
-        window.set_full_alignment();
         self.select(page);
         let width = self.width;
         window.renderer.render_by_line(Capture { line, image: self.image_mut(image), width });
-        window.renderer.set_dirty_region_alignment(2, 2);
     }
     /// Prepares the snapshots. True when this frame is composed from them; `state` is then current.
     /// `line` is a buffer in internal RAM for one line that nobody reads.
@@ -202,9 +262,11 @@ impl PageCache {
         if !state.available {
             // Dialogs, games and long operations need the memory too: try again after them.
             self.failed = false;
+            self.moved = false;
             if self.storage.is_some() {
                 self.reset(window);
                 self.storage = None;
+                self.kept = None;
             }
             return false;
         }
@@ -223,30 +285,52 @@ impl PageCache {
         }
         if !state.active {
             self.suppressed = false;
-            if self.composing {
+            if self.composing || self.wants_frame(state) {
                 self.reset(window);
             }
+            self.moved = state.moving;
             return false;
         }
         if self.suppressed || window.full_repaint_pending.get() {
             if self.composing {
                 self.reset(window);
             }
+            self.moved = true;
             return false;
         }
         if !self.composing || self.composed_from != state.outgoing || self.composed_to != state.current {
+            let start = now_us();
             if self.composing && self.composed_to == state.outgoing {
                 // The next change started early: the incoming page is now the outgoing one.
-                self.swapped = !self.swapped;
-            } else if !self.origin_valid || self.origin_page != state.outgoing {
-                self.capture(window, line, state.outgoing, 0);
+                self.keep_outgoing();
+                self.outgoing_look = None;
+            } else {
+                self.outgoing_look = (self.source.look)(state.outgoing);
+                if !self.origin_valid || self.origin_page != state.outgoing {
+                    self.capture(window, line, state.outgoing, 0);
+                } else if self.outgoing_look.is_some() {
+                    if self.outgoing_look == self.origin_look {
+                        // Only takes away the focus mark and the pressed look, which the menu does not have later.
+                        self.draw(window, line, state.outgoing, 0);
+                    } else {
+                        self.outgoing_look = None;
+                    }
+                }
             }
-            self.capture(window, line, state.current, 1);
+            let kept = self.kept.take();
+            self.reused = kept.is_some() && kept == (self.source.look)(state.current);
+            if self.reused {
+                self.select(state.current);
+            } else {
+                INCOMING_PAGES_DRAWN.fetch_add(1, SeqCst);
+                self.capture(window, line, state.current, 1);
+            }
             self.composed_from = state.outgoing;
             self.composed_to = state.current;
             self.composing = true;
             self.updated_us = now_us();
-            // The snapshots took time, so move the animation on before the first frame.
+            // The snapshots took time. Without them in the clock, the slide does not start with a jump.
+            hold_clock(((now_us() - start - FIRST_STEP_US).max(0) / 1000) as u32);
             update_timers_and_animations();
             *state = self.state();
             if !state.active
@@ -257,30 +341,34 @@ impl PageCache {
                 self.reset(window);
                 return false;
             }
-        } else if now_us() - self.updated_us >= REFRESH_US {
-            self.capture(window, line, state.current, 1);
+        } else if !state.menu_closes && !self.reused && now_us() - self.updated_us >= REFRESH_US {
+            // Not the stats page: it changes all the time during a ride, and drawing it takes two frames.
+            self.refresh(window, line, state.current, 1);
             self.updated_us = now_us();
         }
         true
     }
     pub fn compose_row(&self, row: &mut [Pixel], y: usize, state: &PageSlideState, rotation: RenderingRotation) {
-        compose_page_row(
-            row,
-            y,
-            self.width,
-            self.height,
-            [self.image(0), self.image(1)],
-            [native_page_offset(rotation, state.outgoing_x), native_page_offset(rotation, state.incoming_x)],
-            Pixel::from(state.background),
-        );
+        let (outgoing_y, incoming_y) = if state.menu_closes { (state.menu_y, 0.0) } else { (0.0, state.menu_y) };
+        let mut images = [self.image(0), self.image(1)];
+        let mut offsets = [
+            native_page_offset(rotation, state.outgoing_x, outgoing_y),
+            native_page_offset(rotation, state.incoming_x, incoming_y),
+        ];
+        if state.menu_closes {
+            // The menu is always on top.
+            images.swap(0, 1);
+            offsets.swap(0, 1);
+        }
+        compose_page_row(row, y, self.width, self.height, images, offsets, Pixel::from(state.background));
     }
     /// Before an ordinary frame: should its lines be copied into the outgoing image?
     pub fn start_mirror(&mut self, composing: bool, state: &PageSlideState) -> Mirror {
-        if !state.available || self.origin_page != state.current {
+        if !state.available || state.moving || self.origin_page != state.current {
             self.origin_valid = false;
         }
         let on = !composing
-            && !state.active
+            && !state.moving
             && self.storage.is_some()
             && state.available
             && (self.refresh_origin || self.origin_valid);
@@ -304,5 +392,8 @@ impl PageCache {
             self.origin_page = state.current;
         }
         self.refresh_origin = false;
+        if self.origin_valid {
+            self.origin_look = (self.source.look)(self.origin_page);
+        }
     }
 }

@@ -15,6 +15,8 @@ pub struct Board {
     touch: Option<Touch>,
     power: Power,
     input: Input,
+    button2: Option<ExtraButton>,
+    button3: Option<ExtraButton>,
     imu: Option<Imu>,
     haptic: Option<Haptic>,
     buzzer: Option<Buzzer>,
@@ -153,6 +155,45 @@ struct Input {
     invert_x: bool,
     #[serde(default)]
     invert_y: bool,
+    /// What a double press of the button does on the stats page of a new remote.
+    #[serde(default = "menu")]
+    double_press: DoublePress,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DoublePress {
+    None,
+    Menu,
+}
+/// A button next to the one of `input`. It cannot wake the remote or turn it off.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExtraButton {
+    pin: i32,
+    /// Level of a pressed button.
+    #[serde(default)]
+    on_level: i32,
+    /// The user sees it in the settings.
+    name: String,
+    press: Role,
+    #[serde(default)]
+    double_press: Role,
+    #[serde(default)]
+    double_hold: Role,
+    #[serde(default)]
+    long_press: Role,
+}
+/// What a press does on a new remote. The numbers are those of `ButtonRole` in `pm-settings`.
+#[derive(Deserialize, Clone, Copy, Default)]
+#[serde(rename_all = "snake_case")]
+enum Role {
+    #[default]
+    None = 0,
+    Menu = 1,
+    NextStat = 2,
+    ButtonZ = 3,
+    Select = 4,
+    ButtonC = 5,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -230,6 +271,9 @@ fn one() -> i32 {
 }
 fn yes() -> bool {
     true
+}
+fn menu() -> DoublePress {
+    DoublePress::Menu
 }
 fn qmi8658_address() -> i32 {
     0x6A
@@ -312,6 +356,8 @@ impl Board {
             ("input.button", i.button),
             ("input.joystick_x", i.joystick_x),
             ("input.joystick_y", i.joystick_y),
+            ("button2.pin", self.button2.as_ref().map(|b| b.pin)),
+            ("button3.pin", self.button3.as_ref().map(|b| b.pin)),
             ("imu.interrupt", self.imu.as_ref().and_then(|i| i.interrupt)),
             ("haptic.enable", self.haptic.as_ref().and_then(|h| h.enable)),
             ("buzzer.pin", self.buzzer.as_ref().map(|b| b.pin)),
@@ -339,6 +385,11 @@ impl Board {
         }
         if p.driver == Charger::Adc && p.battery.is_none() {
             return fail("power: the driver \"adc\" needs `battery`");
+        }
+        for button in [&self.button2, &self.button3].into_iter().flatten() {
+            if button.name.is_empty() || button.name.len() > 20 || !button.name.is_ascii() {
+                return fail("button2 and button3: `name` must have 1 to 20 plain letters");
+            }
         }
         let mut used: Vec<(&str, i32)> = Vec::new();
         for (name, pin) in self.pins() {
@@ -449,6 +500,7 @@ impl Board {
             ("IMU_INVERT_Z", imu.is_some_and(|i| i.invert_z)),
             ("INVERT_X_AXIS", i.invert_x),
             ("INVERT_Y_AXIS", i.invert_y),
+            ("DOUBLE_PRESS_MENU", matches!(i.double_press, DoublePress::Menu)),
             ("FLASH_QIO", m.flash == Flash::Qio),
             ("PSRAM_OCTAL", m.psram == Psram::Octal),
             ("CODE_IN_PSRAM", m.code_in_psram),
@@ -479,6 +531,14 @@ impl Board {
         ] {
             out += &format!("pub const {name}: i32 = {value};\n");
         }
+        let extra = [&self.button2, &self.button3].map(|button| match button {
+            None => "None".into(),
+            Some(ExtraButton { pin, on_level, name, press, double_press, double_hold, long_press }) => format!(
+                "Some(ExtraButton {{ pin: {pin}, active_level: {on_level}, name: {name:?}, roles: {:?} }})",
+                [press, double_press, double_hold, long_press].map(|role| *role as i32)
+            ),
+        });
+        out += &format!("pub const EXTRA_BUTTONS: [Option<ExtraButton>; 2] = [{}];\n", extra.join(", "));
         out
     }
 }

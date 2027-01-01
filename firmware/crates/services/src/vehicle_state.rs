@@ -1,6 +1,8 @@
-//! Alerts the rider when duty cycle or current get close to their limits.
-use crate::{buzzer::*, haptic::*, led::*};
+//! Alerts the rider when duty cycle or current get close to their limits, and when the connection changes.
+use crate::{buzzer::*, connection_alerts::ConnectionAlerter, haptic::*, led::*};
 use core::ffi::CStr;
+use embassy_futures::select::select;
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
 use pm_control::stats::{stats_snapshot, stats_utilization};
 use pm_core::control::utilization::{Reaction, react};
 pub use pm_core::control::utilization::{UtilizationStatus, get_utilization_color, get_utilization_status};
@@ -10,6 +12,14 @@ use pm_hal::{logd, logi, logw, time::delay_ticks};
 const TAG: &CStr = c"PUBMOTE-VEHICLE_STATE";
 const VEHICLE_STATE_LOOP_TIME_MS: u32 = 100;
 const NOTE_CRITICAL: u16 = 523;
+/// The longest vibration and the tone have ended then.
+const ALERT_MS: i64 = 1000;
+static WAKE: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+
+/// Looks at once, because the connection has changed.
+pub fn vehicle_monitor_wake() {
+    WAKE.signal(());
+}
 
 fn haptic_pattern(status: UtilizationStatus) -> HapticFeedbackPattern {
     match status {
@@ -22,7 +32,7 @@ fn haptic_pattern(status: UtilizationStatus) -> HapticFeedbackPattern {
 fn alert(now: UtilizationStatus, worse: bool) {
     led_set_alert(get_utilization_color(now));
     if worse {
-        haptic_vibrate(haptic_pattern(now));
+        haptic_alert(haptic_pattern(now));
         // Only the worst status has a tone.
         if now == UtilizationStatus::Critical {
             buzzer_set_tone(NOTE_CRITICAL, 200 * now as i32);
@@ -33,12 +43,14 @@ fn alert(now: UtilizationStatus, worse: bool) {
 pub async fn vehicle_monitor_task() {
     logi!(c"VEHICLE_STATE", "Vehicle state monitor initialized");
     let mut last = UtilizationStatus::None;
+    let mut connection = ConnectionAlerter::new();
     loop {
         let utilization = stats_utilization(&stats_snapshot());
         let now = get_utilization_status(utilization);
-        match react(last, now) {
-            // After a change it looks again at once.
-            None => delay_ticks(VEHICLE_STATE_LOOP_TIME_MS).await,
+        let reaction = react(last, now);
+        last = now;
+        match reaction {
+            None => {}
             Some(Reaction::Clear) => {
                 logd!(TAG, "Utilization normal: {utilization}%");
                 led_clear_alert();
@@ -48,8 +60,15 @@ pub async fn vehicle_monitor_task() {
             Some(Reaction::Alert { now, worse }) => {
                 logw!(TAG, "Utilization alert: {utilization}%");
                 alert(now, worse);
+                if worse {
+                    connection.wait(ALERT_MS);
+                }
             }
         }
-        last = now;
+        connection.check(); // After the riding alert of the same moment, and after its end, which stops all sound.
+        // After a change it looks again at once.
+        if reaction.is_none() {
+            select(delay_ticks(VEHICLE_STATE_LOOP_TIME_MS), WAKE.wait()).await;
+        }
     }
 }
