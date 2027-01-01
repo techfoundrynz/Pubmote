@@ -94,6 +94,14 @@ def local_slint(checkout):
     return [option for patch in patches for option in ("--config", patch)]
 
 
+def fast_drawing(board):
+    """Cargo options for faster drawing code. It is bigger, so it only helps boards that run from PSRAM."""
+    if not BOARDS[board]["module"]["code_in_psram"]:
+        return []
+    return [option for crate in ("i-slint-core", "i-slint-renderer-software", "pm-screens")
+            for option in ("--config", f"profile.release.package.{crate}.opt-level=3")]
+
+
 def compile_elf(board, variant, jobs, selftest=False, slint=None):
     build_id = hashlib.md5(f"{board}_{VERSION}_{datetime.now():%Y%m%d}".encode()).hexdigest()[:8]
     env = {**os.environ, "PUBMOTE_BOARD": board, "RELEASE_VARIANT": variant, "BUILD_ID": build_id,
@@ -101,7 +109,7 @@ def compile_elf(board, variant, jobs, selftest=False, slint=None):
     cargo = shlex.split(os.environ.get("PUBMOTE_CARGO", "cargo +esp"))
     # Cargo reads crates/firmware/.cargo/config.toml only when it starts there.
     command = [*cargo, "build", *(local_slint(slint) if slint else ["--locked"]), "--release", *(["-j", str(jobs)] if jobs else []),
-               *(["--features", "selftest"] if selftest else [])]
+               *fast_drawing(board), *(["--features", "selftest"] if selftest else [])]
     lock = (FIRMWARE / "Cargo.lock").read_bytes()
     try:
         subprocess.run(command, cwd=FIRMWARE, env=env, check=True)
