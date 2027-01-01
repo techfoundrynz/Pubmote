@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 80">
+  <polygon points="27,24 31,24 30,50 33,80 24,80 27,50" fill="#5a3550"/>
+  <polygon points="27,24 29,24 28,50 28,80 24,80 27,50" fill="#85506a"/>
+  <polygon points="29,24 17,11 6,13 0,24 9,19 16,19" fill="#1d7f78"/>
+  <polygon points="29,24 40,10 50,13 56,25 47,19 41,19" fill="#166462"/>
+  <polygon points="29,24 15,21 7,28 5,40 12,32 19,28" fill="#166462"/>
+  <polygon points="29,24 43,21 50,28 52,41 45,32 39,28" fill="#1d7f78"/>
+  <polygon points="29,24 21,6 27,0 34,1 31,9" fill="#2fa38c"/>
+  <polygon points="28,23 23,30 22,40 28,33" fill="#2fa38c"/>
+  <ellipse cx="29" cy="25" rx="4" ry="3" fill="#e08a3c"/>
+</svg>

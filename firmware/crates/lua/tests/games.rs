@@ -13,7 +13,7 @@ local function near(a, b) if math.abs(a - b) > 1e-5 then eq(a, b) end end
 #[test]
 fn packages_run_and_render_with_bounded_memory() {
     let _g = pm_hal::fake::start();
-    for name in ["flappy", "tetris", "whack"] {
+    for name in ["flappy", "glide", "tetris", "whack"] {
         let mut game = Game::new(name, "");
         game.draw();
         game.event(0);
@@ -178,9 +178,24 @@ fn whack_escape_game_over_guard_and_stick_target() {
 }
 
 #[test]
+fn glide_ends_for_a_passive_player_within_a_minute() {
+    let _g = pm_hal::fake::start();
+    let extra = "function riding() return inspect().state == 1 end";
+    let mut game = Game::new("glide", extra);
+    game.event(0);
+    let mut ticks = 0;
+    while game.call("riding", &[]) {
+        game.update(0.033, 0.0, true);
+        assert!(game.draw() < 260);
+        ticks += 1;
+    }
+    assert!((15 * 30..60 * 30).contains(&ticks), "{ticks}");
+}
+
+#[test]
 fn idle_and_ignored_events_do_not_request_redraw() {
     let _g = pm_hal::fake::start();
-    for name in ["flappy", "whack", "tetris"] {
+    for name in ["flappy", "glide", "whack", "tetris"] {
         let mut game = Game::new(name, "");
         assert!(!game.update(0.033, 0.0, true), "{name}");
         assert!(!game.event(7), "{name}");

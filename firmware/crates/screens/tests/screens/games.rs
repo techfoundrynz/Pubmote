@@ -120,8 +120,8 @@ fn the_catalog_is_sorted_by_title() {
 #[test]
 fn the_shipped_games_run_on_the_real_screen() {
     let _g = fake::start();
-    let app = games(&["flappy", "tetris", "whack"].map(|name| (name, shipped(name))));
-    for index in 0..3 {
+    let app = games(&["flappy", "glide", "tetris", "whack"].map(|name| (name, shipped(name))));
+    for index in 0..4 {
         launch(&app, index);
         assert_eq!(error(&app), "");
         let first = app.ui.render();

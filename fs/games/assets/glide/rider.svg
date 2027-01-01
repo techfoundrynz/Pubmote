@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 64">
+  <rect x="9" y="60" width="30" height="4" fill="#120c24"/>
+  <rect x="17" y="46" width="14" height="17" fill="#191627"/>
+  <rect x="19" y="46" width="2" height="17" fill="#3b3752"/>
+  <rect x="23" y="46" width="2" height="17" fill="#3b3752"/>
+  <rect x="27" y="46" width="2" height="17" fill="#3b3752"/>
+  <polygon points="12,45 36,45 34,53 14,53" fill="#2a2740"/>
+  <rect x="12" y="45" width="24" height="2" fill="#57527a"/>
+  <rect x="15" y="49" width="18" height="3" fill="#ff3b4e"/>
+  <rect x="20" y="49" width="8" height="2" fill="#ffb0a0"/>
+  <polygon points="14,41 24,41 24,45 13,45" fill="#f4f1ff"/>
+  <polygon points="25,41 34,41 35,45 25,45" fill="#d5cfee"/>
+  <polygon points="18,27 30,27 33,34 31,42 26,42 26,35 23,35 22,42 16,42 15,34" fill="#35508f"/>
+  <polygon points="25,28 30,28 33,34 31,42 27,42 28,34" fill="#263b70"/>
+  <polygon points="17,14 31,14 33,20 31,29 17,29 15,20" fill="#ffb02e"/>
+  <polygon points="27,14 31,14 33,20 31,29 27,29" fill="#dd8420"/>
+  <rect x="17" y="21" width="14" height="2" fill="#fff0c0"/>
+  <polygon points="17,15 19,19 12,25 7,23 8,20 12,21" fill="#ffc658"/>
+  <polygon points="31,15 29,19 36,25 41,23 40,20 36,21" fill="#dd8420"/>
+  <rect x="4" y="20" width="4" height="4" fill="#f0b890"/>
+  <rect x="40" y="20" width="4" height="4" fill="#f0b890"/>
+  <rect x="41" y="16" width="4" height="5" fill="#20d8d0"/>
+  <rect x="21" y="11" width="6" height="4" fill="#f0b890"/>
+  <ellipse cx="24" cy="7" rx="7" ry="6.5" fill="#f4f1ff"/>
+  <polygon points="26,1 29,2 31,6 30,11 27,13" fill="#c6bfe2"/>
+  <rect x="17" y="8" width="14" height="2" fill="#ff5d8f"/>
+</svg>

@@ -1,15 +1,32 @@
 # Installable games
 
-The games on the remote are Lua files in `fs/games`: Tetris, Flappy Penguin and Whack-a-Baguette. You can write your
-own and install it without building the firmware. On the remote, they are under **Menu > About**, five taps on the
-version, **Arcade**.
+The games on the remote are Lua files in `fs/games`: Tetris, Flappy Penguin, Whack-a-Baguette and
+[Dusk Glide](#dusk-glide). You can write your own and install it without building the firmware. On the remote, they are
+under **Menu > About**, five taps on the version, **Arcade**.
 
+- [Dusk Glide](#dusk-glide)
 - [Play and develop on a computer](#play-and-develop-on-a-computer)
 - [Install](#install)
 - [Writing a game](#writing-a-game)
 - [Functions](#functions)
 - [Limits](#limits)
 - [In the code](#in-the-code)
+
+## Dusk Glide
+
+A ride on one wheel along a coast road at dusk, seen from behind.
+
+| Input | Does |
+| --- | --- |
+| Stick | Steers: up or right goes right, down or left goes left |
+| Finger | The rider follows it to the side |
+| Button, tap on the score | Pause, and the Exit button |
+
+- **Battery**: riding uses it up, and the ride ends when it is empty. A bolt gives back 5 %, a car costs 25 %. Grass is
+  slow and uses three times as much.
+- **Points**: 1 for each metre, 10 for a bolt, 25 for passing a car closely.
+
+It gets faster, with more cars. From 400 m on, some change lanes.
 
 ## Play and develop on a computer
 
@@ -20,8 +37,8 @@ python -m pip install -r fs/games/requirements-dev.txt
 python scripts/play_game.py whack
 ```
 
-The name is `tetris`, `flappy`, `whack`, or the path of your file. `--size 600` makes the window larger. The game
-starts again when you save the file. Below it you see the memory of Lua and the number of drawing commands.
+The name is `tetris`, `flappy`, `whack`, `glide`, or the path of your file. `--size 600` makes the window larger.
+The game starts again when you save the file. Below it you see the memory of Lua and the number of drawing commands.
 
 | Key | Does |
 | --- | --- |
@@ -33,6 +50,7 @@ starts again when you save the file. Below it you see the memory of Lua and the 
 - **Tetris**: swipe down in the middle to drop, up to hold, tap to turn.
 - **Whack**: turn on the analog stick, choose a hole with the slider, and hit with Space.
 - **Flappy**: button, stick or touch.
+- **Glide**: hold the mouse button to steer, or use the analog stick and the slider.
 
 This preview is not the remote. It uses Lua 5.4 with larger numbers, draws a little differently, and shows sound and
 vibration as text. The [simulator](simulator.md#games) runs games with the Lua of the firmware, and also starts them
@@ -175,7 +193,7 @@ A game that breaks a limit stops with a message. The firmware goes on.
 | Lua and its limits | `crates/lua` |
 | Files, installing | `crates/storage/src/game_store.rs`, `crates/services/src/game_store.rs` |
 
-The background of Whack is packed into the game as textures. After a change of the pictures in `fs/games/assets`,
-run `python scripts/pack_game_assets.py`. It needs
+The background of Whack and the pictures of Dusk Glide are packed into the games as textures. After a change of the
+pictures in `fs/games/assets`, run `python scripts/pack_game_assets.py whack` or `glide`. For `whack` it needs
 [Slint viewer](https://github.com/slint-ui/slint/releases/tag/v1.18.1) 1.18.1, in PATH or with its path in
 `SLINT_VIEWER`.

@@ -307,7 +307,7 @@ class Preview:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('game', help='Game name (tetris, flappy, whack) or Lua file path')
+    parser.add_argument('game', help='Game name (tetris, flappy, whack, glide) or Lua file path')
     parser.add_argument('--size', type=int, default=466)
     args = parser.parse_args()
     path = Path(args.game)

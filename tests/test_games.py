@@ -15,9 +15,9 @@ from install_game import validate_package
 
 
 class Game(GameHost):
-    def __init__(self, name):
+    def __init__(self, name, *screen):
         self.saved = []
-        super().__init__(ROOT / 'fs' / 'games' / f'{name}.lua', 123)
+        super().__init__(ROOT / 'fs' / 'games' / f'{name}.lua', 123, *screen)
 
     def save_score(self, value):
         self.saved.append(value)
@@ -42,7 +42,7 @@ class GamesTest(unittest.TestCase):
             self.assertGreater(len(data), 0)
 
     def test_packages_run_and_render_with_bounded_memory(self):
-        for name in ('flappy', 'tetris', 'whack'):
+        for name in ('flappy', 'glide', 'tetris', 'whack'):
             with self.subTest(name=name):
                 game = Game(name)
                 self.assertEqual(game.metadata['api'], 1)
@@ -136,9 +136,132 @@ class GamesTest(unittest.TestCase):
         self.assertEqual(game.state.state, 1)
 
 
+CAR, BOLT = 3, 8
+
+
+class GlideTest(unittest.TestCase):
+    def ride(self, size=(466, 466, False), seed=42):
+        game = Game('glide', *size)
+        game.rng = seed
+        game.event(0)
+        return game
+
+    def empty_road(self):
+        game = self.ride()
+        game.state.next_row = game.state.next_bolt = 1e6
+        return game
+
+    def put(self, game, kind, x, z):
+        thing = game.state.things[1]
+        thing.id, thing.x, thing.aim, thing.z, thing.near = kind, x, x, z, False
+        return thing
+
+    def seconds(self, game, steer, limit):
+        for tick in range(limit * 30):
+            if game.state.state == 2:
+                return tick / 30
+            game.update(y=steer(game.state), joystick=True)
+        return limit
+
+    def careful(self, s):
+        """Looks at the three lanes ahead, as a player does."""
+        def cost(lane):
+            total = abs(lane - s.x) * 6
+            for thing in s.things.values():
+                if thing.id is None: continue
+                if thing.id == BOLT:
+                    total -= 5 if 0 < thing.z < 45 and abs(thing.x - lane) < .25 else 0
+                elif -1.5 < thing.z < 38:
+                    if min(abs(thing.x - lane), abs(thing.aim - lane)) < .5: total += 400 / (5 + max(0, thing.z))
+                    if thing.z < 4 and min(s.x, lane) - .35 < thing.x < max(s.x, lane) + .35: total += 200
+            return total
+        return max(-1, min(1, (min((-.62, 0, .62), key=cost) - s.x) * 4))
+
+    def test_a_passive_player_loses_soon_and_a_careful_one_rides_on(self):
+        for seed in (1, 2, 3):
+            self.assertTrue(15 < self.seconds(self.ride(seed=seed), lambda s: 0, 90) < 60)
+            self.assertGreater(self.seconds(self.ride(seed=seed), self.careful, 91), 90)
+
+    def test_bolts_charge_and_cars_cost(self):
+        game = self.empty_road()
+        s = game.state
+        s.battery = 50
+        bolt = self.put(game, BOLT, 0, .5)
+        game.update()
+        self.assertEqual((bolt.id, s.bolts, s.score), (None, 1, 10))
+        self.assertAlmostEqual(s.battery, 55, delta=.1)
+        car = self.put(game, CAR, 0, .5)
+        for _ in range(5): game.update()
+        self.assertAlmostEqual(s.battery, 30, delta=.5)  # Once for each car.
+        self.assertIsNotNone(car.id)
+
+    def test_a_close_pass_gives_points_once(self):
+        game = self.empty_road()
+        game.state.speed = 12
+        self.put(game, CAR, .42, .5)
+        for _ in range(8): game.update()
+        self.assertEqual((game.state.bonus, game.state.battery > 99), (25, True))
+
+    def test_stick_and_finger_steer(self):
+        for x, y, side in ((0, 1, 1), (0, -1, -1), (1, .2, 1), (-1, .2, -1)):
+            game = self.empty_road()
+            for _ in range(10): game.update(x=x, y=y, joystick=True)
+            self.assertGreater(game.state.x * side, .2)
+        game = self.empty_road()
+        game.event(5, 70, 60)
+        for _ in range(60): game.update()
+        self.assertAlmostEqual(game.state.x, 2 / 3, delta=.05)
+        game.event(7, 35, 60)
+        for _ in range(60): game.update()
+        self.assertAlmostEqual(game.state.x, -.5, delta=.05)
+        game.event(6)
+        game.update()
+        self.assertEqual(game.state.state, 1)
+
+    def test_grass_is_slow_and_costs_battery(self):
+        road, grass = self.empty_road(), self.empty_road()
+        for _ in range(150):
+            road.update(); grass.update(y=1, joystick=True)
+        self.assertLess(grass.state.speed, road.state.speed * .6)
+        self.assertLess(grass.state.battery, road.state.battery)
+
+    def test_pause_by_button_or_a_tap_at_the_top(self):
+        game = self.ride()
+        for kind in (0, 5):
+            game.event(kind, 50, 10)
+            self.assertEqual(game.state.state, 3)
+            self.assertIs(game.call('update', .033, 0, 0, True), False)
+            self.assertIn('exit', [name for name, _ in game.draw()])
+            game.event(kind, 50, 50)
+            self.assertEqual(game.state.state, 1)
+
+    def test_the_end_saves_a_better_score_and_waits_before_the_retry(self):
+        for bonus, saved in ((0, []), (500, [500])):
+            game = self.empty_road()
+            game.state.bonus, game.state.battery = bonus, .0001
+            for _ in range(5): game.update()
+            self.assertEqual((game.state.state, game.saved), (2, saved))
+            game.event(0)
+            self.assertEqual(game.state.state, 2)
+            for _ in range(25): game.update()
+            game.event(0)
+            self.assertEqual((game.state.state, game.state.battery, game.state.score), (1, 100, 0))
+
+    def test_every_panel_gets_a_cheap_frame_of_the_same_kinds(self):
+        for size in ((240, 240, False), (466, 466, False), (410, 502, True)):
+            game = self.ride(size)
+            kinds = set()
+            for tick in range(900):
+                game.state.battery = 100
+                game.update(y=math.sin(tick / 20), joystick=True)
+                kinds.add(tuple(name for name, _ in game.draw() if name != 'rect'))
+                self.assertLess(len(game.commands), 260)
+            self.assertEqual(len(kinds), 1)
+
+
 class PreviewTest(unittest.TestCase):
     def test_idle_and_ignored_events_do_not_request_redraw(self):
-        for name in ('flappy', 'whack', 'tetris'):
+        for name in ('flappy', 'glide', 'whack', 'tetris'):
             host = GameHost(ROOT / 'fs' / 'games' / f'{name}.lua')
             self.assertIs(host.call('update', .033, 0, 0, True), False)
             self.assertIs(host.call('event', 7, 0, 0), False)
