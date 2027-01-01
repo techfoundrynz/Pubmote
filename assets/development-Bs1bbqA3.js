@@ -432,8 +432,9 @@ pixels.</p>
 <p><strong>Use a new release</strong> of the fork:</p>
 <ol>
 <li>Change the tag <code>mcu-v...</code> in each <code>Cargo.toml</code> that names it: <code>firmware</code>, <code>firmware/simulator</code>,
-<code>firmware/simulator/window</code> and <code>firmware/simulator/browser</code>. All must name the same one.</li>
-<li>Run <code>cargo fetch</code> in these four folders and <code>cargo +esp fetch</code> in <code>firmware/crates/firmware</code>. It writes the five
+<code>firmware/simulator/window</code>, <code>firmware/simulator/browser</code> and <code>firmware/crates/firmware</code>. All must name the same
+one.</li>
+<li>Run <code>cargo fetch</code> in the first four folders and <code>cargo +esp fetch</code> in <code>firmware/crates/firmware</code>. It writes the five
 <code>Cargo.lock</code> files.</li>
 <li>Run the checks above. Commit the lock files too.</li>
 </ol>
