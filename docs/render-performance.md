@@ -141,7 +141,6 @@ Measured with the older firmware. The design is the same, so think twice before 
 | Many small rectangles around an arc | No gain: each costs a transfer |
 | Finding the pixels of an arc by its angles | Slower |
 | Time stamps for each line, to measure better | 0.8 ms per frame. That is why `render` is computed from the rest |
-| Highest optimisation level for the core of Slint | Slightly slower, and 59 KB more |
 
 **What costs most in the menu is text**: without it, scrolling went from 38.8 to 55.4 FPS before the text caches
 existed. The fade under the header costs 3.2 FPS and was kept, because it looks better.
