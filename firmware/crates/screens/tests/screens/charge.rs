@@ -40,12 +40,15 @@ fn battery_label_and_current_follow_the_charger() {
         (RemoteChargeState::Charging, 480, "Charging", "480 mA"),
         (RemoteChargeState::NotCharging, 480, "Power connected", ""),
         (RemoteChargeState::Done, 480, "Charged", ""),
+        (RemoteChargeState::SlowWarm, 480, "Charging slowly", "480 mA"),
+        (RemoteChargeState::PausedWarm, 480, "Charging paused", ""),
     ] {
         stats_publish_power(4000, 73, charge, current);
         state.invoke_charge_poll();
         let shown = (state.get_charge_percent(), state.get_charge_label(), state.get_charge_current());
         assert_eq!(shown, (73, label.into(), text.into()));
     }
+    assert_eq!(state.get_charge_time_estimate(), "Remote is warm");
     // The first tap closes the page, because the display is on.
     state.invoke_charge_tapped();
     app.assert_screen(Screen::Stats);

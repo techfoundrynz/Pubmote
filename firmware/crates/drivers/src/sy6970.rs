@@ -20,11 +20,26 @@ const REG_BATFET: u8 = 0x09;
 const REG_STATUS: u8 = 0x0B;
 const REG_FAULT: u8 = 0x0C;
 const REG_BATTERY_VOLTAGE: u8 = 0x0E;
+const REG_ADC_TEMPERATURE: u8 = 0x10;
 const REG_ADC_CURRENT: u8 = 0x12;
 const REG_LIMITS: u8 = 0x13;
 const REG_CHIP: u8 = 0x14;
 /// PG_STAT in REG0B.
 const POWER_GOOD: i32 = 0x04;
+const CHARGE_CURRENT_MA: i32 = 1024;
+/// The temperature in REG0C: below about 0 °C and above 60 °C. The chip stops charging by itself.
+const COLD: i32 = 5;
+const HOT: i32 = 6;
+/// The temperature in REG10: 50 °C and 47 °C. Lower is warmer.
+const WARM_NTC: i32 = 43;
+const COOLED_NTC: i32 = 48;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Limit {
+    Full,
+    Slow,
+    Paused,
+}
 
 /// The board settings of the driver.
 #[derive(Clone, Copy, Debug)]
@@ -79,6 +94,8 @@ pub struct Sy6970<I> {
     /// The last REG0B and the last two REG0C values, to log changes once.
     power_status: i32,
     logged_faults: (i32, i32),
+    /// Lower while it is warm.
+    limit: Limit,
 }
 
 fn now_ms() -> u32 {
@@ -93,6 +110,7 @@ impl<I: I2c> Sy6970<I> {
             faults: Faults { latched: -1, current: -1, sample_ms: 0, last: 0, last_ms: 0 },
             power_status: -1,
             logged_faults: (0, 0),
+            limit: Limit::Full,
         }
     }
     pub async fn probe_wake_power(&mut self) -> Option<bool> {
@@ -196,7 +214,7 @@ impl<I: I2c> Sy6970<I> {
         self.registers.update_unchecked(REG_CHARGE_VOLTAGE, |v| v & 0x03 | ((4224 - 3840) / 16) << 2).await;
         #[allow(clippy::eq_op, reason = "128 mA in steps of 64 mA above 64 mA")]
         self.registers.update_unchecked(REG_PRECHARGE, |v| v & 0x0F | ((128 - 64) / 64) << 4).await;
-        self.registers.update_unchecked(REG_CHARGE_CURRENT, |v| v & 0x80 | (1024 / 64)).await;
+        self.registers.update_unchecked(REG_CHARGE_CURRENT, |v| v & 0x80 | (CHARGE_CURRENT_MA / 64)).await;
         self.registers.clear_bit(REG_ADC, 3).await; // No high-voltage adapter request (HVDCP).
         self.registers.update_unchecked(REG_ADC, |v| v | 1 << 6 | 1 << 7).await; // Continuous ADC, needed to read voltages.
         self.registers.set_bit(REG_CONTROL, 4).await;
@@ -205,6 +223,10 @@ impl<I: I2c> Sy6970<I> {
         // even when zero, to clear a value left by earlier firmware.
         let _ = self.set_ir_compensation(config.ir_comp_mohm, config.ir_comp_clamp_mv).await;
         self.set_advanced_charging_config().await;
+        // Same charge voltage when warm. Otherwise a full battery counts as overvoltage, and the charger cuts it off
+        // from the remote. `limit_when_warm` protects the battery instead.
+        self.registers.set_bit(REG_BATFET, 4).await;
+        self.limit = Limit::Full;
         pm_hal::logi!(TAG, "SY6970 initialized successfully");
         Ok(())
     }
@@ -214,6 +236,33 @@ impl<I: I2c> Sy6970<I> {
         self.configure().await?;
         pm_hal::logi!(TAG, "SY6970 charge driver initialized successfully");
         Ok(())
+    }
+
+    /// Half the current while it is warm, and a pause at 4.0 V, because a warm battery must not be full for long.
+    async fn limit_when_warm(&mut self, voltage: u16) {
+        let ntc = self.registers.read(REG_ADC_TEMPERATURE).await & 0x7F;
+        // No conversion yet, or the read failed.
+        if ntc == 0 || ntc == 0x7F {
+            return;
+        }
+        let warm = if self.limit == Limit::Full { ntc <= WARM_NTC } else { ntc < COOLED_NTC };
+        let pause_at = if self.limit == Limit::Paused { 3900 } else { 4000 };
+        let limit = match warm {
+            true if voltage >= pause_at => Limit::Paused,
+            true => Limit::Slow,
+            false => Limit::Full,
+        };
+        if limit == self.limit {
+            return;
+        }
+        let current = if limit == Limit::Full { CHARGE_CURRENT_MA } else { CHARGE_CURRENT_MA / 2 };
+        let on = ((limit != Limit::Paused) as i32) << 4;
+        if self.registers.update(REG_CHARGE_CURRENT, |v| v & 0x80 | (current / 64)).await
+            && self.registers.update(REG_CONTROL, |v| v & !0x10 | on).await
+        {
+            self.limit = limit;
+            pm_hal::logi!(TAG, "Charge limit: {limit:?}");
+        }
     }
 
     pub async fn power_state(&mut self) -> RemotePowerState {
@@ -276,6 +325,17 @@ impl<I: I2c> Sy6970<I> {
         }
         self.power_status = power_status;
         self.logged_faults = (latched, current);
+        if state.is_powered {
+            self.limit_when_warm(state.voltage).await;
+            let temperature = if current < 0 { 0 } else { current & 0x07 };
+            state.charge_state = match (state.charge_state, temperature) {
+                (RemoteChargeState::Charging, _) if self.limit == Limit::Slow => RemoteChargeState::SlowWarm,
+                (RemoteChargeState::NotCharging, HOT) => RemoteChargeState::PausedWarm,
+                (RemoteChargeState::NotCharging, COLD) => RemoteChargeState::PausedCold,
+                (RemoteChargeState::NotCharging, _) if self.limit == Limit::Paused => RemoteChargeState::PausedWarm,
+                (other, _) => other,
+            };
+        }
         // C has a debug log line here with six more register reads. It is not in the
         // firmware: the highest compiled log level is "info".
         state

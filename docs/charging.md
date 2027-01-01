@@ -116,6 +116,14 @@ Look **before** you unplug or restart, because that can clear the cause.
 3. Connect a computer and run `diagnostics` in the [console](development.md#log-and-console). When power is there
    but charging does not start, the firmware writes the registers of the chip to the log by itself.
 
+With the SY6970, the page also says why it charges slowly or not at all:
+
+| Text | Meaning |
+| --- | --- |
+| **Charging slowly**, Remote is warm | Above about 50 °C, it charges with 512 mA and not with 1024 mA, until it is below 47 °C |
+| **Charging paused**, Remote is warm | Warm and above 4.0 V, until it is below 3.9 V or cooler. Or above about 60 °C |
+| **Charging paused**, Remote is cold | Below about 0 °C |
+
 ## Checks on a remote
 
 For a Pingumote, after a change of this part:
