@@ -136,6 +136,10 @@ impl Transmitter {
         self.last_message = pass.input;
         self.last_send_time = pass.now;
     }
+    /// An ESP-NOW frame did not reach the board: the next pass sends the input, even if it has not changed.
+    pub fn frame_lost(&mut self) {
+        self.last_send_time -= self.espnow_keepalive_ms;
+    }
     /// Returns true if the error should be logged: at most once a second, or a series
     /// of failures would fill the log.
     pub fn input_failed(&mut self, pass: &Pass) -> bool {

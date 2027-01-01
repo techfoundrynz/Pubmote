@@ -164,6 +164,8 @@ impl World {
             "K" => {
                 if !self.ble {
                     fake::espnow::send_done(&self.board, flag(1));
+                    // The recorded firmware did not send a lost frame again.
+                    fake::espnow::send_done(&self.board, true);
                 } else if let Some(cb) = SENT.get() {
                     cb(&self.board, flag(1));
                 }
