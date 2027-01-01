@@ -3,6 +3,7 @@ packages:
   - 'api'
 # pnpm 10+ runs dependency install scripts only when listed here.
 allowBuilds:
+  '@espressif/esptool-js': false
   esbuild: true
   sharp: true
   workerd: true

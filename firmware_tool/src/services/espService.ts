@@ -1,5 +1,5 @@
 /* oxlint-disable no-control-regex */
-import { ESPLoader, Transport, LoaderOptions } from 'esptool-js';
+import { ESPLoader, Transport } from '@espressif/esptool-js';
 import type { SettingsTransport } from './settingsProtocol';
 import { parseDiagnostics } from './diagnosticsProtocol';
 import { delay } from '../utils/delay';
@@ -69,6 +69,25 @@ const getEspLogInfo = (
   };
 };
 
+const readBytes = async (file: File) => new Uint8Array(await file.arrayBuffer());
+
+// The entry of a partition in the partition table, if it has one.
+const findPartition = (table: Uint8Array, type: number, subtype: number, name: string) => {
+  const view = new DataView(table.buffer, table.byteOffset, table.byteLength);
+  for (let offset = 0; offset + 32 <= table.length; offset += 32) {
+    if (view.getUint16(offset, true) !== 0x50aa) break;
+    const label = new TextDecoder()
+      .decode(table.slice(offset + 12, offset + 28))
+      .replace(/\0.*$/, '');
+    if (table[offset + 2] === type && table[offset + 3] === subtype && label === name) {
+      return {
+        address: view.getUint32(offset + 4, true),
+        size: view.getUint32(offset + 8, true),
+      };
+    }
+  }
+};
+
 // Return true if the listener handled the log, false to ignore it
 export type LogListener = (data: string, type: LogEntry['type']) => boolean;
 
@@ -84,7 +103,6 @@ export class ESPService {
   private consoleFrame?: (data: string) => boolean;
   private cancelConsoleTransaction?: () => void;
   private consoleNeedsResync = false;
-  private monitorSerial: boolean = false;
   private logBuffer: string = '';
   private logDecoder = new TextDecoder();
   private port: SerialPort | null = null;
@@ -114,14 +132,9 @@ export class ESPService {
     }
   };
 
-  public async setElf(file: File | null) {
-    if (file) {
-      await this.stacktraceService.setElfFile(file);
-      this.log('ELF file loaded for backtrace decoding', 'success');
-    } else {
-      // Maybe clear it? The service doesn't have clear method yet but overriding works.
-      // For now do nothing or we could add clear to StacktraceService
-    }
+  public async setElf(file: File) {
+    await this.stacktraceService.setElfFile(file);
+    this.log('ELF file loaded for backtrace decoding', 'success');
   }
 
   public addLogListener = (listener: LogListener) => {
@@ -177,33 +190,19 @@ export class ESPService {
 
         // Check for backtrace
         if (logInfo.data.includes('Backtrace:')) {
-          console.log('[DEBUG] Backtrace detected in buffered line:', logInfo.data);
-          console.log('[DEBUG] ELF loaded:', this.stacktraceService.isElfLoaded());
           if (this.stacktraceService.isElfLoaded()) {
             try {
               const decoded = await this.stacktraceService.decode(logInfo.data);
-              console.log('[DEBUG] Decoded result:', decoded);
               this.log(decoded, 'info');
             } catch (error) {
-              console.error('[DEBUG] Decode error:', error);
               this.log(`Backtrace decode error: ${error}`, 'error');
             }
           } else {
             this.log('Backtrace detected but no ELF file loaded.', 'info');
-            // If we have backtrace but no ELF, try to auto-download if we have version info
-            // But we don't have access to deviceInfo here easily unless we store it
           }
         }
 
-        // Matches "rst:0x" or "rst: 0x" anywhere in the line
-        if (
-          logInfo.data.includes('rst:0x') ||
-          logInfo.data.includes('rst: 0x') ||
-          logInfo.data.includes('rst:')
-        ) {
-          console.log('[DEBUG] Reboot detected (buffered):', logInfo.data);
-          this.onReboot?.();
-        }
+        if (logInfo.data.includes('rst:')) this.onReboot?.();
       }
     }
 
@@ -322,6 +321,7 @@ export class ESPService {
       throw new Error('Connection already in progress');
     }
 
+    let transport: Transport | undefined;
     try {
       this.isConnecting = true;
       ++this.commandGeneration;
@@ -338,44 +338,14 @@ export class ESPService {
       this.port = port;
       this.port.addEventListener('disconnect', this.handlePortDisconnect);
 
-      const transport = new Transport(port, true);
+      transport = new Transport(port);
 
+      this.terminal?.clear();
       this.log('Initializing connection...');
-      const loaderOptions: LoaderOptions = {
-        transport,
-        baudrate: 115200,
-        romBaudrate: 115200,
-        terminal: {
-          clean: () => this.terminal?.clear(),
-          writeLine: this.processEspLog, // TODO - insert newline?
-          write: this.processEspLog,
-        },
-      };
+      const loader = this.createLoader(transport);
 
-      const loader = new ESPLoader(loaderOptions);
-
-      await loader.main();
-      await loader.sync();
-
-      this.log('Detecting chip...');
-      const chipId = await loader.chip.getChipDescription(loader);
-      this.log(`Found ${chipId}`, 'success');
-
-      this.log('Reading MAC address...');
+      const chipId = await loader.main();
       const macAddress = await loader.chip.readMac(loader);
-      this.log(`MAC address: ${macAddress.toUpperCase()}`, 'success');
-
-      this.log('Reading Chip Description...');
-      const chipDescription = await loader.chip.getChipDescription(loader);
-      this.log(`Chip Description: ${chipDescription}`, 'success');
-
-      this.log('Reading Chip Features...');
-      const chipFeatures = await loader.chip.getChipFeatures(loader);
-      this.log(`Chip Features: ${chipFeatures}`, 'success');
-
-      this.log('Reading Crystal Frequency...');
-      const crystalFreq = await loader.chip.getCrystalFreq(loader);
-      this.log(`Crystal Frequency: ${crystalFreq}`, 'success');
 
       // Determine whether the chip already holds valid firmware. We're still in
       // bootloader (stub) mode here, so we can read flash directly. A fresh chip
@@ -400,8 +370,8 @@ export class ESPService {
         );
       } else {
         this.log('Rebooting into normal mode...');
-        await loader.hardReset();
-        await loader.transport.disconnect();
+        await loader.after('hard_reset');
+        await transport.disconnect();
         await delay(1000); // Give device time to boot
 
         // Reconnect in normal mode to get firmware info
@@ -454,14 +424,29 @@ export class ESPService {
         'error',
       );
       await this.disconnect();
+      // Without this the port stays open and the next attempt fails.
+      await transport?.disconnect().catch(() => {});
       throw error;
     } finally {
       this.isConnecting = false;
     }
   };
 
+  // A loader can enter the bootloader only once.
+  private createLoader(transport: Transport) {
+    return new ESPLoader({
+      transport,
+      baudrate: 115200,
+      terminal: {
+        clean: () => {},
+        writeLine: (line) => this.log(line),
+        write: (text) => this.log(text),
+      },
+    });
+  }
+
   // Detect whether the chip already contains valid firmware. Must be called
-  // while the loader is in bootloader/stub mode (i.e. right after main()/sync()).
+  // while the loader is in bootloader/stub mode (i.e. right after main()).
   // A programmed ESP has the ESP image magic byte (0xE9) at the start of the
   // bootloader region (0x0); an erased/fresh chip reads 0xFF everywhere.
   private async hasValidFirmware(loader: ESPLoader): Promise<boolean> {
@@ -712,122 +697,99 @@ export class ESPService {
       throw new Error('Not connected to device');
     }
 
-    const loader = this.espLoader;
+    let loader = this.espLoader;
     this.isFlashing = true;
     ++this.commandGeneration;
     this.cancelConsoleTransaction?.();
     try {
       await this.commandWrites;
-      this.removeSerialMonitor();
       if (this.bootloaderReady) {
         this.log('Using existing bootloader connection...');
       } else {
-        await delay(200); // Let the serial monitor stop before closing its port.
         await loader.transport.disconnect();
         this.log('Rebooting into bootloader...');
+        loader = this.createLoader(loader.transport);
+        this.espLoader = loader;
         await loader.main();
-        await loader.sync();
         if (this.espLoader !== loader)
           throw new Error('Device disconnected while entering bootloader');
         this.bootloaderReady = true;
       }
 
-      // Resolve the filesystem from the supplied (or existing) partition table before erasing.
-      let littlefsAddress: number | undefined;
-      if (firmware.littlefs) {
-        const table = firmware.partitionTable
-          ? new Uint8Array(await firmware.partitionTable.arrayBuffer())
-          : new Uint8Array(await loader.readFlash(0x8000, 0x1000));
-        const view = new DataView(table.buffer, table.byteOffset, table.byteLength);
-        for (let offset = 0; offset + 32 <= table.length; offset += 32) {
-          if (view.getUint16(offset, true) !== 0x50aa) break;
-          const label = new TextDecoder()
-            .decode(table.slice(offset + 12, offset + 28))
-            .replace(/\0.*$/, '');
-          if (table[offset + 2] !== 1 || table[offset + 3] !== 0x83 || label !== 'littlefs')
-            continue;
-          const address = view.getUint32(offset + 4, true);
-          const size = view.getUint32(offset + 8, true);
-          if (
-            firmware.littlefs.size !== size ||
-            address < 0x10000 ||
-            address % 4096 ||
-            size % 4096 ||
-            address + size > 0x1000000
-          ) {
-            throw new Error('LittleFS image does not match the device partition layout');
-          }
-          littlefsAddress = address;
-          break;
-        }
-        if (littlefsAddress === undefined) throw new Error('No LittleFS partition found');
-      }
-
-      const files: Array<{
-        data: string;
-        address: number;
-        name: string;
-      }> = [];
-
+      // Resolve the partitions from the supplied (or existing) partition table before erasing.
+      const table = firmware.partitionTable
+        ? await readBytes(firmware.partitionTable)
+        : await loader.readFlash(0x8000, 0x1000);
+      const files: Array<{ data: Uint8Array; address: number; name: string }> = [];
       if (firmware.bootloader) {
         files.push({
-          data: await this.readFileAsString(firmware.bootloader),
+          data: await readBytes(firmware.bootloader),
           address: 0x0,
           name: 'Bootloader',
         });
       }
       if (firmware.partitionTable) {
-        files.push({
-          data: await this.readFileAsString(firmware.partitionTable),
-          address: 0x8000,
-          name: 'Partition Table',
-        });
+        files.push({ data: table, address: 0x8000, name: 'Partition Table' });
       }
-
       if (firmware.application) {
         files.push({
-          data: await this.readFileAsString(firmware.application),
+          data: await readBytes(firmware.application),
           address: 0x10000,
           name: 'Application',
         });
       }
-
-      if (firmware.littlefs && littlefsAddress !== undefined) {
+      if (firmware.littlefs) {
+        const partition = findPartition(table, 1, 0x83, 'littlefs');
+        if (!partition) throw new Error('No LittleFS partition found');
+        const { address, size } = partition;
+        if (
+          firmware.littlefs.size !== size ||
+          address < 0x10000 ||
+          address % 4096 ||
+          size % 4096 ||
+          address + size > 0x1000000
+        ) {
+          throw new Error('LittleFS image does not match the device partition layout');
+        }
         files.push({
-          data: await this.readFileAsString(firmware.littlefs),
-          address: littlefsAddress,
+          data: await readBytes(firmware.littlefs),
+          address,
           name: 'LittleFS filesystem',
         });
       }
-
-      if (eraseFlash) {
-        this.log('Erasing flash...');
-        await loader.eraseFlash();
+      // After a Wi-Fi update the remote starts the second slot. Blank this so that it starts the
+      // application written above, and last, so that a failed write leaves the old one running.
+      const otaData = findPartition(table, 1, 0, 'otadata');
+      if (firmware.application && otaData) {
+        files.push({
+          data: new Uint8Array(otaData.size).fill(0xff),
+          address: otaData.address,
+          name: 'Boot selection',
+        });
       }
 
+      const totalSize = files.reduce((sum, { data }) => sum + data.length, 0);
       this.log('Writing firmware...');
       await loader.writeFlash({
         fileArray: files.map(({ data, address }) => ({ data, address })),
         flashSize: 'keep',
-        eraseAll: false, // Handled above
+        eraseAll: eraseFlash,
         compress: true,
         flashFreq: 'keep',
         flashMode: 'keep',
-        reportProgress: (fileIndex: number, written: number, total: number) => {
-          const progress = written / total;
-          const overallProgress = (fileIndex + progress) / files.length;
-          onFlashProgess?.({
+        reportProgress: (fileIndex, written) => {
+          const before = files.slice(0, fileIndex).reduce((sum, { data }) => sum + data.length, 0);
+          onFlashProgess({
             status: `Writing ${files[fileIndex].name}...`,
-            progress: overallProgress,
+            progress: Math.min((before + written) / totalSize, 1),
           });
-          this.log(`Writing ${files[fileIndex].name}: ${Math.round(progress * 100)}%`);
         },
       });
 
       this.log('Flash complete', 'success');
       this.log('Resetting device...');
       this.bootloaderReady = false;
-      await loader.hardReset();
+      await loader.after('hard_reset');
       this.log('Device reset and ready', 'success');
     } catch (error) {
       this.bootloaderReady = false;
@@ -841,15 +803,6 @@ export class ESPService {
     }
   }
 
-  private async readFileAsString(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsBinaryString(file);
-    });
-  }
-
   isConnected(): boolean {
     return this.espLoader !== null;
   }
@@ -857,23 +810,8 @@ export class ESPService {
   addSerialMonitor() {
     this.logBuffer = '';
     this.logDecoder = new TextDecoder();
-    const monitor = async () => {
-      while (this.monitorSerial) {
-        const val = await this.espLoader!.transport.rawRead();
-        if (typeof val !== 'undefined') {
-          this.processEspLog(val);
-        } else {
-          break;
-        }
-      }
-      this.monitorSerial = false;
-    };
-    this.monitorSerial = true;
-    monitor();
-  }
-
-  removeSerialMonitor() {
-    this.monitorSerial = false;
+    // Runs until the port is closed.
+    void this.espLoader!.transport.rawRead(this.processEspLog, () => false);
   }
 
   async disconnect(): Promise<void> {
@@ -885,7 +823,6 @@ export class ESPService {
     this.espLoader = null;
     this.port = null;
     this.bootloaderReady = false;
-    this.removeSerialMonitor();
     if (port) {
       port.removeEventListener('disconnect', this.handlePortDisconnect);
     }

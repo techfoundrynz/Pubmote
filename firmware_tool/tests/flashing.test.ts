@@ -13,23 +13,16 @@ const mocks = vi.hoisted(() => {
     port: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
     loader: {
       transport,
-      main: vi.fn(async () => {}),
-      sync: vi.fn(async () => {}),
-      hardReset: vi.fn(async () => {}),
+      main: vi.fn(async () => 'ESP32-S3'),
+      after: vi.fn(async () => {}),
       readFlash: vi.fn(async () => new Uint8Array(16).fill(0xff)),
-      eraseFlash: vi.fn(async () => {}),
       writeFlash: vi.fn<(options: unknown) => Promise<void>>(async () => {}),
-      chip: {
-        getChipDescription: vi.fn(async () => 'ESP32-S3'),
-        readMac: vi.fn(async () => '28:84:85:85:c8:1c'),
-        getChipFeatures: vi.fn(async () => 'Wi-Fi,BLE'),
-        getCrystalFreq: vi.fn(async () => 40),
-      },
+      chip: { readMac: vi.fn(async () => '28:84:85:85:c8:1c') },
     },
   };
 });
 
-vi.mock('esptool-js', () => ({
+vi.mock('@espressif/esptool-js', () => ({
   Transport: class {
     constructor() {
       return mocks.transport;
@@ -37,7 +30,7 @@ vi.mock('esptool-js', () => ({
   },
   ESPLoader: class {
     constructor() {
-      return mocks.loader;
+      return { ...mocks.loader };
     }
   },
 }));
@@ -67,19 +60,47 @@ function device() {
     hardware: 'test',
   });
   vi.spyOn(service, 'checkCoredump').mockResolvedValue(false);
-  vi.spyOn(
-    service as unknown as { readFileAsString(file: File): Promise<string> },
-    'readFileAsString',
-  ).mockResolvedValue('firmware bytes');
   return service;
 }
 
+const LITTLEFS_SIZE = 0x200000;
+const bytes = (value: number) => new Uint8Array(4).fill(value);
+
+function partitionTable(...entries: [string, number, number, number][]) {
+  const table = new Uint8Array(0x1000).fill(0xff);
+  const view = new DataView(table.buffer);
+  entries.forEach(([label, subtype, address, size], i) => {
+    const offset = i * 32;
+    table.fill(0, offset, offset + 32);
+    view.setUint16(offset, 0x50aa, true);
+    table.set([1, subtype], offset + 2);
+    view.setUint32(offset + 4, address, true);
+    view.setUint32(offset + 8, size, true);
+    table.set(new TextEncoder().encode(label), offset + 12);
+  });
+  return table;
+}
+
+const table = partitionTable(
+  ['otadata', 0, 0xe000, 0x2000],
+  ['littlefs', 0x83, 0xdf0000, LITTLEFS_SIZE],
+);
+
 const firmware: FirmwareFiles = {
-  bootloader: { name: 'bootloader.bin' } as File,
-  partitionTable: { name: 'partitions.bin' } as File,
-  application: { name: 'firmware.bin' } as File,
+  bootloader: new File([bytes(1)], 'bootloader.bin'),
+  partitionTable: new File([table], 'partitions.bin'),
+  application: new File([bytes(2)], 'firmware.bin'),
   elf: null,
 };
+
+const games = (size = LITTLEFS_SIZE) => new File([new Uint8Array(size)], 'littlefs.bin');
+
+function written() {
+  const [{ fileArray }] = mocks.loader.writeFlash.mock.calls[0] as [
+    { fileArray: { data: Uint8Array; address: number }[] },
+  ];
+  return fileArray;
+}
 
 test('a fresh-device install reuses the synchronized bootloader without closing or resetting it', async () => {
   const service = device();
@@ -87,20 +108,16 @@ test('a fresh-device install reuses the synchronized bootloader without closing 
   await service.flash(firmware, true, vi.fn());
 
   expect(mocks.loader.main).toHaveBeenCalledTimes(1);
-  expect(mocks.loader.sync).toHaveBeenCalledTimes(1);
   expect(mocks.transport.disconnect).not.toHaveBeenCalled();
-  expect(mocks.loader.eraseFlash).toHaveBeenCalledTimes(1);
-  expect(mocks.loader.writeFlash).toHaveBeenCalledWith(
-    expect.objectContaining({
-      fileArray: [
-        { data: 'firmware bytes', address: 0 },
-        { data: 'firmware bytes', address: 0x8000 },
-        { data: 'firmware bytes', address: 0x10000 },
-      ],
-    }),
-  );
-  expect(mocks.loader.hardReset).toHaveBeenCalledTimes(1);
-  expect(mocks.loader.hardReset.mock.invocationCallOrder[0]).toBeGreaterThan(
+  expect(mocks.loader.writeFlash).toHaveBeenCalledWith(expect.objectContaining({ eraseAll: true }));
+  expect(written()).toEqual([
+    { data: bytes(1), address: 0 },
+    { data: table, address: 0x8000 },
+    { data: bytes(2), address: 0x10000 },
+    { data: new Uint8Array(0x2000).fill(0xff), address: 0xe000 },
+  ]);
+  expect(mocks.loader.after).toHaveBeenCalledTimes(1);
+  expect(mocks.loader.after.mock.invocationCallOrder[0]).toBeGreaterThan(
     mocks.loader.writeFlash.mock.invocationCallOrder[0],
   );
 });
@@ -112,10 +129,13 @@ test('a running firmware upgrade still re-enters the bootloader', async () => {
   await service.flash(firmware, false, vi.fn());
 
   expect(mocks.loader.main).toHaveBeenCalledTimes(2);
-  expect(mocks.loader.sync).toHaveBeenCalledTimes(2);
+  // The library throws when one loader enters the bootloader twice.
+  expect(new Set(mocks.loader.main.mock.contexts).size).toBe(2);
   expect(mocks.transport.disconnect).toHaveBeenCalledTimes(2);
-  expect(mocks.loader.eraseFlash).not.toHaveBeenCalled();
   expect(mocks.loader.writeFlash).toHaveBeenCalledTimes(1);
+  expect(mocks.loader.writeFlash).toHaveBeenCalledWith(
+    expect.objectContaining({ eraseAll: false }),
+  );
 });
 
 test("console commands cannot corrupt a fresh device's bootloader session", async () => {
@@ -137,80 +157,63 @@ test('disconnect clears the ready bootloader state before a later normal connect
   expect(mocks.loader.main).toHaveBeenCalledTimes(3);
 });
 
-function gamesFirmware(size = 0x200000): FirmwareFiles {
-  const table = new Uint8Array(32);
-  const view = new DataView(table.buffer);
-  view.setUint16(0, 0x50aa, true);
-  table[2] = 1;
-  table[3] = 0x83;
-  view.setUint32(4, 0xdf0000, true);
-  view.setUint32(8, 0x200000, true);
-  table.set(new TextEncoder().encode('littlefs'), 12);
-  return {
-    ...firmware,
-    partitionTable: { arrayBuffer: async () => table.buffer } as File,
-    littlefs: { name: 'littlefs.bin', size } as File,
-  };
-}
+test('a failed connection closes the port, so that the next one can open it', async () => {
+  mocks.loader.main.mockRejectedValueOnce(new Error('Failed to connect with the device'));
+  const service = device();
+  await expect(service.connect()).rejects.toThrow('Failed to connect');
+  expect(mocks.transport.disconnect).toHaveBeenCalledTimes(1);
+});
+
+test('progress follows the size of the files', async () => {
+  const service = device();
+  await service.connect();
+  const onProgress = vi.fn();
+  await service.flash({ ...firmware, littlefs: games() }, false, onProgress);
+  const [{ reportProgress }] = mocks.loader.writeFlash.mock.calls[0] as [
+    { reportProgress(file: number, written: number, total: number): void },
+  ];
+  reportProgress(3, LITTLEFS_SIZE / 2, LITTLEFS_SIZE);
+  expect(onProgress.mock.calls[0][0].status).toBe('Writing LittleFS filesystem...');
+  expect(onProgress.mock.calls[0][0].progress).toBeCloseTo(0.5, 2);
+});
 
 test('bundled games are always flashed to LittleFS without erasing high scores', async () => {
   const service = device();
   await service.connect();
-  await service.flash(gamesFirmware(), false, vi.fn());
-  expect(mocks.loader.eraseFlash).not.toHaveBeenCalled();
+  await service.flash({ ...firmware, littlefs: games() }, false, vi.fn());
   expect(mocks.loader.writeFlash).toHaveBeenCalledWith(
-    expect.objectContaining({
-      fileArray: [
-        { data: 'firmware bytes', address: 0 },
-        { data: 'firmware bytes', address: 0x8000 },
-        { data: 'firmware bytes', address: 0x10000 },
-        { data: 'firmware bytes', address: 0xdf0000 },
-      ],
-      eraseAll: false,
-    }),
+    expect.objectContaining({ eraseAll: false }),
   );
+  expect(written().map(({ address }) => address)).toEqual([0, 0x8000, 0x10000, 0xdf0000, 0xe000]);
 });
 
 test('a mismatched filesystem image fails before any erase or write', async () => {
   const service = device();
   await service.connect();
-  await expect(service.flash(gamesFirmware(123), true, vi.fn())).rejects.toThrow('does not match');
-  expect(mocks.loader.eraseFlash).not.toHaveBeenCalled();
+  await expect(service.flash({ ...firmware, littlefs: games(123) }, true, vi.fn())).rejects.toThrow(
+    'does not match',
+  );
   expect(mocks.loader.writeFlash).not.toHaveBeenCalled();
 });
 
 test('filesystem-only installs read the existing partition table', async () => {
   const service = device();
   await service.connect();
-  const bundle = gamesFirmware();
-  mocks.loader.readFlash.mockResolvedValue(
-    new Uint8Array(await bundle.partitionTable!.arrayBuffer()),
-  );
+  mocks.loader.readFlash.mockResolvedValue(table);
   await service.flash(
-    {
-      bootloader: null,
-      partitionTable: null,
-      application: null,
-      elf: null,
-      littlefs: bundle.littlefs,
-    },
+    { bootloader: null, partitionTable: null, application: null, elf: null, littlefs: games() },
     false,
     vi.fn(),
   );
   expect(mocks.loader.readFlash).toHaveBeenLastCalledWith(0x8000, 0x1000);
-  expect(mocks.loader.writeFlash).toHaveBeenCalledWith(
-    expect.objectContaining({
-      fileArray: [{ data: 'firmware bytes', address: 0xdf0000 }],
-    }),
-  );
+  expect(written().map(({ address }) => address)).toEqual([0xdf0000]);
 });
 
 test('missing LittleFS partition fails before erasing the device', async () => {
   const service = device();
   await service.connect();
   await expect(
-    service.flash({ ...gamesFirmware(), partitionTable: null }, true, vi.fn()),
+    service.flash({ ...firmware, partitionTable: null, littlefs: games() }, true, vi.fn()),
   ).rejects.toThrow('No LittleFS partition');
-  expect(mocks.loader.eraseFlash).not.toHaveBeenCalled();
   expect(mocks.loader.writeFlash).not.toHaveBeenCalled();
 });
