@@ -41,6 +41,7 @@ pub static DISCOVERY: Critical<Option<DiscoveryCb>> = Critical::new(None);
 /// Packets to the board, and the way for its answers.
 pub static SENT: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
 pub static RECV: Critical<Option<RecvCb>> = Critical::new(None);
+static SEND_DONE: Critical<Option<SendCb>> = Critical::new(None);
 
 fn radio(line: String) {
     RADIO.lock().unwrap().push(line);
@@ -61,7 +62,8 @@ impl CommsDriver for Recorder {
         RECV.set(cb);
         Ok(())
     }
-    fn register_send_cb(&self, _: Option<SendCb>) -> EspResult {
+    fn register_send_cb(&self, cb: Option<SendCb>) -> EspResult {
+        SEND_DONE.set(cb);
         Ok(())
     }
     fn register_discovery_cb(&self, cb: Option<DiscoveryCb>) -> EspResult {
@@ -69,8 +71,11 @@ impl CommsDriver for Recorder {
         radio(if cb.is_some() { "scan" } else { "stop scan" }.into());
         Ok(())
     }
-    fn send(&self, _: &Mac, data: &[u8]) -> EspResult {
+    fn send(&self, peer: &Mac, data: &[u8]) -> EspResult {
         SENT.lock().unwrap().push(data.into());
+        if let Some(done) = SEND_DONE.get() {
+            done(peer, true);
+        }
         Ok(())
     }
     fn connect_peer(&self, peer: &Mac, channel: u8) -> EspResult {
