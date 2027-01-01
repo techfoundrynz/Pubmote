@@ -109,6 +109,7 @@ export global UiState {
     // --- Settings ---
     in-out property <float> brightness: 128;
     in-out property <int> double-press-index: 1;
+    in-out property <int> double-hold-index: 0;
     in-out property <ButtonActions> button2-actions;
     in-out property <ButtonActions> button3-actions;
     in-out property <int> rotation-index: 0;
@@ -123,6 +124,7 @@ export global UiState {
 
     // Dropdown option labels, filled by the firmware
     in property <[string]> double-press-options: [];
+    in property <[string]> double-hold-options: [];
     in property <[string]> button-role-options: [];
     // Empty: this remote has no such button
     in property <string> button2-name;
@@ -728,6 +730,7 @@ export component AppWindow inherits Window {
         y: root.native-capture-active ? 0px : (screen-y(Screen.settings) - root.view-y) * self.height;
         brightness <=> UiState.brightness;
         double-press-index <=> UiState.double-press-index;
+        double-hold-index <=> UiState.double-hold-index;
         button2-actions <=> UiState.button2-actions;
         button3-actions <=> UiState.button3-actions;
         rotation-index <=> UiState.rotation-index;
@@ -741,6 +744,7 @@ export component AppWindow inherits Window {
         haptics <=> UiState.haptics;
 
         double-press-options: UiState.double-press-options;
+        double-hold-options: UiState.double-hold-options;
         button-role-options: UiState.button-role-options;
         button2-name: UiState.button2-name;
         button3-name: UiState.button3-name;
