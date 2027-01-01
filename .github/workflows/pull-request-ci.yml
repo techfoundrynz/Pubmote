@@ -69,6 +69,9 @@ jobs:
         board: ${{ fromJSON(needs.boards.outputs.boards) }}
     env:
       PUBMOTE_BOARD: ${{ matrix.board }}
+      SAVE_CACHE: ${{ github.ref == 'refs/heads/master' && matrix.board == 'pingumote_esp32s3_touch_amoled_132' }}
+      # The tests run many times faster, and still with the debug and overflow checks.
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,12 +83,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libfontconfig1-dev
       - uses: actions/cache@v4
+        if: env.SAVE_CACHE == 'true'
         with:
-          path: |
+          path: &tests-paths |
             ~/.cargo/registry
             ~/.cargo/git
             firmware/target
-          key: firmware-tests-1.98.1-${{ hashFiles('firmware/Cargo.lock') }}
+          key: &tests-key firmware-tests-1.98.1-${{ hashFiles('firmware/Cargo.lock') }}
+      - uses: actions/cache/restore@v4
+        if: env.SAVE_CACHE != 'true'
+        with:
+          path: *tests-paths
+          key: *tests-key
+          restore-keys: firmware-tests-1.98.1-
       - name: Tests
         working-directory: firmware
         run: cargo test --locked --workspace
@@ -127,13 +137,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libwayland-dev
       - uses: actions/cache@v4
+        if: github.ref == 'refs/heads/master'
         with:
-          path: |
+          path: &simulator-paths |
             ~/.cargo/registry
             ~/.cargo/git
             firmware/simulator/target
             firmware/simulator/window/target
-          key: firmware-simulator-1.98.1-${{ hashFiles('firmware/simulator/Cargo.lock', 'firmware/simulator/window/Cargo.lock') }}
+          key: &simulator-key firmware-simulator-1.98.1-${{ hashFiles('firmware/simulator/Cargo.lock', 'firmware/simulator/window/Cargo.lock') }}
+      - uses: actions/cache/restore@v4
+        if: github.ref != 'refs/heads/master'
+        with:
+          path: *simulator-paths
+          key: *simulator-key
+          restore-keys: firmware-simulator-1.98.1-
       - name: Test and build
         env:
           BOARD: ${{ matrix.board }}
@@ -158,6 +175,7 @@ jobs:
       - uses: ./.github/actions/firmware-toolchain
         with:
           github-token: ${{ github.token }}
+          save-cache: ${{ github.ref == 'refs/heads/master' && matrix.board == 'pingumote_esp32s3_touch_amoled_132' }}
       # Also checks the stack of every task, and that the image fits.
       - name: Build and pack
         run: python firmware/tools/build.py --variant ci --merged "${{ matrix.board }}"
@@ -167,7 +185,7 @@ jobs:
         run: |
           cargo +esp clippy --locked --release -- -D warnings
           # Path dependencies are not checked by that. Started here, because this folder has the settings of the target.
-          cargo +esp clippy --locked --release --manifest-path ../../Cargo.toml -p pm-app -- -D warnings
+          cargo +esp clippy --locked --release --manifest-path ../../Cargo.toml --target-dir target -p pm-app -- -D warnings
       - name: Size report
         run: |
           python firmware/tools/size_report.py firmware/crates/firmware/target/xtensa-esp32s3-none-elf/release/pubmote \

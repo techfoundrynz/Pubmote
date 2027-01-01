@@ -1,9 +1,9 @@
 name: Format Check
 
-# Runs on every PR that touches formatted sources or the style
+# Runs on every PR that touches formatted sources or the style. The runs on master fill the cache for the PRs.
 on:
   pull_request:
-    paths:
+    paths: &paths
       - 'firmware/**.rs'
       - 'firmware/**.toml'
       - 'firmware/**.slint'
@@ -11,6 +11,9 @@ on:
       - '.github/workflows/format-check.yml'
     branches:
       - master
+  push:
+    branches: [master]
+    paths: *paths
 
 permissions:
   contents: read
@@ -62,13 +65,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libwayland-dev
       - uses: actions/cache@v4
+        if: github.ref == 'refs/heads/master'
         with:
-          path: |
+          path: &clippy-paths |
             ~/.cargo/registry
             ~/.cargo/git
             firmware/target
             firmware/simulator/target
-          key: firmware-clippy-1.98.1-${{ hashFiles('firmware/Cargo.lock', 'firmware/simulator/Cargo.lock') }}
+          key: &clippy-key firmware-clippy-1.98.1-${{ hashFiles('firmware/Cargo.lock', 'firmware/simulator/Cargo.lock') }}
+      - uses: actions/cache/restore@v4
+        if: github.ref != 'refs/heads/master'
+        with:
+          path: *clippy-paths
+          key: *clippy-key
+          restore-keys: firmware-clippy-1.98.1-
       - name: Firmware
         working-directory: firmware
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
