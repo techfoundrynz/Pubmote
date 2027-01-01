@@ -188,21 +188,25 @@ pub(super) fn follow_temperature() {
     if FAST.get().is_none() {
         return;
     }
-    // The PHY library uses the sensor too, so a single odd value does not count.
+    // The PHY library uses the sensor too, so a single odd value does not count, nor a few missing ones.
     static ODD: AtomicU8 = AtomicU8::new(0);
+    const TOO_ODD: u8 = 10;
     let check = || {
-        let (Some((_, coldest, warmest)), Some(now)) = (FAST.get(), chip_temperature::read()) else { return };
-        if (coldest..=warmest).contains(&now) {
-            ODD.store(0, Relaxed);
-        } else if ODD.load(Relaxed) == 0 {
-            ODD.store(1, Relaxed);
-        } else {
+        let Some((_, coldest, warmest)) = FAST.get() else { return };
+        let now = chip_temperature::read();
+        let odd = match now {
+            Some(now) if (coldest..=warmest).contains(&now) => 0,
+            Some(_) => ODD.load(Relaxed) + TOO_ODD / 2,
+            None => ODD.load(Relaxed) + 1,
+        };
+        ODD.store(odd, Relaxed);
+        if odd >= TOO_ODD {
             // SAFETY: core 1 only gets stopped for a moment, and nothing else uses this driver now.
             let cores = CpuControl::new(unsafe { CPU_CTRL::steal() });
             let stopped = cores.park_other_core();
             go_to_80_mhz();
             drop(stopped);
-            crate::logw!(TAG, "PSRAM goes back to 80 MHz at {now} °C");
+            crate::logw!(TAG, "PSRAM goes back to 80 MHz at {now:?} °C");
         }
     };
     match Timer::new(c"psram", check) {
