@@ -1,1 +1,0 @@
-import{a as e}from"./DocsPage-3aIKrFdD.js";var t=e;export{t as component};

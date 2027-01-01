@@ -27,6 +27,8 @@ var e={source:`docs/joystick-navigation.md`,route:`stick-navigation`,title:`Menu
 </tbody>
 </table></div>
 <ul>
+<li><strong>The stick needs a calibration first.</strong> Until all its directions are calibrated, it does not move through the pages.
+Touch and the buttons work.</li>
 <li><strong>Nothing is marked at first.</strong> The first move of the stick, or the first press, shows where you are and does
 nothing else. This starts again on each page. Touch alone never shows the mark. A double press works at once.</li>
 <li><strong>The way ends at the first and the last item.</strong> Lists scroll along.</li>
