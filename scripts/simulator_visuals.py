@@ -1,6 +1,7 @@
 """Render base/current UI with identical fixtures and write a portable visual report."""
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import html
 import json
 import os
@@ -18,6 +19,7 @@ PANELS = [("round-466", 466, 466, False), ("round-240", 240, 240, False),
 
 
 def render(ui_root, output, log, baseline=False):
+    commands = []
     for name, width, height, square in PANELS:
         command = [sys.executable, str(ROOT / "firmware/simulator/browser/browser.py"), "capture",
                    "--ui-root", str(ui_root), "--snapshot-dir", str(output / name),
@@ -27,7 +29,9 @@ def render(ui_root, output, log, baseline=False):
         if baseline:
             command.append("--baseline")
         print(f"Rendering {ui_root.name}: {name}", flush=True)
-        subprocess.run(command, cwd=ROOT, stdout=log, stderr=log, check=True)
+        commands.append(command)
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda command: subprocess.run(command, cwd=ROOT, stdout=log, stderr=log, check=True), commands))
 
 
 def compare_image(before, after, diff_path, pixel_threshold=2):
