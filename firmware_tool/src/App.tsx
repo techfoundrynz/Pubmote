@@ -92,9 +92,7 @@ const AppContent = () => {
 
   // Handle device reboot
   React.useEffect(() => {
-    console.log('[App] Registering onReboot handler to espService');
     espService.onReboot = async () => {
-      console.log('Device reboot detected, refreshing info...');
       toast.info('Device reboot detected, refreshing info...');
 
       // Wait for boot - increased to 3.5s to ensure device is ready
@@ -102,18 +100,14 @@ const AppContent = () => {
 
       if (espService.isConnected()) {
         try {
-          console.log('[onReboot] Fetching version info...');
           let verInfo = {};
           try {
             verInfo = await espService.getVersionInfo();
-            console.log('[onReboot] Version info fetched:', verInfo);
           } catch (err) {
-            console.warn('[onReboot] Failed to fetch version info:', err);
+            console.warn('Failed to fetch version info after reboot:', err);
           }
 
-          console.log('[onReboot] Checking for coredump...');
           const hasCoredump = await espService.checkCoredump();
-          console.log('[onReboot] Coredump check result:', hasCoredump);
 
           setDeviceInfo((prev) => ({
             ...prev,
@@ -127,8 +121,6 @@ const AppContent = () => {
         } catch (e) {
           console.error('Failed to refresh info after reboot', e);
         }
-      } else {
-        console.warn('[onReboot] Service not connected');
       }
     };
   }, [espService, toast]);
@@ -363,7 +355,7 @@ const AppContent = () => {
 
       {errorDialog && <Dialog {...errorDialog} onClose={() => setErrorDialog(null)} />}
 
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-5 sm:px-6">
+      <main className="page-content mx-auto w-full max-w-[1400px] flex-1 px-4 pt-5 sm:px-6">
         <DeviceToolsProvider
           terminal={terminal}
           espService={espService}

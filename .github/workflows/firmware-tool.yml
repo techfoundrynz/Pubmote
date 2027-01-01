@@ -72,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firmware-tool-site
-          path: firmware_tool/dist
+          path: firmware_tool/dist/client
           if-no-files-found: error
 
   deploy:

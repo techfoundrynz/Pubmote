@@ -7,6 +7,9 @@ This tool is for end-user debugging and flashing of the Pubmote firmware, hosted
 The tool shows the guides of the repository at `/docs/`. `docs.json` lists them, with their address, title and group. A
 new file under `docs` belongs there too, or the tests fail. A broken link or a missing picture fails the build.
 
+The pages are in `src/routes`. [TanStack Start](https://tanstack.com/start) writes each one as an HTML file to
+`dist/client`.
+
 `/START` leads to the setup guide. The QR code on the remote holds this address, so it must always work.
 
 ## Float Accessories versions

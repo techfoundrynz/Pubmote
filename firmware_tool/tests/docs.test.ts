@@ -1,9 +1,9 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compileAll, compileDoc, headingId, readCatalog, rewriteLink } from '../plugins/docs';
 import { searchDocs } from '../src/utils/docsSearch';
-import { docsRoute } from '../src/utils/route';
+import { isSitePath } from '../src/utils/links';
 
 const ROOT = resolve(__dirname, '../..');
 const catalog = readCatalog();
@@ -38,6 +38,8 @@ describe('the guides of the repository', () => {
   });
 
   it('keeps the address that the QR code leads to', () => {
+    const redirect = readFileSync(resolve(ROOT, 'firmware_tool/public/START.html'), 'utf8');
+    expect(redirect).toContain('url=/docs/getting-started/"');
     expect(catalog.map(({ route }) => route)).toContain('getting-started');
   });
 });
@@ -86,12 +88,11 @@ describe('a page', () => {
     expect(sections[0].text).toBe('Read this.');
   });
 
-  it('has an address of its own', () => {
-    expect(docsRoute('/')).toBeNull();
-    expect(docsRoute('/simulator/')).toBeNull();
-    expect(docsRoute('/docs')).toBe('');
-    expect(docsRoute('/docs/builds/b/')).toBe('builds/b');
-    expect(docsRoute('/docs/a')).toBe('a');
+  it('opens inside the website', () => {
+    for (const path of ['/', '/docs', '/docs/', '/docs/builds/b/'])
+      expect(isSitePath(path)).toBe(true);
+    for (const path of ['/simulator/', '/docsets/', '/docs/images/a.png'])
+      expect(isSitePath(path)).toBe(false);
   });
 });
 

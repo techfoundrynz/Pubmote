@@ -36,10 +36,8 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
   React.useEffect(() => {
     if (selectedFirmware?.elf) {
       onLoadElf(selectedFirmware.elf);
-    } else {
-      espService.setElf(null);
     }
-  }, [selectedFirmware, espService, onLoadElf]);
+  }, [selectedFirmware, onLoadElf]);
 
   const handleFlash = async () => {
     if (!selectedFirmware) return;
@@ -243,24 +241,15 @@ const FirmwarePage: React.FC<FirmwarePageProps> = ({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-line bg-inset p-3.5 text-sm leading-relaxed">
-                <p className="font-semibold text-ink">First install or erased?</p>
-                <p className="mt-1 text-dim">
-                  Calibrate the joystick and pair your board using the{' '}
-                  <a href={QUICK_START_URL} className="link">
-                    Quick start guide
-                  </a>
-                  .
-                </p>
-              </div>
-              <div className="rounded-lg border border-line bg-inset p-3.5 text-sm leading-relaxed">
-                <p className="font-semibold text-ink">Still showing an older version?</p>
-                <p className="mt-1 text-dim">
-                  A previous Wi-Fi update may still be booting. Reconnect, back up settings, and
-                  flash again with <strong className="text-ink">Erase</strong> checked.
-                </p>
-              </div>
+            <div className="rounded-lg border border-line bg-inset p-3.5 text-sm leading-relaxed">
+              <p className="font-semibold text-ink">First install or erased?</p>
+              <p className="mt-1 text-dim">
+                Calibrate the joystick and pair your board using the{' '}
+                <a href={QUICK_START_URL} className="link">
+                  Quick start guide
+                </a>
+                .
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-2.5">

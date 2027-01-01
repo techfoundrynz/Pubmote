@@ -1,6 +1,6 @@
 import type React from 'react';
 import { BookOpen, Loader2, Moon, Sun, Unplug, Usb } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../utils/theme';
 import { hasWebSerial } from '../utils/connectionError';
 
 interface HeaderProps {
@@ -17,7 +17,7 @@ export function SiteHeader({ section, children }: { section: string; children: R
   const themeLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-md">
+    <header className="site-header sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
         <a href="/" className="flex min-w-0 items-center gap-2.5 rounded-lg">
           <img
