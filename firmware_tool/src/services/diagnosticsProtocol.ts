@@ -16,6 +16,11 @@ const diagnosticsSchema = z.object({
   overwritten: counter,
   truncated: counter,
   dropped: counter,
+  // Since 0.14.5.
+  signal_dbm: z.number().int().optional(),
+  packets_delivered: counter.optional(),
+  packets_lost: counter.optional(),
+  send_time_us: counter.optional(),
   log: z.string().max(16 * 1024),
 });
 

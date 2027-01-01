@@ -104,6 +104,7 @@ fn diagnostics_reply() -> String {
     let (overwritten, truncated, dropped) =
         snapshot.as_ref().map_or((0, 0, 0), |s| (s.overwritten, s.truncated, s.dropped));
     let log = snapshot.as_ref().map_or("".into(), |s| String::from_utf8_lossy(s.text()));
+    let link = pm_control::link::link_stats();
     let numbers = [
         ("uptime_ms", time::now_us() as f64 / 1000.0),
         ("internal_free", heap::free_size(Pool::Internal) as f64),
@@ -113,6 +114,10 @@ fn diagnostics_reply() -> String {
         ("overwritten", overwritten as f64),
         ("truncated", truncated as f64),
         ("dropped", dropped as f64),
+        ("signal_dbm", pm_control::stats::stats_snapshot().signal_strength as f64),
+        ("packets_delivered", link.delivered as f64),
+        ("packets_lost", link.lost as f64),
+        ("send_time_us", link.send_us as f64),
     ];
     let mut text = String::with_capacity(log.len() + 512);
     let mut write = || -> fmt::Result {

@@ -5,6 +5,7 @@ use crate::{
     connection::{ConnectionState, connection_get_state},
     input_router::input_router_forwards_to_board,
     lights::lights_next,
+    link::{link_sending, link_sent},
     receiver::receiver_lock_channel,
     remoteinputs::{remote_data, thumbstick_sample_now},
     service::Service,
@@ -35,6 +36,7 @@ static SENT: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 /// Runs on the Wi-Fi task.
 fn on_data_sent(mac: &Mac, success: bool) {
+    link_sent(success);
     SENT.signal(());
     let [a, b, c, d, e, f] = *mac;
     if success {
@@ -99,6 +101,7 @@ fn pass(transmitter: &mut Transmitter) -> (u32, bool) {
     if (request.is_some() || matches!(send, Send::Version | Send::Input))
         && let Some(_lock) = receiver_lock_channel()
     {
+        link_sending(pass.state);
         if let Some(packet) = request {
             sending = comms_send(&peer.remote_addr, packet).is_ok(); // Unanswered requests are repeated.
         } else if send == Send::Version {
@@ -178,5 +181,6 @@ pub mod fake {
         ESPNOW_KEEPALIVE_MS.set(None);
         SERVICE.reset();
         LAST_LOG_TIME.set(0);
+        crate::link::reset();
     }
 }
