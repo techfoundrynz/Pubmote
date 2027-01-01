@@ -196,7 +196,7 @@ Useful commands:
 | Command | |
 | --- | --- |
 | `version` | Version, variant, board, build ID |
-| `diagnostics` | Free memory and the last connection logs as JSON |
+| `diagnostics` | Free memory, the link to the board and the last connection logs as JSON |
 | `diagnostics clear` | Empties these logs |
 | `stacks` | How much of each stack was never used since the start |
 | `settings`, `save_settings` | See [settings console](settings-console.md) |

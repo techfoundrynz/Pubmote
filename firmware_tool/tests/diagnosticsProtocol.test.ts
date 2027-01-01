@@ -36,6 +36,10 @@ describe('device diagnostics', () => {
         .capture_available,
     ).toBe(false);
   });
+  test('keeps the link values of newer firmware', () => {
+    const link = { signal_dbm: -52, packets_delivered: 900, packets_lost: 2, send_time_us: 1500 };
+    expect(parseDiagnostics([JSON.stringify({ ...report, ...link })])).toMatchObject(link);
+  });
   test('reports firmware errors and unsupported firmware', () => {
     expect(() =>
       parseDiagnostics(['{"kind":"diagnostics","ok":false,"error":"Out of memory"}']),

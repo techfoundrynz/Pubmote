@@ -4,7 +4,7 @@ use crate::ui::{screen_status::is_about_screen_active, slint_window::get_slint_w
 use alloc::{format, rc::Rc, string::String};
 use core::{cell::RefCell, ffi::CStr};
 use pm_board::*;
-use pm_control::stats::stats_snapshot;
+use pm_control::{link::link_stats, stats::stats_snapshot};
 use pm_core::cformat::{Value, printf};
 use pm_core::conversion_utils::convert_c_to_f;
 use pm_core::telemetry_types::RemoteChargeState;
@@ -117,6 +117,22 @@ pub fn format_charger_rows(status: &ChargeDiagnostics, now_ms: u32) -> [String; 
     values
 }
 
+const LINK_LABELS: [&str; 3] = ["Signal", "Lost packets", "Send time"];
+/// The radio link to the board since the remote last connected.
+fn format_link_rows(signal: i32) -> [String; 3] {
+    let link = link_stats();
+    let total = link.delivered + link.lost;
+    if total == 0 {
+        return core::array::from_fn(|_| "-".into());
+    }
+    let percent = f64::from(link.lost) * 100.0 / f64::from(total);
+    [
+        if signal > -255 { format!("{signal} dBm") } else { "-".into() },
+        format!("{} ({percent:.1}%)", link.lost),
+        format!("{:.1} ms", f64::from(link.send_us) / 1000.0),
+    ]
+}
+
 fn update_about_version_info() {
     let mut text = format!(
         "Version: {VERSION_MAJOR}.{VERSION_MINOR}.{VERSION_PATCH}.{RELEASE_VARIANT}\nHW: {BOARD}\nHash: {BUILD_ID}"
@@ -157,6 +173,7 @@ pub fn update_about_stats() {
         ("PSRAM free", heap::free_size(Pool::Psram)),
     ];
     let chip_temperature = system::temperature().map_or("-".into(), format_temperature);
+    let link = format_link_rows(telemetry.signal_strength);
     let charge = charge_state_to_string(telemetry.charge_state);
     let show_current = telemetry.charge_state != RemoteChargeState::NotCharging && telemetry.charge_current > 0;
     let charger = charge_driver_get_diagnostics()
@@ -178,6 +195,10 @@ pub fn update_about_stats() {
                 model.push(row(label, &format!("{bytes}")));
             }
             model.push(row("Temperature", &chip_temperature));
+            model.push(header("BOARD LINK"));
+            for (label, value) in LINK_LABELS.iter().zip(&link) {
+                model.push(row(label, value));
+            }
             if let Some((chip, values)) = &charger {
                 model.push(header(chip));
                 for (label, value) in CHARGER_LABELS.iter().zip(values) {
@@ -208,9 +229,12 @@ pub fn update_about_stats() {
             update_row(model, memory_start + i, &format!("{bytes}"));
         }
         update_row(model, memory_start + 4, &chip_temperature);
+        for (i, value) in link.iter().enumerate() {
+            update_row(model, memory_start + 6 + i, value);
+        }
         if let Some((_, values)) = &charger {
             for (i, value) in values.iter().enumerate() {
-                update_row(model, memory_start + 6 + i, value);
+                update_row(model, memory_start + 10 + i, value);
             }
         }
         None

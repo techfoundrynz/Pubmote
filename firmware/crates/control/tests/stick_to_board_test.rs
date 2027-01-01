@@ -5,6 +5,7 @@ use pm_control::{
     connection::{self, *},
     input_router::*,
     lights::*,
+    link::*,
     receiver,
     remoteinputs::{self, *},
     stats::{self, stats_publish_board, stats_set_vehicle_type},
@@ -178,6 +179,21 @@ fn a_weak_link_does_not_delay_the_stick() {
         assert_eq!(next.len(), 1);
         assert_eq!(next[0].1, (expected, 0.0, false));
     }
+    let link = link_stats();
+    assert_eq!(link.lost, 4);
+    // An average: the packets before took no time.
+    assert!((5_000..30_000).contains(&link.send_us), "{link:?}");
+    connection_update_state(ConnectionState::Reconnecting);
+    espnow::send_done(&BOARD, true);
+    run_for_ms(25);
+    espnow::send_done(&BOARD, false);
+    assert_eq!(link_stats().lost, 4, "nobody is there");
+    connection_update_state(ConnectionState::Connecting);
+    run_for_ms(25);
+    assert_eq!(link_stats(), LinkStats { delivered: 0, lost: 0, send_us: 0 });
+    connection_update_state(ConnectionState::Connected);
+    espnow::send_done(&BOARD, true);
+    run_for_ms(5);
     // The driver never reports the last frame.
     let sent = now_ms();
     run_for_ms(150);
