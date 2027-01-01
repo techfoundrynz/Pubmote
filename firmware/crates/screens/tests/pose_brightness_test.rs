@@ -168,6 +168,7 @@ fn a_pose_from_an_old_stats_session_is_dropped() {
     settings_set_pocket_mode(PocketMode::Disabled);
     settings_set_bl_level(101);
     settings_set_dimming_mode(DimmingMode::ScreenOff);
+    settings_set_hbm_mode(HbmMode::Off); // The other test may have changed it.
     open(&ui, Screen::Stats);
     handle_imu_gesture(ImuGesture::Raised);
     teardown_stats_properties();
