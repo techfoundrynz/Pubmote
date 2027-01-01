@@ -91,9 +91,6 @@ pub struct PageSlideState {
 pub struct MenuLook {
     pub connect: Option<SharedString>,
     pub pocket_mode: bool,
-    pub dimming: SharedString,
-    pub led: SharedString,
-    pub joystick: bool,
     pub scroll: f32,
     pub accent: Color,
 }

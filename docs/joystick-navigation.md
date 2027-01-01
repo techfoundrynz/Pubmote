@@ -8,14 +8,14 @@ All pages work with a stick and one button, so you can use the remote with glove
 | --- | --- |
 | Move the stick up or down | Go to the previous or next item. Hold it to go on: after 750 ms, then every 500 ms |
 | Press the button | Use the item: press a button, turn a switch, start or end a change |
-| Press twice | Go back. On Settings this saves |
+| Press twice | Go back |
 | Hold for 1 second | Turn the remote off |
 
 - **Nothing is marked at first.** The first move of the stick, or the first press, shows where you are and does
   nothing else. This starts again on each page. Touch alone never shows the mark. A double press works at once.
 - **The way ends at the first and the last item.** Lists scroll along.
 - **The arrow for "back" is above the first item.** Move up once to reach it.
-- The menu remembers its last item, until you go back to the stats page.
+- The menu and the pages with an arrow behind some lines remember their last item, until you leave them.
 
 **Remotes with a stick for both directions** can also go left (previous) and right (next). On the keyboard, all four
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
@@ -23,9 +23,9 @@ other.
 
 ## More buttons
 
-**Menu > Inputs > Primary button** says what a double press of the power button does on the Stats page, and what it does
-when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be pressed. Each
-of them has its own page below that, also for a single and a long press:
+**Menu > Settings > Inputs > Primary button** says what a double press of the power button does on the Stats page, and
+what it does when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be
+pressed. Each of them has its own page below that, also for a single and a long press:
 
 | Role | On Stats | On the other pages |
 | --- | --- | --- |
@@ -52,10 +52,10 @@ On remotes with a vibration motor:
 | --- | --- |
 | Click | You press the button, or tap something on the screen. A finger that scrolls or drags gives none |
 | Light tick | The stick moves the mark to another item, or changes a value. None at the end of a list, and none for the first move, which only shows the mark |
-| Soft buzz | You hold a key of the keyboard, the colour slider or the light on the Stats page, at the moment it acts |
+| Soft buzz | You hold a key of the keyboard or the light on the Stats page, at the moment it acts |
 
-Each action gives one vibration, and riding alerts come first. **UI haptics** on the Settings page turns all vibrations
-off but the riding alerts, also those of start, power off and games.
+Each action gives one vibration, and riding alerts come first. **UI haptics** under **Menu > Settings > Sound and
+vibration** turns all vibrations off but the riding alerts, also those of start, power off and games.
 
 **Connection alerts** has its own switch, on at first. The remote then vibrates and gives a sound, as far as it has the
 parts:
@@ -71,9 +71,8 @@ parts:
 Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.
 
 - Up and right give more, down and left give less.
-- A choice from a list applies at once.
+- A choice from a list applies at once and goes back.
 - **Page dots**: press, then down goes to the next page and up to the one before. Left and right work without a press.
-- **Colour**: each press goes on to the next part: hue, saturation, lightness, end.
 - A double press ends the change first. The next one goes back.
 
 ## Single pages

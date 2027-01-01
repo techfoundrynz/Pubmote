@@ -30,6 +30,7 @@ impl SettingsSnapshot {
             double_hold_action: ButtonRole::None,
             button_roles: [[ButtonRole::None; 4]; 2],
             dimming_mode: DimmingMode::Off,
+            hbm_mode: HbmMode::Off,
             led_mode: LedMode::Off,
         },
         pins: InputPinSettings { js_x_gpio: 0, js_y_gpio: 0, btn1_gpio: 0, btn1_active_level: 0 },
@@ -106,6 +107,7 @@ pub const SETTINGS_DEVICE_HAPTICS: u32 = 1 << 13;
 pub const SETTINGS_DEVICE_CONNECTION_ALERTS: u32 = 1 << 14;
 pub const SETTINGS_DEVICE_BUTTON_ROLES: u32 = 1 << 15;
 pub const SETTINGS_DEVICE_DOUBLE_HOLD_ACTION: u32 = 1 << 16;
+pub const SETTINGS_DEVICE_HBM_MODE: u32 = 1 << 17;
 
 /// Changes one member, or several with a mask in [`settings_update_device`].
 macro_rules! device_settings {
@@ -141,6 +143,7 @@ device_settings! {
     settings_set_pocket_mode, SETTINGS_DEVICE_POCKET_MODE, pocket_mode, PocketMode;
     settings_set_double_press_action, SETTINGS_DEVICE_DOUBLE_PRESS_ACTION, double_press_action, DoublePressAction;
     settings_set_dimming_mode, SETTINGS_DEVICE_DIMMING_MODE, dimming_mode, DimmingMode;
+    settings_set_hbm_mode, SETTINGS_DEVICE_HBM_MODE, hbm_mode, HbmMode;
     settings_set_led_mode, SETTINGS_DEVICE_LED_MODE, led_mode, LedMode;
     settings_set_haptics, SETTINGS_DEVICE_HAPTICS, haptics, Haptics;
     settings_set_connection_alerts, SETTINGS_DEVICE_CONNECTION_ALERTS, connection_alerts, ConnectionAlerts;

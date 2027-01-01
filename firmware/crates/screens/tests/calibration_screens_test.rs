@@ -268,7 +268,7 @@ fn motion() {
     assert_eq!((ui.state().get_motion_set(), ui.state().get_motion_tilt()), (false, 7));
     ui.state().invoke_motion_back();
     ui.run_pending();
-    assert_eq!((ui.state().get_screen(), settings_get_imu()), (Screen::Menu, original));
+    assert_eq!((ui.state().get_screen(), settings_get_imu()), (Screen::Settings, original));
 
     // The picture turns with the screen, and the directions can be changed.
     open(&ui, Screen::Motion);
@@ -300,7 +300,7 @@ fn motion() {
     tap_motion(&ui);
     assert_eq!(ui.state().get_processing_message(), "Saving level...");
     ui.advance_ms(700);
-    assert_eq!(ui.state().get_screen(), Screen::Menu);
+    assert_eq!(ui.state().get_screen(), Screen::Settings);
     let saved = settings_get_imu();
     assert_eq!((saved.accel_x_offset, saved.accel_y_offset, saved.accel_z_offset), (0.125, -0.0625, 0.0));
     settings_set_imu(&original);

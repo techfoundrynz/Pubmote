@@ -8,23 +8,11 @@ import { Icons } from "icons.slint";
 export component MenuScreen inherits Page {
     // Stable item IDs preserve selection even when optional rows disappear.
     in-out property <int> focus-index: -1;
-    initial-focus-steps: root.focus-index < 0 ? 1 :
-        root.focus-index - (root.focus-index >= 1 && !root.show-connect ? 1 : 0)
-        - (root.focus-index >= 3 && !root.dimming-mode-supported ? 1 : 0)
-        - (root.focus-index >= 4 && !root.led-mode-supported ? 1 : 0)
-        - (root.focus-index >= 6 && !root.inputs-supported ? 1 : 0)
-        - (root.focus-index >= 7 && !root.imu-supported ? 1 : 0);
+    initial-focus-steps: root.focus-index < 0 ? 1 : root.focus-index - (root.focus-index >= 1 && !root.show-connect ? 1 : 0);
     header-focused => { root.focus-index = 0; }
     in property <bool> show-connect: false;
     in property <string> connect-label: "Connect";
     in property <bool> pocket-mode-active: false;
-    // Labels rather than indices - ui_dimming_mode_label() and led_mode_label()
-    // in the firmware own the names, so the enum ordering is not
-    // duplicated here where it could silently drift.
-    in property <string> dimming-mode-label: "";
-    in property <bool> dimming-mode-supported: false;
-    in property <string> led-mode-label: "";
-    in property <bool> led-mode-supported: false;
     in-out property <length> scroll-offset-y;
     // Returning to Stats resets the menu, which stays visible during the exit animation.
     // Assigning content-y also stops a scroll that a focus move started.
@@ -32,20 +20,12 @@ export component MenuScreen inherits Page {
     changed reset-scroll => {
         if (root.reset-scroll) { flick.content-y = 0px; }
     }
-    in property <bool> imu-supported: false;
-    // There is no stick and no second button.
-    in property <bool> only-button;
-    in property <bool> inputs-supported: false;
     callback connect;
     callback pocket-mode;
-    callback toggle-dimming;
-    callback toggle-led;
+    callback display;
+    callback boards;
     callback settings;
-    callback inputs;
-    callback pairing;
     callback about;
-    callback wifi;
-    callback motion;
     callback shutdown;
 
     title: "MENU";
@@ -84,20 +64,20 @@ export component MenuScreen inherits Page {
                 clicked => { root.pocket-mode(); }
             }
 
-            if root.dimming-mode-supported: MenuButton {
+            MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 3; } }
-                text: "Dimming";
+                text: "Display";
                 icon: Icons.sun;
-                right-text: root.dimming-mode-label;
-                clicked => { root.toggle-dimming(); }
+                right-text: "\u{203a}";
+                clicked => { root.display(); }
             }
 
-            if root.led-mode-supported: MenuButton {
+            MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 4; } }
-                text: "LED mode";
-                icon: Icons.lightbulb;
-                right-text: root.led-mode-label;
-                clicked => { root.toggle-led(); }
+                text: "Boards";
+                icon: Icons.bluetooth;
+                right-text: "\u{203a}";
+                clicked => { root.boards(); }
             }
 
             MenuButton {
@@ -108,40 +88,8 @@ export component MenuScreen inherits Page {
                 clicked => { root.settings(); }
             }
 
-            if root.inputs-supported: MenuButton {
+            MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 6; } }
-                text: root.only-button ? "Button" : "Inputs";
-                icon: root.only-button ? Icons.circle-dot : Icons.joystick;
-                right-text: "\u{203a}";
-                clicked => { root.inputs(); }
-            }
-
-            if root.imu-supported: MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 7; } }
-                text: "Motion";
-                icon: Icons.axis-3d;
-                right-text: "\u{203a}";
-                clicked => { root.motion(); }
-            }
-
-            MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 8; } }
-                text: "Pairing";
-                icon: Icons.bluetooth;
-                right-text: "\u{203a}";
-                clicked => { root.pairing(); }
-            }
-
-            MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 9; } }
-                text: "Wi-Fi";
-                icon: Icons.radio;
-                right-text: "\u{203a}";
-                clicked => { root.wifi(); }
-            }
-
-            MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 10; } }
                 text: "About";
                 icon: Icons.info;
                 right-text: "\u{203a}";
@@ -149,7 +97,7 @@ export component MenuScreen inherits Page {
             }
 
             MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 11; } }
+                changed has-focus => { if (self.has-focus) { root.focus-index = 7; } }
                 text: "Shutdown";
                 last-in-group: true;
                 icon: Icons.power;

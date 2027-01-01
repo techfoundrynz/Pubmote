@@ -29,8 +29,7 @@ export component InputCalibrationScreen inherits Page {
     }
 
     title: "CALIBRATE";
-    subtitle: root.step == 0 ? "1 of 4 • Center" : root.step == 1 ? "2 of 4 • Range"
-        : root.step == 2 ? "3 of 4 • Deadzone" : "4 of 4 • Test";
+    subtitle: "Step " + (root.step + 1) + " of 4";
     show-back: true;
     focus-at-start: true;
 

@@ -284,6 +284,9 @@ fn next_secondary_stat() {
     ui_save_quietly(save_device_settings);
 }
 
+fn follows_pose(preferences: &DeviceSettings) -> bool {
+    preferences.dimming_mode != DimmingMode::Off || preferences.hbm_mode == HbmMode::Raised
+}
 fn update_stats_brightness(immediate: bool) {
     let Some(ui) = get_slint_window() else { return };
     let state = ui.global::<UiState>();
@@ -293,13 +296,14 @@ fn update_stats_brightness(immediate: bool) {
     let preferences = settings_get_device();
     let dialog = state.get_show_confirm_dialog() || ui_processing_active();
     let raised = STATS_RAISED.load(SeqCst);
-    let mode = preferences.dimming_mode;
-    let level =
-        pose_brightness_level(mode, preferences.bl_level, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED);
-    let hbm = pose_brightness_hbm(mode, raised, is_pocket_mode_enabled(), dialog, IMU_ENABLED, display_supports_hbm());
+    let (dimming, hbm_mode) = (preferences.dimming_mode, preferences.hbm_mode);
+    let pocket = is_pocket_mode_enabled();
+    let level = pose_brightness_level(dimming, preferences.bl_level, raised, pocket, dialog, IMU_ENABLED);
+    let dimmed = level != preferences.bl_level;
+    let hbm = !dimmed && pose_brightness_hbm(hbm_mode, raised, pocket, dialog, IMU_ENABLED, display_supports_hbm());
     // Dialogs, explicit setting changes and disabling dimming must restore normal
     // brightness immediately rather than waiting out the pose bounce guard.
-    if immediate || dialog || is_pocket_mode_enabled() || mode == DimmingMode::Off {
+    if immediate || dialog || pocket || !follows_pose(&preferences) {
         POSE_BRIGHTNESS_SWITCH.with(|s| s.reset());
     }
     // 256 represents panel HBM, outside the normal 0..255 brightness range.
@@ -325,11 +329,7 @@ fn apply_imu_pose(raised: bool) {
     STATS_RAISED.store(raised, SeqCst);
     update_stats_brightness(false);
     let dialog = global(|state| state.get_show_confirm_dialog()).unwrap_or(false);
-    if raised
-        && settings_get_device().dimming_mode != DimmingMode::Off
-        && !is_pocket_mode_enabled()
-        && !dialog
-        && !ui_processing_active()
+    if raised && follows_pose(&settings_get_device()) && !is_pocket_mode_enabled() && !dialog && !ui_processing_active()
     {
         reset_sleep_timer();
     }
@@ -418,7 +418,7 @@ pub fn teardown_stats_properties() {
     ui_save_quietly_flush();
     stats_unregister_update_cb(stats_update_screen_display);
     let _ = imu_unregister_gesture_callback(handle_imu_gesture);
-    display_set_hbm(settings_get_device().dimming_mode == DimmingMode::HbmAlways);
+    display_set_hbm(settings_get_device().hbm_mode == HbmMode::Always);
     display_set_bl_level(settings_get_device().bl_level);
 }
 

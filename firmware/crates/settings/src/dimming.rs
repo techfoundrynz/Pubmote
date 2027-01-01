@@ -1,4 +1,4 @@
-use crate::types::DimmingMode;
+use crate::types::{DimmingMode, HbmMode};
 
 /// Temporary Stats-screen brightness; never changes the saved preference.
 pub fn pose_brightness_level(
@@ -13,13 +13,13 @@ pub fn pose_brightness_level(
         return normal;
     }
     match mode {
-        DimmingMode::Off | DimmingMode::Hbm | DimmingMode::HbmAlways => normal,
+        DimmingMode::Off => normal,
         DimmingMode::Dim => normal / 2,
         DimmingMode::ScreenOff => 0,
     }
 }
 pub fn pose_brightness_hbm(
-    mode: DimmingMode,
+    mode: HbmMode,
     raised: bool,
     pocket: bool,
     dialog: bool,
@@ -27,16 +27,18 @@ pub fn pose_brightness_hbm(
     hbm_supported: bool,
 ) -> bool {
     match mode {
-        DimmingMode::HbmAlways => hbm_supported,
-        DimmingMode::Hbm => raised && !pocket && !dialog && imu_supported && hbm_supported,
-        _ => false,
+        HbmMode::Off => false,
+        HbmMode::Raised => raised && !pocket && !dialog && imu_supported && hbm_supported,
+        HbmMode::Always => hbm_supported,
     }
 }
-pub fn pose_brightness_mode_supported(mode: DimmingMode, imu_supported: bool, hbm_supported: bool) -> bool {
+pub fn dimming_mode_supported(mode: DimmingMode, imu_supported: bool) -> bool {
+    mode == DimmingMode::Off || imu_supported
+}
+pub fn hbm_mode_supported(mode: HbmMode, imu_supported: bool, hbm_supported: bool) -> bool {
     match mode {
-        DimmingMode::Off => true,
-        DimmingMode::Dim | DimmingMode::ScreenOff => imu_supported,
-        DimmingMode::Hbm => imu_supported && hbm_supported,
-        DimmingMode::HbmAlways => hbm_supported,
+        HbmMode::Off => true,
+        HbmMode::Raised => imu_supported && hbm_supported,
+        HbmMode::Always => hbm_supported,
     }
 }

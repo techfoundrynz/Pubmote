@@ -71,7 +71,9 @@ fn replies_match_the_recording() {
     let mut lines = golden.lines();
     // These settings came after the recording.
     let without_new = |mut text: String| {
-        for (key, value) in [("haptics", r#""haptics":1,"#), ("conn_alerts", r#""conn_alerts":0,"#)] {
+        for (key, value) in
+            [("hbm_mode", r#""hbm_mode":0,"#), ("haptics", r#""haptics":1,"#), ("conn_alerts", r#""conn_alerts":0,"#)]
+        {
             if let Some(start) = text.find(&format!(r#"{{"key":"{key}""#)) {
                 let end = start + text[start..].find(r#"},{"key""#).unwrap() + 2;
                 text.replace_range(start..end, "");
@@ -242,7 +244,7 @@ fn records_and_pairing() {
     let metadata = describe();
     assert_eq!(metadata.get("version").unwrap().as_number(), Some(SETTINGS_VERSION as f64));
     let count = 32
-        + if IMU_ENABLED { 7 } else { 0 }
+        + if IMU_ENABLED { 8 } else { 0 }
         + HAPTIC_ENABLED as usize
         + (BUZZER_ENABLED || HAPTIC_ENABLED) as usize
         + 4 * EXTRA_BUTTONS.iter().flatten().count();
@@ -323,7 +325,7 @@ fn records_and_pairing() {
 #[test]
 fn device_preferences() {
     let _g = start();
-    const KEYS: [&str; 16] = [
+    const KEYS: [&str; 17] = [
         "bl_level",
         "screen_rotation",
         "theme_color",
@@ -340,18 +342,18 @@ fn device_preferences() {
         "haptics",
         "conn_alerts",
         "btn1_dblhold",
+        "hbm_mode",
     ];
     let values = || KEYS.map(stored);
     settings_save_device_preferences().unwrap();
-    let mut expected = [Some(0); 16];
+    let mut expected = [Some(0); 17];
     expected[0] = Some(200);
     expected[13] = Some(1);
     assert_eq!(values(), expected);
-    // "Screen off" needs an IMU, "HBM always" does not.
-    let dimming = if IMU_ENABLED { 2 } else { 4 };
-    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2,"conn_alerts":1,"btn1_dblhold":3}"#;
+    let dimming = if IMU_ENABLED { 2 } else { 0 };
+    let all = r#"{"bl_level":10,"screen_rotation":3,"theme_color":16777215,"battery_display":1,"sec_stat_disp":2,"dimming_mode":DIMMING,"auto_off_time":5,"pocket_mode":1,"temp_units":1,"distance_units":1,"startup_sound":2,"stats_dp":1,"led_mode":2,"conn_alerts":1,"btn1_dblhold":3,"hbm_mode":2}"#;
     assert_eq!(save(&all.replace("DIMMING", &dimming.to_string())), 0);
-    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1, 1, 3].map(Some);
+    let all_changed = [10, 3, 16_777_215, 1, 2, dimming, 5, 1, 1, 1, 2, 1, 2, 1, 1, 3, 2].map(Some);
     assert_eq!(values(), all_changed);
     assert_eq!(TIMER_RESETS.load(SeqCst), 1);
     let device = settings_get_device();
@@ -374,7 +376,8 @@ fn device_preferences() {
         r#"{"stats_dp":3}"#,
         r#"{"conn_alerts":2}"#,
         r#"{"btn1_dblhold":4}"#,
-        r#"{"dimming_mode":5}"#,
+        r#"{"dimming_mode":3}"#,
+        r#"{"hbm_mode":3}"#,
         r#"{"led_mode":3}"#,
         r#"{"battery_display":2}"#,
         r#"{"sec_stat_disp":3}"#,
@@ -403,10 +406,11 @@ fn device_preferences() {
     SUPPORTS_LED.store(false, SeqCst);
     // Dimming also works on displays without HBM, if there is an IMU.
     assert_eq!(save(r#"{"dimming_mode":1}"#) == 0, IMU_ENABLED);
-    for bad in [r#"{"dimming_mode":3}"#, r#"{"dimming_mode":4}"#, r#"{"led_mode":1}"#] {
+    for bad in [r#"{"hbm_mode":1}"#, r#"{"hbm_mode":2}"#, r#"{"led_mode":1}"#] {
         assert_ne!(save(bad), 0);
     }
-    assert_eq!((value("dimming_mode"), value("led_mode")), (IMU_ENABLED.then_some(1.0), None));
+    assert_eq!((value("dimming_mode"), value("hbm_mode")), (IMU_ENABLED.then_some(1.0), None));
+    assert_eq!(value("led_mode"), None);
     // The mode of missing hardware is kept.
     settings_save_device_preferences().unwrap();
     assert_eq!(stored("led_mode"), Some(2));

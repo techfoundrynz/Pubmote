@@ -15,12 +15,16 @@ use pm_ui::{
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 44] = [
+pub const SCENARIOS: [&str; 46] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
     "menu",
+    "display",
+    "theme-color",
+    "choice",
     "settings",
+    "sound",
     "boards",
     "boards-empty",
     "board-lights",
@@ -48,12 +52,10 @@ pub const SCENARIOS: [&str; 44] = [
     "shutdown-dialog",
     "menu-focus",
     "settings-focus",
-    "settings-edit",
-    "settings-options-focus",
-    "settings-options-edit",
-    "settings-color-focus",
-    "settings-color-edit",
-    "settings-pages-focus",
+    "display-focus",
+    "display-edit",
+    "theme-color-focus",
+    "theme-color-edit",
     "boards-focus",
     "bms-focus",
     "header-focus",
@@ -162,17 +164,26 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_boot_ready(true);
     state.set_splash_visible(true);
     state.set_imu_supported(true);
-    state.set_connection_alerts_supported(true);
+    state.set_buzzer_supported(true);
     state.set_haptics_supported(true);
     state.set_joystick_supported(true);
     state.set_joystick_x_supported(true);
     state.set_joystick_y_supported(true);
     state.set_button_supported(true);
     state.set_dimming_mode_supported(true);
+    state.set_hbm_supported(true);
     state.set_led_mode_supported(true);
     state.set_shipping_mode_supported(true);
     state.set_dimming_mode_label("Off".into());
+    state.set_hbm_label("Off".into());
     state.set_led_mode_label("Off".into());
+    state.set_rotation_label("None".into());
+    state.set_distance_label("Kilometers".into());
+    state.set_temperature_label("Celsius".into());
+    state.set_auto_off_label("5 minutes".into());
+    state.set_startup_sound_label("Beep".into());
+    state.set_choice_title("DIMMING".into());
+    state.set_choice_options(strings(&["Off", "50%", "Screen off", "HBM raised", "HBM always"]));
     state.set_secondary_stat_left_label("Temp".into());
     state.set_version_info("Version: simulator\nType: desktop\nHardware: simulated".into());
     state.set_vehicle_type(1);
@@ -200,15 +211,10 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_button_gesture(2);
     state.set_button_options(strings(&["None", "Menu / back", "Next stat", "Z button"]));
     state.set_button_option(3);
-    state.set_rotation_options(strings(&["0°", "90°", "180°", "270°"]));
-    state.set_auto_off_options(strings(&["Never", "1 minute", "5 minutes", "10 minutes"]));
-    state.set_temp_units_options(strings(&["Celsius", "Fahrenheit"]));
-    state.set_distance_units_options(strings(&["Kilometres", "Miles"]));
-    state.set_startup_sound_options(strings(&["Off", "On"]));
     let backend = StatEntry { label: "Backend".into(), value: "Desktop simulator".into(), is_header: false };
     state.set_about_stats(model(vec![backend]));
     boards(ui, true);
-    let network = |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Simulated • secured • -45 dBm".into() };
+    let network = |ssid: &str| WifiNetwork { ssid: ssid.into(), detail: "Lock -45".into() };
     state.set_wifi_networks(model(vec![network("Simulator Wi-Fi"), network("Workshop")]));
     state.set_wifi_status("Two simulated networks found".into());
     bms(ui);
@@ -301,7 +307,11 @@ fn target(name: &str) -> Screen {
         "extras" => Screen::Extras,
         "display-test" | "display-test-multi-touch" => Screen::DisplayTest,
         "games" => Screen::Games,
-        _ if name.starts_with("settings") => Screen::Settings,
+        "display" | "display-focus" | "display-edit" => Screen::Display,
+        "theme-color" | "theme-color-focus" | "theme-color-edit" => Screen::ThemeColor,
+        "choice" => Screen::Choice,
+        "settings" | "settings-focus" => Screen::Settings,
+        "sound" => Screen::Sound,
         _ => panic!("unknown scenario {name}"),
     }
 }
@@ -413,20 +423,9 @@ fn move_focus(ui: &Ui, name: &str) {
         }
         "inputs-focus" => ui.key(Key::Tab),
         _ => {
-            // Pages start at the first control below Back.
-            let (options, color) = (name.contains("-options-"), name.contains("-color-"));
-            if name == "settings-pages-focus" || options || color {
-                ui.key(Key::Tab);
-            }
-            if options || color {
-                ui.key(Key::Return);
-                for _ in 0..if color { 8 } else { 1 } {
-                    ui.key(Key::Tab);
-                    ui.advance_ms(300);
-                }
-                ui.key(Key::Return);
-                ui.key(Key::Backtab);
-            }
+            // The first press only shows the focus.
+            ui.key(Key::Return);
+            ui.advance_ms(40);
             if name.ends_with("-edit") {
                 ui.key(Key::Return);
             }

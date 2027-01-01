@@ -131,6 +131,6 @@ The receiver on the VESC Express is in another repository, `express_accessories`
 | [Updates over the air](docs/ota.md) | Release list, download, server |
 | [Wi-Fi menu](docs/wifi-menu.md) | Network setup and text entry on the remote |
 | [Joystick navigation](docs/joystick-navigation.md) | Using the pages with a stick and one button |
-| [Raise to high brightness](docs/raise-to-hbm.md) | Motion sensor and brightness |
+| [Dimming and HBM](docs/raise-to-hbm.md) | Motion sensor and brightness |
 | [Settings console](docs/settings-console.md) | Settings over USB |
 | [Installable games](docs/installable-games.md) | Writing and installing games |

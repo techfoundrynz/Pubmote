@@ -55,6 +55,7 @@ fn preferences() -> DeviceSettings {
         double_press_action: DoublePressAction::None,
         double_hold_action: ButtonRole::None,
         dimming_mode: DimmingMode::Off,
+        hbm_mode: HbmMode::Off,
         led_mode: LedMode::Off,
     }
 }

@@ -28,7 +28,7 @@ pub(crate) fn set_cached_active_screen(screen: Screen) {
     }
 }
 /// Every screen, in the order of the `.slint` enum.
-pub const ALL_SCREENS: [Screen; 23] = [
+pub const ALL_SCREENS: [Screen; 27] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -52,6 +52,10 @@ pub const ALL_SCREENS: [Screen; 23] = [
     Screen::Button,
     Screen::ButtonAction,
     Screen::MotionDetails,
+    Screen::Display,
+    Screen::ThemeColor,
+    Screen::Sound,
+    Screen::Choice,
 ];
 pub fn is_about_screen_active() -> bool {
     is(Screen::About)
@@ -69,14 +73,8 @@ pub fn is_input_calibration_screen_active() -> bool {
 pub fn is_stick_curve_screen_active() -> bool {
     is(Screen::StickCurve)
 }
-pub fn is_menu_screen_active() -> bool {
-    is(Screen::Menu)
-}
 pub fn is_pairing_screen_active() -> bool {
     is(Screen::Pairing)
-}
-pub fn is_settings_screen_active() -> bool {
-    is(Screen::Settings)
 }
 pub fn is_splash_screen_active() -> bool {
     is(Screen::Splash)

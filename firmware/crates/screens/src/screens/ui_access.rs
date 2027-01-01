@@ -41,7 +41,7 @@ pub fn ask(title: &str, message: &str, confirm: &str, accepted: impl Fn() + 'sta
     });
 }
 
-const SCREENS: [Screen; 23] = [
+const SCREENS: [Screen; 27] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -65,6 +65,10 @@ const SCREENS: [Screen; 23] = [
     Screen::Button,
     Screen::ButtonAction,
     Screen::MotionDetails,
+    Screen::Display,
+    Screen::ThemeColor,
+    Screen::Sound,
+    Screen::Choice,
 ];
 /// The screen that `screen as i32` came from.
 pub fn screen_from_raw(raw: i32) -> Option<Screen> {

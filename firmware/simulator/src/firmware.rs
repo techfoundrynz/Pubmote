@@ -123,6 +123,7 @@ fn screen(name: &str) -> Option<Screen> {
     Some(match name {
         "stats" => Screen::Stats,
         "menu" => Screen::Menu,
+        "display" => Screen::Display,
         "settings" => Screen::Settings,
         "boards" => Screen::Boards,
         "board-lights" => Screen::BoardLights,

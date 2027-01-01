@@ -14,13 +14,16 @@ import "fonts/lucide-icons.ttf";
 import { SplashScreen } from "ui/splash.slint";
 import { StatsScreen } from "ui/stats.slint";
 import { MenuScreen } from "ui/menu.slint";
-import { SettingsScreen } from "ui/settings.slint";
+import { DisplayScreen, ThemeColorScreen } from "ui/display.slint";
+import { SettingsScreen, SoundScreen, Setting } from "ui/settings.slint";
+export { Setting }
+import { ChoiceScreen } from "ui/choice.slint";
 import { PairingScreen, DiscoveredDevice } from "ui/pairing.slint";
 import { InputsScreen } from "ui/inputs.slint";
 import { InputCalibrationScreen } from "ui/input-calibration.slint";
 import { StickAxis } from "ui/stick-view.slint";
 import { StickCurveScreen } from "ui/stick-curve.slint";
-import { ButtonScreen, ButtonActionScreen, GestureAction } from "ui/button-page.slint";
+import { ButtonScreen, Gestures, GestureAction } from "ui/button-page.slint";
 import { AboutScreen, StatEntry } from "ui/about.slint";
 import { MotionScreen, MotionDetailsScreen } from "ui/motion.slint";
 import { UpdateScreen } from "ui/update.slint";
@@ -66,6 +69,10 @@ export enum Screen {
     button,
     button-action,
     motion-details,
+    display,
+    theme-color,
+    sound,
+    choice,
 }
 
 // Single binding surface for the firmware.
@@ -109,34 +116,38 @@ export global UiState {
     // --- Menu ---
     in property <bool> menu-show-connect: false;
     in property <string> menu-connect-label: "Connect";
-    in property <string> dimming-mode-label: "";
-    in property <bool> dimming-mode-supported: false;
-    in property <string> led-mode-label: "";
-    in property <bool> led-mode-supported: false;
     in-out property <length> scroll-offset-y;
 
-    // --- Settings ---
-    in-out property <float> brightness: 128;
-    in-out property <int> rotation-index: 0;
-    in-out property <int> auto-off-index: 0;
-    in-out property <int> temp-units-index: 0;
-    in-out property <int> distance-units-index: 0;
-    in-out property <int> startup-sound-index: 0;
-    in property <bool> connection-alerts-supported: false;
-    in-out property <bool> connection-alerts: false;
-    in property <bool> haptics-supported: false;
-    in-out property <bool> haptics: true;
-
-    // Dropdown option labels, filled by the firmware
-    in property <[string]> rotation-options: [];
-    in property <[string]> auto-off-options: [];
-    in property <[string]> temp-units-options: [];
-    in property <[string]> distance-units-options: [];
-    in property <[string]> startup-sound-options: [];
-
+    // --- Display and Settings ---
+    // In percent
+    in-out property <float> brightness: 50;
+    in property <bool> dimming-mode-supported: false;
+    in property <string> dimming-mode-label;
+    in property <bool> hbm-supported: false;
+    in property <string> hbm-label;
+    in property <bool> led-mode-supported: false;
+    in property <string> led-mode-label;
+    in property <string> rotation-label;
     in-out property <float> theme-h: 0;
     in-out property <float> theme-s: 100;
     in-out property <float> theme-l: 50;
+    in property <string> distance-label;
+    in property <string> temperature-label;
+    in property <string> auto-off-label;
+    in property <bool> buzzer-supported: false;
+    in property <string> startup-sound-label;
+    in property <bool> connection-alerts: false;
+    in property <bool> haptics-supported: false;
+    in property <bool> haptics: true;
+    callback brightness-edited();
+    callback theme-color-edited();
+    callback change-setting(Setting);
+    // The setting whose list is open, and the page to go back to
+    in property <string> choice-title;
+    in property <[string]> choice-options: [];
+    in property <int> choice: 0;
+    in property <Screen> choice-return: Screen.settings;
+    callback choose(int);
 
     // --- Pairing ---
     in property <string> pairing-code: "0000";
@@ -279,6 +290,8 @@ export global UiState {
     in property <string> wifi-mode-label: "123";
     in property <bool> wifi-secret: false;
     in-out property <bool> wifi-revealed: false;
+    // Back leads to the Update page, which needs a network.
+    in property <bool> wifi-for-update: false;
     callback open-wifi();
     callback wifi-back();
     callback wifi-scan();
@@ -329,15 +342,11 @@ export global UiState {
     callback menu-back();
     callback menu-connect();
     callback menu-pocket-mode();
-    callback menu-toggle-dimming();
-    callback menu-toggle-led();
+    callback open-display();
     callback open-settings();
     callback open-pairing();
     callback open-about();
     callback menu-shutdown();
-    // Settings
-    callback settings-save();
-    callback settings-changed();
     // Pairing
     callback pairing-action();
     // About
@@ -425,7 +434,7 @@ export component AppWindow inherits Window {
     // Viewport layout grid:
     // Y= 1:  [splash/charge] (X=0)
     // Y= 0:  [bms] (X=-1)  <-  [stats] (X=0)  ->  [board-lights] (X=1)
-    // Y=-1:  [menu] (X=0)  ->  [settings/inputs/pairing/about] (X=1)  ->  [update] (X=2)
+    // Y=-1:  [menu] (X=0)  ->  [settings/display/boards/about] (X=1)  ->  [inputs/update] (X=2)  ->  ...
     // Live stats->menu drag, as a fraction of the screen height (0 .. -1).
     // Held at its last value after a committing release until the screen
     // change from the firmware lands, so the view does not bounce in between.
@@ -452,24 +461,15 @@ export component AppWindow inherits Window {
     }
 
     pure function screen-x(s: Screen) -> int {
-        if (s == Screen.settings) { return 1; }
-        if (s == Screen.wifi) { return 1; }
-        if (s == Screen.inputs) { return 1; }
-        if (s == Screen.input-calibration) { return 2; }
-        if (s == Screen.stick-curve) { return 2; }
-        if (s == Screen.button) { return 2; }
-        if (s == Screen.button-action) { return 3; }
-        if (s == Screen.pairing) { return 2; }
-        if (s == Screen.about) { return 1; }
-        if (s == Screen.motion) { return 1; }
-        if (s == Screen.motion-details) { return 2; }
-        if (s == Screen.boards) { return 1; }
-        if (s == Screen.board-lights) { return 1; }
+        if (s == Screen.display || s == Screen.boards || s == Screen.settings || s == Screen.about || s == Screen.board-lights) { return 1; }
         if (s == Screen.bms) { return -1; }
-        if (s == Screen.update) { return 2; }
-        if (s == Screen.extras) { return 2; }
-        if (s == Screen.display-test) { return 3; }
-        if (s == Screen.games) { return 3; }
+        if (s == Screen.theme-color || s == Screen.choice || s == Screen.pairing || s == Screen.inputs || s == Screen.motion
+            || s == Screen.sound || s == Screen.update || s == Screen.extras) { return 2; }
+        if (s == Screen.wifi) { return UiState.wifi-for-update ? 3 : 2; }
+        if (s == Screen.button) { return UiState.only-button ? 2 : 3; }
+        if (s == Screen.button-action) { return UiState.only-button ? 3 : 4; }
+        if (s == Screen.input-calibration || s == Screen.stick-curve || s == Screen.motion-details
+            || s == Screen.display-test || s == Screen.games) { return 3; }
         if (s == Screen.game) { return 4; }
         return 0;
     }
@@ -500,6 +500,12 @@ export component AppWindow inherits Window {
             UiState.scroll-offset-y = 0px;
         }
         if (self.active-screen == Screen.menu) {
+            root.display-focus-index = -1;
+            root.display-scroll-y = 0px;
+            root.settings-focus-index = -1;
+            root.settings-scroll-y = 0px;
+        }
+        if (self.active-screen == Screen.settings) {
             root.inputs-focus-index = -1;
             root.inputs-scroll-y = 0px;
         }
@@ -574,6 +580,10 @@ export component AppWindow inherits Window {
 
     // All screen controls bubble the double-click/Escape gesture here.
     property <int> menu-focus-index: -1;
+    property <int> display-focus-index: -1;
+    property <length> display-scroll-y;
+    property <int> settings-focus-index: -1;
+    property <length> settings-scroll-y;
     property <int> inputs-focus-index: -1;
     property <length> inputs-scroll-y;
     property <int> button-focus-row;
@@ -615,11 +625,13 @@ export component AppWindow inherits Window {
             if (UiState.confirm-dialog-show-cancel) { UiState.confirm-dialog-rejected(); }
         }
         else if (UiState.screen == Screen.menu) { UiState.menu-back(); }
-        else if (UiState.screen == Screen.settings) { UiState.settings-save(); }
+        else if (UiState.screen == Screen.settings || UiState.screen == Screen.display) { UiState.screen = Screen.menu; }
+        else if (UiState.screen == Screen.theme-color) { UiState.screen = Screen.display; }
+        else if (UiState.screen == Screen.choice) { UiState.screen = UiState.choice-return; }
         else if (UiState.screen == Screen.input-calibration) { UiState.input-calibration-back(); }
-        else if (UiState.screen == Screen.inputs) { UiState.screen = Screen.menu; }
+        else if (UiState.screen == Screen.inputs || UiState.screen == Screen.sound) { UiState.screen = Screen.settings; }
         else if (UiState.screen == Screen.stick-curve) { UiState.screen = Screen.inputs; }
-        else if (UiState.screen == Screen.button) { UiState.screen = UiState.only-button ? Screen.menu : Screen.inputs; }
+        else if (UiState.screen == Screen.button) { UiState.screen = UiState.only-button ? Screen.settings : Screen.inputs; }
         else if (UiState.screen == Screen.button-action) { UiState.screen = Screen.button; }
         else if (UiState.screen == Screen.motion) { UiState.motion-back(); }
         else if (UiState.screen == Screen.motion-details) { UiState.screen = Screen.motion; }
@@ -720,40 +732,58 @@ export component AppWindow inherits Window {
         show-connect: UiState.menu-show-connect;
         connect-label: UiState.menu-connect-label;
         pocket-mode-active: UiState.pocket-mode-active;
-        dimming-mode-label: UiState.dimming-mode-label;
-        dimming-mode-supported: UiState.dimming-mode-supported;
-        led-mode-label: UiState.led-mode-label;
-        led-mode-supported: UiState.led-mode-supported;
         scroll-offset-y <=> UiState.scroll-offset-y;
         reset-scroll: UiState.screen == Screen.stats;
-        imu-supported: UiState.imu-supported;
-        only-button: UiState.only-button;
-        inputs-supported: UiState.joystick-supported || UiState.button-supported
-            || UiState.button2-name != "" || UiState.button3-name != "";
         back => { UiState.menu-back(); }
         connect => { UiState.menu-connect(); }
         pocket-mode => { UiState.menu-pocket-mode(); }
-        toggle-dimming => { UiState.menu-toggle-dimming(); }
-        toggle-led => { UiState.menu-toggle-led(); }
+        display => { UiState.open-display(); }
+        boards => { UiState.open-pairing(); }
         settings => { UiState.open-settings(); }
-        inputs => {
-            if (UiState.only-button) {
-                root.button-focus-row = 0;
-                UiState.open-button(0);
-            } else {
-                UiState.open-inputs();
-            }
-        }
-        pairing => { UiState.open-pairing(); }
         about => { UiState.open-about(); }
-        wifi => { UiState.open-wifi(); }
-        motion => { UiState.open-motion(); }
         shutdown => { UiState.menu-shutdown(); }
     }
 
     // Sheet edge under the menu while it slides over stats
     if root.view-dragging || root.view-drag != 0: EdgeFade {
         y: (screen-y(Screen.menu) + 1 - root.view-y) * root.height;
+    }
+
+    if UiState.screen == Screen.display || root.previous-screen == Screen.display: DisplayScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.display;
+        navigation-active: UiState.screen == Screen.display;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.display);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.display) - root.view-y) * self.height;
+        brightness <=> UiState.brightness;
+        dimming-supported: UiState.dimming-mode-supported;
+        dimming: UiState.dimming-mode-label;
+        hbm-supported: UiState.hbm-supported;
+        hbm: UiState.hbm-label;
+        led-mode-supported: UiState.led-mode-supported;
+        led-mode: UiState.led-mode-label;
+        rotation: UiState.rotation-label;
+        focus-index <=> root.display-focus-index;
+        scroll-offset-y <=> root.display-scroll-y;
+        brightness-edited => { UiState.brightness-edited(); }
+        change(setting) => { UiState.change-setting(setting); }
+        theme-color => { UiState.screen = Screen.theme-color; }
+        back => { UiState.screen = Screen.menu; }
+    }
+
+    if UiState.screen == Screen.theme-color || root.previous-screen == Screen.theme-color: ThemeColorScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.theme-color;
+        navigation-active: UiState.screen == Screen.theme-color;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.theme-color);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.theme-color) - root.view-y) * self.height;
+        hue <=> UiState.theme-h;
+        sat <=> UiState.theme-s;
+        lit <=> UiState.theme-l;
+        edited => { UiState.theme-color-edited(); }
+        back => { UiState.screen = Screen.display; }
     }
 
     if UiState.screen == Screen.settings || root.previous-screen == Screen.settings: SettingsScreen {
@@ -763,34 +793,60 @@ export component AppWindow inherits Window {
         height: 100%;
         x: root.page-x(Screen.settings);
         y: root.native-capture-active ? 0px : (screen-y(Screen.settings) - root.view-y) * self.height;
-        brightness <=> UiState.brightness;
-        rotation-index <=> UiState.rotation-index;
-        auto-off-index <=> UiState.auto-off-index;
-        temp-units-index <=> UiState.temp-units-index;
-        distance-units-index <=> UiState.distance-units-index;
-        startup-sound-index <=> UiState.startup-sound-index;
-        connection-alerts-supported: UiState.connection-alerts-supported;
-        connection-alerts <=> UiState.connection-alerts;
+        inputs-supported: UiState.joystick-supported || UiState.button-supported
+            || UiState.button2-name != "" || UiState.button3-name != "";
+        only-button: UiState.only-button;
+        imu-supported: UiState.imu-supported;
+        buzzer-supported: UiState.buzzer-supported;
         haptics-supported: UiState.haptics-supported;
-        haptics <=> UiState.haptics;
+        distance: UiState.distance-label;
+        temperature: UiState.temperature-label;
+        auto-off: UiState.auto-off-label;
+        focus-index <=> root.settings-focus-index;
+        scroll-offset-y <=> root.settings-scroll-y;
+        inputs => {
+            if (UiState.only-button) {
+                root.button-focus-row = 0;
+                UiState.open-button(0);
+            } else {
+                UiState.open-inputs();
+            }
+        }
+        motion => { UiState.open-motion(); }
+        sound => { UiState.screen = Screen.sound; }
+        wifi => { UiState.open-wifi(); }
+        change(setting) => { UiState.change-setting(setting); }
+        back => { UiState.screen = Screen.menu; }
+    }
 
-        rotation-options: UiState.rotation-options;
-        auto-off-options: UiState.auto-off-options;
-        temp-units-options: UiState.temp-units-options;
-        distance-units-options: UiState.distance-units-options;
-        startup-sound-options: UiState.startup-sound-options;
+    if UiState.screen == Screen.sound || root.previous-screen == Screen.sound: SoundScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.sound;
+        navigation-active: UiState.screen == Screen.sound;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.sound);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.sound) - root.view-y) * self.height;
+        buzzer-supported: UiState.buzzer-supported;
+        haptics-supported: UiState.haptics-supported;
+        startup-sound: UiState.startup-sound-label;
+        connection-alerts: UiState.connection-alerts;
+        haptics: UiState.haptics;
+        change(setting) => { UiState.change-setting(setting); }
+        back => { UiState.screen = Screen.settings; }
+    }
 
-        theme-h <=> UiState.theme-h;
-        theme-s <=> UiState.theme-s;
-        theme-l <=> UiState.theme-l;
-        save => { UiState.settings-save(); }
-
-        changed brightness => { UiState.settings-changed(); }
-        changed rotation-index => { UiState.settings-changed(); }
-        changed haptics => { UiState.settings-changed(); }
-        changed theme-h => { UiState.settings-changed(); }
-        changed theme-s => { UiState.settings-changed(); }
-        changed theme-l => { UiState.settings-changed(); }
+    if UiState.screen == Screen.choice || root.previous-screen == Screen.choice: ChoiceScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.choice;
+        navigation-active: UiState.screen == Screen.choice;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.choice);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.choice) - root.view-y) * self.height;
+        title: UiState.choice-title;
+        options: UiState.choice-options;
+        current: UiState.choice;
+        choose(index) => { UiState.choose(index); }
+        back => { UiState.screen = UiState.choice-return; }
     }
 
     if UiState.screen == Screen.pairing || root.previous-screen == Screen.pairing: PairingScreen {
@@ -889,7 +945,7 @@ export component AppWindow inherits Window {
             root.button-focus-row = 0;
             UiState.open-button(index);
         }
-        back => { UiState.screen = Screen.menu; }
+        back => { UiState.screen = Screen.settings; }
     }
 
     if UiState.screen == Screen.input-calibration || root.previous-screen == Screen.input-calibration: InputCalibrationScreen {
@@ -935,19 +991,23 @@ export component AppWindow inherits Window {
         rows: UiState.button-rows;
         focus-row <=> root.button-focus-row;
         edit(gesture) => { UiState.open-button-action(gesture); }
-        back => { UiState.screen = UiState.only-button ? Screen.menu : Screen.inputs; }
+        back => { UiState.screen = UiState.only-button ? Screen.settings : Screen.inputs; }
     }
 
-    if UiState.screen == Screen.button-action || root.previous-screen == Screen.button-action: ButtonActionScreen {
+    if UiState.screen == Screen.button-action || root.previous-screen == Screen.button-action: ChoiceScreen {
         visible: !root.native-capture-active || root.native-capture-screen == Screen.button-action;
         navigation-active: UiState.screen == Screen.button-action;
         width: 100%;
         height: 100%;
         x: root.page-x(Screen.button-action);
         y: root.native-capture-active ? 0px : (screen-y(Screen.button-action) - root.view-y) * self.height;
-        gesture: UiState.button-gesture;
+        title: "ACTION";
+        subtitle: Gestures.name(UiState.button-gesture);
         options: UiState.button-options;
         current: UiState.button-option;
+        hint(option) => {
+            option == "Z button" || option == "C button" ? "e.g. a horn" : option == "Open menu" ? "on Stats" : ""
+        }
         choose(index) => { UiState.choose-button-action(index); }
         back => { UiState.screen = Screen.button; }
     }

@@ -9,7 +9,10 @@ use pm_core::json::JsonWriter;
 use pm_drivers::panel::PANEL;
 use pm_hal::exec;
 use pm_settings::schema::{SettingsPlatform, settings_apply_json, settings_describe_json};
-use pm_settings::{dimming::pose_brightness_mode_supported, types::SETTINGS_VERSION};
+use pm_settings::{
+    dimming::{dimming_mode_supported, hbm_mode_supported},
+    types::SETTINGS_VERSION,
+};
 use pm_settings::{
     input_pins::*,
     records::{SettingsChecks, settings_apply_imu_calibration},
@@ -30,7 +33,8 @@ pub const PLATFORM: SettingsPlatform = SettingsPlatform {
 
 /// Decides which stored values this board can use.
 pub const CHECKS: SettingsChecks = SettingsChecks {
-    dimming_mode_supported: |mode| pose_brightness_mode_supported(mode, pm_board::IMU_ENABLED, PANEL.supports_hbm()),
+    dimming_mode_supported: |mode| dimming_mode_supported(mode, pm_board::IMU_ENABLED),
+    hbm_mode_supported: |mode| hbm_mode_supported(mode, pm_board::IMU_ENABLED, PANEL.supports_hbm()),
     validate_pins: |pins| input_pins_validate(pins).map_err(|(_, reason)| reason),
 };
 

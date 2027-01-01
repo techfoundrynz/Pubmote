@@ -1,6 +1,6 @@
 //! What the user feels: from a finger, the button or the stick to the vibration chip.
 use super::support::*;
-use pm_board::{HAPTIC_ENABLED, HOR_RES, VER_RES};
+use pm_board::{BUZZER_ENABLED, HAPTIC_ENABLED, HOR_RES, VER_RES};
 use pm_control::{
     input_router::{InputAction, input_router_dispatch},
     remoteinputs::{self, ButtonHooks, buttons_init, buttons_task},
@@ -89,8 +89,7 @@ fn a_tap_clicks_and_a_scroll_does_not() {
     assert_eq!(remote.felt(), NOTHING);
 
     remote.open(Screen::Settings);
-    // A drag from one page to the next, over the controls.
-    remote.app.ui.touch(&[(x * 1.8, y * 1.3), (x * 1.5, y * 1.3), (x * 0.4, y * 1.3), (x * 0.4, y * 1.3)]);
+    remote.app.ui.touch(&[(x, y * 1.3), (x, y * 1.2), (x, y * 0.8), (x, y * 0.8)]);
     assert_eq!(remote.felt(), NOTHING);
 
     remote.open(Screen::Menu);
@@ -124,7 +123,7 @@ fn off_silences_all_but_alerts() {
     use InputAction::*;
     let _g = fake::start();
     let mut remote = Remote::new();
-    remote.open(Screen::Settings);
+    remote.open(Screen::Sound);
     let state = remote.app.ui.window().as_weak();
     let state = || state.upgrade().unwrap();
     assert_eq!(state().global::<UiState>().get_haptics_supported(), HAPTIC_ENABLED);
@@ -133,19 +132,17 @@ fn off_silences_all_but_alerts() {
         return assert_eq!(remote.felt(), NOTHING);
     }
     let shown = || state().global::<UiState>().get_haptics();
-    remote.stick(StickDown);
-    assert_eq!(remote.stick(StickDown), TICK, "the page dots");
-    for _ in 0..7 {
-        assert_eq!(remote.stick(StickRight), TICK);
+    assert_eq!(remote.stick(StickDown), NOTHING, "only shows the focus");
+    for _ in 0..1 + BUZZER_ENABLED as i32 {
+        assert_eq!(remote.stick(StickDown), TICK);
     }
-    assert_eq!(remote.stick(StickUp), TICK, "the switch");
     let toggle = |remote: &mut Remote| {
         ui_dispatch_activate();
         remote.felt()
     };
     assert!(shown());
     assert_eq!(toggle(&mut remote), NOTHING);
-    assert!(!shown() && settings_get_device().haptics == Haptics::Off, "applies before it is saved");
+    assert!(!shown() && settings_get_device().haptics == Haptics::Off);
 
     assert_eq!(remote.stick(StickUp), NOTHING);
     assert_eq!(remote.stick(StickDown), NOTHING);
@@ -162,8 +159,8 @@ fn off_silences_all_but_alerts() {
         assert_eq!(remote.press(), CLICK, "only the confirmation");
     }
     toggle(&mut remote);
-    remote.app.state().invoke_settings_save();
-    remote.app.operate("Saving settings...").unwrap();
+    remote.app.open(Screen::Settings);
+    run_work().unwrap();
     let stored = fake::nvs::dump();
     let haptics = stored.iter().find(|((_, key), _)| key == "haptics").map(|(_, value)| value.clone());
     assert_eq!(haptics, Some(NvsValue::U32(0)));

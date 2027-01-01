@@ -22,7 +22,7 @@ export component SimulatorControls inherits Window {
     VerticalLayout {
         padding: 16px;
         spacing: 10px;
-        Text { text: "Real Slint screens • simulated device services"; }
+        Text { text: "Real Slint screens with simulated device services"; }
         HorizontalLayout {
             spacing: 10px;
             Text { text: "Lights of the board:"; vertical-alignment: center; }
@@ -33,7 +33,7 @@ export component SimulatorControls inherits Window {
             }
         }
         ComboBox {
-            model: ["stats", "menu", "settings", "boards", "board-lights", "bms", "pairing", "wifi", "input-calibration", "imu-calibration", "about", "update", "charge", "extras", "display-test", "games"];
+            model: ["stats", "menu", "display", "settings", "boards", "board-lights", "bms", "pairing", "wifi", "input-calibration", "motion", "about", "update", "charge", "extras", "display-test", "games"];
             selected(value) => { root.navigate(value); }
         }
         HorizontalLayout {

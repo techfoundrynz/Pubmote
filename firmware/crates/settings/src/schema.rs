@@ -3,7 +3,7 @@
 //!
 //! [`settings_apply_json`] runs on `System` and sends its flash writes to `Worker`. The other functions here read
 //! or write flash themselves: call them on `Worker`.
-use crate::{dimming::pose_brightness_mode_supported, state::*, store::*, types::*};
+use crate::{dimming::hbm_mode_supported, state::*, store::*, types::*};
 use crate::{input_state::settings_store_input_state, records::*};
 use alloc::{
     boxed::Box,
@@ -69,6 +69,7 @@ enum Choice {
     Options(fn() -> SettingOptions),
     /// Not every mode works on every board.
     Dimming,
+    Hbm,
     Led,
     Range(i64, i64),
     Color,
@@ -127,7 +128,6 @@ impl PinValue<'_> {
     }
 }
 
-const DIMMING_LABELS: [&str; DimmingMode::COUNT] = ["Off", "50%", "Screen off", "HBM raised", "HBM always"];
 const LED_LABELS: [&str; LedMode::COUNT] = ["Off", "Solid", "Alerts"];
 fn battery_options() -> SettingOptions {
     const LABELS: [&str; BatteryDisplay::COUNT] = ["Percentage", "Voltage"];
@@ -152,14 +152,16 @@ impl Choice {
     fn options(self, platform: &SettingsPlatform) -> Option<Vec<(i32, &'static str)>> {
         let labels: SettingOptions = match self {
             Options(options) => options(),
-            Dimming => &DIMMING_LABELS,
+            Dimming if pm_board::IMU_ENABLED => settings_dimming_options(),
+            Dimming => &settings_dimming_options()[..1],
+            Hbm => settings_hbm_options(),
             Led if (platform.supports_led)() => &LED_LABELS,
             Led => &LED_LABELS[..1],
             Range(..) | Color => return None,
         };
         let options = labels.iter().enumerate().map(|(value, label)| (value as i32, *label));
         Some(match self {
-            Dimming => options.filter(|(value, _)| dimming_supported(*value, platform)).collect(),
+            Hbm => options.filter(|(value, _)| hbm_supported(*value, platform)).collect(),
             _ => options.collect(),
         })
     }
@@ -179,16 +181,17 @@ impl Choice {
     fn may_be_stored(self, value: i64) -> bool {
         let count = match self {
             Options(options) => options().len(),
-            Dimming => DIMMING_LABELS.len(),
+            Dimming => settings_dimming_options().len(),
+            Hbm => settings_hbm_options().len(),
             Led => LED_LABELS.len(),
             Range(..) | Color => return (self.range().0..=self.range().1).contains(&value),
         };
         (0..count as i64).contains(&value)
     }
 }
-fn dimming_supported(value: i32, platform: &SettingsPlatform) -> bool {
-    DimmingMode::from_raw(value)
-        .is_some_and(|mode| pose_brightness_mode_supported(mode, pm_board::IMU_ENABLED, (platform.supports_hbm)()))
+fn hbm_supported(value: i32, platform: &SettingsPlatform) -> bool {
+    HbmMode::from_raw(value)
+        .is_some_and(|mode| hbm_mode_supported(mode, pm_board::IMU_ENABLED, (platform.supports_hbm)()))
 }
 
 const DISPLAY: &str = "Display";
@@ -414,11 +417,19 @@ fn fields() -> Vec<Field> {
             "dimming_mode",
             "Dimming",
             DISPLAY,
-            "Pose modes apply to Stats and require an IMU. HBM requires a supported display; HBM always applies \
-             across pages",
+            "On the Stats page, while the remote is lowered",
             Dimming,
             |device| device.dimming_mode as u32,
             apply!(DimmingMode, settings_set_dimming_mode),
+        ),
+        preference(
+            "hbm_mode",
+            "HBM mode",
+            DISPLAY,
+            "On the Stats page while the remote is raised, or always",
+            Hbm,
+            |device| device.hbm_mode as u32,
+            apply!(HbmMode, settings_set_hbm_mode),
         ),
         preference(
             "auto_off_time",
@@ -613,7 +624,8 @@ fn describe(json: &mut JsonWriter, platform: &SettingsPlatform, id: Option<&str>
     let mut fields = fields();
     // A choice of one is not worth a line in the web tool.
     fields.retain(|field| match field.kind {
-        Kind::Preference { choice: Dimming, .. } => pm_board::IMU_ENABLED || (platform.supports_hbm)(),
+        Kind::Preference { choice: Dimming, .. } => pm_board::IMU_ENABLED,
+        Kind::Preference { choice: Hbm, .. } => (platform.supports_hbm)(),
         Kind::Preference { choice: Led, .. } => (platform.supports_led)(),
         _ => match field.key {
             "haptics" => pm_board::HAPTIC_ENABLED,

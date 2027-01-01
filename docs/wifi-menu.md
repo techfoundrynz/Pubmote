@@ -1,7 +1,7 @@
 # Wi-Fi menu and keyboard
 
-**Menu > Wi-Fi** finds networks and saves one of them. [Updates over the air](ota.md) and the web tool use the same
-saved network.
+**Menu > Settings > Wi-Fi** finds networks and saves one of them. [Updates over the air](ota.md) and the web tool use
+the same saved network.
 
 - **Scan networks** lists the networks nearby, the strongest first. Tap one to connect. A network without a password
   connects at once.

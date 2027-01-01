@@ -115,7 +115,7 @@ export component StickCurveScreen inherits Page {
     }
 
     title: "STICK CURVE";
-    subtitle: StickCurve.name(root.expo) + (root.expo < 1.05 ? "" : " • " + Math.round(root.expo * 10) / 10);
+    subtitle: StickCurve.name(root.expo) + (root.expo < 1.05 ? "" : " " + Math.round(root.expo * 10) / 10);
     show-back: true;
     focus-at-start: true;
 
@@ -139,7 +139,7 @@ export component StickCurveScreen inherits Page {
             }
         }
         Text {
-            text: slider.editing || root.push == 0 ? "" : "Stick " + percent(root.push) + " • Board " + percent(StickCurve.output(root.push, root.expo));
+            text: slider.editing || root.push == 0 ? "" : "Stick " + percent(root.push) + "   Board " + percent(StickCurve.output(root.push, root.expo));
             color: Theme.text;
             font-size: Theme.font-12;
             horizontal-alignment: center;

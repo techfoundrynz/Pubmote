@@ -145,6 +145,8 @@ fn screen_changed(screen: Screen) {
         Screen::Inputs | Screen::Button => teardown_inputs_properties(),
         Screen::StickCurve => save_stick_curve(),
         Screen::MotionDetails => teardown_motion_properties(),
+        Screen::Display | Screen::Settings | Screen::Sound | Screen::Choice => teardown_settings_properties(),
+        Screen::ThemeColor => teardown_theme_color_properties(),
         _ => {}
     }
     // Drops the outgoing screen's claims
@@ -155,7 +157,7 @@ fn screen_changed(screen: Screen) {
         Screen::Wifi => setup_wifi_properties(),
         Screen::Stats => setup_stats_properties(),
         Screen::Menu => setup_menu_properties(),
-        Screen::Settings => setup_settings_properties(),
+        Screen::Display | Screen::Settings | Screen::Sound => setup_settings_properties(),
         Screen::Inputs => setup_inputs_properties(),
         Screen::InputCalibration => setup_input_calibration_properties(),
         Screen::StickCurve => setup_stick_curve_properties(),
@@ -194,7 +196,7 @@ fn connect_callbacks(window: &AppWindow) {
     state.set_show_fps(pm_board::SHOW_FPS);
     state.set_imu_supported(pm_board::IMU_ENABLED);
     state.set_haptics_supported(pm_board::HAPTIC_ENABLED);
-    state.set_connection_alerts_supported(pm_board::BUZZER_ENABLED || pm_board::HAPTIC_ENABLED);
+    state.set_buzzer_supported(pm_board::BUZZER_ENABLED);
     state.set_joystick_supported(input_pins_joystick_enabled());
     state.set_joystick_x_supported(input_pins_x_enabled());
     state.set_joystick_y_supported(input_pins_y_enabled());
@@ -219,27 +221,28 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_menu_back(handle_menu_back);
     state.on_menu_connect(handle_menu_connect);
     state.on_menu_pocket_mode(handle_menu_pocket_mode);
-    state.on_menu_toggle_dimming(handle_menu_toggle_dimming);
-    state.on_menu_toggle_led(handle_menu_toggle_led);
     state.on_open_board_lights(|| set_screen(Screen::BoardLights));
     state.on_toggle_board_lights(handle_toggle_board_lights);
     state.on_board_lights_back(|| set_screen(Screen::Stats));
     state.on_board_lights_refresh(handle_board_lights_refresh);
     state.on_board_lights_changed(handle_board_lights_changed);
     state.on_bms_refresh(handle_bms_refresh);
+    state.on_open_display(|| set_screen(Screen::Display));
     state.on_open_settings(handle_open_settings);
     state.on_open_inputs(|| set_screen(Screen::Inputs));
     state.on_open_input_calibration(|| set_screen(Screen::InputCalibration));
     state.on_open_pairing(handle_open_pairing);
     state.on_open_about(handle_open_about);
-    state.on_open_wifi(|| set_screen(Screen::Wifi));
+    state.on_open_wifi(|| open_wifi(false));
     state.on_open_motion(|| set_screen(Screen::Motion));
     state.on_motion_back(handle_motion_back);
     state.on_motion_primary(handle_motion_primary);
     state.on_motion_change(handle_motion_change);
     state.on_menu_shutdown(handle_menu_shutdown);
-    state.on_settings_save(handle_settings_save);
-    state.on_settings_changed(handle_settings_changed);
+    state.on_brightness_edited(handle_brightness_edited);
+    state.on_theme_color_edited(handle_theme_color_edited);
+    state.on_change_setting(handle_change_setting);
+    state.on_choose(handle_choose);
     state.on_pairing_action(handle_pairing_action);
     state.on_select_board(handle_select_board);
     state.on_delete_board(handle_delete_board);

@@ -386,8 +386,7 @@ fn the_picture_of_the_menu_is_kept_for_the_way_back() {
     state.set_menu_show_connect(true);
     state.on_menu_connect(go(Screen::About));
     state.on_menu_pocket_mode(go(Screen::About));
-    state.on_menu_toggle_dimming(go(Screen::About));
-    state.on_menu_toggle_led(go(Screen::About));
+    state.on_open_display(go(Screen::About));
     state.on_open_settings(go(Screen::About));
     rig.run_ms(600);
     let back = |rig: &mut Rig, what: &str| {
@@ -601,10 +600,8 @@ fn menu_rig() -> Rig {
     state.set_menu_show_connect(true);
     state.on_menu_connect(note("connect"));
     state.on_menu_pocket_mode(note("pocket mode"));
-    state.on_menu_toggle_dimming(note("dimming"));
-    state.on_menu_toggle_led(note("led"));
+    state.on_open_pairing(note("boards"));
     state.on_open_settings(note("settings"));
-    state.on_open_input_calibration(note("calibration"));
     state.on_menu_back(note("back"));
     rig.run_ms(600);
     pressed();
