@@ -4,6 +4,7 @@ import { Theme } from "theme.slint";
 import { AppSwitch } from "app-switch.slint";
 import { BrightnessRow } from "brightness-row.slint";
 import { Page } from "page.slint";
+import { Sliding } from "slider-touch.slint";
 
 export component BoardLightsScreen inherits Page {
     // Shown in place of the controls.
@@ -26,8 +27,13 @@ export component BoardLightsScreen inherits Page {
     property <int> controls: (root.message == "" ? 1 : 0) + (root.high-beam-supported ? 2 : 0) + (root.refloat-brightness ? 4 : 0)
         + (root.status-bar-supported ? 8 : 0);
     changed controls => { root.restore-focus(); }
-    changed refloat-brightness => { root.held = false; }
-    changed status-bar-supported => { root.held = false; }
+    // A drag has no end if the sliders go away meanwhile.
+    function let-go() {
+        root.held = false;
+        Sliding.active = false;
+    }
+    changed refloat-brightness => { root.let-go(); }
+    changed status-bar-supported => { root.let-go(); }
 
     title: "BOARD LIGHTS";
     show-back: true;
@@ -45,8 +51,8 @@ export component BoardLightsScreen inherits Page {
 
         if root.message == "": Flickable {
             content-height: rows.min-height;
-            // A drag has no end if the sliders go away meanwhile.
-            init => { root.held = false; }
+            interactive: !Sliding.active;
+            init => { root.let-go(); }
             rows := VerticalLayout {
                 padding-top: Theme.seam-size;
                 padding-left: Theme.page-padding-horizontal;

@@ -1204,6 +1204,94 @@ fn reversing_swipes_cancels_page_and_menu_navigation() {
 }
 
 #[test]
+fn sliders_work_on_a_page_that_scrolls() {
+    slint::platform::set_platform(Box::new(Platform)).unwrap();
+    let w = window();
+    let app = AppTest::new().unwrap();
+    let state = app.global::<UiState>();
+    state.set_screen(Screen::Display);
+    state.set_hbm_supported(true);
+    state.set_dimming_mode_supported(true);
+    state.set_led_mode_supported(true);
+    app.show().unwrap();
+    settle(&w);
+    let pos = |x, y| slint::LogicalPosition::new(x, y);
+    let wait = |ms| {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        slint::platform::update_timers_and_animations();
+    };
+    // A finger that goes along `points`, `first` ms after the touch.
+    let slide = |first, points: &[(f32, f32)]| {
+        let (x, y) = points[0];
+        app.window()
+            .dispatch_event(WindowEvent::PointerPressed { position: pos(x, y), button: PointerEventButton::Left });
+        wait(first);
+        for &(x, y) in &points[1..] {
+            app.window().dispatch_event(WindowEvent::PointerMoved { position: pos(x, y) });
+            wait(10);
+        }
+        let (x, y) = points[points.len() - 1];
+        app.window()
+            .dispatch_event(WindowEvent::PointerReleased { position: pos(x, y), button: PointerEventButton::Left });
+        settle(&w);
+    };
+
+    // A tap on the track sets the value, in whole steps.
+    state.set_brightness(20.);
+    let y = (90..260)
+        .step_by(10)
+        .map(|y| y as f32)
+        .find(|&y| {
+            slide(20, &[(300., y)]);
+            state.get_brightness() != 20.
+        })
+        .expect("a slider on the page")
+        + 10.;
+    let tapped = state.get_brightness();
+    assert!(tapped > 50. && tapped < 90. && tapped % 5. == 0., "{tapped}");
+    // A tap on the thumb does not move it.
+    state.set_brightness(tapped + 1.);
+    slide(20, &[(300., y)]);
+    assert_eq!(state.get_brightness(), tapped + 1.);
+
+    // Whether the slider is still where it was before the finger moved.
+    let in_place = || {
+        let value = state.get_brightness();
+        state.set_brightness(20.);
+        slide(20, &[(300., y)]);
+        let moved = state.get_brightness() != 20.;
+        state.set_brightness(value);
+        moved
+    };
+
+    for first in [0, 20, 150] {
+        // Mostly sideways: the slider keeps the finger, and the page stays.
+        state.set_brightness(70.);
+        slide(first, &[(300., y), (285., y + 9.), (260., y + 20.), (200., y + 40.)]);
+        let value = state.get_brightness();
+        assert!(value > 20. && value < 60., "{first} ms: {value}");
+        assert!(in_place(), "{first} ms");
+
+        // Up and down: the page scrolls, and the value stays.
+        slide(first, &[(330., y), (333., y - 6.), (336., y - 30.), (338., y - 80.), (338., y - 100.)]);
+        assert_eq!(state.get_brightness(), value, "{first} ms");
+        assert!(!in_place(), "{first} ms");
+        slide(first, &[(200., 250.), (203., 256.), (206., 280.), (208., 350.), (208., 400.)]);
+        assert!(in_place(), "{first} ms");
+    }
+
+    // A finger that has the thumb keeps it, wherever it goes.
+    state.set_brightness(tapped);
+    slide(150, &[(300., y), (296., y - 20.), (290., y - 80.), (270., y - 100.)]);
+    let value = state.get_brightness();
+    assert!(value < tapped - 2. && value > tapped - 20., "{value}");
+    assert!(in_place());
+    // After that the page scrolls again.
+    slide(20, &[(330., y), (333., y - 6.), (336., y - 30.), (338., y - 80.), (338., y - 100.)]);
+    assert!(!in_place());
+}
+
+#[test]
 fn dropdown_drag_does_not_select_and_next_tap_still_works() {
     slint::platform::set_platform(Box::new(Platform)).unwrap();
     for option_count in [3, 12] {

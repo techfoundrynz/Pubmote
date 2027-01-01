@@ -2,6 +2,7 @@ import { Theme } from "theme.slint";
 import { NavigationFocus } from "navigation-focus.slint";
 import { FocusHalo } from "focus-halo.slint";
 import { Haptics } from "haptics.slint";
+import { SliderTouch } from "slider-touch.slint";
 
 export component AppSlider inherits Rectangle {
     in-out property <float> value: 0;
@@ -86,29 +87,17 @@ export component AppSlider inherits Rectangle {
         y: round((parent.height - self.height) / 1px / 2) * 1px;
     }
     
-    touch := TouchArea {
+    touch := SliderTouch {
         width: 100%;
         height: 100%;
-        
-        property <float> start-val;
-        property <length> start-x;
-        
-        pointer-event(evt) => {
-            if evt.button == PointerEventButton.left && evt.kind == PointerEventKind.down {
-                self.start-val = root.value;
-                self.start-x = self.mouse-x;
-            }
-        }
-        
-        moved => {
-            let span = parent.width - thumb.width;
-            if span > 0 {
-                let diff = self.mouse-x - self.start-x;
-                let drag-val = (diff / span) * (root.maximum - root.minimum);
-                let next = clamp(self.start-val + drag-val, root.minimum, root.maximum);
-                root.value = root.snap ? root.minimum + Math.round((next - root.minimum) / root.step) * root.step : next;
-                root.edited();
-            }
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        thumb-size: thumb.width;
+        moved-to(value) => {
+            root.value = root.snap ? root.minimum + Math.round((value - root.minimum) / root.step) * root.step : value;
+            root.edited();
         }
     }
 }

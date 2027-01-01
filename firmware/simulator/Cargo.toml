@@ -18,7 +18,7 @@ pm-ui = { path = "../crates/ui" }
 embassy-futures = "0.1"
 embassy-net = { version = "0.9.1", default-features = false, features = ["udp"] }
 embassy-time = "0.5"
-i-slint-core = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["image-decoders", "svg"], optional = true }
+i-slint-core = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", default-features = false, features = ["image-decoders", "svg"], optional = true }
 
 [features]
 # With PUBMOTE_FONT_FILES=1: whole fonts and SVG files in place of bitmaps, see tests/tools/compare_ui.py.
