@@ -1,5 +1,6 @@
 //! Compares the charger drivers with a recording, transfer by transfer: register, value, log line and result. The
 //! golden files were recorded from the C++ firmware 0.12.1 with XPowersLib, with the same random steps.
+//! Those of the SY6970 were recorded again from this driver, because it now also handles a warm battery.
 mod common;
 use common::Fake;
 use pm_core::battery::RemotePowerState;

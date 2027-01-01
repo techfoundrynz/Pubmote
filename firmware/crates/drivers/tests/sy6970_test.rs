@@ -2,6 +2,7 @@
 mod common;
 use common::Fake;
 use embedded_hal_async::i2c::{ErrorKind, ErrorType, I2c, Operation};
+use pm_core::telemetry_types::RemoteChargeState::*;
 use pm_drivers::{ChargerError, sy6970::*};
 use pm_hal::fake::{self, exec};
 use std::sync::Mutex;
@@ -211,4 +212,32 @@ fn time_limits() {
     let mut charger = Sy6970::new(Stuck(&[0x00, 0x13]), DEFAULT);
     exec::block_on(charger.power_state());
     assert_eq!(elapsed(), 200);
+}
+
+/// The charger must not lower its limit when warm: it would take a full battery for overvoltage and cut it off.
+#[test]
+fn a_warm_battery_stays_connected_and_is_not_filled() {
+    let _g = fake::start();
+    let mut charger = boot(DEFAULT);
+    assert_eq!(exec::block_on(charger.init()), Ok(()));
+    assert_eq!(chip(|c| c.registers[9].unwrap() & 0x10), 0x10);
+    let mut limits = |ntc, fault, millivolts: u16, charging| {
+        chip(|c| {
+            (c.faults, c.registers[0x0E]) = ([Some(fault); 2], Some(((millivolts - 2304) / 20) as u8));
+            (c.registers[0x0B], c.registers[0x10]) = (Some(if charging { 0x14 } else { 0x04 }), ntc);
+        });
+        let state = exec::block_on(charger.power_state()).charge_state;
+        chip(|c| (c.registers[3].unwrap() & 0x10 != 0, c.registers[4].unwrap() as i32 * 64, state))
+    };
+    assert_eq!(limits(Some(44), 2, 4224, true), (true, 1024, Charging));
+    assert_eq!(limits(Some(43), 2, 3984, true), (true, 512, SlowWarm));
+    assert_eq!(limits(Some(43), 2, 4024, false), (false, 512, PausedWarm));
+    assert_eq!(limits(Some(47), 2, 3944, false), (false, 512, PausedWarm));
+    assert_eq!(limits(Some(47), 2, 3884, true), (true, 512, SlowWarm));
+    assert_eq!(limits(None, 2, 4224, true), (true, 512, SlowWarm));
+    assert_eq!(limits(Some(48), 2, 4224, true), (true, 1024, Charging));
+    assert_eq!(limits(Some(0), 0, 4224, true), (true, 1024, Charging));
+    assert_eq!(limits(Some(25), 6, 3900, false), (true, 512, PausedWarm));
+    assert_eq!(limits(Some(100), 5, 3900, false), (true, 1024, PausedCold));
+    assert_eq!(limits(Some(80), 0, 3900, false), (true, 1024, NotCharging));
 }

@@ -236,7 +236,8 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
     state.set_left_pad(matches!(switch, Some(SwitchState::Left | SwitchState::Both)));
     state.set_right_pad(matches!(switch, Some(SwitchState::Right | SwitchState::Both)));
     state.set_remote_battery(telemetry.remote_battery_percentage.into());
-    state.set_remote_charging(matches!(telemetry.charge_state, RemoteChargeState::Charging | RemoteChargeState::Done));
+    use RemoteChargeState::*;
+    state.set_remote_charging(matches!(telemetry.charge_state, Charging | SlowWarm | Done));
     state.set_is_connected(connected);
     state.set_connection_state(connection_get_state() as i32);
     set_text!(state, get_connection_state_label, set_connection_state_label, connection_state_label(update.connection));
