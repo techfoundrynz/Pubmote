@@ -120,6 +120,27 @@ fn write_field(register: u8, high: u8, low: u8, value: u8) {
         rom_i2c_writeReg(SAR_BLOCK, SAR_HOST, register, old & !(mask << low) | (value & mask) << low);
     }
 }
+/// The temperature of the chip in °C, as the PHY library last measured it. Only reads, because the library corrects the
+/// radio with the same sensor.
+pub(super) fn chip_temperature() -> Option<i32> {
+    const SENSOR_RANGE: u8 = 6;
+    let (range, raw) = ADC.with(|()| {
+        // SAFETY: a ROM function that reads from the SAR block, with `ADC` held.
+        let range = unsafe { esp_rom_regi2c_read(SAR_BLOCK, SAR_HOST, SENSOR_RANGE) } & 15;
+        (range, SENS::regs().sar_tsens_ctrl().read().sar_tsens_out().bits())
+    });
+    // As `esp_hal::tsens`, which would turn the sensor off afterwards.
+    let offset = match range {
+        5 => -2.0,
+        7 => -1.0,
+        15 => 0.0,
+        11 => 1.0,
+        10 => 2.0,
+        _ => return None,
+    };
+    let correction = f32::from(efuse::temperature_sensor_calibration().unwrap_or(0)) / 10.0;
+    (raw != 0).then(|| (f32::from(raw) * 0.4386 - offset * 27.88 - 20.52 - correction) as i32)
+}
 fn set_code(unit: AdcUnit, code: u32) {
     write_analog(unit, CODE_HIGH, (code >> 8) as u8);
     write_analog(unit, CODE_LOW, code as u8);

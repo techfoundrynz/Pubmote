@@ -83,6 +83,10 @@ pub fn code_in_psram() -> bool {
 pub fn reset_reason() -> ResetReason {
     from_number(REASON.load(Relaxed))
 }
+/// The temperature of the chip in °C. Only known while a radio is on.
+pub fn temperature() -> Option<i32> {
+    super::phy_track::temperature()
+}
 /// Hardware random number.
 pub fn random() -> u32 {
     esp_hal::rng::Rng::new().random()

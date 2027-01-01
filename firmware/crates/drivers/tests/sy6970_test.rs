@@ -216,7 +216,54 @@ fn time_limits() {
 
 /// The charger must not lower its limit when warm: it would take a full battery for overvoltage and cut it off.
 #[test]
-fn a_warm_battery_stays_connected_and_is_not_filled() {
+fn the_temperature_follows_the_curve_of_the_sensor() {
+    let at = |ntc| {
+        let mut diagnostics = ChargeDiagnostics::EMPTY;
+        diagnostics.registers[0x10] = ntc;
+        diagnostics.temperature()
+    };
+    assert_eq!([-1, 0, 0x80].map(at), [None; 3]);
+    assert_eq!([0x80 | 43, 43, 48, 51, 29, 102].map(at), [50, 50, 46, 45, 60, 10].map(Some));
+    assert_eq!([1, 127].map(at), [80, 0].map(Some));
+}
+
+#[test]
+fn a_missing_battery_is_noticed_while_charging() {
+    let _g = fake::start();
+    let mut charger = boot(DEFAULT);
+    assert_eq!(exec::block_on(charger.init()), Ok(()));
+    // Seconds, voltage and current of the chip; whether it charges afterwards, and what the driver says.
+    let mut at = |seconds: u64, millivolts: u16, current: u8, status: u8| {
+        fake::time::set_us(seconds * 1_000_000);
+        chip(|c| {
+            c.registers[0x0E] = Some((millivolts.max(2304) - 2304).div_ceil(20) as u8);
+            (c.registers[0x0B], c.registers[0x12]) = (Some(status << 3 | 4), Some(current));
+        });
+        let state = exec::block_on(charger.power_state());
+        (chip(|c| c.registers[3].unwrap() & 0x10 != 0), state.charge_state, state.voltage)
+    };
+    assert_eq!(at(1, 4224, 10, 2), (true, Charging, 4224));
+    assert_eq!(at(5, 4224, 0, 2), (true, Charging, 4224));
+    assert_eq!(at(6, 4224, 0, 2), (false, Charging, 4224)); // 5 s without a current: the test begins.
+    assert_eq!(at(7, 0, 0, 0), (false, NotCharging, 0));
+    assert_eq!(at(8, 0, 0, 0), (false, NoBattery, 0));
+    assert_eq!(at(35, 0, 0, 0), (false, NoBattery, 0));
+    assert_eq!(at(36, 0, 0, 0), (true, NoBattery, 0)); // Another try, which changes nothing.
+    assert_eq!(at(37, 4224, 0, 2), (true, NoBattery, 0));
+    assert_eq!(at(41, 4224, 0, 2), (false, NoBattery, 0));
+    assert_eq!(at(42, 0, 0, 0), (false, NoBattery, 0));
+    assert_eq!(at(43, 3704, 0, 0), (true, NotCharging, 3704)); // The battery is back.
+    assert_eq!(at(44, 3704, 10, 2), (true, Charging, 3704));
+    // A full battery is never tested, and one that takes no current only once a minute.
+    assert_eq!(at(200, 4204, 0, 3), (true, Done, 4204));
+    assert_eq!(at(201, 4204, 0, 2), (false, Charging, 4204));
+    assert_eq!(at(203, 4184, 0, 0), (true, NotCharging, 4184));
+    assert_eq!(at(262, 4184, 0, 2), (true, Charging, 4184));
+    assert_eq!(at(263, 4184, 0, 2), (false, Charging, 4184));
+}
+
+#[test]
+fn a_warm_battery_charges_slowly_and_gets_full() {
     let _g = fake::start();
     let mut charger = boot(DEFAULT);
     assert_eq!(exec::block_on(charger.init()), Ok(()));
@@ -230,10 +277,8 @@ fn a_warm_battery_stays_connected_and_is_not_filled() {
         chip(|c| (c.registers[3].unwrap() & 0x10 != 0, c.registers[4].unwrap() as i32 * 64, state))
     };
     assert_eq!(limits(Some(44), 2, 4224, true), (true, 1024, Charging));
-    assert_eq!(limits(Some(43), 2, 3984, true), (true, 512, SlowWarm));
-    assert_eq!(limits(Some(43), 2, 4024, false), (false, 512, PausedWarm));
-    assert_eq!(limits(Some(47), 2, 3944, false), (false, 512, PausedWarm));
-    assert_eq!(limits(Some(47), 2, 3884, true), (true, 512, SlowWarm));
+    assert_eq!(limits(Some(43), 2, 4224, true), (true, 512, SlowWarm));
+    assert_eq!(limits(Some(47), 2, 4224, true), (true, 512, SlowWarm));
     assert_eq!(limits(None, 2, 4224, true), (true, 512, SlowWarm));
     assert_eq!(limits(Some(48), 2, 4224, true), (true, 1024, Charging));
     assert_eq!(limits(Some(0), 0, 4224, true), (true, 1024, Charging));
