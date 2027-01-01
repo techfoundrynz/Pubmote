@@ -128,9 +128,21 @@ pub fn exchange_packets(simulation: &mut Simulation, now: i64) {
         espnow::receive(&receiver.mac, &packet.data, receiver.channel, simulation.rssi);
     }
 }
+/// The panel is mounted upside down. The window and the pictures show it as the user holds it.
+const UPSIDE_DOWN: bool = board::DISP_ROTATION == 180;
+/// The place on the panel under this place of the picture.
+pub fn on_panel((x, y): (u16, u16)) -> (u16, u16) {
+    if !UPSIDE_DOWN {
+        return (x, y);
+    }
+    ((board::HOR_RES as u16 - 1).saturating_sub(x), (board::VER_RES as u16 - 1).saturating_sub(y))
+}
 /// What the panel shows, and how many times something was drawn.
 pub fn picture() -> (usize, Picture) {
-    let panel = lcd::panel();
+    let mut panel = lcd::panel();
+    if UPSIDE_DOWN {
+        panel.pixels.reverse();
+    }
     let on = panel.on && !panel.asleep;
     (panel.draws, Picture { width: panel.width as u16, height: panel.height as u16, on, pixels: panel.pixels })
 }

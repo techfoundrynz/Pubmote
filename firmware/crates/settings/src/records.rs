@@ -18,7 +18,12 @@ const DEFAULT_PEER_ADDR: Mac = [0xff; 6];
 const COLOR_PRIMARY: u32 = 0x2095F6;
 const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     bl_level: 200,
-    screen_rotation: ScreenRotation::R0,
+    screen_rotation: match board::DISP_ROTATION {
+        90 => ScreenRotation::R90,
+        180 => ScreenRotation::R180,
+        270 => ScreenRotation::R270,
+        _ => ScreenRotation::R0,
+    },
     auto_off_time: AutoOff::Minutes5,
     temp_units: TempUnits::Celsius,
     distance_units: DistanceUnits::Metric,
@@ -307,7 +312,7 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
             "screen_rotation",
             |raw| ScreenRotation::from_raw(raw & 0xff),
             default.screen_rotation,
-            ScreenRotation::R0,
+            default.screen_rotation,
         ),
         auto_off_time: read_enum("auto_off_time", AutoOff::from_raw, default.auto_off_time, AutoOff::Disabled),
         temp_units: read_enum("temp_units", TempUnits::from_raw, default.temp_units, TempUnits::Celsius),

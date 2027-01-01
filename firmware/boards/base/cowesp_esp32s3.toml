@@ -1,4 +1,5 @@
-# The CowESP board. A remote adds its display and the touch driver, and changes what is different.
+# What all remotes with a CowESP share. A remote adds its display, the touch driver, the direction of the motion sensor,
+# and the parts that not every remote has, such as LEDs, a light in the button (GPIO 46) or a stick that also moves sideways.
 # All pins are GPIO numbers. docs/adding-a-board.md explains every entry.
 [module]
 flash = "qio"
@@ -36,8 +37,6 @@ joystick_y = 10
 driver = "qmi8658"
 address = 0x6B
 interrupt = 2
-swap_xy = true
-invert_z = true
 
 [haptic]
 driver = "drv2605"
@@ -46,13 +45,5 @@ enable = 45
 [buzzer]
 pin = 48
 
-[leds]
-pin = 42
-count = 4
-
 [acc1]
 pin = 39
-
-[acc2]
-pin = 46
-on_level = 0

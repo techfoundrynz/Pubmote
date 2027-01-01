@@ -1,0 +1,26 @@
+extends = "cowesp_esp32s3"
+description = "Pingumote VX1, round 1.32 inch AMOLED, thumbwheel"
+release = false
+
+[display]
+driver = "co5300"
+shape = "round"
+width = 466
+height = 466
+x_gap = 8
+te = 47
+
+[touch]
+driver = "ft3168"
+
+[imu] # From the drawing of the board, not tested
+invert_y = true
+invert_z = true
+
+[leds]
+pin = 42
+count = 4
+
+[acc2]
+pin = 46 # The light in the power button
+on_level = 0

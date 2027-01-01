@@ -1,0 +1,22 @@
+extends = "cowesp_esp32s3"
+description = "Pingumote VY1, rectangular 1.64 inch AMOLED, stick"
+release = false
+
+[display]
+driver = "co5300"
+shape = "square"
+width = 280
+height = 456
+x_gap = 20
+te = 47
+rotation = 180 # The panel is mounted upside down
+
+[touch]
+driver = "ft3168"
+
+[input]
+joystick_x = 9
+
+[imu] # From the drawing of the board, not tested
+swap_xy = true
+invert_x = true

@@ -248,6 +248,10 @@ fn run(command: &Command, simulation: &mut Simulation, now: i64, wait_until: &mu
                 eprintln!("no screen \"{name}\"");
             }
         }
+        Command::Touch(x, y) => {
+            let (x, y) = hardware::on_panel((*x, *y));
+            simulation.apply(&Command::Touch(x, y), now)
+        }
         _ => simulation.apply(command, now),
     }
 }

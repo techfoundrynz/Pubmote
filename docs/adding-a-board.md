@@ -77,6 +77,7 @@ width = 466              # Visible pixels
 height = 466
 x_gap = 6                # Optional. First visible column and row in the memory of the panel. A wrong value shows as
 y_gap = 0                # a stripe of random colours at an edge
+rotation = 0             # Optional. 90, 180 or 270 if the panel is mounted turned. The user can change it in the settings
 clock = 10
 select = 9
 reset = 21               # Optional
@@ -161,7 +162,7 @@ of them only has the rest. This is a whole file for a remote with the CowESP:
 extends = "cowesp_esp32s3"
 description = "Example, round 1.43 inch AMOLED on a CowESP"
 release = false
-leds = false             # The base has LEDs, this remote does not
+buzzer = false           # The base has a buzzer, this remote does not
 
 [display]
 driver = "co5300"
@@ -174,6 +175,10 @@ driver = "ft3168"
 
 [input]
 joystick_y = 9           # In place of the pin of the base. The button stays
+
+[leds]                   # The base has no LEDs, this remote does
+pin = 42
+count = 4
 ```
 
 - An entry of the board replaces the same entry of the base. All others stay, also those of the same section.
@@ -201,8 +206,8 @@ python firmware/tools/build.py <board>
   board. Some tests compare with recorded data of older boards. They skip a new board and say so.
 - `build.py` fails if the image or a stack is too large.
 - A panel with a new size: look at every page. `python firmware/simulator/simulator.py capture --board <board>` writes
-  pictures of all of them to `build/simulator/snapshots`. Panels with 240 x 240, 466 x 466 and 410 x 502 pixels are known to
-  look right.
+  pictures of all of them to `build/simulator/snapshots`. Panels with 240 x 240, 280 x 456, 410 x 502 and 466 x 466 pixels are
+  known to look right.
 
 A pull request then builds and tests the board in jobs of its own. You do not need to change a workflow.
 

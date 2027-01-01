@@ -71,6 +71,9 @@ struct Display {
     x_gap: i32,
     #[serde(default)]
     y_gap: i32,
+    /// Turns the picture of a new remote, in degrees. The user can change it in the settings.
+    #[serde(default)]
+    rotation: i32,
     clock: i32,
     select: i32,
     reset: Option<i32>,
@@ -377,6 +380,9 @@ impl Board {
         if d.width <= 0 || d.height <= 0 || d.width % 2 != 0 || d.height % 2 != 0 {
             return fail("display: `width` and `height` must be even numbers");
         }
+        if ![0, 90, 180, 270].contains(&d.rotation) {
+            return fail("display: `rotation` must be 0, 90, 180 or 270");
+        }
         if p.battery.is_some() != p.battery_divider.is_some() {
             return fail("power: `battery` and `battery_divider` belong together");
         }
@@ -511,6 +517,7 @@ impl Board {
             ("I2C_SCL", self.i2c.scl),
             ("PANEL_X_GAP", d.x_gap),
             ("PANEL_Y_GAP", d.y_gap),
+            ("DISP_ROTATION", d.rotation),
             ("ACC1_POWER_ON_LEVEL", self.acc1.as_ref().map_or(1, |a| a.on_level)),
             ("ACC2_POWER_ON_LEVEL", self.acc2.as_ref().map_or(1, |a| a.on_level)),
             ("ACC2_POWER_DEFAULT_LEVEL", self.acc2.as_ref().map_or(20, |a| a.brightness)),
