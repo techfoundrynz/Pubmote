@@ -23,10 +23,9 @@ function lastId(write: { mock: { calls: unknown[][] } }) {
 }
 
 function monitorChunks(service: ESPService, chunks: Uint8Array[]) {
-  const rawRead = vi.fn(async () => chunks.shift());
+  const rawRead = async (onData: (chunk: Uint8Array) => void) => chunks.forEach(onData);
   Object.assign(service, { espLoader: { transport: { rawRead } } });
   service.addSerialMonitor();
-  return rawRead;
 }
 
 describe('diagnostic export transport', () => {
@@ -92,8 +91,7 @@ describe('serial JSON frames', () => {
       received.push(line);
       return true;
     });
-    const firstRead = monitorChunks(service, [new TextEncoder().encode('{"old":')]);
-    await vi.waitFor(() => expect(firstRead).toHaveBeenCalledTimes(2));
+    monitorChunks(service, [new TextEncoder().encode('{"old":')]);
     monitorChunks(service, [new TextEncoder().encode('{"new":true}\n')]);
     await vi.waitFor(() => expect(received).toEqual(['{"new":true}']));
   });
