@@ -1,0 +1,111 @@
+// What each kind of press of a button does.
+import { Theme } from "theme.slint";
+import { MenuButton } from "menu-button.slint";
+import { Page } from "page.slint";
+
+export struct GestureAction {
+    // 0: press, 1: double press, 2: double press and hold, 3: long press
+    gesture: int,
+    action: string,
+    // The user cannot change it, and `action` says what the press is too.
+    fixed: bool,
+}
+
+export global Gestures {
+    pure public function name(gesture: int) -> string {
+        return gesture == 0 ? "Press" : gesture == 1 ? "Double press" : gesture == 2 ? "Double press + hold" : "Hold 1 second";
+    }
+}
+
+// The rhythm of a press: a dot is short, and a line is held.
+component Rhythm inherits Rectangle {
+    in property <int> gesture;
+    in property <color> shade;
+    property <length> dot: Math.round(6 * Theme.scale) * 1px;
+    property <length> line: Math.round(12 * Theme.scale) * 1px;
+    property <length> gap: Math.round(4 * Theme.scale) * 1px;
+    width: root.dot + root.gap + root.line;
+    if root.gesture != 3: Rectangle {
+        x: root.gesture == 0 ? (parent.width - self.width) / 2 : root.gesture == 1 ? (parent.width - 2 * self.width - root.gap) / 2 : 0px;
+        width: root.dot;
+        height: root.dot;
+        border-radius: self.height / 2;
+        background: root.shade;
+    }
+    if root.gesture == 1: Rectangle {
+        x: (parent.width + root.gap) / 2;
+        width: root.dot;
+        height: root.dot;
+        border-radius: self.height / 2;
+        background: root.shade;
+    }
+    if root.gesture >= 2: Rectangle {
+        x: root.gesture == 2 ? root.dot + root.gap : (parent.width - self.width) / 2;
+        width: root.line;
+        height: root.dot;
+        border-radius: self.height / 2;
+        background: root.shade;
+    }
+}
+
+component GestureText inherits HorizontalLayout {
+    in property <GestureAction> item;
+    padding-left: 9px * Theme.scale;
+    padding-right: (root.item.fixed ? 8px : 18px) * Theme.scale;
+    spacing: 6px * Theme.scale;
+    Rhythm {
+        gesture: root.item.gesture;
+        shade: root.item.fixed ? Theme.color-active : Theme.accent;
+    }
+    VerticalLayout {
+        alignment: center;
+        if !root.item.fixed: Text {
+            text: Gestures.name(root.item.gesture);
+            color: Theme.text;
+            font-size: Theme.font-12;
+            font-weight: Theme.w-semibold;
+            overflow: elide;
+        }
+        Text {
+            text: root.item.action;
+            color: Theme.text-dim;
+            font-size: Theme.font-11;
+            overflow: elide;
+        }
+    }
+}
+
+export component ButtonScreen inherits Page {
+    in property <string> name;
+    in property <[GestureAction]> rows;
+    callback edit(int);
+
+    // The row to come back to
+    in-out property <int> focus-row: 0;
+    initial-focus-steps: root.focus-row + 1;
+    title: "BUTTON";
+    subtitle: root.name;
+    show-back: true;
+
+    Flickable {
+        content-height: list.min-height;
+        list := VerticalLayout {
+            padding-top: Theme.seam-size;
+            padding-left: Theme.page-padding-horizontal;
+            padding-right: Theme.page-padding-horizontal;
+            padding-bottom: Theme.scroll-padding-bottom;
+            spacing: 6px * Theme.scale;
+            for row[i] in root.rows: Rectangle {
+                height: (row.fixed ? 22px : 42px) * Theme.scale;
+                if !row.fixed: MenuButton {
+                    changed has-focus => { if (self.has-focus) { root.focus-row = i; } }
+                    width: 100%;
+                    right-text: "\u{203a}";
+                    last-in-group: i + 1 == root.rows.length || root.rows[i + 1].fixed;
+                    clicked => { root.focus-row = i; root.edit(row.gesture); }
+                }
+                GestureText { item: row; }
+            }
+        }
+    }
+}
