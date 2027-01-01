@@ -1,0 +1,1656 @@
+{
+  "label": "Simulator visual comparison",
+  "total": 138,
+  "counts": {
+    "identical": 57,
+    "added": 36,
+    "changed": 45
+  },
+  "pixel_threshold": 2,
+  "screens": [
+    {
+      "name": "round-240/about.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/bms-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/bms.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/board-lights.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/boards-empty.png",
+      "status": "changed",
+      "changed_pixels": 478,
+      "percent": 0.829861111111111,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/boards-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/boards.png",
+      "status": "changed",
+      "changed_pixels": 478,
+      "percent": 0.829861111111111,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/button-action.png",
+      "status": "changed",
+      "changed_pixels": 22642,
+      "percent": 39.30902777777778,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/button.png",
+      "status": "changed",
+      "changed_pixels": 15908,
+      "percent": 27.618055555555554,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/charge-estimate.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/charge-full.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/charge-no-current.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/charge.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/choice.png",
+      "status": "changed",
+      "changed_pixels": 21260,
+      "percent": 36.90972222222222,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/display-edit.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/display-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/display-test-multi-touch.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/display-test.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/display.png",
+      "status": "changed",
+      "changed_pixels": 21742,
+      "percent": 37.74652777777778,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/extras.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/games.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/header-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/input-calibration.png",
+      "status": "changed",
+      "changed_pixels": 5710,
+      "percent": 9.913194444444445,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/inputs-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/inputs.png",
+      "status": "changed",
+      "changed_pixels": 28061,
+      "percent": 48.717013888888886,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/keyboard-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/menu-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/menu.png",
+      "status": "changed",
+      "changed_pixels": 1274,
+      "percent": 2.2118055555555554,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/motion-details.png",
+      "status": "changed",
+      "changed_pixels": 18928,
+      "percent": 32.861111111111114,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/motion.png",
+      "status": "changed",
+      "changed_pixels": 9141,
+      "percent": 15.869791666666666,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/pairing.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/settings-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/settings.png",
+      "status": "changed",
+      "changed_pixels": 29084,
+      "percent": 50.49305555555556,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/shutdown-dialog.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/shutdown-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/sound.png",
+      "status": "changed",
+      "changed_pixels": 21152,
+      "percent": 36.72222222222222,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/stats-disconnected.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/stats-low-battery.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/stats.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/stick-curve.png",
+      "status": "changed",
+      "changed_pixels": 12357,
+      "percent": 21.453125,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/theme-color-edit.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/theme-color-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-240/theme-color.png",
+      "status": "changed",
+      "changed_pixels": 8954,
+      "percent": 15.545138888888888,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/update.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/wifi-keyboard.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-240/wifi.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        240,
+        240
+      ],
+      "after_size": [
+        240,
+        240
+      ]
+    },
+    {
+      "name": "round-466/about.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/bms-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/bms.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/board-lights.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/boards-empty.png",
+      "status": "changed",
+      "changed_pixels": 1456,
+      "percent": 0.6704857337582198,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/boards-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/boards.png",
+      "status": "changed",
+      "changed_pixels": 1456,
+      "percent": 0.6704857337582198,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/button-action.png",
+      "status": "changed",
+      "changed_pixels": 84467,
+      "percent": 38.896922028403544,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/button.png",
+      "status": "changed",
+      "changed_pixels": 58158,
+      "percent": 26.781668477960547,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/charge-estimate.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/charge-full.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/charge-no-current.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/charge.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/choice.png",
+      "status": "changed",
+      "changed_pixels": 79490,
+      "percent": 36.605021275028086,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/display-edit.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/display-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/display-test-multi-touch.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/display-test.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/display.png",
+      "status": "changed",
+      "changed_pixels": 81670,
+      "percent": 37.608907881891355,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/extras.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/games.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/header-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/input-calibration.png",
+      "status": "changed",
+      "changed_pixels": 18630,
+      "percent": 8.57908600268931,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/inputs-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/inputs.png",
+      "status": "changed",
+      "changed_pixels": 105200,
+      "percent": 48.44443625780545,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/keyboard-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/menu-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/menu.png",
+      "status": "changed",
+      "changed_pixels": 3799,
+      "percent": 1.7494335869144764,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/motion-details.png",
+      "status": "changed",
+      "changed_pixels": 71261,
+      "percent": 32.81557958334101,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/motion.png",
+      "status": "changed",
+      "changed_pixels": 33012,
+      "percent": 15.201974617325794,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/pairing.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/settings-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/settings.png",
+      "status": "changed",
+      "changed_pixels": 109178,
+      "percent": 50.276299066109154,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/shutdown-dialog.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/shutdown-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/sound.png",
+      "status": "changed",
+      "changed_pixels": 79087,
+      "percent": 36.41944040229144,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/stats-disconnected.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/stats-low-battery.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/stats.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/stick-curve.png",
+      "status": "changed",
+      "changed_pixels": 45506,
+      "percent": 20.955442170605462,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/theme-color-edit.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/theme-color-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "round-466/theme-color.png",
+      "status": "changed",
+      "changed_pixels": 31437,
+      "percent": 14.476689568789258,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/update.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/wifi-keyboard.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "round-466/wifi.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        466,
+        466
+      ],
+      "after_size": [
+        466,
+        466
+      ]
+    },
+    {
+      "name": "square-410x502/about.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/bms-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/bms.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/board-lights.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/boards-empty.png",
+      "status": "changed",
+      "changed_pixels": 1180,
+      "percent": 0.5733164901370129,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/boards-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/boards.png",
+      "status": "changed",
+      "changed_pixels": 1180,
+      "percent": 0.5733164901370129,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/button-action.png",
+      "status": "changed",
+      "changed_pixels": 95305,
+      "percent": 46.30502380721018,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/button.png",
+      "status": "changed",
+      "changed_pixels": 51638,
+      "percent": 25.08891264211447,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/charge-estimate.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/charge-full.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/charge-no-current.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/charge.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/choice.png",
+      "status": "changed",
+      "changed_pixels": 70975,
+      "percent": 34.48401515887669,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/display-edit.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/display-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/display-test-multi-touch.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/display-test.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/display.png",
+      "status": "changed",
+      "changed_pixels": 99845,
+      "percent": 48.510834709940724,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/extras.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/games.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/header-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/input-calibration.png",
+      "status": "changed",
+      "changed_pixels": 14631,
+      "percent": 7.108638616266641,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/inputs-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/inputs.png",
+      "status": "changed",
+      "changed_pixels": 117074,
+      "percent": 56.88174132737343,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/keyboard-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/menu-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/menu.png",
+      "status": "changed",
+      "changed_pixels": 3501,
+      "percent": 1.7010008745505782,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/motion-details.png",
+      "status": "changed",
+      "changed_pixels": 95751,
+      "percent": 46.521718006024685,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/motion.png",
+      "status": "changed",
+      "changed_pixels": 31839,
+      "percent": 15.46934214362064,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/pairing.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/settings-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/settings.png",
+      "status": "changed",
+      "changed_pixels": 122207,
+      "percent": 59.37566805946945,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/shutdown-dialog.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/shutdown-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/sound.png",
+      "status": "changed",
+      "changed_pixels": 70642,
+      "percent": 34.32222330191429,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/stats-disconnected.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/stats-low-battery.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/stats.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/stick-curve.png",
+      "status": "changed",
+      "changed_pixels": 36949,
+      "percent": 17.9520940627733,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/theme-color-edit.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/theme-color-focus.png",
+      "status": "added",
+      "changed_pixels": null,
+      "percent": null
+    },
+    {
+      "name": "square-410x502/theme-color.png",
+      "status": "changed",
+      "changed_pixels": 27974,
+      "percent": 13.591487707705763,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/update.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/wifi-keyboard.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    },
+    {
+      "name": "square-410x502/wifi.png",
+      "status": "identical",
+      "changed_pixels": 0,
+      "percent": 0.0,
+      "before_size": [
+        410,
+        502
+      ],
+      "after_size": [
+        410,
+        502
+      ]
+    }
+  ]
+}

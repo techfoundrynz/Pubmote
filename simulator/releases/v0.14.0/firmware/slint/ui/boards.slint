@@ -1,0 +1,107 @@
+import { Theme } from "theme.slint";
+import { AppButton } from "app-button.slint";
+import { Page } from "page.slint";
+import { Navigation } from "navigation-focus.slint";
+
+export struct PairedBoard {
+    mac: string,
+    index: int,
+    is-active: bool,
+    is-ble: bool,
+}
+
+export component BoardsScreen inherits Page {
+    in property <[PairedBoard]> boards: [];
+    callback select-board(int);
+    callback delete-board(int);
+    callback pair-new;
+
+    // Board whose actions are shown. Indexes shift when a board is removed.
+    property <int> open-index: -1;
+    property <int> board-count: root.boards.length;
+    changed board-count => {
+        root.open-index = -1;
+        root.restore-focus();
+    }
+
+    title: "BOARDS";
+    show-back: true;
+
+    VerticalLayout {
+        // List body
+        Rectangle {
+            if root.boards.length == 0: VerticalLayout {
+                alignment: center;
+                padding-left: Theme.page-padding-horizontal;
+                padding-right: Theme.page-padding-horizontal;
+                spacing: 12px * Theme.scale;
+                Text {
+                    text: "No boards paired";
+                    color: Theme.text-dim;
+                    font-size: Theme.font-12;
+                    horizontal-alignment: center;
+                }
+
+                AppButton {
+                    first-in-group: !root.show-back;
+                    last-in-group: true;
+                    variant: "outline";                    text: "Pair New";
+                    clicked => { root.pair-new(); }
+                }
+            }
+
+            if root.boards.length > 0: Flickable {
+                content-height: boards-layout.min-height;
+                boards-layout := VerticalLayout {
+                    // Padding must live on the layout (not the parent
+                    // Rectangle) to actually constrain the rows on screen
+                    padding-top: Theme.seam-size;
+                    padding-left: Theme.page-padding-horizontal;
+                    padding-right: Theme.page-padding-horizontal;
+                    padding-bottom: Theme.scroll-padding-bottom;
+                    spacing: 8px * Theme.scale;
+                    alignment: start;
+
+                    for board[idx] in root.boards: VerticalLayout {
+                        spacing: 8px * Theme.scale;
+
+                        row := AppButton {
+                            first-in-group: !root.show-back && idx == 0;
+                            text: board.mac;
+                            right-text: (board.is-ble ? "BLE" : "ESP-NOW") + (board.is-active ? " ✓" : "");
+                            variant: board.is-active ? "primary" : "secondary";
+                            clicked => {
+                                // Closing another board's actions can remove the focused button
+                                if (Navigation.active) { row.focus(); }
+                                root.open-index = root.open-index == board.index ? -1 : board.index;
+                            }
+                        }
+
+                        if root.open-index == board.index: HorizontalLayout {
+                            spacing: 8px * Theme.scale;
+                            AppButton {
+                                horizontal-stretch: 1;
+                                initial-focus: true;
+                                variant: "outline";
+                                text: "Connect";
+                                clicked => { root.select-board(board.index); }
+                            }
+                            AppButton {
+                                horizontal-stretch: 1;
+                                button-color: "danger";
+                                text: "Delete";
+                                clicked => { root.delete-board(board.index); }
+                            }
+                        }
+                    }
+
+                    AppButton {
+                        variant: "outline";                        text: "Pair New";
+                        last-in-group: true;
+                        clicked => { root.pair-new(); }
+                    }
+                }
+            }
+        }
+    }
+}
