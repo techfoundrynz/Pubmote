@@ -161,6 +161,29 @@ fn the_board_gets_the_stick_and_the_button() {
     assert_board_gets(NEUTRAL);
 }
 
+/// The driver tries for 30 ms to send a frame that the board does not answer.
+#[test]
+fn a_weak_link_does_not_delay_the_stick() {
+    let _g = ride();
+    espnow::with(|s| s.weak_link = true);
+    run_for_ms(20);
+    for (y, expected) in [(3900, 1.0), (3000, 0.5), (MIDDLE, 0.0), (3900, 1.0)] {
+        let sent = now_ms();
+        stick(MIDDLE, y);
+        run_for_ms(30);
+        assert_eq!(frames(sent), [], "no frame waits behind another");
+        espnow::send_done(&BOARD, false);
+        run_for_ms(5);
+        let next = frames(sent);
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0].1, (expected, 0.0, false));
+    }
+    // The driver never reports the last frame.
+    let sent = now_ms();
+    run_for_ms(150);
+    assert_eq!(frames(sent).len(), 1);
+}
+
 /// What the hooks and the router got from the buttons.
 static CALLS: std::sync::Mutex<Vec<&str>> = std::sync::Mutex::new(Vec::new());
 fn call(name: &'static str) {
