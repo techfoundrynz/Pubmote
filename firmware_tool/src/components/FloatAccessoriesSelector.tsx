@@ -152,7 +152,7 @@ export function FloatAccessoriesSelector() {
                 <ReleaseBadge type={newest.releaseType} />
               </div>
               <p className="text-sm text-dim">
-                Latest version · {new Date(newest.date).toLocaleDateString()}
+                Latest version, {new Date(newest.date).toLocaleDateString()}
               </p>
               <div id="newest-file" aria-live="polite">
                 <PackageFile release={newest} choice={choice} />

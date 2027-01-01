@@ -41,7 +41,7 @@ function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): Stat
     case 'verifying':
       return {
         title: deviceInfo.hardware ? boardLabel(deviceInfo.hardware) : 'Flashing remote',
-        subtitle: `Writing firmware, ${flashProgress.progress}% · Do not disconnect USB.`,
+        subtitle: `Writing firmware, ${flashProgress.progress}%. Do not disconnect USB.`,
       };
     case 'complete':
       return {
@@ -68,13 +68,13 @@ function getStatusView({ deviceInfo, flashProgress, isConnecting }: Props): Stat
   if (deviceInfo.hasFirmware === false) {
     return {
       title: 'Fresh chip detected',
-      subtitle: 'Bootloader mode · No firmware installed yet.',
+      subtitle: 'Bootloader mode. No firmware installed yet.',
     };
   }
   return {
     title: deviceInfo.hardware ? boardLabel(deviceInfo.hardware) : 'Remote connected',
     subtitle: deviceInfo.version
-      ? `Firmware v${deviceInfo.version.replace(/^v/, '')}${deviceInfo.variant ? ` · ${deviceInfo.variant}` : ''}`
+      ? `Firmware v${deviceInfo.version.replace(/^v/, '')}${deviceInfo.variant ? ` (${deviceInfo.variant})` : ''}`
       : 'Connected over USB serial',
   };
 }

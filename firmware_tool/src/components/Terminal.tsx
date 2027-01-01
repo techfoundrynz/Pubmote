@@ -507,7 +507,7 @@ export function Terminal({
           <p className="mt-1.5 px-1 text-xs text-muted">
             Press{' '}
             <kbd className="rounded border border-line bg-inset px-1 font-mono text-xs">Tab</kbd> to
-            autocomplete ·{' '}
+            autocomplete and{' '}
             <kbd className="rounded border border-line bg-inset px-1 font-mono text-xs">↑</kbd>
             <kbd className="ml-0.5 rounded border border-line bg-inset px-1 font-mono text-xs">
               ↓
