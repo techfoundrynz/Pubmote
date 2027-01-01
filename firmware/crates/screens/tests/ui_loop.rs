@@ -1,5 +1,5 @@
 //! The event loop of the UI task, with the real UI, the real drivers and a fake panel.
-use pm_board::{DISP_FRAMEBUFFER, HOR_RES, TARGET_FPS, VER_RES};
+use pm_board::{DISP_FRAMEBUFFER, DISP_TE, HOR_RES, TARGET_FPS, VER_RES};
 use pm_drivers::{
     panel::PANEL,
     touch::{TOUCH, TouchKind},
@@ -109,6 +109,11 @@ impl Rig {
     fn step(&mut self) {
         block_on(self.event_loop.step());
         fake::exec::run_until_idle(); // A framebuffer has a task that sends it.
+        if let Some(te) = DISP_TE {
+            fake::gpio::drive(te, true);
+            fake::gpio::drive(te, false);
+            fake::exec::run_until_idle();
+        }
     }
     /// The panel must show what a full repaint gives.
     #[track_caller]
