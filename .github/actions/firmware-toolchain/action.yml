@@ -5,6 +5,9 @@ inputs:
   github-token:
     description: For the downloads from GitHub, which are limited without one
     required: true
+  save-cache:
+    description: Only one job on master saves it. The others read it.
+    default: 'false'
 
 runs:
   using: composite
@@ -13,12 +16,24 @@ runs:
       with:
         python-version: '3.11'
     - uses: actions/cache@v4
+      if: inputs.save-cache == 'true'
       with:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
+          ~/.rustup/toolchains/esp
           firmware/crates/firmware/target
         key: firmware-xtensa-1.100.0.0-${{ hashFiles('firmware/crates/firmware/Cargo.lock') }}
+    - uses: actions/cache/restore@v4
+      if: inputs.save-cache != 'true'
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          ~/.rustup/toolchains/esp
+          firmware/crates/firmware/target
+        key: firmware-xtensa-1.100.0.0-${{ hashFiles('firmware/crates/firmware/Cargo.lock') }}
+        restore-keys: firmware-xtensa-1.100.0.0-
     # espup is Espressif's installer. It fetches the compiler from the releases of esp-rs/rust-build
     # and the linker (xtensa-esp-elf GCC) from the releases of espressif/crosstool-NG.
     - name: Install the Xtensa toolchain
@@ -26,11 +41,14 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
-        curl --fail --location --retry 3 --proto '=https' --output "$RUNNER_TEMP/espup" \
-          https://github.com/esp-rs/espup/releases/download/v0.19.0/espup-x86_64-unknown-linux-gnu
-        chmod +x "$RUNNER_TEMP/espup"
-        "$RUNNER_TEMP/espup" install --targets esp32s3 --toolchain-version 1.100.0.0 --export-file "$RUNNER_TEMP/export-esp.sh"
-        . "$RUNNER_TEMP/export-esp.sh"
+        export_file=~/.rustup/toolchains/esp/export-esp.sh
+        if [ ! -f "$export_file" ]; then
+          curl --fail --location --retry 3 --proto '=https' --output "$RUNNER_TEMP/espup" \
+            https://github.com/esp-rs/espup/releases/download/v0.19.0/espup-x86_64-unknown-linux-gnu
+          chmod +x "$RUNNER_TEMP/espup"
+          "$RUNNER_TEMP/espup" install --targets esp32s3 --toolchain-version 1.100.0.0 --export-file "$export_file"
+        fi
+        . "$export_file"
         dirname "$(command -v xtensa-esp32s3-elf-gcc)" >> "$GITHUB_PATH"
     - name: Install the font library for the Slint compiler and the tools that pack the image
       shell: bash

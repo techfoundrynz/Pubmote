@@ -71,6 +71,11 @@ class StackCheckTests(unittest.TestCase):
         self.assertEqual(Depths(parse(lines, sizes)).of(0x42000000)[0], 16)
         self.assertEqual(Depths(parse(lines)).of(0x42000000)[0], 16 + 64)
 
+    def test_a_frame_too_large_for_entry(self):
+        functions = parse(function(0x42000000, "a", 32, "l32r\ta8, 42000000 <x> (89b0 <y+0x9b0>)", "sub\ta8, a1, a8",
+                                   "movsp\ta1, a8", "sub\ta9, a1, a9"))
+        self.assertEqual(functions[0x42000000].frame, 32 + 0x89b0)
+
     def test_a_recursion_counts_once(self):
         functions = parse(function(0x42000000, "a", 16, "call8\t42000100 <b>")
                           + function(0x42000100, "b", 32, "call8\t42000000 <a>", "call8\t40001234 <rom>"))

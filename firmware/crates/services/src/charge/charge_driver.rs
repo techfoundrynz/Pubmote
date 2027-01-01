@@ -133,6 +133,10 @@ pub fn charge_state_to_string(state: RemoteChargeState) -> &'static str {
         RemoteChargeState::Charging => "Charging",
         RemoteChargeState::Done => "Complete",
         RemoteChargeState::Unknown => "Unknown",
+        RemoteChargeState::SlowWarm => "Charging slowly",
+        RemoteChargeState::PausedWarm => "Paused while warm",
+        RemoteChargeState::PausedCold => "Paused while cold",
+        RemoteChargeState::NoBattery => "Battery not detected",
     }
 }
 

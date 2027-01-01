@@ -6,9 +6,11 @@ use core::{cell::RefCell, ffi::CStr};
 use pm_board::*;
 use pm_control::stats::stats_snapshot;
 use pm_core::cformat::{Value, printf};
+use pm_core::conversion_utils::convert_c_to_f;
 use pm_core::telemetry_types::RemoteChargeState;
-use pm_hal::{Pool, heap, time};
+use pm_hal::{Pool, heap, system, time};
 use pm_services::charge::charge_driver::{ChargeDiagnostics, charge_driver_get_diagnostics, charge_state_to_string};
+use pm_settings::{state::settings_get_device, types::TempUnits};
 use pm_ui::{
     Screen, StatEntry,
     slint::{Model, ModelRc, VecModel},
@@ -24,7 +26,7 @@ struct Shown {
 }
 ui_local! { static SHOWN: RefCell<Option<Shown>> = RefCell::new(None); }
 
-const CHARGER_ROWS: usize = 9;
+const CHARGER_ROWS: usize = 10;
 const CHARGER_LABELS: [&str; CHARGER_ROWS] = [
     "USB power",
     "Source",
@@ -35,6 +37,7 @@ const CHARGER_LABELS: [&str; CHARGER_ROWS] = [
     "Fault now",
     "Last fault",
     "Sample age",
+    "Temperature",
 ];
 
 fn format_fault(fault: i16) -> String {
@@ -56,6 +59,13 @@ fn format_fault(fault: i16) -> String {
     };
     // Keep the complete bitmask even if more than one fault is set.
     format!("{reason} (0x{fault:02X})")
+}
+
+fn format_temperature(celsius: i32) -> String {
+    match settings_get_device().temp_units {
+        TempUnits::Fahrenheit => format!("{:.0} F", convert_c_to_f(celsius as f32)),
+        _ => format!("{celsius} C"),
+    }
 }
 
 /// The values of the charger rows at `now_ms`.
@@ -101,6 +111,9 @@ pub fn format_charger_rows(status: &ChargeDiagnostics, now_ms: u32) -> [String; 
     values[6] = format_fault(status.fault_current);
     values[7] = format_fault(status.last_fault);
     values[8] = format!("{} s", now_ms.wrapping_sub(status.sample_ms) / 1000);
+    if let Some(celsius) = status.temperature() {
+        values[9] = format_temperature(celsius);
+    }
     values
 }
 
@@ -143,6 +156,7 @@ pub fn update_about_stats() {
         ("Largest block", heap::largest_block(Pool::Internal)),
         ("PSRAM free", heap::free_size(Pool::Psram)),
     ];
+    let chip_temperature = system::temperature().map_or("-".into(), format_temperature);
     let charge = charge_state_to_string(telemetry.charge_state);
     let show_current = telemetry.charge_state != RemoteChargeState::NotCharging && telemetry.charge_current > 0;
     let charger = charge_driver_get_diagnostics()
@@ -159,10 +173,11 @@ pub fn update_about_stats() {
             if show_current {
                 model.push(row("Current", &current));
             }
-            model.push(header("MEMORY"));
+            model.push(header("ESP32-S3"));
             for (label, bytes) in memory {
                 model.push(row(label, &format!("{bytes}")));
             }
+            model.push(row("Temperature", &chip_temperature));
             if let Some((chip, values)) = &charger {
                 model.push(header(chip));
                 for (label, value) in CHARGER_LABELS.iter().zip(values) {
@@ -192,9 +207,10 @@ pub fn update_about_stats() {
         for (i, (_, bytes)) in memory.iter().enumerate() {
             update_row(model, memory_start + i, &format!("{bytes}"));
         }
+        update_row(model, memory_start + 4, &chip_temperature);
         if let Some((_, values)) = &charger {
             for (i, value) in values.iter().enumerate() {
-                update_row(model, memory_start + 5 + i, value);
+                update_row(model, memory_start + 6 + i, value);
             }
         }
         None

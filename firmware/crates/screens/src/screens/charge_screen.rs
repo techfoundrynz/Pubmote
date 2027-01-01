@@ -89,7 +89,7 @@ pub fn charge_screen_display_blanked() -> bool {
 fn update_charging_led(state: RemoteChargeState) {
     led_set_effect_charging(match state {
         RemoteChargeState::Done => LedChargingState::Complete,
-        RemoteChargeState::Charging => LedChargingState::Active,
+        RemoteChargeState::Charging | RemoteChargeState::SlowWarm => LedChargingState::Active,
         _ => LedChargingState::Powered,
     });
 }
@@ -170,15 +170,22 @@ pub fn poll_charge_screen() {
     let label = match stats.charge_state {
         RemoteChargeState::Done => "Charged",
         RemoteChargeState::Charging => "Charging",
+        RemoteChargeState::SlowWarm => "Charging slowly",
+        RemoteChargeState::PausedWarm | RemoteChargeState::PausedCold => "Charging paused",
+        RemoteChargeState::NoBattery => "Battery not detected",
         _ => "Power connected",
     };
     state.set_charge_label(label.into());
-    let charging = powered && stats.charge_state == RemoteChargeState::Charging;
+    let charging = powered && matches!(stats.charge_state, RemoteChargeState::Charging | RemoteChargeState::SlowWarm);
     let current =
         if charging && stats.charge_current > 0 { format!("{} mA", stats.charge_current) } else { Default::default() };
     state.set_charge_current(current.into());
-    let seconds = if charging { charge_time_remaining_seconds() } else { 0 };
-    state.set_charge_time_estimate(charge_time_label(seconds).into());
+    let note = match stats.charge_state {
+        RemoteChargeState::SlowWarm | RemoteChargeState::PausedWarm => "Remote is warm".into(),
+        RemoteChargeState::PausedCold => "Remote is cold".into(),
+        _ => charge_time_label(if charging { charge_time_remaining_seconds() } else { 0 }),
+    };
+    state.set_charge_time_estimate(note.into());
 }
 pub fn charge_screen_finish_boot() {
     STATE.with(|s| s.boot_complete = true);

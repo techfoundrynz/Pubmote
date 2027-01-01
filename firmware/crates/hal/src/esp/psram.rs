@@ -144,7 +144,7 @@ static FAST: Critical<Option<(PsramTuning, i8, i8)>> = Critical::new(None);
 /// Nothing may use PSRAM, and the other core must not run.
 unsafe fn start_fast() -> bool {
     chip_temperature::start();
-    let (Some(slow), Some(now)) = (TUNING.get(), chip_temperature::read()) else { return false };
+    let (Some(slow), Some(now)) = (TUNING.get(), chip_temperature::measure()) else { return false };
     let known =
         saved().filter(|(_, coldest, warmest)| (coldest.saturating_add(10)..warmest.saturating_sub(10)).contains(&now));
     let (setting, coldest, warmest) = match known {
@@ -193,7 +193,7 @@ pub(super) fn follow_temperature() {
     const TOO_ODD: u8 = 10;
     let check = || {
         let Some((_, coldest, warmest)) = FAST.get() else { return };
-        let now = chip_temperature::read();
+        let now = chip_temperature::measure();
         let odd = match now {
             Some(now) if (coldest..=warmest).contains(&now) => 0,
             Some(_) => ODD.load(Relaxed) + TOO_ODD / 2,

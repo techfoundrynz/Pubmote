@@ -5,7 +5,12 @@ c_enum! {
         StopQuickstop = 13, Charging = 14, Disabled = 15,
     }
 }
-c_enum! { pub enum RemoteChargeState { NotCharging = 0, Charging = 1, Done = 2, Unknown = 3, } }
+c_enum! {
+    pub enum RemoteChargeState {
+        NotCharging = 0, Charging = 1, Done = 2, Unknown = 3, SlowWarm = 4, PausedWarm = 5, PausedCold = 6,
+        NoBattery = 7,
+    }
+}
 c_enum! { pub enum SwitchState { Off = 0, Left = 1, Right = 2, Both = 3, } }
 
 /// `state` and `switch_state` keep the raw wire value, also one that this firmware does not know.

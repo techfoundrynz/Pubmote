@@ -6,6 +6,7 @@ static RESET: Mutex<ResetReason> = Mutex::new(ResetReason::PowerOn);
 static RESTARTS: AtomicU32 = AtomicU32::new(0);
 static RTC_FRESH: AtomicBool = AtomicBool::new(true);
 static NOTE: Mutex<Option<u32>> = Mutex::new(None);
+static TEMPERATURE: Mutex<Option<i32>> = Mutex::new(None);
 static CODE: Mutex<(&[u8], bool)> = Mutex::new((&[], false));
 
 /// The host fake ends the calling thread with a panic whose
@@ -46,6 +47,10 @@ pub fn program_code() -> &'static [u8] {
 pub fn code_in_psram() -> bool {
     CODE.lock().unwrap().1
 }
+/// The temperature of the chip in °C. Only known while a radio is on.
+pub fn temperature() -> Option<i32> {
+    *TEMPERATURE.lock().unwrap()
+}
 /// Hardware random number.
 pub fn random() -> u32 {
     static STATE: AtomicU32 = AtomicU32::new(0x9E37_79B9);
@@ -63,6 +68,7 @@ pub mod fake {
         RESTARTS.store(0, SeqCst);
         *NOTE.lock().unwrap() = None;
         set_program_code(&[], false);
+        set_temperature(None);
     }
     pub fn set_reset_reason(reason: ResetReason) {
         *RESET.lock().unwrap() = reason;
@@ -72,6 +78,9 @@ pub mod fake {
     }
     pub fn set_program_code(code: &'static [u8], in_psram: bool) {
         *CODE.lock().unwrap() = (code, in_psram);
+    }
+    pub fn set_temperature(celsius: Option<i32>) {
+        *TEMPERATURE.lock().unwrap() = celsius;
     }
     pub fn restarts() -> u32 {
         RESTARTS.load(SeqCst)
