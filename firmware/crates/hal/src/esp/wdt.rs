@@ -74,6 +74,8 @@ macro_rules! start {
             $group.int_clr().write(|w| w.wdt().clear_bit_by_one());
             $group.int_ena().modify(|_, w| w.wdt().set_bit());
             $group.wdtconfig0().write(|w| {
+                // On by default. Then stage 0 of timer group 0 resets the chip at once, without a report.
+                w.wdt_flashboot_mod_en().clear_bit();
                 w.wdt_stg0().bits(INTERRUPT).wdt_stg1().bits(RESET_SYSTEM);
                 w.wdt_sys_reset_length().bits(7).wdt_cpu_reset_length().bits(7).wdt_en().set_bit()
             });
