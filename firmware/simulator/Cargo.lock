@@ -719,7 +719,7 @@ checksum = "0b396d1f76d455557e1218ec8066ae14bba60b4b36ecd55577ba979f5db7ecaa"
 [[package]]
 name = "const-field-offset"
 version = "0.2.1"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "const-field-offset-macro",
  "field-offset",
@@ -728,7 +728,7 @@ dependencies = [
 [[package]]
 name = "const-field-offset-macro"
 version = "0.2.1"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "quote",
  "syn 3.0.12",
@@ -2706,7 +2706,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-linuxkms"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "bytemuck",
  "calloop",
@@ -2728,7 +2728,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-selector"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "cfg_aliases",
  "i-slint-backend-linuxkms",
@@ -2742,7 +2742,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-testing"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "cfg_aliases",
  "i-slint-common",
@@ -2754,7 +2754,7 @@ dependencies = [
 [[package]]
 name = "i-slint-backend-winit"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "arboard",
  "block2",
@@ -2796,7 +2796,7 @@ dependencies = [
 [[package]]
 name = "i-slint-common"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "derive_more",
  "euclid",
@@ -2815,7 +2815,7 @@ dependencies = [
 [[package]]
 name = "i-slint-compiler"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "annotate-snippets",
  "by_address",
@@ -2854,7 +2854,7 @@ dependencies = [
 [[package]]
 name = "i-slint-core"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "bitflags 2.13.2",
  "by_address",
@@ -2905,7 +2905,7 @@ dependencies = [
 [[package]]
 name = "i-slint-core-macros"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "quote",
  "serde_json",
@@ -2915,7 +2915,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-skia"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "bytemuck",
  "cfg_aliases",
@@ -2949,7 +2949,7 @@ dependencies = [
 [[package]]
 name = "i-slint-renderer-software"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "bytemuck",
  "clru",
@@ -5425,7 +5425,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "slint"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "const-field-offset",
  "i-slint-backend-linuxkms",
@@ -5443,7 +5443,7 @@ dependencies = [
 [[package]]
 name = "slint-build"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "derive_more",
  "fontique",
@@ -5454,7 +5454,7 @@ dependencies = [
 [[package]]
 name = "slint-macros"
 version = "1.20.0"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "i-slint-compiler",
  "proc-macro2",
@@ -6233,7 +6233,7 @@ checksum = "6a02e4885ed3bc0f2de90ea6dd45ebcbb66dacffe03547fadbb0eeae2770887d"
 [[package]]
 name = "vtable"
 version = "0.5.2"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "const-field-offset",
  "portable-atomic",
@@ -6244,7 +6244,7 @@ dependencies = [
 [[package]]
 name = "vtable-macro"
 version = "0.5.2"
-source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.1#723cfd0a73642c02fdaba1610284ab7769f7cdde"
+source = "git+https://github.com/techfoundrynz/slint?tag=mcu-v1.20.3#77a5cdc500dc368443538ccfe116e0cbd648dfc6"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -17,19 +17,19 @@ path = "web.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-slint = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["std", "compat-1-2", "unstable-fontique-013"] }
-slint-interpreter = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["std", "compat-1-2"] }
+slint = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", default-features = false, features = ["std", "compat-1-2", "unstable-fontique-013"] }
+slint-interpreter = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", default-features = false, features = ["std", "compat-1-2"] }
 web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-slint-interpreter = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["backend-winit", "renderer-software"] }
-i-slint-backend-testing = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", features = ["renderer-software"] }
+slint-interpreter = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", default-features = false, features = ["backend-winit", "renderer-software"] }
+i-slint-backend-testing = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", features = ["renderer-software"] }
 spin_on = "0.1"
 png = "0.18"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-slint-interpreter = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["backend-winit", "renderer-femtovg"] }
-i-slint-backend-winit = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.1", default-features = false, features = ["renderer-femtovg"] }
+slint-interpreter = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", default-features = false, features = ["backend-winit", "renderer-femtovg"] }
+i-slint-backend-winit = { git = "https://github.com/techfoundrynz/slint", tag = "mcu-v1.20.3", default-features = false, features = ["renderer-femtovg"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"

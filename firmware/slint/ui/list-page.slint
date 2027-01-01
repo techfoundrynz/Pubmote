@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { Page } from "page.slint";
+import { Sliding } from "slider-touch.slint";
 
 // A page with a scrolling column of rows.
 export component ListPage inherits Page {
@@ -8,7 +9,11 @@ export component ListPage inherits Page {
 
     Flickable {
         content-height: rows.min-height;
-        init => { self.content-y = -root.scroll-offset-y; }
+        interactive: !Sliding.active;
+        init => {
+            Sliding.active = false;
+            self.content-y = -root.scroll-offset-y;
+        }
         changed content-y => { root.scroll-offset-y = -self.content-y; }
         rows := VerticalLayout {
             padding-top: Theme.seam-size;
