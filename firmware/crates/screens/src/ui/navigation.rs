@@ -27,7 +27,10 @@ use pm_services::{
     haptic::{haptic_tap, haptic_tick},
     powermanagement::power_management_take_shipping_error,
 };
-use pm_settings::{input_state::settings_calibration_needed, state::settings_snapshot};
+use pm_settings::{
+    input_state::settings_calibration_needed,
+    state::{settings_get_calibration, settings_get_pins, settings_snapshot},
+};
 use pm_ui::{
     AppWindow, ColorSliderGenerator, Haptics, Navigation, Screen, UiState,
     slint::{
@@ -71,6 +74,10 @@ fn nav_dispatch_key(key: Key) {
 static STEPPED: AtomicBool = AtomicBool::new(false);
 /// One step of the stick. It is felt once if it did something, even if it passed several items on the way.
 fn nav_step(key: Key) {
+    // Without a calibration, the stick may rest off its middle.
+    if settings_calibration_needed(&settings_get_pins(), &settings_get_calibration()) {
+        return;
+    }
     post_input(move |window| {
         STEPPED.store(false, SeqCst);
         send_key(window, key, true, true);
