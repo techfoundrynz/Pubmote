@@ -3,7 +3,7 @@
 //! Only for opaque pages: sideways, and for the menu over the stats page unless a finger drags it. The two snapshots are composed line by line into the ordinary
 //! DMA chunks.
 use crate::display::{
-    chunks::{ChunkBuffers, Pixel, TAG},
+    chunks::{Pixel, TAG},
     event_loop::{UiWindowAdapter, hold_clock},
     perf::INCOMING_PAGES_DRAWN,
 };
@@ -225,20 +225,20 @@ impl PageCache {
         }
     }
     /// Draws the whole page, also if nothing on it has changed since the last frame.
-    fn capture(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
+    fn capture(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
         window.renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
-        self.draw(window, buffers, page, image);
+        self.draw(window, line, page, image);
         window.renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
     }
     /// Draws the page again if something on it has changed. Rounded edges blend differently when only a part is
     /// repainted, so a change repaints the whole page.
-    fn refresh(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
+    fn refresh(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
         window.set_full_alignment();
-        self.draw(window, buffers, page, image);
+        self.draw(window, line, page, image);
         window.renderer.set_dirty_region_alignment(2, 2);
     }
     /// Draws into the image only what has changed since the last drawing.
-    fn draw(&mut self, window: &UiWindowAdapter, buffers: &mut ChunkBuffers, page: i32, image: usize) {
+    fn draw(&mut self, window: &UiWindowAdapter, line: &mut [Pixel], page: i32, image: usize) {
         struct Capture<'a> {
             line: &'a mut [Pixel],
             image: &'a mut [Pixel],
@@ -254,16 +254,11 @@ impl PageCache {
         }
         self.select(page);
         let width = self.width;
-        window.renderer.render_by_line(Capture { line: buffers.scratch(), image: self.image_mut(image), width });
+        window.renderer.render_by_line(Capture { line, image: self.image_mut(image), width });
     }
     /// Prepares the snapshots. True when this frame is composed from them; `state` is then current.
-    /// Call it while no transfer is in progress.
-    pub(crate) fn prepare(
-        &mut self,
-        state: &mut PageSlideState,
-        window: &UiWindowAdapter,
-        buffers: &mut ChunkBuffers,
-    ) -> bool {
+    /// `line` is a buffer in internal RAM for one line that nobody reads.
+    pub(crate) fn prepare(&mut self, state: &mut PageSlideState, window: &UiWindowAdapter, line: &mut [Pixel]) -> bool {
         if !state.available {
             // Dialogs, games and long operations need the memory too: try again after them.
             self.failed = false;
@@ -312,11 +307,11 @@ impl PageCache {
             } else {
                 self.outgoing_look = (self.source.look)(state.outgoing);
                 if !self.origin_valid || self.origin_page != state.outgoing {
-                    self.capture(window, buffers, state.outgoing, 0);
+                    self.capture(window, line, state.outgoing, 0);
                 } else if self.outgoing_look.is_some() {
                     if self.outgoing_look == self.origin_look {
                         // Only takes away the focus mark and the pressed look, which the menu does not have later.
-                        self.draw(window, buffers, state.outgoing, 0);
+                        self.draw(window, line, state.outgoing, 0);
                     } else {
                         self.outgoing_look = None;
                     }
@@ -328,7 +323,7 @@ impl PageCache {
                 self.select(state.current);
             } else {
                 INCOMING_PAGES_DRAWN.fetch_add(1, SeqCst);
-                self.capture(window, buffers, state.current, 1);
+                self.capture(window, line, state.current, 1);
             }
             self.composed_from = state.outgoing;
             self.composed_to = state.current;
@@ -348,7 +343,7 @@ impl PageCache {
             }
         } else if !state.menu_closes && !self.reused && now_us() - self.updated_us >= REFRESH_US {
             // Not the stats page: it changes all the time during a ride, and drawing it takes two frames.
-            self.refresh(window, buffers, state.current, 1);
+            self.refresh(window, line, state.current, 1);
             self.updated_us = now_us();
         }
         true

@@ -14,16 +14,17 @@ use super::*;
 use crate::{
     display::{
         chunks::{ChunkBuffers, Pixel},
+        frames::FrameBuffers,
         panel,
         slint_display::{CHUNK_LINES, loop_config},
         touch,
-        ui_loop::UiLoop,
+        ui_loop::{Buffers, UiLoop},
     },
     ui::{device_preferences::apply_panel_geometry, screen_status::set_cached_active_screen},
     ui_operation,
 };
 use alloc::vec::Vec;
-use pm_board::{HOR_RES, VER_RES};
+use pm_board::{DISP_FRAMEBUFFER, HOR_RES, VER_RES};
 use pm_drivers::panel::{LcdPanel, PANEL};
 use pm_hal::{exec::block_on, fake::exec};
 use pm_ui::{
@@ -205,9 +206,18 @@ impl Ui {
     /// Run `step` with `pm_hal::exec::block_on` in turn with the checks. A step without anything to do
     /// waits without a limit.
     pub fn event_loop(&self) -> UiLoop {
+        self.event_loop_with(DISP_FRAMEBUFFER)
+    }
+    /// The same with a choice of the renderer.
+    pub fn event_loop_with(&self, framebuffer: bool) -> UiLoop {
         self.window.set_page_cache_enabled(true);
-        let buffers = ChunkBuffers::new(HOR_RES as usize, CHUNK_LINES);
-        let Ok(buffers) = buffers else { panic!("no chunk buffers") };
+        let (width, height) = (HOR_RES as usize, VER_RES as usize);
+        let buffers = if framebuffer {
+            Buffers::Frames(FrameBuffers::new(width, height).expect("no framebuffers"))
+        } else {
+            let Ok(buffers) = ChunkBuffers::new(width, CHUNK_LINES) else { panic!("no chunk buffers") };
+            Buffers::Lines(buffers)
+        };
         let panel = block_on(LcdPanel::start(&PANEL)).unwrap();
         panel::fake::reset();
         panel::set_initialized();

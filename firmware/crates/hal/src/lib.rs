@@ -102,6 +102,9 @@ pub enum Exec {
     Worker,
     /// Slint and the screens, on the second core.
     Ui,
+    /// Sends whole frames to the panel, above `Ui`. It may block for a frame. Only starts on boards with a
+    /// framebuffer.
+    Display,
 }
 /// The stack of a thread, in bytes.
 #[derive(Clone, Copy, Debug)]
@@ -115,8 +118,9 @@ pub struct StackUse {
 /// whether an executor gets to run while others spawn.
 pub const MAX_STARTING: usize = 32;
 impl Exec {
-    pub const COUNT: usize = 5;
-    pub const ALL: [Exec; Exec::COUNT] = [Exec::Bluetooth, Exec::Control, Exec::System, Exec::Worker, Exec::Ui];
+    pub const COUNT: usize = 6;
+    pub const ALL: [Exec; Exec::COUNT] =
+        [Exec::Bluetooth, Exec::Control, Exec::System, Exec::Worker, Exec::Ui, Exec::Display];
     pub const fn name(self) -> &'static core::ffi::CStr {
         match self {
             Exec::Bluetooth => c"bluetooth",
@@ -124,6 +128,7 @@ impl Exec {
             Exec::System => c"system",
             Exec::Worker => c"worker",
             Exec::Ui => c"ui",
+            Exec::Display => c"display",
         }
     }
     /// `tools/stack_check.py` checks in each build that the tasks fit. The self-test measures the real use.
@@ -134,18 +139,19 @@ impl Exec {
             Exec::System => 12 * 1024,
             Exec::Worker => 10 * 1024,
             Exec::Ui => 32 * 1024,
+            Exec::Display => 6 * 1024,
         }
     }
     pub const fn priority(self) -> u32 {
         match self {
-            Exec::Bluetooth => 21,
+            Exec::Bluetooth | Exec::Display => 21,
             Exec::Control | Exec::Ui => 20,
             Exec::System => 5,
             Exec::Worker => 2,
         }
     }
     pub const fn core(self) -> u32 {
-        if matches!(self, Exec::Ui) { 1 } else { 0 }
+        if matches!(self, Exec::Ui | Exec::Display) { 1 } else { 0 }
     }
 }
 

@@ -174,6 +174,7 @@ impl App {
     /// Draws one frame on the panel, as the UI task does.
     pub fn draw(&mut self) {
         block_on(self.event_loop.step());
+        fake::exec::run_until_idle(); // A framebuffer has a task that sends it.
     }
     /// Asks for a screen like the UI does. Its setup has run afterwards.
     pub fn open(&self, screen: Screen) {

@@ -86,6 +86,7 @@ A higher number is a higher priority.
 | `System` | 0 | 5 | 12 KB | 5 ms | All other small tasks |
 | `Worker` | 0 | 2 | 10 KB | - | Work that blocks: flash writes, starting the radio |
 | `Ui` | 1 | 20 | 32 KB | a frame | Slint, all screens, the games |
+| `Display` | 1 | 21 | 6 KB | a frame | Sends whole frames. Only starts on boards with `framebuffer = true` |
 
 A step is the time between two `.await`. A task on `Control` or `System` never blocks: no flash write, no busy loop,
 no long calculation. `exec::on_worker(..)` runs such work on `Worker` and waits for the result. A `Worker` job must
@@ -112,6 +113,7 @@ Nearly all tasks are permanent. Those that only run at times wait for a start si
 | `System` | `wifi_task`, `net_driver_task`, `net_task` | while Wi-Fi is on |
 | `Worker` | `settings_save_task` | when pairing data has changed |
 | `Ui` | `ui_task` | on an event, a touch or for a frame |
+| `Display` | `present_task` | for a frame, with a framebuffer |
 
 For tests there are also `test_mode_task`, `mem_debug_task` and `selftest_task`.
 
@@ -126,7 +128,7 @@ task itself stays and can start again.
 | Telemetry, battery | `control/src/stats.rs` | `stats_snapshot` copies it. `stats_register_update_cb` reports changes |
 | Connection and pairing state | `control/src/connection.rs`, `pairing.rs` | functions to read; two reads are no common snapshot |
 | Stick position | `control/src/remoteinputs.rs`, `input_router.rs` | a copy. The router decides whether the stick belongs to the board, the menu or a game |
-| Panel | the UI loop in `screens/src/display/ui_loop.rs` | brightness, rotation and sleep are requests that it handles between two frames |
+| Panel | the UI loop in `screens/src/display/ui_loop.rs`, or `present_task` with a framebuffer | brightness, rotation and sleep are requests that it handles between two frames |
 | Slint window | the `Ui` executor | other tasks use `invoke_from_event_loop` |
 | Charger, motion sensor, vibration chip | one service each, behind an async mutex | copies of the last reading |
 | What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding and connection alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **UI haptics**, which is only checked there |

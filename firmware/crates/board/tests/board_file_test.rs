@@ -77,6 +77,7 @@ fn entries_become_constants() {
         "pub const ACC2_POWER_DEFAULT_LEVEL: i32 = 20;",
         "pub const CONSOLE_UART: bool = false;",
         "pub const DISP_TE: Option<i32> = None;",
+        "pub const DISP_FRAMEBUFFER: bool = false;",
         "pub const DOUBLE_PRESS_MENU: bool = true;",
         "pub const EXTRA_BUTTONS: [Option<ExtraButton>; 2] = [None, None];",
     ] {

@@ -186,6 +186,10 @@ impl LcdPanel {
     pub fn take_done(&mut self, timeout_ms: u32) -> Option<(Chunk, bool)> {
         each!(self, p => p.bus.take_done(timeout_ms))
     }
+    /// Switches the TE output on. It is high while the panel shows no lines, between two pictures.
+    pub fn enable_te(&mut self) -> EspResult {
+        each!(self, p => p.bus.tx_param(0x35, &[0]))
+    }
     pub fn disp_on_off(&mut self, on: bool) -> EspResult {
         each!(self, p => p.disp_on_off(on))
     }

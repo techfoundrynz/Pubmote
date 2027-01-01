@@ -1,16 +1,17 @@
 //! The event loop of the UI task: events, touch input, frames and pacing.
 use crate::display::{
-    chunks::{ChunkBuffers, ChunkWriter, Pixel, TAG},
+    chunks::{ChunkBuffers, ChunkWriter, LineSink, Pixel, TAG},
     event_loop::{self, UiWindowAdapter},
-    page_cache::{Mirror, PageCache, PageSource},
-    panel,
+    frames::{FrameBuffers, Frames},
+    page_cache::{Mirror, PageCache, PageSlideState, PageSource},
+    panel::{self, Requests},
     perf::{self, Frame, PerfLog},
     touch,
 };
 use alloc::rc::Rc;
 use core::{ops::Range, sync::atomic::Ordering::SeqCst};
 use embassy_futures::select::{Either, select};
-use pm_board::{HOR_RES, PERF_LOG, TARGET_FPS, VER_RES};
+use pm_board::{DISP_FRAMEBUFFER, DISP_TE, HOR_RES, PERF_LOG, TARGET_FPS, VER_RES};
 use pm_drivers::{
     panel::LcdPanel,
     touch::{Contacts, MAX_POINTS},
@@ -50,11 +51,58 @@ pub struct LoopConfig {
     pub pages: PageSource,
 }
 
+/// The memory between Slint and the panel. It decides which renderer runs.
+pub enum Buffers {
+    /// Sends lines while others are drawn. For chips with slow PSRAM.
+    Lines(ChunkBuffers),
+    /// Draws whole pictures first. For chips with fast PSRAM.
+    Frames(FrameBuffers),
+}
+/// On a remote, only the renderer of the board is part of the program. The tests need both.
+const WITH_FRAMES: bool = DISP_FRAMEBUFFER || cfg!(not(target_os = "none"));
+const WITH_LINES: bool = !DISP_FRAMEBUFFER || cfg!(not(target_os = "none"));
+enum Output {
+    Lines(LcdPanel, ChunkBuffers),
+    Frames(Frames),
+}
+impl Output {
+    async fn request(&mut self, requests: Option<Requests>) {
+        match (requests, self) {
+            (None, _) => {}
+            (Some(requests), Output::Lines(panel, _)) => panel::apply(panel, requests),
+            (Some(requests), Output::Frames(frames)) => frames.request(requests).await,
+        }
+    }
+    /// Before a frame.
+    async fn ready(&mut self) {
+        if let Output::Frames(frames) = self {
+            frames.ready().await;
+        }
+    }
+    /// After a frame.
+    async fn submit(&mut self) {
+        if let Output::Frames(frames) = self {
+            frames.submit().await;
+        }
+    }
+    /// Waits until the panel has all frames.
+    async fn sent(&mut self) {
+        if let Output::Frames(frames) = self {
+            frames.sent().await;
+        }
+    }
+    fn scratch(&mut self) -> &mut [Pixel] {
+        match self {
+            Output::Lines(_, buffers) => buffers.scratch(),
+            Output::Frames(frames) => frames.scratch(),
+        }
+    }
+}
+
 pub struct UiLoop {
     config: LoopConfig,
     window: Rc<UiWindowAdapter>,
-    panel: LcdPanel,
-    buffers: ChunkBuffers,
+    output: Output,
     pages: PageCache,
     rotation: RenderingRotation,
     first_frame: Option<fn()>,
@@ -84,15 +132,15 @@ async fn yield_if_idle_needed(idle_before: Option<u32>) {
 }
 
 /// Passes the lines of an ordinary frame to the panel.
-struct FrameLines<'a, 'b> {
-    writer: &'a mut ChunkWriter<'b>,
+struct FrameLines<'a, S> {
+    sink: &'a mut S,
     pages: &'a mut PageCache,
     mirror: &'a mut Mirror,
 }
-impl LineBufferProvider for FrameLines<'_, '_> {
+impl<S: LineSink> LineBufferProvider for FrameLines<'_, S> {
     type TargetPixel = Pixel;
     fn process_line(&mut self, y: usize, range: Range<usize>, render: impl FnOnce(&mut [Pixel])) {
-        self.writer.line(y, range.start, range.end, |row| {
+        self.sink.line(y, range.start, range.end, |row| {
             render(row);
             if self.mirror.on {
                 self.pages.mirror_line(self.mirror, y, range.start, row);
@@ -101,12 +149,41 @@ impl LineBufferProvider for FrameLines<'_, '_> {
     }
 }
 
+/// Draws one frame, from the two stored pages or with Slint.
+fn paint<S: LineSink>(
+    mut sink: S,
+    pages: &mut PageCache,
+    window: &UiWindowAdapter,
+    state: &PageSlideState,
+    composing: Option<RenderingRotation>,
+) -> Frame {
+    let mut frame = Frame::default();
+    let mut mirror = pages.start_mirror(composing.is_some(), state);
+    if let Some(rotation) = composing {
+        let (width, height) = (HOR_RES as usize, VER_RES as usize);
+        for y in 0..height {
+            sink.line(y, 0, width, |row| pages.compose_row(row, y, state, rotation));
+        }
+        frame.dirty_rects = 1;
+        frame.dirty_px = (width * height) as u32;
+    } else {
+        let region = window.renderer.render_by_line(FrameLines { sink: &mut sink, pages, mirror: &mut mirror });
+        for (_, size) in region.iter() {
+            frame.dirty_rects += 1;
+            frame.dirty_px += size.width * size.height;
+        }
+        pages.finish_mirror(&mirror, state);
+    }
+    frame.stats = sink.finish();
+    frame
+}
+
 impl UiLoop {
     /// Call it on the UI task, after the window has been created.
     pub(crate) fn new(
         window: Rc<UiWindowAdapter>,
         mut panel: LcdPanel,
-        buffers: ChunkBuffers,
+        buffers: Buffers,
         config: LoopConfig,
     ) -> UiLoop {
         (config.rotated)(config.rotation);
@@ -119,11 +196,18 @@ impl UiLoop {
             1,
             if idle::runs().is_some() { "enabled" } else { "fallback" }
         );
+        let output = match buffers {
+            Buffers::Lines(buffers) => Output::Lines(panel, buffers),
+            Buffers::Frames(buffers) if WITH_FRAMES => {
+                let frames = buffers.start_frames(panel, DISP_TE);
+                Output::Frames(frames.unwrap_or_else(|e| panic!("cannot start the display thread: {}", e.name())))
+            }
+            Buffers::Frames(_) => unreachable!(),
+        };
         UiLoop {
             config,
             window,
-            panel,
-            buffers,
+            output,
             pages: PageCache::new(config.pages, HOR_RES as usize, VER_RES as usize),
             rotation: config.rotation,
             first_frame: Some(config.first_frame),
@@ -190,36 +274,26 @@ impl UiLoop {
         self.window.forget_panel();
     }
 
-    /// Draws a frame if something changed. Blocks until the panel has it.
+    fn frame_wanted(&self) -> bool {
+        let state = self.pages.state();
+        self.window.needs_redraw.get() || self.pages.composing || state.active || self.pages.wants_frame(&state)
+    }
+    /// Draws a frame. With [`Output::Lines`] it blocks until the panel has it.
     fn draw_frame(&mut self) {
-        let mut state = self.pages.state();
-        if !self.window.needs_redraw.get() && !self.pages.composing && !state.active && !self.pages.wants_frame(&state)
-        {
-            return;
-        }
         let start = now_us();
+        let mut state = self.pages.state();
         self.window.needs_redraw.set(false);
-        let composing = self.pages.prepare(&mut state, &self.window, &mut self.buffers);
-        let mut mirror = self.pages.start_mirror(composing, &state);
-        let mut writer = ChunkWriter::new(&mut self.buffers, &mut self.panel);
-        let mut frame = Frame::default();
-        if composing {
-            let (width, height) = (HOR_RES as usize, VER_RES as usize);
-            for y in 0..height {
-                writer.line(y, 0, width, |row| self.pages.compose_row(row, y, &state, self.rotation));
+        let composing = self.pages.prepare(&mut state, &self.window, self.output.scratch());
+        let rotation = composing.then_some(self.rotation);
+        let mut frame = match &mut self.output {
+            Output::Lines(panel, buffers) if WITH_LINES => {
+                paint(ChunkWriter::new(buffers, panel), &mut self.pages, &self.window, &state, rotation)
             }
-            frame.dirty_rects = 1;
-            frame.dirty_px = (width * height) as u32;
-        } else {
-            let lines = FrameLines { writer: &mut writer, pages: &mut self.pages, mirror: &mut mirror };
-            let region = self.window.renderer.render_by_line(lines);
-            for (_, size) in region.iter() {
-                frame.dirty_rects += 1;
-                frame.dirty_px += size.width * size.height;
+            Output::Frames(frames) if WITH_FRAMES => {
+                paint(frames.writer(composing), &mut self.pages, &self.window, &state, rotation)
             }
-            self.pages.finish_mirror(&mirror, &state);
-        }
-        frame.stats = writer.finish();
+            _ => unreachable!(),
+        };
 
         if frame.stats.line_callbacks > 0 {
             frame.prepare_us = frame.stats.first_line_us - start;
@@ -230,11 +304,6 @@ impl UiLoop {
         frame.total_us = now_us() - start;
         perf::SLINT_ESP_LAST_FRAME_US.store(frame.total_us as u32, SeqCst);
         perf::SLINT_ESP_FRAME_COUNTER.fetch_add(1, SeqCst);
-        if let Some(first_frame) = self.first_frame.take() {
-            first_frame();
-            // Start the splash timer now, without waiting for another input event.
-            event_loop::wake();
-        }
         perf::publish(&frame);
         if PERF_LOG {
             self.perf_log.add(&frame);
@@ -264,9 +333,19 @@ impl UiLoop {
         }
         // Before the frame, so that a new page never shows with the old brightness, and after it for the
         // first frame.
-        panel::apply_requests(&mut self.panel);
-        self.draw_frame();
-        panel::apply_requests(&mut self.panel);
+        self.output.request(panel::take_requests()).await;
+        if self.frame_wanted() {
+            self.output.ready().await;
+            self.draw_frame();
+            self.output.submit().await;
+            if let Some(first_frame) = self.first_frame.take() {
+                self.output.sent().await;
+                first_frame();
+                // Start the splash timer now, without waiting for another input event.
+                event_loop::wake();
+            }
+        }
+        self.output.request(panel::take_requests()).await;
         if self.window.window().has_active_animations() {
             let target = 1000 / TARGET_FPS as i64;
             let elapsed = now_ms() - start_ms;
