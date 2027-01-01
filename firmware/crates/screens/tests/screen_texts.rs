@@ -139,7 +139,7 @@ fn charger_rows_match_the_recording() {
             last_fault: number(7) as i16,
             last_fault_ms: 0,
         };
-        assert_eq!(format_charger_rows(&status, number(0) as u32)[..], line[8..17], "{line:?}");
+        assert_eq!(format_charger_rows(&status, number(0) as u32)[..9], line[8..17], "{line:?}");
         count += 1;
     }
     assert_eq!(count, 600);

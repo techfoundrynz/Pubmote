@@ -172,6 +172,7 @@ pub fn poll_charge_screen() {
         RemoteChargeState::Charging => "Charging",
         RemoteChargeState::SlowWarm => "Charging slowly",
         RemoteChargeState::PausedWarm | RemoteChargeState::PausedCold => "Charging paused",
+        RemoteChargeState::NoBattery => "Battery not detected",
         _ => "Power connected",
     };
     state.set_charge_label(label.into());

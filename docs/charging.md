@@ -23,7 +23,7 @@ A star (*) marks what needs a board that sees USB power.
 ## Charge page
 
 Only on boards that see USB power. It shows the battery in percent and **Charging**, **Charged** or **Power
-connected**, and the charging current if the chip measures it.
+connected**, and the charging current if the chip measures it. The Pingumote also says **Battery not detected**.
 
 **It opens** once each time you connect USB.
 
@@ -112,6 +112,7 @@ Look **before** you unplug or restart, because that can clear the cause.
    | Input limit, Input regulation | How much current it may take, and whether a weak supply or cable holds it back |
    | Fault now, Last fault | The last fault since the start |
    | Sample age | How old the values are |
+   | Temperature | Of the sensor on the board. The battery can be cooler |
 
 3. Connect a computer and run `diagnostics` in the [console](development.md#log-and-console). When power is there
    but charging does not start, the firmware writes the registers of the chip to the log by itself.
@@ -121,8 +122,12 @@ With the SY6970, the page also says why it charges slowly or not at all:
 | Text | Meaning |
 | --- | --- |
 | **Charging slowly**, Remote is warm | Above about 50 °C, it charges with 512 mA and not with 1024 mA, until it is below 47 °C |
-| **Charging paused**, Remote is warm | Warm and above 4.0 V, until it is below 3.9 V or cooler. Or above about 60 °C |
+| **Charging paused**, Remote is warm | Above about 60 °C |
 | **Charging paused**, Remote is cold | Below about 0 °C |
+| **Battery not detected** | The plug of the battery is loose, or its own protection has cut it off |
+
+While the chip charges, it shows about 4.2 V even without a battery. So when no current flows for 5 seconds, charging
+stops for 1.5 seconds, and the voltage shows whether there is one. Without one, it tries to charge every 30 seconds.
 
 ## Checks on a remote
 

@@ -41,6 +41,7 @@ fn battery_label_and_current_follow_the_charger() {
         (RemoteChargeState::NotCharging, 480, "Power connected", ""),
         (RemoteChargeState::Done, 480, "Charged", ""),
         (RemoteChargeState::SlowWarm, 480, "Charging slowly", "480 mA"),
+        (RemoteChargeState::NoBattery, 480, "Battery not detected", ""),
         (RemoteChargeState::PausedWarm, 480, "Charging paused", ""),
     ] {
         stats_publish_power(4000, 73, charge, current);

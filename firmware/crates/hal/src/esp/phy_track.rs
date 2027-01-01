@@ -1,8 +1,9 @@
 //! Follows the temperature of the radio, as ESP-IDF does in `esp_phy/src/phy_common.c`: once a second, the PHY library
 //! corrects the frequency and the power of the sender. `esp-radio` never does this. Without it, the radio
 //! keeps the values from the temperature at which it was turned on.
-use super::{sync::Mutex, timer::Timer};
+use super::{adc, sync::Mutex, timer::Timer};
 use crate::{EspResult, Radio};
+use core::sync::atomic::{AtomicI32, Ordering::Relaxed};
 
 const PERIOD_US: u64 = 1_000_000;
 
@@ -12,6 +13,9 @@ struct State {
     /// Exists while a radio is on.
     timer: Option<Timer>,
 }
+/// Of the chip, in °C.
+static TEMPERATURE: AtomicI32 = AtomicI32::new(UNKNOWN);
+const UNKNOWN: i32 = i32::MIN;
 static STATE: Mutex<State> = Mutex::new(State { on: [false; 2], timer: None });
 
 unsafe extern "C" {
@@ -29,9 +33,14 @@ fn track() {
         let _on = esp_phy::enable_phy();
         // SAFETY: the PHY is on, and stays on until `_on` is dropped.
         unsafe { phy_param_track_tot(wifi, bluetooth) };
+        TEMPERATURE.store(adc::chip_temperature().unwrap_or(UNKNOWN), Relaxed);
     }
 }
 
+/// Of the chip, in °C. Only known while a radio is on.
+pub(super) fn temperature() -> Option<i32> {
+    Some(TEMPERATURE.load(Relaxed)).filter(|celsius| *celsius != UNKNOWN)
+}
 /// Call it when the radio is on. Fine to repeat.
 pub(super) fn start(radio: Radio) -> EspResult {
     let mut state = STATE.lock();
@@ -49,5 +58,6 @@ pub(super) fn stop(radio: Radio) {
     state.on[radio as usize] = false;
     if state.on == [false; 2] {
         state.timer = None;
+        TEMPERATURE.store(UNKNOWN, Relaxed);
     }
 }
