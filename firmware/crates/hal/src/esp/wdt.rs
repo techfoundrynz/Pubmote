@@ -217,9 +217,9 @@ extern "C" fn level4_interrupt(frame: &mut Context) {
     let core = Cpu::current() as usize;
     task::note_running(core);
     // With a verdict the request stays on, so that the other core also gets here.
-    let (print, verdict) = STATE.with(|s| {
+    let verdict = STATE.with(|s| {
         if s.verdict.is_some() {
-            return (false, s.verdict);
+            return s.verdict;
         }
         if TIMG1::regs().int_st().read().wdt().bit() {
             feed!(TIMG1::regs());
@@ -236,20 +236,21 @@ extern "C" fn level4_interrupt(frame: &mut Context) {
             if s.verdict.is_none() && s.table.late().next().is_some() {
                 let own = s.table.late().any(|e| e.core as usize == core);
                 s.verdict = Some((if own { core } else { 1 - core }, ResetReason::TaskWdt));
-                return (true, s.verdict);
+                return s.verdict;
             }
             TIMG0::regs().int_clr().write(|w| w.wdt().clear_bit_by_one());
         }
-        (false, s.verdict)
+        s.verdict
     });
-    if print {
-        print_late_tasks();
-    }
     let Some((guilty, reason)) = verdict else { return };
     if guilty != core {
         // The other core prints its own state and stops this one. If it cannot, because it does not take
         // interrupts any more, this core reports instead.
         rom_delay_us(200_000);
+    }
+    // Not by the other core, which this one would stop before the report is complete.
+    if matches!(reason, ResetReason::TaskWdt) {
+        print_late_tasks();
     }
     set_reset_hint(reason);
     let text = match (reason, guilty) {

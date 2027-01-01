@@ -11,9 +11,9 @@ use embassy_time::{Duration, with_timeout};
 use esp_hal::{
     Async,
     gpio::AnyPin,
-    i2c::master::{BusTimeout, Config, I2c, Operation},
+    i2c::master::{BusTimeout, Config, I2c, Operation, SoftwareTimeout},
     peripherals::I2C0,
-    time::Rate,
+    time::{self, Rate},
 };
 
 struct Bus(I2c<'static, Async>);
@@ -42,7 +42,12 @@ pub fn init(sda: i32, scl: i32) -> EspResult {
     if !super::gpio::is_valid(sda) || !super::gpio::is_valid(scl) {
         return Err(EspErr::INVALID_ARG);
     }
-    let config = Config::default().with_frequency(Rate::from_khz(100)).with_timeout(BusTimeout::BusCycles(200));
+    let config = Config::default()
+        .with_frequency(Rate::from_khz(100))
+        .with_timeout(BusTimeout::BusCycles(200))
+        // A byte takes 0.1 ms. Without this limit the driver polls for ever, and starves the idle context, when the
+        // hardware reports the end of a transfer but a command is still open.
+        .with_software_timeout(SoftwareTimeout::PerByte(time::Duration::from_millis(10)));
     // SAFETY: only this module uses I2C0 and the two pins, and `bus` was empty.
     let (port, sda, scl) = unsafe { (I2C0::steal(), AnyPin::steal(sda as u8), AnyPin::steal(scl as u8)) };
     let driver = I2c::new(port, config).map_err(|_| EspErr::INVALID_ARG)?;
