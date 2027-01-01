@@ -187,11 +187,6 @@
     @apply mt-6 max-w-[46rem] text-[0.95rem] leading-7 text-ink [overflow-wrap:anywhere] lg:mt-0;
   }
 
-  /* The guide in the HTML file, until the script draws the page around it */
-  .doc-static {
-    @apply mx-auto w-full max-w-[1400px] px-4 pt-20 sm:px-6 lg:pl-[19rem];
-  }
-
   .doc h1 {
     @apply text-3xl;
   }
@@ -310,5 +305,72 @@
   .sweep {
     width: 100%;
     opacity: 0.45;
+  }
+}
+
+/* Between pages, only the content moves. The list of the guides and the footer stay live. */
+:root,
+.dark {
+  view-transition-name: none;
+}
+
+.page-content {
+  view-transition-name: page-content;
+}
+
+/* Above the content, which would otherwise cover it while a scrolled page moves. */
+.site-header {
+  view-transition-name: site-header;
+}
+
+::view-transition-group(site-header) {
+  z-index: 1;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.15s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+::view-transition-image-pair(page-content) {
+  overflow: clip;
+}
+
+:active-view-transition-type(forward)::view-transition-old(page-content),
+:active-view-transition-type(backward)::view-transition-new(page-content) {
+  --slide: -20px;
+}
+
+:active-view-transition-type(forward)::view-transition-new(page-content),
+:active-view-transition-type(backward)::view-transition-old(page-content) {
+  --slide: 20px;
+}
+
+::view-transition-old(page-content) {
+  animation-name: slide-out;
+}
+
+::view-transition-new(page-content) {
+  animation-name: slide-in;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--slide));
+    opacity: 0;
+  }
+}
+
+@keyframes slide-out {
+  to {
+    transform: translateX(var(--slide));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-content,
+  .site-header {
+    view-transition-name: none;
   }
 }

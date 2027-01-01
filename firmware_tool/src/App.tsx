@@ -355,7 +355,7 @@ const AppContent = () => {
 
       {errorDialog && <Dialog {...errorDialog} onClose={() => setErrorDialog(null)} />}
 
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-5 sm:px-6">
+      <main className="page-content mx-auto w-full max-w-[1400px] flex-1 px-4 pt-5 sm:px-6">
         <DeviceToolsProvider
           terminal={terminal}
           espService={espService}
