@@ -167,11 +167,6 @@ const t={source:"docs/known-issues.md",route:"known-issues",title:"Known issues"
 <td>The font has no long dash</td>
 </tr>
 <tr>
-<td>The motion page has no name for a double tap</td>
-<td><code>screens/src/screens/imu_calibration_screen.rs</code></td>
-<td>It shows &quot;Unknown&quot;</td>
-</tr>
-<tr>
 <td>The console on USB always uses the simple mode</td>
 <td><code>services/src/console.rs</code>, <code>probe</code></td>
 <td>No history and no completion. The answer of a smart terminal ends up in front of the first command, and the start waits 500 ms</td>

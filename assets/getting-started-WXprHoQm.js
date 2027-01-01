@@ -18,15 +18,16 @@ the screen stays dark or the picture is shifted, take the other.</li>
 <p>The remote then restarts and welcomes you with a QR code that leads to this page. <strong>Calibrate</strong> starts the next step.
 <strong>Later</strong> closes it until the next start. You find the code again on the second page of <strong>Menu &gt; About</strong>.</p>
 <h2 id="calibrate-the-stick">Calibrate the stick</h2>
-<p>Swipe down on the main screen to open the menu, and tap <strong>Inputs</strong>. Then tap <strong>Start</strong>, and <strong>Next</strong> after each step:</p>
+<p>To do it again later, swipe down on the main screen to open the menu, and tap <strong>Inputs</strong>, then <strong>Calibrate stick</strong>. It has
+four steps, and <strong>Next</strong> goes to the following one:</p>
 <ol>
-<li><strong>Move stick to center</strong>: let go of the stick.</li>
-<li><strong>Move stick to min/max</strong>: move it slowly as far as it goes, in all directions.</li>
-<li><strong>Move stick within deadband</strong>: move it a little around the center. The remote ignores movements as small as these.</li>
-<li><strong>Set expo factor</strong>: leave it at 1.00, or raise it for finer control around the center.</li>
-<li><strong>Axis options</strong>: turn on <strong>Invert Y</strong> if up and down are the wrong way round.</li>
-<li><strong>Calibration complete!</strong>: try the stick, then tap <strong>Save</strong>.</li>
+<li><strong>Center</strong>: let go of the stick, and wait for the green ring.</li>
+<li><strong>Range</strong>: push the stick as far as it goes, in all directions. Each arrow turns green once its side is found.</li>
+<li><strong>Deadzone</strong>: push the stick and let go, a few times. The remote ignores movements as small as the blue part.</li>
+<li><strong>Test</strong>: the picture shows what your board will get. Up must go up. Then tap <strong>Save</strong>.</li>
 </ol>
+<p>If up and down are the wrong way round, turn on <strong>Invert stick</strong> on the Inputs page. <strong>Stick curve</strong> makes the stick finer
+around the center.</p>
 <p><img src="/docs/images/remote-calibration.webp" alt="The steps of the calibration on the remote" loading="lazy"></p>
 <h2 id="change-the-settings">Change the settings</h2>
 <p><strong>Menu &gt; Settings</strong> has several pages. Swipe left for the next one. The arrow at the top saves and goes back.</p>
@@ -98,7 +99,7 @@ be more than 0</li>
 <li>The VESC and the VESC Express need the same firmware version, and a working CAN connection.</li>
 </ul>
 <h3 id="the-board-tilts-the-wrong-way">The board tilts the wrong way</h3>
-<p>Change <strong>Invert Throttle</strong> in Refloat, or calibrate the remote again and change <strong>Invert Y</strong>.</p>
+<p>Change <strong>Invert Throttle</strong> in Refloat, or <strong>Menu &gt; Inputs &gt; Invert stick</strong> on the remote.</p>
 <h3 id="the-battery-of-the-board-always-shows-0">The battery of the board always shows 0 %</h3>
 <p>Refloat before version 1.1 and all versions of the Float package do not send it. Update to Refloat 1.1 or newer.</p>
 <h3 id="something-else">Something else</h3>

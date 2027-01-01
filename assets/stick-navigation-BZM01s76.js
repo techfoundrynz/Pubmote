@@ -37,9 +37,9 @@ nothing else. This starts again on each page. Touch alone never shows the mark. 
 directions move to the key in that direction. With one direction, the stick goes through all keys one after the
 other.</p>
 <h2 id="more-buttons">More buttons</h2>
-<p>The <strong>Primary button</strong> page of the settings says what a double press of the power button does on the Stats page, and what
-it does when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be
-pressed. Each of them has its own settings page after that, also for a single and a long press:</p>
+<p><strong>Menu &gt; Inputs &gt; Primary button</strong> says what a double press of the power button does on the Stats page, and what it does
+when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be pressed. Each
+of them has its own page below that, also for a single and a long press:</p>
 <div class="doc-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -158,8 +158,10 @@ shows all cells. The longest and the shortest bar are blue, and a cell that is b
 the values to scroll them. Nothing can be changed here.</li>
 <li>When you come back from the menu, the stick must first go to its middle before it controls the board again.</li>
 <li><strong>Dialogs</strong> start on <strong>Cancel</strong>. While the remote is busy, it takes no input.</li>
-<li><strong>Calibration of the stick</strong>: while it measures, only the button works. It goes to the next step, and a double
-press cancels.</li>
+<li><strong>Calibration of the stick</strong>: only the button works. It goes to the next step, and a double press goes back to the one
+before. Nothing changes until you save.</li>
+<li><strong>Motion</strong>: lay the remote flat, and press <strong>Set level</strong>. This is only needed if raising the remote does not wake its
+screen.</li>
 <li><strong>Boards</strong>: pressing on a board shows <strong>Connect</strong> and <strong>Delete</strong> below it. Delete asks first.</li>
 <li><strong>Board lights</strong>: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
 0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change

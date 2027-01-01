@@ -11,7 +11,7 @@
       const light = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       document.documentElement.classList.add(localStorage.getItem('theme') ?? light);
     </script>
-    <script type="module" crossorigin src="/assets/index-D_vjws9A.js"></script>
+    <script type="module" crossorigin src="/assets/index-DutPPoR6.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-UcSnDC5o.css">
   <meta name="description" content="Make the firmware run on other hardware." />
     <link rel="canonical" href="https://pubmote.com/docs/adding-a-board/" />
@@ -284,9 +284,9 @@ button, motion sensor, charger, vibration, buzzer, LED and radio, and says which
 <li><strong>Black screen:</strong> check <code>backlight</code> and the pins of the panel. <strong>Stripe at an edge:</strong> change <code>x_gap</code> or <code>y_gap</code>.
 <strong>Wrong colours or a picture that jumps:</strong> the <code>driver</code> is probably the wrong one of SH8601 and CO5300.</li>
 <li><strong>Touch</strong> must react at the finger. If nothing happens, check <code>reset</code> and the address in the self-test log.</li>
-<li><strong>Motion sensor:</strong> open the IMU page and lay the remote flat with the screen up. It must say &quot;Face Up&quot; and Z must be near
-+1. If it says &quot;Face Down&quot;, set <code>invert_z</code>. Then tilt the remote. If the bubble moves along the wrong direction, set
-<code>swap_xy</code>. If it moves to the lower side, set <code>invert_x</code> or <code>invert_y</code>.</li>
+<li><strong>Motion sensor:</strong> open the Motion page and lay the remote flat with the screen up. If it says &quot;Turn it over&quot;, set
+<code>invert_z</code>. Then tilt the remote. If the bubble moves along the wrong direction, set <code>swap_xy</code>. If it moves to the lower
+side, set <code>invert_x</code> or <code>invert_y</code>. You can try these three under <strong>Details</strong>.</li>
 <li><strong>Battery:</strong> compare the voltage in the self-test log with a multimeter. If it is wrong, correct <code>battery_divider</code>. Then
 charge the remote and watch the charging page.</li>
 <li><strong>Stick:</strong> calibrate it, and check that neutral, full forward and full backward are right. Then change <code>invert_y</code> if forward
