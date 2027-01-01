@@ -201,6 +201,8 @@ fn ble_survives_random_packets_and_a_malicious_board() {
     assert_eq!(fake::exec::task_count(), tasks);
     // It still works with a good board.
     sim().malicious = None;
+    // Otherwise, a connection attempt from above may run out during the check.
+    connection_update_state(ConnectionState::Disconnected);
     stop_and_start();
     run_for_ms(5000);
     settings_set_saved_secret(SECRET);

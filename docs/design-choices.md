@@ -104,8 +104,9 @@ the stick to the board.
   also needs 1 KB for interrupts, which use the stack of the running thread.
 - **32 KB instruction cache, 32 KB data cache with lines of 64 bytes.** 64 KB of data cache would take 32 KB from
   the heap.
-- **Optimised for size** (`s`) with link-time optimisation. Only the chip crates use level 3: code that runs while
-  the flash is busy must be inlined, or it would end up in flash.
+- **Optimised for size** (`s`) with link-time optimisation. The chip crates use level 3: code that runs while the
+  flash is busy must be inlined, or it would end up in flash. So do the crates that draw, on boards that run from
+  PSRAM (`build.py`). From flash, the bigger code draws 1 to 3 % slower.
 - **All fonts and pictures stay in flash.**
 
 Stacks, with the deepest calls from the build and the rest measured by the self-test:
@@ -123,7 +124,7 @@ Stacks, with the deepest calls from the build and the rest measured by the self-
 The self-test connects to nothing. The deepest calls of `system` need a Wi-Fi connection, those of `worker` a new game.
 
 Before the radio starts, 119 KB of internal RAM are free. ESP-NOW and Wi-Fi take 36 KB, Bluetooth 48 KB, with their
-threads. The image has 4.56 MB and leaves 37 % of its slot free.
+threads. The image has 5.5 MB and leaves 24 % of its slot free.
 
 ## Start and PSRAM
 
@@ -328,6 +329,7 @@ mean something else. A translation of 20,000 lines of C would be `unsafe` all ov
 | A transfer starts as soon as the bus is free | 0.4 ms less waiting, +1 FPS | 0.9.18 |
 | Pixels are drawn in the byte order of the panel | no swap of 3.9 ms for a full frame | 0.9.2 |
 | No time stamp for each line | 0.8 ms less per frame | 0.9.2 |
+| Level 3 for the crates that draw | menu from 62.3 to 63.5 FPS, riding from 84.8 to 86.9 FPS at most, for 370 KB | 0.13.3 |
 | I2C future on the heap | 7 KB less stack at the start | 0.13.0 |
 | Font tables as constants in flash | 48 KB of internal RAM | 0.10.1 |
 | Async tasks in place of threads | 88 KB of internal RAM free on the menu (without two threads of the radio, 16 KB), before 25 to 33 KB | 0.13.0 |
