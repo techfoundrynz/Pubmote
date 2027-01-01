@@ -188,7 +188,11 @@ and a broken stick does not drive on.</li>
 <li><strong>A side of the stick without a range gives neutral.</strong> A bad calibration can leave no way between dead zone and
 end. The division would give &quot;not a number&quot; or full speed.</li>
 <li><strong>Unchanged data is repeated only every 100 ms</strong> while the link is up. That saves air time and battery. A change
-goes out within 20 ms. The board counts the remote as lost after 1 s, so several packets in a row may get lost.</li>
+goes out within 20 ms. The board counts the remote as lost after 1 s, so several packets in a row may get lost.
+After a lost ESP-NOW frame the newest position goes out at once.</li>
+<li><strong>Only one ESP-NOW frame is on its way.</strong> The next one waits until the driver is done with it, and then has the
+newest stick position. A frame that the board does not answer takes 30 ms, so with a weak link frames queued up and
+the stick lagged by almost half a second.</li>
 <li><strong>At most six Bluetooth writes wait.</strong> A seventh fails, and the transmitter pauses 100 ms. So the board gets only
 a few old stick positions after a stall.</li>
 <li><strong>The settings of the radio are those of older firmware</strong>: ESP-NOW in station mode, no power save, transmit power
