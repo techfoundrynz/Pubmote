@@ -1,195 +1,185 @@
-//! The Settings page, with a live preview of the display settings.
-use crate::screens::ui_access::{global, on_ui, set_screen};
+//! The Display and the Settings page, and those behind them. Each change applies at once and is saved quietly.
+use crate::screens::ui_access::{global, set_screen};
 use crate::{
-    display::{display_set_bl_level, display_set_rotation},
+    display::{display_set_bl_level, display_set_hbm, display_set_rotation, display_supports_hbm},
     ui::{
         color_utils::{hsv_to_rgb, rgb_to_hsv},
         device_preferences::ui_apply_theme,
-        slint_window::get_slint_window,
+        ui_local::ui_local,
     },
-    ui_operation::ui_operation_start,
+    ui_operation::{ui_save_quietly, ui_save_quietly_flush},
 };
-use alloc::{boxed::Box, vec::Vec};
-use core::{
-    ffi::CStr,
-    sync::atomic::{AtomicU8, AtomicU32, Ordering::SeqCst},
-};
+use alloc::vec::Vec;
+use core::cell::Cell;
+use pm_board::IMU_ENABLED;
 use pm_core::haptic::HapticFeedbackPattern;
-use pm_hal::{EspErr, exec};
 use pm_services::{
     haptic::haptic_tap,
-    led::{led_apply_mode, led_set_effect_solid},
+    led::{led_apply_mode, led_is_supported, led_mode_label, led_set_effect_solid},
     preferences::save_device_settings,
 };
-use pm_settings::{records::*, state::*, types::*};
+use pm_settings::{dimming::hbm_mode_supported, records::*, state::*, types::*};
 use pm_ui::{
-    Screen, Theme, UiState,
-    slint::{Color, ComponentHandle, ModelRc, SharedString},
+    Screen, Setting,
+    slint::{ModelRc, SharedString},
 };
 
-const TAG: &CStr = c"PUBMOTE-SETTINGS_SCREEN";
+ui_local! {
+    /// The setting whose list is open.
+    static CHOICE: Cell<Setting> = Cell::new(Setting::Dimming);
+}
 
-pub(super) fn build_options_model(options: SettingOptions) -> ModelRc<SharedString> {
+pub(super) fn build_options_model(options: &[&str]) -> ModelRc<SharedString> {
     let labels: Vec<SharedString> = options.iter().map(|label| SharedString::from(*label)).collect();
     labels.as_slice().into()
 }
-
-/// A dropdown index only maps onto the enum while it is in range. Out of range
-/// means the UI and the enum have drifted, so keep the stored value rather than
-/// silently persisting whatever the index happens to land on.
-fn choose<T: Copy>(index: i32, options: SettingOptions, from_raw: fn(i32) -> Option<T>, stored: &mut T) {
-    if (0..options.len() as i32).contains(&index)
-        && let Some(value) = from_raw(index)
-    {
-        *stored = value;
-        return;
-    }
-    pm_hal::loge!(TAG, "Dropdown index {} out of range (count {}) - keeping stored value", index, options.len());
+fn hbm_modes() -> Vec<HbmMode> {
+    let supported = |mode: &_| hbm_mode_supported(*mode, IMU_ENABLED, display_supports_hbm());
+    HbmMode::ALL.iter().copied().filter(supported).collect()
 }
 
+/// UI task only.
 pub fn setup_settings_properties() {
-    if get_slint_window().is_none() {
-        return;
-    }
-    on_ui(|ui| {
-        let preferences = settings_get_device();
-        let state = ui.global::<UiState>();
+    global(|state| {
+        let settings = settings_get_device();
+        state.set_brightness(libm::roundf(f32::from(settings.bl_level) / 2.55));
+        state.set_hbm_supported(display_supports_hbm());
+        state.set_hbm_label(settings_hbm_options()[settings.hbm_mode as usize].into());
+        state.set_dimming_mode_supported(IMU_ENABLED);
+        state.set_dimming_mode_label(settings_dimming_options()[settings.dimming_mode as usize].into());
+        state.set_led_mode_supported(led_is_supported());
+        state.set_led_mode_label(led_mode_label(settings.led_mode).into());
+        state.set_rotation_label(settings_rotation_options()[settings.screen_rotation as usize].into());
+        state.set_distance_label(settings_distance_units_options()[settings.distance_units as usize].into());
+        state.set_temperature_label(settings_temp_units_options()[settings.temp_units as usize].into());
+        state.set_auto_off_label(settings_auto_off_options()[settings.auto_off_time as usize].into());
+        state.set_startup_sound_label(settings_startup_sound_options()[settings.startup_sound as usize].into());
+        state.set_connection_alerts(settings.connection_alerts == ConnectionAlerts::On);
+        state.set_haptics(settings.haptics == Haptics::On);
 
-        state.set_rotation_options(build_options_model(settings_rotation_options()));
-        state.set_auto_off_options(build_options_model(settings_auto_off_options()));
-        state.set_temp_units_options(build_options_model(settings_temp_units_options()));
-        state.set_distance_units_options(build_options_model(settings_distance_units_options()));
-        state.set_startup_sound_options(build_options_model(settings_startup_sound_options()));
-
-        state.set_brightness(preferences.bl_level.into());
-        state.set_rotation_index(preferences.screen_rotation as i32);
-        state.set_auto_off_index(preferences.auto_off_time as i32);
-        state.set_temp_units_index(preferences.temp_units as i32);
-        state.set_distance_units_index(preferences.distance_units as i32);
-        state.set_startup_sound_index(preferences.startup_sound as i32);
-        state.set_haptics(preferences.haptics == Haptics::On);
-        state.set_connection_alerts(preferences.connection_alerts == ConnectionAlerts::On);
-
-        let hsv = rgb_to_hsv(preferences.theme_color);
+        let hsv = rgb_to_hsv(settings.theme_color);
         state.set_theme_h(hsv.h);
         state.set_theme_s(hsv.s);
         state.set_theme_l(hsv.v);
     });
 }
-
-fn chosen_haptics(state: &UiState) -> Haptics {
-    if state.get_haptics() { Haptics::On } else { Haptics::Off }
+pub fn teardown_settings_properties() {
+    ui_save_quietly_flush();
+}
+pub fn teardown_theme_color_properties() {
+    led_apply_mode(); // The LED has shown the color, whatever its mode.
+    ui_save_quietly_flush();
 }
 
-/// Live preview while the user moves a slider, picks a rotation or switches the haptics.
-pub fn handle_settings_changed() {
-    let Some(ui) = get_slint_window() else { return };
-    let state = ui.global::<UiState>();
-
-    static LAST_BL: AtomicU8 = AtomicU8::new(255);
-    let current_bl = state.get_brightness() as u8;
-    if LAST_BL.swap(current_bl, SeqCst) != current_bl {
-        display_set_bl_level(current_bl);
+pub fn handle_brightness_edited() {
+    let Some(percent) = global(|state| state.get_brightness()) else { return };
+    let level = libm::roundf(percent * 2.55) as u8;
+    if level != settings_get_device().bl_level {
+        settings_set_bl_level(level);
+        display_set_bl_level(level);
+        if settings_get_device().hbm_mode == HbmMode::Always {
+            // Otherwise the slider would change nothing.
+            settings_set_hbm_mode(HbmMode::Off);
+            display_set_hbm(false);
+            setup_settings_properties();
+        }
+        ui_save_quietly(save_device_settings);
     }
-
-    if let Some(rotation) = ScreenRotation::from_raw(state.get_rotation_index()) {
-        display_set_rotation(rotation);
-    }
-
-    let haptics = chosen_haptics(&state);
-    if settings_get_device().haptics != haptics {
-        settings_set_haptics(haptics);
-        haptic_tap(HapticFeedbackPattern::SingleClick); // Only felt after a change to On.
-    }
-
-    static LAST_RGB: AtomicU32 = AtomicU32::new(0xFFFF_FFFF);
-    let rgb = hsv_to_rgb(state.get_theme_h(), state.get_theme_s(), state.get_theme_l());
-    if LAST_RGB.load(SeqCst) != rgb {
-        let theme = ui.global::<Theme>();
-        let [_, r, g, b] = rgb.to_be_bytes();
-        theme.set_accent(Color::from_rgb_u8(r, g, b));
-
-        let luminance = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
-        let text = if luminance > 140.0 { 0 } else { 255 };
-        theme.set_primary_button_text(Color::from_rgb_u8(text, text, text));
-
-        // Update the physical LED live.
+}
+pub fn handle_theme_color_edited() {
+    let color = global(|state| hsv_to_rgb(state.get_theme_h(), state.get_theme_s(), state.get_theme_l()));
+    if let Some(rgb) = color.filter(|rgb| *rgb != settings_get_device().theme_color) {
+        settings_set_theme_color(rgb);
+        ui_apply_theme();
         led_set_effect_solid(rgb);
-        LAST_RGB.store(rgb, SeqCst);
+        ui_save_quietly(save_device_settings);
     }
 }
 
-pub fn handle_settings_save() {
-    pm_hal::logi!(TAG, "Save settings pressed");
-    if get_slint_window().is_none() {
-        return;
+fn next<T: Copy>(values: &[T], present: usize) -> T {
+    values[(present + 1) % values.len()]
+}
+pub fn handle_change_setting(setting: Setting) {
+    let settings = settings_get_device();
+    match setting {
+        Setting::Dimming => {
+            return open_list(setting, "DIMMING", settings_dimming_options(), settings.dimming_mode as usize);
+        }
+        Setting::Hbm => {
+            let modes = hbm_modes();
+            let labels: Vec<&str> = modes.iter().map(|mode| settings_hbm_options()[*mode as usize]).collect();
+            let present = modes.iter().position(|mode| *mode == settings.hbm_mode);
+            return open_list(setting, "HBM MODE", &labels, present.unwrap_or(0));
+        }
+        Setting::Rotation => {
+            return open_list(setting, "ROTATION", settings_rotation_options(), settings.screen_rotation as usize);
+        }
+        Setting::AutoOff => {
+            return open_list(setting, "AUTO-OFF", settings_auto_off_options(), settings.auto_off_time as usize);
+        }
+        Setting::LedMode => {
+            settings_set_led_mode(next(LedMode::ALL, settings.led_mode as usize));
+            led_apply_mode();
+        }
+        Setting::Distance => {
+            settings_set_distance_units(next(DistanceUnits::ALL, settings.distance_units as usize));
+        }
+        Setting::Temperature => {
+            settings_set_temp_units(next(TempUnits::ALL, settings.temp_units as usize));
+        }
+        Setting::StartupSound => {
+            settings_set_startup_sound(next(StartupSound::ALL, settings.startup_sound as usize));
+        }
+        Setting::ConnectionAlerts => {
+            settings_set_connection_alerts(next(ConnectionAlerts::ALL, settings.connection_alerts as usize));
+        }
+        Setting::Haptics => {
+            settings_set_haptics(next(Haptics::ALL, settings.haptics as usize));
+            haptic_tap(HapticFeedbackPattern::SingleClick); // Only felt after a change to On.
+        }
     }
-    on_ui(|_| {
-        // Read the modified settings back from Slint.
-        let mut pending = settings_get_device();
-        global(|state| {
-            pending.bl_level = state.get_brightness() as u8;
-            choose(
-                state.get_rotation_index(),
-                settings_rotation_options(),
-                ScreenRotation::from_raw,
-                &mut pending.screen_rotation,
-            );
-            choose(
-                state.get_auto_off_index(),
-                settings_auto_off_options(),
-                AutoOff::from_raw,
-                &mut pending.auto_off_time,
-            );
-            choose(
-                state.get_temp_units_index(),
-                settings_temp_units_options(),
-                TempUnits::from_raw,
-                &mut pending.temp_units,
-            );
-            choose(
-                state.get_distance_units_index(),
-                settings_distance_units_options(),
-                DistanceUnits::from_raw,
-                &mut pending.distance_units,
-            );
-            choose(
-                state.get_startup_sound_index(),
-                settings_startup_sound_options(),
-                StartupSound::from_raw,
-                &mut pending.startup_sound,
-            );
-            pending.haptics = chosen_haptics(&state);
-            pending.connection_alerts =
-                if state.get_connection_alerts() { ConnectionAlerts::On } else { ConnectionAlerts::Off };
-            pending.theme_color = hsv_to_rgb(state.get_theme_h(), state.get_theme_s(), state.get_theme_l());
-        });
+    setup_settings_properties();
+    ui_save_quietly(save_device_settings);
+}
 
-        ui_operation_start(
-            "Saving settings...",
-            Box::pin(exec::on_worker(move || {
-                let fields = SETTINGS_DEVICE_BL_LEVEL
-                    | SETTINGS_DEVICE_SCREEN_ROTATION
-                    | SETTINGS_DEVICE_AUTO_OFF_TIME
-                    | SETTINGS_DEVICE_TEMP_UNITS
-                    | SETTINGS_DEVICE_DISTANCE_UNITS
-                    | SETTINGS_DEVICE_STARTUP_SOUND
-                    | SETTINGS_DEVICE_HAPTICS
-                    | SETTINGS_DEVICE_CONNECTION_ALERTS
-                    | SETTINGS_DEVICE_THEME_COLOR;
-                if !settings_update_device(&pending, fields) {
-                    return Err(EspErr::INVALID_ARG);
-                }
-                save_device_settings()?;
-                display_set_bl_level(settings_get_device().bl_level);
-                led_apply_mode();
-                Ok(())
-            })),
-            Some(Box::new(|| {
-                display_set_rotation(settings_get_device().screen_rotation);
-                ui_apply_theme();
-                set_screen(Screen::Menu);
-            })),
-        );
+fn open_list(setting: Setting, title: &str, options: &[&str], present: usize) {
+    CHOICE.with(|choice| choice.set(setting));
+    global(|state| {
+        state.set_choice_title(title.into());
+        state.set_choice_options(build_options_model(options));
+        state.set_choice(present as i32);
+        state.set_choice_return(state.get_screen());
+        state.set_screen(Screen::Choice);
     });
+}
+pub fn handle_choose(index: i32) {
+    match CHOICE.with(Cell::get) {
+        Setting::Dimming => {
+            if let Some(mode) = DimmingMode::from_raw(index) {
+                settings_set_dimming_mode(mode);
+            }
+        }
+        Setting::Hbm => {
+            if let Some(mode) = hbm_modes().get(index as usize) {
+                settings_set_hbm_mode(*mode);
+                display_set_hbm(*mode == HbmMode::Always);
+            }
+        }
+        Setting::Rotation => {
+            if let Some(rotation) = ScreenRotation::from_raw(index) {
+                settings_set_screen_rotation(rotation);
+                display_set_rotation(rotation);
+            }
+        }
+        _ => {
+            if let Some(time) = AutoOff::from_raw(index) {
+                settings_set_auto_off_time(time);
+            }
+        }
+    }
+    setup_settings_properties();
+    ui_save_quietly(save_device_settings);
+    if let Some(screen) = global(|state| state.get_choice_return()) {
+        set_screen(screen);
+    }
 }

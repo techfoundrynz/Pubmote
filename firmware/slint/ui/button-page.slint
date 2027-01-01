@@ -1,4 +1,4 @@
-// What each kind of press of a button does, and the list to choose from.
+// What each kind of press of a button does.
 import { Theme } from "theme.slint";
 import { MenuButton } from "menu-button.slint";
 import { Page } from "page.slint";
@@ -105,47 +105,6 @@ export component ButtonScreen inherits Page {
                     clicked => { root.focus-row = i; root.edit(row.gesture); }
                 }
                 GestureText { item: row; }
-            }
-        }
-    }
-}
-
-export component ButtonActionScreen inherits Page {
-    in property <int> gesture;
-    in property <[string]> options;
-    in property <int> current;
-    callback choose(int);
-
-    initial-focus-steps: root.current + 1;
-    title: "ACTION";
-    subtitle: Gestures.name(root.gesture);
-    show-back: true;
-
-    Flickable {
-        content-height: list.min-height;
-        list := VerticalLayout {
-            padding-top: Theme.seam-size;
-            padding-left: Theme.page-padding-horizontal;
-            padding-right: Theme.page-padding-horizontal;
-            padding-bottom: Theme.scroll-padding-bottom;
-            spacing: 6px * Theme.scale;
-            for option[i] in root.options: MenuButton {
-                text: option;
-                right-text: i == root.current ? "" : option == "Z button" || option == "C button" ? "e.g. a horn"
-                    : option == "Open menu" ? "on Stats" : "";
-                last-in-group: i + 1 == root.options.length;
-                clicked => { root.choose(i); }
-                if i == root.current: Path {
-                    x: parent.width - self.width - 14px * Theme.scale;
-                    width: 14px * Theme.scale;
-                    height: 10px * Theme.scale;
-                    stroke: Theme.accent;
-                    stroke-width: 2.5px * Theme.scale;
-                    stroke-line-cap: round;
-                    MoveTo { x: 0; y: 5; }
-                    LineTo { x: 5; y: 10; }
-                    LineTo { x: 14; y: 0; }
-                }
             }
         }
     }

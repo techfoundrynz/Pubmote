@@ -223,7 +223,7 @@ test.skipIf(!process.env.SETTINGS_CONSOLE_TEST_BIN)(
     const metadata = parseSettings(
       JSON.parse(execFileSync(binary, ['metadata'], { encoding: 'utf8' })),
     );
-    assert.equal(metadata.fields.length, 41);
+    assert.equal(metadata.fields.length, 42);
     const patch = {
       wifi_ssid: '  "é雪" \\ 😀  ',
       wifi_password: 'space\tquote"slash\\newline\n',

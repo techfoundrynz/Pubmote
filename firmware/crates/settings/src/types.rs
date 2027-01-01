@@ -21,12 +21,15 @@ pub struct InputPinSettings {
 }
 pm_core::c_enum! { pub enum ScreenRotation { R0 = 0, R90 = 1, R180 = 2, R270 = 3, } }
 pm_core::c_enum! {
-    /// Pose modes apply to Stats; permanent HBM applies to all pages. The order
-    /// is the cycle order shown in the menu.
-    pub enum DimmingMode { Off = 0, Dim = 1, ScreenOff = 2, Hbm = 3, HbmAlways = 4, }
+    /// On Stats, while the remote is lowered. Up to 0.13, 3 and 4 were the high brightness.
+    pub enum DimmingMode { Off = 0, Dim = 1, ScreenOff = 2, }
 }
 pm_core::c_enum! {
-    /// Order is the cycle order shown in the menu.
+    /// The high brightness mode of the panel: on Stats while the remote is raised, or on all pages.
+    pub enum HbmMode { Off = 0, Raised = 1, Always = 2, }
+}
+pm_core::c_enum! {
+    /// In the order of the presses on the Display page.
     pub enum LedMode { Off = 0, Solid = 1, Alerts = 2, }
 }
 pm_core::c_enum! {
@@ -84,6 +87,7 @@ pub struct DeviceSettings {
     /// In the order of `EXTRA_BUTTONS`.
     pub button_roles: [ButtonRoles; 2],
     pub dimming_mode: DimmingMode,
+    pub hbm_mode: HbmMode,
     pub led_mode: LedMode,
 }
 /// Labels of a settings dropdown, indexed by the setting's enum value.

@@ -5,7 +5,11 @@ use pm_services::{preferences::save_device_settings, radio_session::settings_rep
 use pm_settings::{input_state::*, records::*, state::*, store::*, types::*};
 
 fn init() {
-    settings_init(&SettingsChecks { dimming_mode_supported: |_| true, validate_pins: |_| Ok(()) });
+    settings_init(&SettingsChecks {
+        dimming_mode_supported: |_| true,
+        hbm_mode_supported: |_| true,
+        validate_pins: |_| Ok(()),
+    });
 }
 fn put(key: &str, value: u32) {
     nvs::set("nvs", key, &NvsValue::U32(value)).unwrap();
@@ -85,6 +89,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
         "stats_dp",
         "btn1_dblhold",
         "dimming_mode",
+        "hbm_mode",
         "led_mode",
         "haptics",
         "conn_alerts",
@@ -98,6 +103,7 @@ fn unknown_choices_fall_back_to_what_the_user_saw() {
     assert_eq!((d.startup_sound, d.battery_display), (StartupSound::Disabled, BatteryDisplay::Percent));
     assert_eq!((d.secondary_stat_display, d.pocket_mode), (SecondaryStat::Duty, PocketMode::Enabled));
     assert_eq!((d.double_press_action, d.dimming_mode), (DoublePressAction::None, DimmingMode::Off));
+    assert_eq!(d.hbm_mode, HbmMode::Off);
     assert_eq!(d.double_hold_action, ButtonRole::None);
     assert_eq!((d.led_mode, d.haptics, d.connection_alerts), (LedMode::Solid, Haptics::On, ConnectionAlerts::On));
     // The store keeps its values until the user saves.

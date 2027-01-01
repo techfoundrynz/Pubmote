@@ -117,7 +117,7 @@ pub fn handle_motion_primary() {
     if let Some(draft) = DRAFT.with(|d| d.get()) {
         settings_set_imu(&draft);
         let work = Box::pin(async { exec::on_worker(save_imu_calibration).await });
-        ui_operation_start("Saving level...", work, Some(Box::new(|| set_screen(Screen::Menu))));
+        ui_operation_start("Saving level...", work, Some(Box::new(|| set_screen(Screen::Settings))));
         return;
     }
     let Some([x, y, z]) = FINDER.with(|finder| finder.borrow().as_ref().and_then(|finder| finder.offsets())) else {
@@ -132,7 +132,7 @@ pub fn handle_motion_back() {
     if DRAFT.with(|d| d.get()).is_some() {
         show_draft(None);
     } else {
-        set_screen(Screen::Menu);
+        set_screen(Screen::Settings);
     }
 }
 /// 0: inverts X, 1: inverts Y, 2: swaps them, 3: everything as on a new remote, after a question

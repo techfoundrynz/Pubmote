@@ -10,10 +10,6 @@ export component ComboBox inherits Rectangle {
     in property <bool> first-in-group: false;
     in property <bool> last-in-group: false;
     callback selected(string);
-    // It covers the swipe detector of a pager, which needs these
-    callback h-drag(length);
-    callback h-drag-end();
-    callback drag-cancelled();
 
     // Dropdown geometry: the popup is height-capped to the space available on
     // screen and scrolls, so long models stay reachable
@@ -86,9 +82,6 @@ export component ComboBox inherits Rectangle {
             Haptics.tap();
             popup.show();
         }
-        h-drag(d) => { root.h-drag(d); }
-        h-drag-end(d) => { root.h-drag-end(); }
-        drag-cancelled => { root.drag-cancelled(); }
     }
 
     popup := PopupWindow {

@@ -1,41 +1,9 @@
 // The Board lights page: the high beam and the brightness of the lights on the board, or a message instead.
 
 import { Theme } from "theme.slint";
-import { AppSlider } from "app-slider.slint";
 import { AppSwitch } from "app-switch.slint";
+import { BrightnessRow } from "brightness-row.slint";
 import { Page } from "page.slint";
-
-component BrightnessRow inherits VerticalLayout {
-    in property <string> text;
-    in property <bool> last-in-group: false;
-    // Without the slider if not.
-    in property <bool> enabled;
-    in property <float> maximum;
-    in-out property <float> value;
-    in-out property <bool> held;
-    callback edited;
-    HorizontalLayout {
-        alignment: space-between;
-        Text {
-            text: root.text;
-            color: root.enabled ? Theme.text : Theme.text-dim;
-            font-size: Theme.font-12;
-        }
-        Text {
-            text: round(root.value) + "%";
-            color: Theme.text-dim;
-            font-size: Theme.font-12;
-        }
-    }
-    if root.enabled: AppSlider {
-        step: 5;
-        last-in-group: root.last-in-group;
-        maximum: root.maximum;
-        value <=> root.value;
-        edited => { root.edited(); }
-        changed held => { root.held = self.held; }
-    }
-}
 
 export component BoardLightsScreen inherits Page {
     // Shown in place of the controls.

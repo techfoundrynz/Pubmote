@@ -16,6 +16,8 @@ const DOUBLE_HOLD: [&str; 4] = ["None", "Menu / back", "Next stat", "Z button"];
 thread_local! {
     /// Of a double press, and of one that is held.
     static BUTTON_OPTIONS: RefCell<[usize; 2]> = const { RefCell::new([1, 3]) };
+    /// The setting whose list is open.
+    static SETTING: RefCell<String> = RefCell::new("dimming".into());
     static LAST_KEY: RefCell<Option<(usize, usize, Instant)>> = const { RefCell::new(None) };
     static BASELINE: Cell<bool> = const { Cell::new(false) };
 }
@@ -126,6 +128,39 @@ fn button_rows(ui: &ComponentInstance) {
     set(ui, "button-rows", list(rows));
     set(ui, "double-press-opens-menu", press == 1);
 }
+/// The property with the present value, the title of the list and the values.
+fn setting_list(setting: &str) -> (&'static str, &'static str, &'static [&'static str]) {
+    match setting {
+        "dimming" => ("dimming-mode-label", "DIMMING", &["Off", "50%", "Screen off"]),
+        "hbm" => ("hbm-label", "HBM MODE", &["Off", "Raise", "Always"]),
+        "rotation" => ("rotation-label", "ROTATION", &["None", "90 degrees", "180 degrees", "270 degrees"]),
+        "auto-off" => {
+            ("auto-off-label", "AUTO-OFF", &["Off", "2 minutes", "5 minutes", "10 minutes", "20 minutes", "30 minutes"])
+        }
+        "led-mode" => ("led-mode-label", "", &["Off", "Solid", "Alerts"]),
+        "distance" => ("distance-label", "", &["Kilometers", "Miles"]),
+        "temperature" => ("temperature-label", "", &["Celsius", "Fahrenheit"]),
+        "startup-sound" => ("startup-sound-label", "", &["Off", "Beep", "Melody"]),
+        _ => panic!("unknown setting {setting}"),
+    }
+}
+fn change_setting(ui: &ComponentInstance, setting: &str) {
+    if setting == "connection-alerts" || setting == "haptics" {
+        return set(ui, setting, !boolean(get(ui, setting)));
+    }
+    let (label, title, options) = setting_list(setting);
+    let value = string(get(ui, label));
+    let present = options.iter().position(|option| *option == value).unwrap();
+    if title.is_empty() {
+        return set(ui, label, text(options[(present + 1) % options.len()]));
+    }
+    SETTING.replace(setting.into());
+    set(ui, "choice-title", text(title));
+    set(ui, "choice-options", strings(options));
+    set(ui, "choice", present as i32);
+    set(ui, "choice-return", get(ui, "screen"));
+    screen(ui, "choice");
+}
 fn boards(ui: &ComponentInstance, paired: bool) {
     set(
         ui,
@@ -150,7 +185,7 @@ fn wifi_scan(ui: &ComponentInstance) {
         list(
             ["Simulator Wi-Fi", "Workshop"]
                 .iter()
-                .map(|ssid| record(&[("ssid", text(ssid)), ("detail", text("Simulated • secured • -45 dBm"))]))
+                .map(|ssid| record(&[("ssid", text(ssid)), ("detail", text("Lock -45"))]))
                 .collect(),
         ),
     );
@@ -198,7 +233,9 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             }
         }
         "menu-back" | "board-lights-back" => screen(ui, "stats"),
-        "stats-swiped-down" | "about-back" | "boards-back" | "wifi-back" => screen(ui, "menu"),
+        "stats-swiped-down" | "about-back" | "boards-back" => screen(ui, "menu"),
+        "open-display" => screen(ui, "display"),
+        "wifi-back" => screen(ui, "settings"),
         "open-settings" => screen(ui, "settings"),
         "open-inputs" => screen(ui, "inputs"),
         "open-input-calibration" => {
@@ -240,8 +277,8 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             screen(ui, "motion");
         }
         "motion-back" if boolean(get(ui, "motion-set")) => set(ui, "motion-set", false),
-        "motion-back" => screen(ui, "menu"),
-        "motion-primary" if boolean(get(ui, "motion-set")) => screen(ui, "menu"),
+        "motion-back" => screen(ui, "settings"),
+        "motion-primary" if boolean(get(ui, "motion-set")) => screen(ui, "settings"),
         "motion-primary" => set(ui, "motion-set", true),
         "motion-change" => {
             let names = ["motion-invert-x", "motion-invert-y", "motion-swap"];
@@ -261,26 +298,6 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             screen(ui, "stats");
         }
         "menu-pocket-mode" => set(ui, "pocket-mode-active", !boolean(get(ui, "pocket-mode-active"))),
-        "menu-toggle-dimming" => {
-            set(
-                ui,
-                "dimming-mode-label",
-                text(if string(get(ui, "dimming-mode-label")) == "Off" {
-                    "50%"
-                } else if string(get(ui, "dimming-mode-label")) == "50%" {
-                    "Screen off"
-                } else if string(get(ui, "dimming-mode-label")) == "Screen off" {
-                    "HBM raised"
-                } else if string(get(ui, "dimming-mode-label")) == "HBM raised" {
-                    "HBM always"
-                } else {
-                    "Off"
-                }),
-            );
-        }
-        "menu-toggle-led" => {
-            set(ui, "led-mode-label", text(if string(get(ui, "led-mode-label")) == "Off" { "On" } else { "Off" }));
-        }
         "extras-factory-reset" => {
             set(ui, "confirm-dialog-title", text("Factory reset"));
             set(ui, "confirm-dialog-message", text("This will wipe all settings. Proceed?"));
@@ -309,10 +326,17 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             screen(ui, "splash");
         }
         "confirm-dialog-rejected" => set(ui, "show-confirm-dialog", false),
-        "settings-changed" => apply_settings(ui),
-        "settings-save" => {
-            apply_settings(ui);
-            screen(ui, "menu");
+        "brightness-edited" => {}
+        "theme-color-edited" => apply_settings(ui),
+        "change-setting" => {
+            if let Value::EnumerationValue(_, setting) = first() {
+                change_setting(ui, &setting);
+            }
+        }
+        "choose" => {
+            let (label, _, options) = setting_list(&SETTING.with_borrow(|setting| setting.clone()));
+            set(ui, label, text(options[number(first()) as usize]));
+            set(ui, "screen", get(ui, "choice-return"));
         }
         "secondary-stat-left-clicked" => {
             let duty = string(get(ui, "secondary-stat-left-label")) != "Duty";
@@ -491,13 +515,14 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "splash-visible",
         "imu-supported",
         "motion-works",
-        "connection-alerts-supported",
+        "buzzer-supported",
         "haptics-supported",
         "joystick-supported",
         "joystick-x-supported",
         "joystick-y-supported",
         "button-supported",
         "dimming-mode-supported",
+        "hbm-supported",
         "led-mode-supported",
         "shipping-mode-supported",
         "lights-on",
@@ -508,7 +533,14 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     }
     for (name, value) in [
         ("dimming-mode-label", "Off"),
+        ("hbm-label", "Off"),
         ("led-mode-label", "Off"),
+        ("rotation-label", "None"),
+        ("distance-label", "Kilometers"),
+        ("temperature-label", "Celsius"),
+        ("auto-off-label", "5 minutes"),
+        ("startup-sound-label", "Beep"),
+        ("choice-title", "DIMMING"),
         ("speed-unit", "KPH"),
         ("secondary-stat-left-label", "Temp"),
         ("secondary-stat-left-value", "32°C"),
@@ -528,14 +560,9 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     set(ui, "theme-h", 207);
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
-    for (name, values) in [
-        ("button-options", DOUBLE_HOLD.to_vec()),
-        ("rotation-options", vec!["0°", "90°", "180°", "270°"]),
-        ("auto-off-options", vec!["Never", "1 minute", "5 minutes", "10 minutes"]),
-        ("temp-units-options", vec!["Celsius", "Fahrenheit"]),
-        ("distance-units-options", vec!["Kilometres", "Miles"]),
-        ("startup-sound-options", vec!["Off", "On"]),
-    ] {
+    for (name, values) in
+        [("button-options", DOUBLE_HOLD.to_vec()), ("choice-options", setting_list("dimming").2.to_vec())]
+    {
         set(ui, name, strings(&values));
     }
     set(
@@ -766,7 +793,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     } else {
         number(prop("speed"))
     };
-    let miles = number(get(ui, "distance-units-index")) == 1.0;
+    let miles = string(get(ui, "distance-label")) == "Miles";
     set(ui, "speed", text(&speed_text(speed, miles)));
     set(ui, "speed-unit", text(if miles { "MPH" } else { "KPH" }));
     set(ui, "speed-fraction", (speed / 60.0).clamp(0.0, 1.0));
@@ -814,7 +841,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
         "secondary-stat-left-value",
         text(&if duty {
             format!("{:.0}%", speed / 65.0 * 100.0)
-        } else if number(get(ui, "temp-units-index")) == 1.0 {
+        } else if string(get(ui, "temperature-label")) == "Fahrenheit" {
             "90°F".into()
         } else {
             "32°C".into()
@@ -976,6 +1003,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "screen-changed" => {
                         vec![Value::EnumerationValue("Screen".into(), "stats".into())]
                     }
+                    "change-setting" => vec![Value::EnumerationValue("Setting".into(), "distance".into())],
                     "game-event" => vec![0.into(), 0.into(), 0.into()],
                     "board-lights-changed"
                     | "select-board"
@@ -1017,8 +1045,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(string(get(&ui, "charge-label")), "Power connected");
         assert_eq!(string(get(&ui, "charge-current")), "");
         set(&ui, "dimming-mode-label", text("Off"));
-        for label in ["50%", "Screen off", "HBM raised", "HBM always", "Off"] {
-            ui.invoke_global("UiState", "menu-toggle-dimming", &[])?;
+        for (i, label) in ["Off", "50%", "Screen off"].into_iter().enumerate() {
+            let setting = Value::EnumerationValue("Setting".into(), "dimming".into());
+            ui.invoke_global("UiState", "change-setting", &[setting])?;
+            ui.invoke_global("UiState", "choose", &[(i as i32).into()])?;
             assert_eq!(string(get(&ui, "dimming-mode-label")), label);
         }
         controls.set_property("connected", false.into())?;
@@ -1030,7 +1060,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert!(boolean(get(&ui, "is-connected")));
         controls.set_property("animate", false.into())?;
         controls.set_property("speed", 40.into())?;
-        set(&ui, "distance-units-index", 1);
+        set(&ui, "distance-label", text("Miles"));
         tick(&ui, &controls, 0.0);
         assert_eq!(string(get(&ui, "speed")), "25");
         for (speed, expected) in
@@ -1064,7 +1094,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for name in [
             "stats",
             "menu",
+            "display",
+            "theme-color",
+            "choice",
             "settings",
+            "sound",
             "boards",
             "board-lights",
             "bms",
@@ -1128,7 +1162,11 @@ fn capture_scenarios(
         "stats-disconnected",
         "stats-low-battery",
         "menu",
+        "display",
+        "theme-color",
+        "choice",
         "settings",
+        "sound",
         "boards",
         "boards-empty",
         "board-lights",
@@ -1156,12 +1194,10 @@ fn capture_scenarios(
         "shutdown-dialog",
         "menu-focus",
         "settings-focus",
-        "settings-edit",
-        "settings-options-focus",
-        "settings-options-edit",
-        "settings-color-focus",
-        "settings-color-edit",
-        "settings-pages-focus",
+        "display-focus",
+        "display-edit",
+        "theme-color-focus",
+        "theme-color-edit",
         "boards-focus",
         "bms-focus",
         "header-focus",
@@ -1203,13 +1239,9 @@ fn capture_scenarios(
         }
         let target = match name {
             "menu-focus" | "header-focus" | "shutdown-focus" => "menu",
-            "settings-focus"
-            | "settings-edit"
-            | "settings-options-focus"
-            | "settings-options-edit"
-            | "settings-color-focus"
-            | "settings-color-edit"
-            | "settings-pages-focus" => "settings",
+            "settings-focus" => "settings",
+            "display-focus" | "display-edit" => "display",
+            "theme-color-focus" | "theme-color-edit" => "theme-color",
             "inputs-focus" => "inputs",
             "boards-focus" => "boards",
             "bms-focus" => "bms",
@@ -1299,19 +1331,9 @@ fn capture_scenarios(
                 }
                 "inputs-focus" => send_key(&ui, slint::platform::Key::Tab),
                 _ => {
-                    // Pages start at the first body control after Back.
-                    if name == "settings-pages-focus" || name.contains("-options-") || name.contains("-color-") {
-                        send_key(&ui, slint::platform::Key::Tab);
-                        if name != "settings-pages-focus" {
-                            send_key(&ui, slint::platform::Key::Return);
-                            for _ in 0..if name.contains("-color-") { 8 } else { 1 } {
-                                send_key(&ui, slint::platform::Key::Tab);
-                                i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(300));
-                            }
-                            send_key(&ui, slint::platform::Key::Return);
-                            send_key(&ui, slint::platform::Key::Backtab);
-                        }
-                    }
+                    // The first press only shows the focus.
+                    send_key(&ui, slint::platform::Key::Return);
+                    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(40));
                     if name.ends_with("-edit") {
                         send_key(&ui, slint::platform::Key::Return);
                     }

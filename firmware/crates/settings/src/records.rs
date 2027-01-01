@@ -33,6 +33,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettings = DeviceSettings {
     double_hold_action: ButtonRole::None,
     button_roles: [default_roles(0), default_roles(1)],
     dimming_mode: DimmingMode::Off,
+    hbm_mode: HbmMode::Off,
     // The behaviour before led_mode was configurable.
     led_mode: LedMode::Solid,
 };
@@ -83,8 +84,15 @@ pub fn settings_rotation_options() -> SettingOptions {
     &LABELS
 }
 pub fn settings_auto_off_options() -> SettingOptions {
-    const LABELS: [&str; AutoOff::COUNT] =
-        ["Disabled", "2 minutes", "5 minutes", "10 minutes", "20 minutes", "30 minutes"];
+    const LABELS: [&str; AutoOff::COUNT] = ["Off", "2 minutes", "5 minutes", "10 minutes", "20 minutes", "30 minutes"];
+    &LABELS
+}
+pub fn settings_dimming_options() -> SettingOptions {
+    const LABELS: [&str; DimmingMode::COUNT] = ["Off", "50%", "Screen off"];
+    &LABELS
+}
+pub fn settings_hbm_options() -> SettingOptions {
+    const LABELS: [&str; HbmMode::COUNT] = ["Off", "Raise", "Always"];
     &LABELS
 }
 pub fn settings_temp_units_options() -> SettingOptions {
@@ -96,7 +104,7 @@ pub fn settings_distance_units_options() -> SettingOptions {
     &LABELS
 }
 pub fn settings_startup_sound_options() -> SettingOptions {
-    const LABELS: [&str; StartupSound::COUNT] = ["Disabled", "Beep", "Melody"];
+    const LABELS: [&str; StartupSound::COUNT] = ["Off", "Beep", "Melody"];
     &LABELS
 }
 
@@ -283,6 +291,7 @@ fn init_nvs() {
 /// Answers of other modules that decide which stored values are used.
 pub struct SettingsChecks {
     pub dimming_mode_supported: fn(DimmingMode) -> bool,
+    pub hbm_mode_supported: fn(HbmMode) -> bool,
     /// The text is the reason for the log.
     pub validate_pins: fn(&InputPinSettings) -> Result<(), String>,
 }
@@ -362,11 +371,21 @@ fn load_device(checks: &SettingsChecks) -> DeviceSettings {
                 read_enum(schema::ROLE_KEYS[button][press], ButtonRole::from_raw, default, ButtonRole::None)
             })
         }),
-        dimming_mode: read_enum("dimming_mode", DimmingMode::from_raw, default.dimming_mode, DimmingMode::Off),
         ..default
     };
+    // Up to 0.13, 3 and 4 were the high brightness.
+    (device.dimming_mode, device.hbm_mode) = match nvs_read_int("dimming_mode") {
+        Ok(3) => (DimmingMode::Off, HbmMode::Raised),
+        Ok(4) => (DimmingMode::Off, HbmMode::Always),
+        Ok(raw) => (DimmingMode::from_raw(raw as i32).unwrap_or(DimmingMode::Off), HbmMode::Off),
+        Err(_) => (default.dimming_mode, default.hbm_mode),
+    };
+    device.hbm_mode = read_enum("hbm_mode", HbmMode::from_raw, device.hbm_mode, HbmMode::Off);
     if !(checks.dimming_mode_supported)(device.dimming_mode) {
         device.dimming_mode = DimmingMode::Off;
+    }
+    if !(checks.hbm_mode_supported)(device.hbm_mode) {
+        device.hbm_mode = HbmMode::Off;
     }
     device.led_mode = read_enum("led_mode", LedMode::from_raw, default.led_mode, default.led_mode);
     device

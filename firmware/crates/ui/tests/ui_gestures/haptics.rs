@@ -105,15 +105,6 @@ fn a_hold_is_felt_when_it_acts() {
     let felt = Felt::of(&ui);
     ui.show().unwrap();
     render(&w);
-    let at = (200., ui.get_color_y() - 10.); // Its text is below.
-    pointer(&ui, true, at.0, at.1);
-    wait_ms(600);
-    assert_eq!(felt.take(), HOLD);
-    pointer(&ui, false, at.0, at.1);
-    assert_eq!(felt.take(), NOTHING);
-    swipe(&ui, &[at, (250., at.1), (300., at.1), (300., at.1)]);
-    wait_ms(600);
-    assert_eq!(felt.take(), NOTHING, "a drag");
     // A button without an action for a hold stays silent, and its release does nothing.
     pointer(&ui, true, 200., 80.);
     wait_ms(150); // The list waits for a scroll before it passes the press on.
@@ -168,7 +159,7 @@ fn only_a_real_change_is_a_step() {
     ui.hide().unwrap();
 
     let w = window();
-    let ui = SettingsNavigationTest::new().unwrap();
+    let ui = PagesTest::new().unwrap();
     let felt = Felt::of(&ui);
     ui.show().unwrap();
     initialize_focus(&ui, &w);
@@ -182,53 +173,4 @@ fn only_a_real_change_is_a_step() {
     step(LeftArrow, NOTHING, "the first page");
     step(RightArrow, STEP, "the second page");
     ui.hide().unwrap();
-}
-
-#[test]
-fn the_settings_have_a_page_only_with_the_parts() {
-    slint::platform::set_platform(Box::new(Platform)).unwrap();
-    // Neither buzzer nor motor, only a buzzer, both.
-    for (alerts, supported) in [(false, false), (true, false), (true, true)] {
-        let w = window();
-        let ui = SettingsNavigationTest::new().unwrap();
-        ui.set_connection_alerts_supported(alerts);
-        ui.set_haptics_supported(supported);
-        ui.show().unwrap();
-        initialize_focus(&ui, &w);
-        key(&ui, DownArrow); // Page dots
-        for _ in 0..12 {
-            key(&ui, RightArrow);
-            settle(&w);
-        }
-        assert_eq!(ui.get_page(), 6 + alerts as i32 + supported as i32);
-        // From the dots to the colour, and on to the back button: nothing invisible is in between.
-        key(&ui, UpArrow);
-        key(&ui, UpArrow);
-        key(&ui, Return);
-        assert_eq!(ui.get_saved(), 1);
-        if supported {
-            key(&ui, DownArrow);
-            key(&ui, DownArrow);
-            key(&ui, LeftArrow);
-            settle(&w);
-            key(&ui, UpArrow);
-            assert!(ui.get_haptics());
-            key(&ui, Return);
-            assert!(!ui.get_haptics());
-        }
-        if alerts {
-            if !supported {
-                key(&ui, DownArrow); // Still on the back button
-            }
-            key(&ui, DownArrow);
-            key(&ui, LeftArrow);
-            settle(&w);
-            assert_eq!(ui.get_page(), 6);
-            key(&ui, UpArrow);
-            assert!(!ui.get_connection_alerts());
-            key(&ui, Return);
-            assert!(ui.get_connection_alerts());
-        }
-        ui.hide().unwrap();
-    }
 }

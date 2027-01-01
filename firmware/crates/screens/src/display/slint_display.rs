@@ -36,7 +36,7 @@ use pm_hal::{
 use pm_services::sleep_timer::reset_sleep_timer;
 use pm_settings::{
     state::settings_get_device,
-    types::{DimmingMode, ScreenRotation},
+    types::{HbmMode, ScreenRotation},
 };
 use pm_ui::{
     AppWindow, DisplayTouchPoint, Screen, Theme, UiState,
@@ -125,7 +125,7 @@ fn display_test_touch_points(points: &[(f32, f32)]) {
 fn display_first_frame() {
     let preferences = settings_get_device();
     panel::display_set_bl_level(preferences.bl_level);
-    panel::display_set_hbm(preferences.dimming_mode == DimmingMode::HbmAlways);
+    panel::display_set_hbm(preferences.hbm_mode == HbmMode::Always);
     pm_hal::logi!(c"PUBMOTE-BOOT", "First frame visible");
     if let Some(window) = get_slint_window() {
         window.global::<UiState>().set_splash_visible(true);
@@ -163,9 +163,6 @@ fn menu_look(screen: i32) -> Option<MenuLook> {
     Some(MenuLook {
         connect: state.get_menu_show_connect().then(|| state.get_menu_connect_label()),
         pocket_mode: state.get_pocket_mode_active(),
-        dimming: state.get_dimming_mode_label(),
-        led: state.get_led_mode_label(),
-        joystick: state.get_joystick_supported(),
         scroll: state.get_scroll_offset_y(),
         accent: window.global::<Theme>().get_accent(),
     })

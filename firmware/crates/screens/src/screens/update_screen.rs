@@ -3,7 +3,7 @@
 //! Entering the page hands the radio to Wi-Fi, leaving it gives the radio back. In
 //! between [`update_screen_task`] does the work of the current step.
 use crate::screens::ui_access::{global, on_ui, screen_from_raw, set_screen};
-use crate::{screens::wifi_screen::wifi_return_to_update, ui_operation::*};
+use crate::{screens::wifi_screen::open_wifi, ui_operation::*};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::{
     ffi::CStr,
@@ -335,10 +335,7 @@ pub fn handle_update_primary() {
             GATE.start();
             Step::InProgress
         }
-        Step::NoWifi => {
-            wifi_return_to_update();
-            return set_screen(Screen::Wifi);
-        }
+        Step::NoWifi => return open_wifi(true),
         Step::NoUpdate | Step::StartupError => return set_screen(Screen::About),
         Step::Complete => {
             logi!(TAG, "Rebooting device...");

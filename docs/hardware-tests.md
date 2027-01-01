@@ -242,14 +242,14 @@ A wrong register of the SY6970 could charge the battery too fast or too high.
    and restore a backup, change an input pin and change it back.
 5. **Console.** Paste a long line, press Tab, use `help`. Pull the cable while `help` prints, connect again: the
    prompt comes back.
-6. **Rotation.** Pick 90°, 180°, 270° and none on the settings page. The page turns at once, before you save. Each
+6. **Rotation.** Pick 90°, 180°, 270° and none on the Display page. The page turns at once. Each
    time: tap buttons near the edges, swipe between two pages, and look for old parts of the picture. On the
    waveshare the pages are wide at 90° and 270°.
 7. **Screens.** Open every page. Look for torn pictures while a page slides, wrong fonts, and text outside the round
    screen. Compare with the old version. Then swipe between Menu and Settings for a minute.
 8. **Inputs.** Navigate with the stick, the button, a double press and a long press. Calibrate the stick once.
 9. **Motion.** Double tap, raise to wake, lower to dim. Try `Pocket mode`.
-10. **Sound, light, vibration.** All sounds of the settings page, all LED modes, all vibration patterns. LED and
+10. **Sound, light, vibration.** All sounds of the Sound page, all LED modes, all vibration patterns. LED and
     tone at the same time while Wi-Fi is on: no flicker.
     Tap, scroll and hold on the screen, and go through a list with the stick: a click, nothing, a soft buzz, and a
     light tick that feels clearly weaker than the click. If it does not, compare effects 26, 25 and 24 in
