@@ -51,7 +51,7 @@ const t={source:"docs/charging.md",route:"charging",title:"Charging and power",g
 </ul>
 <h2 id="charge-page">Charge page</h2>
 <p>Only on boards that see USB power. It shows the battery in percent and <strong>Charging</strong>, <strong>Charged</strong> or <strong>Power
-connected</strong>, and the charging current if the chip measures it.</p>
+connected</strong>, and the charging current if the chip measures it. The Pingumote also says <strong>Battery not detected</strong>.</p>
 <p><strong>It opens</strong> once each time you connect USB.</p>
 <ul>
 <li>Not while the stats page is linked to a board, or tries to be. Leaving that page would take away the control of
@@ -190,6 +190,10 @@ remote starts again and shows a message.</p>
 <td>Sample age</td>
 <td>How old the values are</td>
 </tr>
+<tr>
+<td>Temperature</td>
+<td>Of the sensor on the board. The battery can be cooler</td>
+</tr>
 </tbody>
 </table></div>
 </li>
@@ -213,14 +217,20 @@ but charging does not start, the firmware writes the registers of the chip to th
 </tr>
 <tr>
 <td><strong>Charging paused</strong>, Remote is warm</td>
-<td>Warm and above 4.0 V, until it is below 3.9 V or cooler. Or above about 60 °C</td>
+<td>Above about 60 °C</td>
 </tr>
 <tr>
 <td><strong>Charging paused</strong>, Remote is cold</td>
 <td>Below about 0 °C</td>
 </tr>
+<tr>
+<td><strong>Battery not detected</strong></td>
+<td>The plug of the battery is loose, or its own protection has cut it off</td>
+</tr>
 </tbody>
 </table></div>
+<p>While the chip charges, it shows about 4.2 V even without a battery. So when no current flows for 5 seconds, charging
+stops for 1.5 seconds, and the voltage shows whether there is one. Without one, it tries to charge every 30 seconds.</p>
 <h2 id="checks-on-a-remote">Checks on a remote</h2>
 <p>For a Pingumote, after a change of this part:</p>
 <ol>
