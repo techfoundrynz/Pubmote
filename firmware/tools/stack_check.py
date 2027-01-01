@@ -25,7 +25,10 @@ INTERRUPTS = 1024
 # Slint and rustls call much through `dyn`. On a remote, an update used 23 KB more than the calls found here.
 SPARE = {"ui": 8192, "update": 32768}
 SPARE_OTHERS = 1024
+LARGEST_ENTRY = 32760  # The stack watch does not notice a larger frame, which can skip a whole stack.
 ROM_CALL = 160  # A function in the ROM, which the ELF does not have.
+# Only for callers that give zeno no memory of their own, and Slint always does.
+NEVER_CALLED = re.compile(r"zeno::mask::(render|bounds)_without_scratch\b")
 TASKS = {
     "system": """init_display_and_imu start_executors start_console console_task sleep_timer_task restart_task
         buttons_task buzzer_task led_task haptic_task imu_task panel_task power_management_task vehicle_monitor_task wifi_task net_driver_task
@@ -79,6 +82,9 @@ def parse(lines, sizes={}):
         if op == "entry":
             if address == start:
                 current.frame = int(args.split(",")[1], 0)
+        elif op == "sub" and re.fullmatch(r"(a\d+), a1, \1", args) and first in known:
+            # `entry` is too small for this frame: l32r a8, size; sub a8, a1, a8; movsp a1, a8
+            current.frame += known.pop(first)
         elif op in CALLS or op.startswith("callx"):
             target = known.get(first) if op.startswith("callx") else int(first.split()[0], 16)
             if target is None:
@@ -227,6 +233,7 @@ def main():
     command = [OBJDUMP, "-d", "-C", "--no-show-raw-insn", args.elf]
     with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as process:
         functions = parse(process.stdout, sizes)
+    functions = {address: f for address, f in functions.items() if not NEVER_CALLED.match(f.name)}
     if process.returncode:
         raise SystemExit(f"{OBJDUMP} failed")
     if args.path:
@@ -237,6 +244,10 @@ def main():
                 print(depth, function.name[:150])
                 show(functions, path)
     failed = False
+    for function in functions.values():
+        if function.frame > LARGEST_ENTRY:
+            failed = True
+            print(f"TOO LARGE: a frame of {function.frame:,} bytes in {function.name[:150]}")
     print(f"{'thread':10} {'calls':>7} {'spare':>7} {'stack':>7}   deepest")
     for thread, need, size, path in sorted(check(functions, stack_sizes())):
         spare = SPARE.get(thread, SPARE_OTHERS)
