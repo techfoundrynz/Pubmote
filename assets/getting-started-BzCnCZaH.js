@@ -18,8 +18,8 @@ the screen stays dark or the picture is shifted, take the other.</li>
 <p>The remote then restarts and welcomes you with a QR code that leads to this page. <strong>Calibrate</strong> starts the next step.
 <strong>Later</strong> closes it until the next start. You find the code again on the second page of <strong>Menu &gt; About</strong>.</p>
 <h2 id="calibrate-the-stick">Calibrate the stick</h2>
-<p>To do it again later, swipe down on the main screen to open the menu, and tap <strong>Inputs</strong>, then <strong>Calibrate stick</strong>. It has
-four steps, and <strong>Next</strong> goes to the following one:</p>
+<p>To do it again later, swipe down on the main screen to open the menu, and tap <strong>Settings</strong>, <strong>Inputs</strong> and
+<strong>Calibrate stick</strong>. It has four steps, and <strong>Next</strong> goes to the following one:</p>
 <ol>
 <li><strong>Center</strong>: let go of the stick, and wait for the green ring.</li>
 <li><strong>Range</strong>: push the stick as far as it goes, in all directions. Each arrow turns green once its side is found.</li>
@@ -30,7 +30,8 @@ four steps, and <strong>Next</strong> goes to the following one:</p>
 around the center.</p>
 <p><img src="/docs/images/remote-calibration.webp" alt="The steps of the calibration on the remote" loading="lazy"></p>
 <h2 id="change-the-settings">Change the settings</h2>
-<p><strong>Menu &gt; Settings</strong> has several pages. Swipe left for the next one. The arrow at the top saves and goes back.</p>
+<p><strong>Menu &gt; Display</strong> has everything about the screen, and <strong>Menu &gt; Settings</strong> the rest. An arrow behind a line opens a page
+or a list. All other lines change with each tap. Changes apply at once, and the remote saves them.</p>
 <p><img src="/docs/images/remote-settings.webp" alt="The settings on the remote" loading="lazy"></p>
 <h2 id="prepare-the-board">Prepare the board</h2>
 <ol>
@@ -47,7 +48,7 @@ press <strong>Write</strong>.</li>
 <p><img src="/docs/images/float-accessories-settings.webp" alt="Pubmote Remote and Save Config in Float Accessories" loading="lazy"></p>
 <h2 id="pair-the-remote">Pair the remote</h2>
 <ol>
-<li>On the remote, open <strong>Menu &gt; Pairing</strong> and tap <strong>Pair New</strong>.</li>
+<li>On the remote, open <strong>Menu &gt; Boards</strong> and tap <strong>Pair New</strong>.</li>
 <li>Choose <strong>ESP-NOW</strong>. It is faster than Bluetooth. If you choose <strong>BLE</strong>, tap your board in the list.</li>
 <li>In Float Accessories, open <strong>Configure</strong> and press <strong>Pair Pubmote</strong>.</li>
 <li>Compare the code on the remote with the one in VESC Tool. If they are the same, press <strong>Accept</strong>.</li>
@@ -55,7 +56,7 @@ press <strong>Write</strong>.</li>
 <p><img src="/docs/images/remote-pairing.webp" alt="Pairing on the remote" loading="lazy"></p>
 <p><img src="/docs/images/float-accessories-pairing.webp" alt="Pair Pubmote and the code in Float Accessories" loading="lazy"></p>
 <p>The remote now shows the battery of the board, and connects by itself the next time. It can store more than one board:
-tap one in <strong>Menu &gt; Pairing</strong> and then <strong>Connect</strong>.</p>
+tap one in <strong>Menu &gt; Boards</strong> and then <strong>Connect</strong>.</p>
 <h2 id="allow-the-board-to-use-the-stick">Allow the board to use the stick</h2>
 <p>For Refloat, connect VESC Tool to the VESC, not to the VESC Express. Open <strong>Refloat Cfg &gt; Remote</strong>:</p>
 <ul>
@@ -84,7 +85,7 @@ be more than 0</li>
 <h2 id="if-something-does-not-work">If something does not work</h2>
 <h3 id="the-remote-does-not-connect-or-loses-the-board">The remote does not connect, or loses the board</h3>
 <ul>
-<li>Is the right board selected in <strong>Menu &gt; Pairing</strong>?</li>
+<li>Is the right board selected in <strong>Menu &gt; Boards</strong>?</li>
 <li>For ESP-NOW, <strong>WiFi Mode</strong> of the VESC Express must be <strong>Access Point</strong>. <strong>Station</strong> makes it search other channels.</li>
 </ul>
 <h3 id="the-remote-shows-no-pairing-code">The remote shows no pairing code</h3>
@@ -99,7 +100,7 @@ be more than 0</li>
 <li>The VESC and the VESC Express need the same firmware version, and a working CAN connection.</li>
 </ul>
 <h3 id="the-board-tilts-the-wrong-way">The board tilts the wrong way</h3>
-<p>Change <strong>Invert Throttle</strong> in Refloat, or <strong>Menu &gt; Inputs &gt; Invert stick</strong> on the remote.</p>
+<p>Change <strong>Invert Throttle</strong> in Refloat, or <strong>Menu &gt; Settings &gt; Inputs &gt; Invert stick</strong> on the remote.</p>
 <h3 id="the-battery-of-the-board-always-shows-0">The battery of the board always shows 0 %</h3>
 <p>Refloat before version 1.1 and all versions of the Float package do not send it. Update to Refloat 1.1 or newer.</p>
 <h3 id="something-else">Something else</h3>

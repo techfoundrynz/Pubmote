@@ -1,5 +1,5 @@
-const t={source:"docs/wifi-menu.md",route:"wifi",title:"Wi-Fi",group:"Using your remote",description:"Join a network and type its password on the remote.",html:`<p><strong>Menu &gt; Wi-Fi</strong> finds networks and saves one of them. <a href="/docs/ota/">Updates over the air</a> and the web tool use the same
-saved network.</p>
+const t={source:"docs/wifi-menu.md",route:"wifi",title:"Wi-Fi",group:"Using your remote",description:"Join a network and type its password on the remote.",html:`<p><strong>Menu &gt; Settings &gt; Wi-Fi</strong> finds networks and saves one of them. <a href="/docs/ota/">Updates over the air</a> and the web tool use
+the same saved network.</p>
 <ul>
 <li><strong>Scan networks</strong> lists the networks nearby, the strongest first. Tap one to connect. A network without a password
 connects at once.</li>

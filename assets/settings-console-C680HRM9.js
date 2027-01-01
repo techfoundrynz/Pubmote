@@ -83,7 +83,7 @@ no list of its own, so it fits each version and each board.</p>
 </table></div>
 <ul>
 <li>The choices for pins are those of the board.</li>
-<li>The modes for dimming and LED only appear if the board has the parts for them.</li>
+<li>The modes for dimming, HBM and LED only appear if the board has the parts for them.</li>
 <li><strong><code>readOnly</code></strong> marks calibration and paired boards. The web tool shows them, but only changes them when it
 restores a backup. You set them on the remote.</li>
 <li><code>stick_expo</code> is in hundredths, <code>imu_offset_x</code> and so on in thousandths.</li>

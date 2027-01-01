@@ -1,8 +1,11 @@
-const t={source:"docs/raise-to-hbm.md",route:"brightness",title:"Dimming and brightness",group:"Using your remote",description:"Dim the screen, or raise the remote for high brightness.",html:`<p><strong>Menu &gt; Dimming</strong> saves power while nobody looks at the display. HBM is the high brightness mode of AMOLED panels.</p>
+const t={source:"docs/raise-to-hbm.md",route:"brightness",title:"Dimming and brightness",group:"Using your remote",description:"Dim the screen, or raise the remote for high brightness.",html:`<p>Both settings are under <strong>Menu &gt; Display</strong>, and you can use them together.</p>
+<p><strong>Dimming</strong> saves power on the Stats page while the remote is lowered: to half of your brightness, or to a dark screen.
+It needs a motion sensor.</p>
+<p><strong>HBM mode</strong> uses the high brightness mode of AMOLED panels, which is brighter than 100%. The panel must have it.</p>
 <div class="doc-table" tabindex="0"><table>
 <thead>
 <tr>
-<th>Mode</th>
+<th>HBM mode</th>
 <th>Stats page, remote raised</th>
 <th>Stats page, remote lowered</th>
 <th>Other pages</th>
@@ -16,39 +19,26 @@ const t={source:"docs/raise-to-hbm.md",route:"brightness",title:"Dimming and bri
 <td>your brightness</td>
 </tr>
 <tr>
-<td>50%</td>
-<td>your brightness</td>
-<td>half of it</td>
-<td>your brightness</td>
-</tr>
-<tr>
-<td>Screen off</td>
-<td>your brightness</td>
-<td>dark</td>
-<td>your brightness</td>
-</tr>
-<tr>
-<td>HBM raised</td>
+<td>Raise</td>
 <td>HBM</td>
 <td>your brightness</td>
 <td>your brightness</td>
 </tr>
 <tr>
-<td>HBM always</td>
+<td>Always</td>
 <td>HBM</td>
-<td>HBM</td>
+<td>HBM, unless <strong>Dimming</strong> is on</td>
 <td>HBM</td>
 </tr>
 </tbody>
 </table></div>
 <ul>
-<li>The menu only shows what the remote can do. The three modes in the middle need a motion sensor. HBM needs a panel
-that has it.</li>
-<li>Your brightness setting never changes.</li>
-<li>During a dialog, a long operation and in pocket mode, the display has your brightness. <strong>HBM always</strong> stays on.</li>
+<li>The Display page only shows what the remote can do. <strong>Raise</strong> also needs a motion sensor.</li>
+<li>Your brightness setting never changes. If you move its slider, <strong>Always</strong> goes off.</li>
+<li>During a dialog, a long operation and in pocket mode, nothing is dimmed, and only <strong>Always</strong> gives HBM.</li>
 <li>The stats page starts as &quot;lowered&quot;, until the sensor says something else.</li>
-<li>Raising the remote also starts the auto-off time again, unless the mode is Off.</li>
-<li>The <a href="/docs/charging/#charge-page">charge page</a> goes dark by itself after 30 seconds, whatever the mode.</li>
+<li>Raising the remote also starts the auto-off time again, if the brightness depends on it.</li>
+<li>The <a href="/docs/charging/#charge-page">charge page</a> goes dark by itself after 30 seconds, whatever you chose.</li>
 </ul>
 <h2 id="how-it-knows">How it knows</h2>
 <p>The motion sensor is read about 20 times per second. Only the acceleration counts, not the rotation.</p>
@@ -132,7 +122,7 @@ real rides.</strong></p>
 <td><code>core/src/imu/movement_detector.rs</code></td>
 </tr>
 <tr>
-<td>Which mode gives which brightness</td>
+<td>Which setting gives which brightness</td>
 <td><code>settings/src/dimming.rs</code></td>
 </tr>
 <tr>
