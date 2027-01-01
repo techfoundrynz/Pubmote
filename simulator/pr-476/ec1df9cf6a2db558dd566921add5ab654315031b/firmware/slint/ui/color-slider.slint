@@ -1,0 +1,107 @@
+import { Theme } from "theme.slint";
+import { NavigationFocus } from "navigation-focus.slint";
+import { FocusHalo } from "focus-halo.slint";
+import { Haptics } from "haptics.slint";
+
+export global ColorSliderGenerator {
+    pure callback generate-track(length, length, int, float, float, float) -> image;
+}
+
+// A slider for one part of a color, with its name and value above.
+export component ColorSlider inherits Rectangle {
+    in property <string> text;
+    // 0: hue, 1: saturation, 2: lightness
+    in property <int> channel;
+    in-out property <float> hue: 0;   // 0..360
+    in-out property <float> sat: 100; // 0..100
+    in-out property <float> lit: 50;  // 0..100
+    in property <bool> last-in-group: false;
+    // Only for changes by the user.
+    callback edited;
+
+    property <float> value: root.channel == 0 ? root.hue : (root.channel == 1 ? root.sat : root.lit);
+    property <float> maximum: root.channel == 0 ? 360 : 100;
+    function change(value: float) {
+        if (root.channel == 0) { root.hue = value; }
+        else if (root.channel == 1) { root.sat = value; }
+        else { root.lit = value; }
+        root.edited();
+    }
+
+    nav := NavigationFocus {
+        width: 100%; height: 100%;
+        adjustable: true;
+        last-in-group: root.last-in-group;
+        adjusted(direction) => {
+            let next = clamp(root.value + direction * (root.channel == 0 ? 5 : 2), 0, root.maximum);
+            if (next != root.value) { Haptics.step(); }
+            root.change(next);
+        }
+    }
+
+    min-width: round(100px / 1px * Theme.scale) * 1px;
+
+    VerticalLayout {
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: root.text;
+                color: Theme.text;
+                font-size: Theme.font-12;
+            }
+            Text {
+                text: round(root.value) + (root.channel == 0 ? "\u{b0}" : "%");
+                color: Theme.text-dim;
+                font-size: Theme.font-12;
+            }
+        }
+        Rectangle {
+            height: round(32px / 1px * Theme.scale) * 1px;
+
+            track := Image {
+                width: parent.width;
+                height: round(12px / 1px * Theme.scale) * 1px;
+                y: round((parent.height - self.height) / 1px / 2) * 1px;
+                // At full lightness, so a dark color leaves the tracks visible
+                source: ColorSliderGenerator.generate-track(self.width, self.height, root.channel,
+                    root.channel == 0 ? 0 : root.hue, root.channel == 2 ? root.sat : 100, 100);
+            }
+            FocusHalo {
+                x: thumb.x - 4px * Theme.scale;
+                y: thumb.y - 4px * Theme.scale;
+                width: thumb.width + 8px * Theme.scale;
+                height: self.width;
+                active: nav.has-focus;
+                editing: nav.editing;
+            }
+            thumb := Rectangle {
+                width: round(28px / 1px * Theme.scale) * 1px;
+                height: self.width;
+                border-radius: self.width / 2;
+                border-width: round(3px / 1px * Theme.scale) * 1px;
+                border-color: nav.has-focus ? Theme.focus-color : Theme.text;
+                background: Colors.hsv(root.hue * 1deg, root.sat / 100.0, root.lit / 100.0);
+                x: round(root.value / root.maximum * (parent.width - self.width) / 1px) * 1px;
+                y: round((parent.height - self.height) / 1px / 2) * 1px;
+            }
+        }
+    }
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        property <float> start-val;
+        property <length> start-x;
+        pointer-event(evt) => {
+            if evt.button == PointerEventButton.left && evt.kind == PointerEventKind.down {
+                self.start-val = root.value;
+                self.start-x = self.mouse-x;
+            }
+        }
+        moved => {
+            let span = parent.width - thumb.width;
+            if span > 0 {
+                root.change(clamp(self.start-val + (self.mouse-x - self.start-x) / span * root.maximum, 0, root.maximum));
+            }
+        }
+    }
+}

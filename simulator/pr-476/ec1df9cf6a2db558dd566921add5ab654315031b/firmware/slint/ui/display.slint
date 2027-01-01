@@ -1,0 +1,103 @@
+// The Display page, and the color of the theme behind it.
+import { Theme } from "theme.slint";
+import { BrightnessRow } from "brightness-row.slint";
+import { ColorSlider } from "color-slider.slint";
+import { ListPage } from "list-page.slint";
+import { MenuButton } from "menu-button.slint";
+import { Page } from "page.slint";
+import { Setting } from "settings.slint";
+
+export component DisplayScreen inherits ListPage {
+    in-out property <float> brightness;
+    in property <bool> hbm-supported;
+    in property <string> hbm;
+    in property <bool> dimming-supported;
+    in property <string> dimming;
+    in property <bool> led-mode-supported;
+    in property <string> led-mode;
+    in property <string> rotation;
+    callback brightness-edited;
+    callback change(Setting);
+    callback theme-color;
+
+    // The row to come back to, by a number that does not depend on the others. -1: the first one
+    in-out property <int> focus-index: -1;
+    initial-focus-steps: root.focus-index < 0 ? 1 : root.focus-index
+        - (root.focus-index > 2 && !root.hbm-supported ? 1 : 0)
+        - (root.focus-index > 3 && !root.dimming-supported ? 1 : 0)
+        - (root.focus-index > 4 && !root.led-mode-supported ? 1 : 0);
+    header-focused => { root.focus-index = 0; }
+    title: "DISPLAY";
+
+    BrightnessRow {
+        text: "Brightness";
+        minimum: 5;
+        value <=> root.brightness;
+        edited => { root.brightness-edited(); }
+        focused => { root.focus-index = 1; }
+    }
+    if root.hbm-supported: MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 2; } }
+        text: "Extra bright";
+        right-text: root.hbm + " \u{203a}";
+        clicked => { root.change(Setting.hbm); }
+    }
+    if root.dimming-supported: MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 3; } }
+        text: "Dimming";
+        right-text: root.dimming + " \u{203a}";
+        clicked => { root.change(Setting.dimming); }
+    }
+    if root.led-mode-supported: MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 4; } }
+        text: "LED mode";
+        right-text: root.led-mode;
+        clicked => { root.change(Setting.led-mode); }
+    }
+    MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 5; } }
+        text: "Rotation";
+        right-text: root.rotation + " \u{203a}";
+        clicked => { root.change(Setting.rotation); }
+    }
+    MenuButton {
+        changed has-focus => { if (self.has-focus) { root.focus-index = 6; } }
+        text: "Theme color";
+        right-text: "\u{203a}";
+        last-in-group: true;
+        clicked => { root.theme-color(); }
+        Rectangle {
+            x: parent.width - self.width - 24px * Theme.scale;
+            width: Math.round(12 * Theme.scale) * 1px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: Theme.accent;
+        }
+    }
+}
+
+export component ThemeColorScreen inherits Page {
+    in-out property <float> hue;
+    in-out property <float> sat;
+    in-out property <float> lit;
+    callback edited;
+    title: "THEME COLOR";
+    show-back: true;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px * Theme.scale;
+        padding-left: Theme.page-padding-horizontal;
+        padding-right: self.padding-left;
+        padding-bottom: Theme.is-square-mode ? 0px : 24px * Theme.scale;
+        for name[channel] in ["Hue", "Saturation", "Lightness"]: ColorSlider {
+            text: name;
+            channel: channel;
+            last-in-group: channel == 2;
+            hue <=> root.hue;
+            sat <=> root.sat;
+            lit <=> root.lit;
+            edited => { root.edited(); }
+        }
+    }
+}
