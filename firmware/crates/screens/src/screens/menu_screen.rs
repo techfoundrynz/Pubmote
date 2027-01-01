@@ -168,11 +168,6 @@ pub fn handle_open_settings() {
     open_screen(Screen::Settings);
 }
 
-pub fn handle_open_input_calibration() {
-    pm_hal::logi!(TAG, "Open input calibration pressed");
-    open_screen(Screen::InputCalibration);
-}
-
 pub fn handle_open_pairing() {
     pm_hal::logi!(TAG, "Open pairing pressed");
     open_screen(Screen::Boards);

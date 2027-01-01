@@ -28,7 +28,7 @@ pub(crate) fn set_cached_active_screen(screen: Screen) {
     }
 }
 /// Every screen, in the order of the `.slint` enum.
-pub const ALL_SCREENS: [Screen; 18] = [
+pub const ALL_SCREENS: [Screen; 23] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -39,7 +39,7 @@ pub const ALL_SCREENS: [Screen; 18] = [
     Screen::Update,
     Screen::Wifi,
     Screen::Charge,
-    Screen::ImuCalibration,
+    Screen::Motion,
     Screen::Boards,
     Screen::Games,
     Screen::Game,
@@ -47,6 +47,11 @@ pub const ALL_SCREENS: [Screen; 18] = [
     Screen::DisplayTest,
     Screen::BoardLights,
     Screen::Bms,
+    Screen::Inputs,
+    Screen::StickCurve,
+    Screen::Button,
+    Screen::ButtonAction,
+    Screen::MotionDetails,
 ];
 pub fn is_about_screen_active() -> bool {
     is(Screen::About)
@@ -54,11 +59,15 @@ pub fn is_about_screen_active() -> bool {
 pub fn is_charge_screen_active() -> bool {
     is(Screen::Charge)
 }
-pub fn is_imu_calibration_screen_active() -> bool {
-    is(Screen::ImuCalibration)
+/// The Motion page or its details.
+pub fn is_motion_screen_active() -> bool {
+    is(Screen::Motion) || is(Screen::MotionDetails)
 }
 pub fn is_input_calibration_screen_active() -> bool {
     is(Screen::InputCalibration)
+}
+pub fn is_stick_curve_screen_active() -> bool {
+    is(Screen::StickCurve)
 }
 pub fn is_menu_screen_active() -> bool {
     is(Screen::Menu)

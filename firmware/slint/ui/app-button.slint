@@ -8,9 +8,14 @@ export component AppButton inherits Rectangle {
     in property <string> text;
     in property <string> icon: "";    // Lucide glyph from Icons, shown left of the label
     in property <string> right-text: "";
+    in property <color> right-text-color: Theme.text-dim;
     in property <string> variant: "primary"; // "primary", "secondary", "outline", "ghost"
     in property <string> button-color: "standard";  // "standard", "success", "danger"
     in property <bool> enabled: true;
+    // Looks disabled and does nothing, but keeps the focus, as disabled buttons lose it.
+    in property <bool> locked: false;
+    // Room below the button that a list shows with it when it gets the focus
+    in property <length> focus-room: 0px;
     in property <bool> modal-control: false;
     in property <bool> first-in-group: false;
     in property <bool> last-in-group: false;
@@ -56,6 +61,7 @@ export component AppButton inherits Rectangle {
 
     // Background color based on variant and state
     background: !root.enabled ? Theme.track :
+        root.locked ? Theme.track.darker(0.5) :
         root.strong-press-feedback && touch.pressed ? root.get-base-color().mix(Theme.text, 0.2) :
         f-scope.has-focus ? (root.variant == "primary" ? root.get-base-color().mix(Theme.bg, 0.88) : Theme.focus-fill) :
         root.variant == "outline" ? (touch.pressed ? #ffffff20 : transparent) :
@@ -67,14 +73,15 @@ export component AppButton inherits Rectangle {
 
     f-scope := NavigationFocus {
         width: 100%;
-        height: 100%;
+        height: root.height + root.focus-room;
+        y: 0px;
         available: root.enabled;
         modal-control: root.modal-control;
         first-in-group: root.first-in-group;
         last-in-group: root.last-in-group;
         directional-navigation: root.directional-navigation;
         navigated(x, y) => { root.navigated(x, y); }
-        activated => { root.clicked(); }
+        activated => { if (!root.locked) { root.clicked(); } }
     }
     Rectangle {
         x: 4px * Theme.scale;
@@ -83,6 +90,7 @@ export component AppButton inherits Rectangle {
         height: root.height * 0.45;
         border-radius: self.width / 2;
         background: !f-scope.has-focus || root.variant == "outline" ? transparent :
+            root.locked ? Theme.color-active :
             root.variant == "primary" ? Theme.primary-button-text : Theme.focus-color;
     }
 
@@ -109,7 +117,7 @@ export component AppButton inherits Rectangle {
                 text: root.text;
                 min-width: 0px;
                 overflow: elide;
-                color: !root.enabled ? Theme.text-dim :
+                color: !root.enabled || root.locked ? Theme.text-dim :
                     root.strong-press-feedback && touch.pressed ? Theme.primary-button-text :
                     root.variant == "outline" ? Theme.text :
                     root.variant == "secondary" ? Theme.text :
@@ -125,7 +133,7 @@ export component AppButton inherits Rectangle {
         if root.right-text != "": Text {
             text: root.right-text;
             color: !root.enabled ? Theme.text-dim :
-                root.variant == "ghost" ? Theme.text-dim :
+                root.variant == "ghost" ? root.right-text-color :
                 root.variant == "outline" ? Theme.text-dim :
                 root.variant == "secondary" ? Theme.text-dim :
                 Theme.primary-button-text.transparentize(0.3);
@@ -138,7 +146,7 @@ export component AppButton inherits Rectangle {
     touch := TouchArea {
         enabled: root.enabled;
         clicked => {
-            if (!root.was-long-pressed) {
+            if (!root.was-long-pressed && !root.locked) {
                 Haptics.tap();
                 root.clicked();
             }

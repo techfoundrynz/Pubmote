@@ -1,0 +1,218 @@
+// The motion sensor: sets what is level, and behind "Details" the directions of its axes.
+import { Theme } from "theme.slint";
+import { AppButton } from "app-button.slint";
+import { MenuButton } from "menu-button.slint";
+import { PageFooter } from "page-footer.slint";
+import { Page } from "page.slint";
+import { EdgeFade } from "edge-fade.slint";
+
+// A level as on a tool: the bubble goes to the side that is higher, and into the ring when it is flat.
+component SpiritLevel inherits Rectangle {
+    // In g
+    in property <float> tilt-x;
+    in property <float> tilt-y;
+    in property <bool> active: true;
+    // 2: 30 degrees reach the edge. 1: the ring holds all that counts as flat.
+    in property <float> gain: 1;
+    in property <bool> level;
+    in property <bool> face-down;
+    property <length> dial: Math.round(68 * Theme.scale) * 1px;
+    property <length> ring: Math.round(26 * Theme.scale) * 1px;
+    property <length> bubble: Math.round(16 * Theme.scale) * 1px;
+    property <length> line: Math.max(1, Math.round(1.5 * Theme.scale)) * 1px;
+    property <length> way: (root.dial - root.bubble) / 2 - 2 * root.line;
+    // The same in all directions
+    property <float> far: Math.max(1, root.gain * Math.sqrt(root.tilt-x * root.tilt-x + root.tilt-y * root.tilt-y));
+    width: root.dial;
+    height: root.dial;
+    border-radius: root.dial / 2;
+    border-width: root.line;
+    border-color: root.active && root.level ? Theme.color-success : Theme.track;
+    background: #151515;
+    Rectangle {
+        width: root.ring;
+        height: root.ring;
+        border-radius: self.width / 2;
+        border-width: root.line;
+        border-color: root.active && root.level ? Theme.color-success : Theme.color-active;
+    }
+    if root.active: Rectangle {
+        width: root.bubble;
+        height: root.bubble;
+        border-radius: self.width / 2;
+        x: Math.round(((root.width - self.width) / 2 + root.gain * root.tilt-x / root.far * root.way) / 1px) * 1px;
+        y: Math.round(((root.height - self.height) / 2 - root.gain * root.tilt-y / root.far * root.way) / 1px) * 1px;
+        background: root.level ? Theme.color-success : root.face-down ? Theme.color-caution : Theme.accent;
+    }
+}
+
+export component MotionScreen inherits Page {
+    in property <bool> works;
+    // The remote has such a sensor.
+    in property <bool> supported;
+    // 0: flat and still, 1: moving, 2: tilted, 3: screen down
+    in property <int> pose;
+    in property <float> tilt-x;
+    in property <float> tilt-y;
+    // Degrees
+    in property <int> tilt;
+    // There is a new level, which is not saved yet.
+    in property <bool> level-set;
+    callback primary;
+    callback details;
+    property <bool> level-now: root.level-set ? root.tilt < 4 : root.pose == 0;
+    property <length> footer-font: Theme.is-square-mode ? Theme.font-12 : Theme.font-11;
+    // Shows that "Try again" did something.
+    property <bool> checking;
+    Timer {
+        interval: 600ms;
+        running: root.checking;
+        triggered => { root.checking = false; }
+    }
+
+    title: "MOTION";
+    subtitle: !root.works ? "" : root.level-set ? "2 of 2 • Check" : "1 of 2 • Set level";
+    show-back: true;
+    initial-focus-steps: !root.works ? 1 : 2;
+
+    VerticalLayout {
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px * Theme.scale;
+            padding-left: Theme.page-padding-horizontal / 2;
+            padding-right: Theme.page-padding-horizontal / 2;
+            HorizontalLayout {
+                alignment: center;
+                SpiritLevel {
+                    active: root.works;
+                    gain: root.level-set ? 2 : 1;
+                    level: root.level-now;
+                    face-down: root.level-set ? root.tilt > 90 : root.pose == 3;
+                    tilt-x: root.tilt-x;
+                    tilt-y: root.tilt-y;
+                }
+            }
+            Text {
+                text: !root.supported ? "No motion sensor"
+                    : !root.works ? (root.checking ? "Checking..." : "Sensor not responding")
+                    : root.level-set ? "The bubble should go uphill" : "Lay it flat";
+                color: Theme.text;
+                font-size: Theme.font-12;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: !root.works ? "Dimming and wake on move are off"
+                    : root.level-set ? (root.tilt < 4 ? "Level" : root.tilt + "°")
+                    : root.pose == 0 ? "Flat and still" : root.pose == 1 ? "Hold still..."
+                    : root.pose == 2 ? "Not flat" : "Turn it over";
+                color: !root.works ? Theme.text-dim
+                    : root.level-now ? Theme.color-success
+                    : root.level-set || root.pose == 1 ? Theme.text-dim : Theme.color-caution;
+                font-size: Theme.font-12;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        PageFooter {
+            if root.works: AppButton {
+                variant: "secondary";
+                horizontal-padding: 8px * Theme.scale;
+                label-font-size: root.footer-font;
+                text: root.level-set ? "Redo" : "Details";
+                clicked => { if (root.level-set) { root.back(); } else { root.details(); } }
+            }
+            AppButton {
+                last-in-group: true;
+                horizontal-padding: 8px * Theme.scale;
+                label-font-size: root.footer-font;
+                locked: root.works && !root.level-set && root.pose != 0;
+                text: !root.supported ? "Close" : !root.works ? "Try again" : root.level-set ? "Save" : "Set level";
+                clicked => {
+                    if (!root.supported) { root.back(); return; }
+                    root.checking = !root.works;
+                    root.primary();
+                }
+            }
+        }
+    }
+}
+
+component Reading inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    in property <color> shade: Theme.text;
+    padding-left: 12px * Theme.scale;
+    padding-right: 12px * Theme.scale;
+    Text {
+        text: root.name;
+        color: Theme.text-dim;
+        font-size: Theme.font-11;
+        vertical-alignment: center;
+    }
+    Text {
+        text: root.value;
+        color: root.shade;
+        font-size: Theme.font-11;
+        font-family: Theme.font-mono;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+export component MotionDetailsScreen inherits Page {
+    in property <string> accel;
+    in property <string> gyro;
+    in property <bool> invert-x;
+    in property <bool> invert-y;
+    in property <bool> swap;
+    callback change(int);
+
+    title: "MOTION";
+    subtitle: "Details";
+    show-back: true;
+    show-header-fade: false;
+
+    VerticalLayout {
+        vertical-stretch: 0;
+        padding-top: 2px * Theme.scale;
+        padding-left: Theme.page-padding-horizontal;
+        padding-right: Theme.page-padding-horizontal;
+        Reading { value: "     X     Y     Z"; shade: Theme.text-dim; }
+        Reading { name: "g"; value: root.accel; }
+        Reading { name: "°/s"; value: root.gyro; }
+    }
+    Rectangle {
+        list := Flickable {
+            content-height: rows.min-height;
+            rows := VerticalLayout {
+                padding-top: (Theme.is-square-mode ? 4px : 8px) * Theme.scale;
+                padding-left: Theme.page-padding-horizontal;
+                padding-right: Theme.page-padding-horizontal;
+                padding-bottom: Theme.is-square-mode ? 6px * Theme.scale : Theme.scroll-padding-bottom;
+                spacing: (Theme.is-square-mode ? 4px : 6px) * Theme.scale;
+                MenuButton {
+                    text: "Invert X";
+                    right-text: root.invert-x ? "On" : "Off";
+                    clicked => { root.change(0); }
+                }
+                MenuButton {
+                    text: "Invert Y";
+                    right-text: root.invert-y ? "On" : "Off";
+                    clicked => { root.change(1); }
+                }
+                MenuButton {
+                    text: "Swap X and Y";
+                    right-text: root.swap ? "On" : "Off";
+                    clicked => { root.change(2); }
+                }
+                MenuButton {
+                    last-in-group: true;
+                    text: "Reset to default";
+                    clicked => { root.change(3); }
+                }
+            }
+        }
+        if list.content-y < 0px: EdgeFade { y: 0px; }
+    }
+}

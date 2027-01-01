@@ -22,8 +22,26 @@ pub fn open_screen(screen: Screen) {
 pub fn set_screen(screen: Screen) {
     global(|state| state.set_screen(screen));
 }
+/// A question with "Cancel" and `confirm`, which closes the dialog and runs `accepted`. UI task only.
+pub fn ask(title: &str, message: &str, confirm: &str, accepted: impl Fn() + 'static) {
+    let close = || global(|state| state.set_show_confirm_dialog(false));
+    global(|state| {
+        state.on_confirm_dialog_accepted(move || {
+            close();
+            accepted();
+        });
+        state.on_confirm_dialog_rejected(move || _ = close());
+        state.set_confirm_dialog_title(title.into());
+        state.set_confirm_dialog_message(message.into());
+        state.set_confirm_dialog_confirm_text(confirm.into());
+        state.set_confirm_dialog_cancel_text("Cancel".into());
+        state.set_confirm_dialog_cancel_variant("secondary".into());
+        state.set_confirm_dialog_variant("standard".into());
+        state.set_show_confirm_dialog(true);
+    });
+}
 
-const SCREENS: [Screen; 18] = [
+const SCREENS: [Screen; 23] = [
     Screen::Splash,
     Screen::Stats,
     Screen::Menu,
@@ -34,7 +52,7 @@ const SCREENS: [Screen; 18] = [
     Screen::Update,
     Screen::Wifi,
     Screen::Charge,
-    Screen::ImuCalibration,
+    Screen::Motion,
     Screen::Boards,
     Screen::Games,
     Screen::Game,
@@ -42,6 +60,11 @@ const SCREENS: [Screen; 18] = [
     Screen::DisplayTest,
     Screen::BoardLights,
     Screen::Bms,
+    Screen::Inputs,
+    Screen::StickCurve,
+    Screen::Button,
+    Screen::ButtonAction,
+    Screen::MotionDetails,
 ];
 /// The screen that `screen as i32` came from.
 pub fn screen_from_raw(raw: i32) -> Option<Screen> {

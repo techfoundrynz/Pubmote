@@ -200,7 +200,7 @@ fn the_settings_have_a_page_only_with_the_parts() {
             key(&ui, RightArrow);
             settle(&w);
         }
-        assert_eq!(ui.get_page(), 7 + alerts as i32 + supported as i32);
+        assert_eq!(ui.get_page(), 6 + alerts as i32 + supported as i32);
         // From the dots to the colour, and on to the back button: nothing invisible is in between.
         key(&ui, UpArrow);
         key(&ui, UpArrow);
@@ -223,7 +223,7 @@ fn the_settings_have_a_page_only_with_the_parts() {
             key(&ui, DownArrow);
             key(&ui, LeftArrow);
             settle(&w);
-            assert_eq!(ui.get_page(), 7);
+            assert_eq!(ui.get_page(), 6);
             key(&ui, UpArrow);
             assert!(!ui.get_connection_alerts());
             key(&ui, Return);

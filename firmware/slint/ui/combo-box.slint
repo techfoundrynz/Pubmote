@@ -5,8 +5,6 @@ import { Haptics } from "haptics.slint";
 
 // Custom ComboBox without image dependencies (uses a text triangle indicator and PopupWindow).
 export component ComboBox inherits Rectangle {
-    // Optional, before the value
-    in property <string> label;
     in property <[string]> model;
     in-out property <int> current-index: 0;
     in property <bool> first-in-group: false;
@@ -61,20 +59,12 @@ export component ComboBox inherits Rectangle {
         padding-right: round(12px / 1px * Theme.scale) * 1px;
         spacing: round(8px / 1px * Theme.scale) * 1px;
 
-        if root.label != "": Text {
-            text: root.label;
-            color: Theme.text-dim;
-            font-size: Theme.font-14;
-            vertical-alignment: center;
-            horizontal-stretch: 0;
-        }
-
         Text {
             text: root.current-index < root.model.length ? root.model[root.current-index] : "";
             color: Theme.text;
             font-size: Theme.font-14;
             vertical-alignment: center;
-            horizontal-alignment: root.label != "" ? right : left;
+            horizontal-alignment: left;
             horizontal-stretch: 1;
             overflow: elide;
         }

@@ -23,9 +23,9 @@ other.
 
 ## More buttons
 
-The **Primary button** page of the settings says what a double press of the power button does on the Stats page, and what
-it does when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be
-pressed. Each of them has its own settings page after that, also for a single and a long press:
+**Menu > Inputs > Primary button** says what a double press of the power button does on the Stats page, and what it does
+when you hold the second press. Some remotes have one or two more buttons, or a stick or wheel that can be pressed. Each
+of them has its own page below that, also for a single and a long press:
 
 | Role | On Stats | On the other pages |
 | --- | --- | --- |
@@ -85,8 +85,10 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
   the values to scroll them. Nothing can be changed here.
 - When you come back from the menu, the stick must first go to its middle before it controls the board again.
 - **Dialogs** start on **Cancel**. While the remote is busy, it takes no input.
-- **Calibration of the stick**: while it measures, only the button works. It goes to the next step, and a double
-  press cancels.
+- **Calibration of the stick**: only the button works. It goes to the next step, and a double press goes back to the one
+  before. Nothing changes until you save.
+- **Motion**: lay the remote flat, and press **Set level**. This is only needed if raising the remote does not wake its
+  screen.
 - **Boards**: pressing on a board shows **Connect** and **Delete** below it. Delete asks first.
 - **Board lights**: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
   0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change

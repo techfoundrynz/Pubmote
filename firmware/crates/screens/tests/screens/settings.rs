@@ -4,7 +4,7 @@ use pm_hal::{EspErr, NvsValue, fake};
 use pm_screens::display::display_get_bl_level;
 use pm_settings::{records::*, state::*, types::*};
 use pm_ui::{
-    ButtonActions, Screen, Theme,
+    Screen, Theme,
     slint::{Color, ComponentHandle, platform::software_renderer::RenderingRotation},
 };
 
@@ -24,9 +24,6 @@ fn the_stored_values_and_all_options_are_shown() {
     let app = app();
     let state = app.state();
     for (model, options) in [
-        (state.get_double_press_options(), settings_double_press_options()),
-        (state.get_double_hold_options(), settings_double_hold_options()),
-        (state.get_button_role_options(), settings_button_role_options()),
         (state.get_rotation_options(), settings_rotation_options()),
         (state.get_auto_off_options(), settings_auto_off_options()),
         (state.get_temp_units_options(), settings_temp_units_options()),
@@ -36,11 +33,6 @@ fn the_stored_values_and_all_options_are_shown() {
         assert!(!options.is_empty());
         assert_eq!(rows(model), options);
     }
-    let names = pm_board::EXTRA_BUTTONS.map(|button| button.map_or("", |button| button.name));
-    assert_eq!([state.get_button2_name().as_str(), state.get_button3_name().as_str()], names);
-    let roles = settings_get_device().button_roles.map(|roles| roles.map(|role| role as i32));
-    let shown = [state.get_button2_actions(), state.get_button3_actions()];
-    assert_eq!(shown.map(|shown| [shown.press, shown.double_press, shown.double_hold, shown.long_press]), roles);
     assert_eq!(state.get_brightness(), 200.0);
     assert_eq!(state.get_auto_off_index(), AutoOff::Minutes10 as i32);
     assert_eq!(state.get_distance_units_index(), 1);
@@ -94,11 +86,6 @@ fn saving_stores_every_field_and_returns_to_the_menu() {
     let before = settings_get_device();
     settings_set_pocket_mode(PocketMode::Enabled); // Not a field of this screen.
     state.set_brightness(77.9);
-    state.set_double_press_index(1);
-    state.set_double_hold_index(3);
-    // Out of range: keeps the stored value.
-    state.set_button2_actions(ButtonActions { press: 2, double_press: 4, double_hold: 3, long_press: 1 });
-    state.set_button3_actions(ButtonActions { press: 99, double_press: -1, double_hold: 5, long_press: 2 });
     state.set_rotation_index(2);
     state.set_auto_off_index(99); // Out of range: keeps the stored value.
     state.set_temp_units_index(1);
@@ -112,11 +99,8 @@ fn saving_stores_every_field_and_returns_to_the_menu() {
     app.assert_screen(Screen::Menu);
     let device = settings_get_device();
     assert_eq!((device.bl_level, device.auto_off_time), (77, AutoOff::Minutes10));
-    assert_eq!(device.double_press_action, DoublePressAction::OpenMenu);
-    assert_eq!(device.double_hold_action, ButtonRole::ButtonZ);
-    let [press, double, ..] = before.button_roles[1];
-    let button2 = [ButtonRole::NextStat, ButtonRole::Select, ButtonRole::ButtonZ, ButtonRole::Menu];
-    assert_eq!(device.button_roles, [button2, [press, double, ButtonRole::ButtonC, ButtonRole::NextStat]]);
+    let buttons = |d: &DeviceSettings| (d.double_press_action, d.double_hold_action, d.button_roles);
+    assert_eq!(buttons(&device), buttons(&before));
     assert_eq!(device.screen_rotation as i32, 2);
     assert_eq!((device.temp_units, device.distance_units), (TempUnits::Fahrenheit, DistanceUnits::Metric));
     assert_eq!((device.startup_sound, device.theme_color), (StartupSound::Disabled, 0x0000FF));

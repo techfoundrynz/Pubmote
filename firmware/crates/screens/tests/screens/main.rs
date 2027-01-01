@@ -9,6 +9,7 @@ mod extras;
 mod games;
 mod guide;
 mod haptics;
+mod inputs;
 mod menu;
 mod pairing;
 mod settings;

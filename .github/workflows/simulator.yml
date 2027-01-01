@@ -93,7 +93,7 @@ jobs:
           fi
       - name: Native simulator interaction tests
         run: python firmware/simulator/browser/browser.py test
-      - name: Render and compare 51 scenarios
+      - name: Render and compare 56 scenarios
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
         shell: bash
