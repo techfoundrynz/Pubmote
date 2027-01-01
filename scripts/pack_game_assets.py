@@ -1,6 +1,9 @@
-"""Regenerate Whack's lossless package textures from the original SVGs.
+"""Regenerate the lossless textures in the game packages from the original SVGs.
 
-Development-only dependencies: Slint viewer 1.18.1 and Pillow.
+    python scripts/pack_game_assets.py whack      # the default
+    python scripts/pack_game_assets.py garage
+
+Development-only dependencies: Pillow, and for Whack Slint viewer 1.18.1.
 SLINT_VIEWER is the path of the viewer, if `slint-viewer` is not in PATH.
 No SVG decoder is needed on the remote.
 """
@@ -10,15 +13,67 @@ import shutil
 import zlib
 import subprocess
 import os
+import re
+import sys
 
-from PIL import Image
+from PIL import Image, ImageColor, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 START = '-- BEGIN GENERATED ORIGINAL ART'
 END = '-- END GENERATED ORIGINAL ART'
+GARAGE_START = '-- BEGIN GENERATED ART'
+GARAGE_END = '-- END GENERATED ART'
 
 
-def main():
+def rasterize(path):
+    """Draws the flat pixel art of Garage Rider: closed paths of whole, upright and level steps."""
+    source = path.read_text(encoding='utf-8')
+    width, height = map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', source).groups())
+    picture = Image.new('RGBA', (width, height))
+    paths = re.findall(r'<path fill="(#[0-9a-f]{6})" d="([MHVhvz0-9 -]+)"/>', source)
+    if not paths or len(paths) != source.count('<path'):
+        raise ValueError(f'{path}: unknown kind of path')
+    for color, commands in paths:
+        for shape in commands.split('M')[1:]:
+            start, *moves = re.findall(r'^\d+ \d+|[HVhv]-?\d+|z', shape)
+            x, y = map(int, start.split())
+            corner, walls = (x, y), []
+            for move in moves:
+                old = y
+                if move == 'z': x, y = corner
+                elif move[0] in 'Hh': x = int(move[1:]) + (x if move[0] == 'h' else 0)
+                else: y = int(move[1:]) + (y if move[0] == 'v' else 0)
+                walls.append((x, min(old, y), max(old, y)))
+            for row in range(height):
+                for column in range(width):
+                    if sum(at <= column and top <= row < bottom for at, top, bottom in walls) % 2:
+                        picture.putpixel((column, row), ImageColor.getrgb(color) + (255,))
+    return picture
+
+
+def garage_art():
+    """Riding and jumping, then both to the left, then these four paler for the time after a crash."""
+    pictures = [rasterize(ROOT/f'fs/games/assets/garage/{name}.svg') for name in ('mario', 'mario-air')]
+    pictures += [ImageOps.mirror(picture) for picture in pictures]
+    for picture in pictures[:]:
+        paler = picture.copy()
+        paler.putalpha(picture.getchannel('A').point(lambda alpha: alpha * 6 // 10))
+        pictures.append(paler)
+    lines = [GARAGE_START, 'local function load_art()']
+    for index, picture in enumerate(pictures):
+        data = base64.b64encode(zlib.compress(picture.tobytes(), 9)).decode()
+        lines.append(f' game.texture({index},{picture.width},{picture.height},"{data}")')
+    return '\n'.join([*lines, 'end', GARAGE_END])
+
+
+def pack_garage():
+    path = ROOT/'fs/games/garage.lua'
+    source = path.read_text(encoding='utf-8')
+    before, rest = source.split(GARAGE_START)
+    path.write_text(before + garage_art() + rest.split(GARAGE_END)[1], encoding='utf-8', newline='\n')
+
+
+def pack_whack():
     # Capture opaque scenery patches. This preserves Slint's SVG rasterization
     # and compositing exactly without storing a whole-screen framebuffer.
     patches = ((70,8,6,6),(5,21,18,44),(77,38,17,13),(83.5,18.6,9,17),
@@ -71,4 +126,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    {'whack': pack_whack, 'garage': pack_garage}[sys.argv[1] if len(sys.argv) > 1 else 'whack']()

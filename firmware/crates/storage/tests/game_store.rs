@@ -67,7 +67,7 @@ fn shipping_packages_have_valid_metadata_and_size() {
         names.push(name);
     }
     names.sort();
-    assert_eq!(names, ["flappy", "tetris", "whack"]);
+    assert_eq!(names, ["flappy", "garage", "tetris", "whack"]);
     reboot();
     let list = game_store_list(GAME_MAX_INSTALLED);
     assert_eq!(list.iter().map(|g| g.id.clone()).collect::<Vec<_>>(), names);
