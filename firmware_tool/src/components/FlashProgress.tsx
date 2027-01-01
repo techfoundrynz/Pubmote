@@ -8,7 +8,13 @@ const STATUS_TEXT: Partial<Record<FlashProgressType['status'], string>> = {
   verifying: 'Verifying flash…',
 };
 
-export function FlashProgress({ progress }: { progress: FlashProgressType }) {
+export function FlashProgress({
+  progress,
+  note = 'Keep the USB cable plugged in and leave this tab open until flashing finishes.',
+}: {
+  progress: FlashProgressType;
+  note?: string;
+}) {
   const measured = progress.status === 'flashing' || progress.status === 'verifying';
   const text = progress.detail || STATUS_TEXT[progress.status];
   const isErasing = progress.status === 'erasing';
@@ -43,9 +49,7 @@ export function FlashProgress({ progress }: { progress: FlashProgressType }) {
         />
       </div>
 
-      <p className="text-sm leading-relaxed text-dim">
-        Keep the USB cable plugged in and leave this tab open until flashing finishes.
-      </p>
+      <p className="text-sm leading-relaxed text-dim">{note}</p>
     </div>
   );
 }

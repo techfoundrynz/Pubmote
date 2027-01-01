@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findExpressBoards, type VescLink } from '../src/services/chipFinder';
+import { findExpressBoards } from '../src/services/chipFinder';
+import type { VescLink } from '../src/services/vescClient';
 import { crc16, encodePacket, PacketReader, parseFirmwareInfo } from '../src/services/vescProtocol';
 
 const text = new TextEncoder();
