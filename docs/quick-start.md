@@ -23,14 +23,16 @@ The remote then restarts and welcomes you with a QR code that leads to this page
 
 ## Calibrate the stick
 
-Swipe down on the main screen to open the menu, and tap **Inputs**. Then tap **Start**, and **Next** after each step:
+To do it again later, swipe down on the main screen to open the menu, and tap **Inputs**, then **Calibrate stick**. It has
+four steps, and **Next** goes to the following one:
 
-1. **Move stick to center**: let go of the stick.
-2. **Move stick to min/max**: move it slowly as far as it goes, in all directions.
-3. **Move stick within deadband**: move it a little around the center. The remote ignores movements as small as these.
-4. **Set expo factor**: leave it at 1.00, or raise it for finer control around the center.
-5. **Axis options**: turn on **Invert Y** if up and down are the wrong way round.
-6. **Calibration complete!**: try the stick, then tap **Save**.
+1. **Center**: let go of the stick, and wait for the green ring.
+2. **Range**: push the stick as far as it goes, in all directions. Each arrow turns green once its side is found.
+3. **Deadzone**: push the stick and let go, a few times. The remote ignores movements as small as the blue part.
+4. **Test**: the picture shows what your board will get. Up must go up. Then tap **Save**.
+
+If up and down are the wrong way round, turn on **Invert stick** on the Inputs page. **Stick curve** makes the stick finer
+around the center.
 
 ![The steps of the calibration on the remote](images/remote-calibration.webp)
 
@@ -120,7 +122,7 @@ On the main screen, the stick tilts the board. Riders use it for:
 
 ### The board tilts the wrong way
 
-Change **Invert Throttle** in Refloat, or calibrate the remote again and change **Invert Y**.
+Change **Invert Throttle** in Refloat, or **Menu > Inputs > Invert stick** on the remote.
 
 ### The battery of the board always shows 0 %
 

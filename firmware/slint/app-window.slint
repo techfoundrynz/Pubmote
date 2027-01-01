@@ -14,11 +14,15 @@ import "fonts/lucide-icons.ttf";
 import { SplashScreen } from "ui/splash.slint";
 import { StatsScreen } from "ui/stats.slint";
 import { MenuScreen } from "ui/menu.slint";
-import { SettingsScreen, ButtonActions } from "ui/settings.slint";
+import { SettingsScreen } from "ui/settings.slint";
 import { PairingScreen, DiscoveredDevice } from "ui/pairing.slint";
+import { InputsScreen } from "ui/inputs.slint";
 import { InputCalibrationScreen } from "ui/input-calibration.slint";
+import { StickAxis } from "ui/stick-view.slint";
+import { StickCurveScreen } from "ui/stick-curve.slint";
+import { ButtonScreen, ButtonActionScreen, GestureAction } from "ui/button-page.slint";
 import { AboutScreen, StatEntry } from "ui/about.slint";
-import { ImuCalibrationScreen } from "ui/imu-calibration.slint";
+import { MotionScreen, MotionDetailsScreen } from "ui/motion.slint";
 import { UpdateScreen } from "ui/update.slint";
 import { WifiScreen, WifiNetwork } from "ui/wifi.slint";
 import { ChargeScreen } from "ui/charge.slint";
@@ -49,7 +53,7 @@ export enum Screen {
     update,
     wifi,
     charge,
-    imu-calibration,
+    motion,
     boards,
     games,
     game,
@@ -57,6 +61,11 @@ export enum Screen {
     display-test,
     board-lights,
     bms,
+    inputs,
+    stick-curve,
+    button,
+    button-action,
+    motion-details,
 }
 
 // Single binding surface for the firmware.
@@ -108,10 +117,6 @@ export global UiState {
 
     // --- Settings ---
     in-out property <float> brightness: 128;
-    in-out property <int> double-press-index: 1;
-    in-out property <int> double-hold-index: 0;
-    in-out property <ButtonActions> button2-actions;
-    in-out property <ButtonActions> button3-actions;
     in-out property <int> rotation-index: 0;
     in-out property <int> auto-off-index: 0;
     in-out property <int> temp-units-index: 0;
@@ -123,12 +128,6 @@ export global UiState {
     in-out property <bool> haptics: true;
 
     // Dropdown option labels, filled by the firmware
-    in property <[string]> double-press-options: [];
-    in property <[string]> double-hold-options: [];
-    in property <[string]> button-role-options: [];
-    // Empty: this remote has no such button
-    in property <string> button2-name;
-    in property <string> button3-name;
     in property <[string]> rotation-options: [];
     in property <[string]> auto-off-options: [];
     in property <[string]> temp-units-options: [];
@@ -184,18 +183,45 @@ export global UiState {
     in property <bool> bms-old: false;
     callback bms-refresh();
 
-    // --- Input Calibration ---
-    in property <string> input-calibration-readout: "X: 0.0 | Y: 0.0";
-    in property <string> input-calibration-step: "Press start to begin calibration";
-    in property <string> input-calibration-primary-text: "Start";
-    in property <bool> input-calibration-measuring: false;
-    in property <float> joystick-x: 0;
-    in property <float> joystick-y: 0;
-    in property <bool> show-expo-slider: false;
-    in property <bool> show-invert-switch: false;
+    // --- Inputs ---
+    in property <bool> joystick-supported: false;
+    in property <bool> joystick-x-supported: false;
+    in property <bool> joystick-y-supported: false;
+    in property <bool> button-supported: false;
+    // Empty: this remote has no such button
+    in property <string> button2-name;
+    in property <string> button3-name;
+    in property <bool> calibration-needed: false;
     in-out property <float> expo-value: 1.0;
-    in-out property <bool> invert-x: false;
-    in-out property <bool> invert-y: false;
+    in property <bool> invert-x: false;
+    in property <bool> invert-y: false;
+    // The Inputs page would have one row, so the menu leaves it out.
+    out property <bool> only-button: !self.joystick-supported && self.button2-name == "" && self.button3-name == "";
+    // A double press on Stats opens the menu.
+    in property <bool> double-press-opens-menu: true;
+    callback open-inputs();
+    callback invert-stick(bool);
+    callback open-button(int);
+    callback open-button-action(int);
+    callback choose-button-action(int);
+    // The button and the gesture whose pages are open
+    in property <string> button-name;
+    in property <[GestureAction]> button-rows: [];
+    in property <int> button-gesture: 0;
+    in property <[string]> button-options: [];
+    in property <int> button-option: 0;
+
+    // --- Input Calibration ---
+    in property <int> input-calibration-step: 0;
+    in property <bool> input-calibration-ready: false;
+    in property <float> input-calibration-deadzone: 0;
+    in property <StickAxis> stick-x;
+    in property <StickAxis> stick-y;
+    // How far it is pushed, without the curve
+    in property <float> stick-push;
+    callback open-input-calibration();
+    callback input-calibration-primary();
+    callback input-calibration-back();
 
     // --- About ---
     in property <string> version-info: "Version: unknown\nType: unknown\nHash: unknown";
@@ -204,7 +230,6 @@ export global UiState {
     in property <bool> shipping-mode-available: false;
 
     // --- Extras and Arcade (five taps on the About version) ---
-    in property <bool> button-supported: false;
     in property <[string]> installed-games: [];
     in property <[GameDraw]> game-draw: [];
     in property <[GamePosition]> game-positions: [];
@@ -216,32 +241,23 @@ export global UiState {
     callback game-event(int, float, float);
     callback game-back();
 
-    // --- IMU Calibration ---
-    in property <float> imu-calibration-accel-x: 0.0;
-    in property <float> imu-calibration-accel-y: 0.0;
-    in property <float> imu-calibration-accel-z: 0.0;
-    in property <float> imu-calibration-gyro-x: 0.0;
-    in property <float> imu-calibration-gyro-y: 0.0;
-    in property <float> imu-calibration-gyro-z: 0.0;
-    in property <string> imu-calibration-accel-text: "A: X=0.00 Y=0.00 Z=0.00";
-    in property <string> imu-calibration-gyro-text: "G: X=0.00 Y=0.00 Z=0.00";
-    in property <string> imu-calibration-event-text: "None";
-    in property <bool> imu-calibration-enabled: false;
+    // --- Motion ---
     in property <bool> imu-supported: false;
-    in property <bool> joystick-supported: false;
-    in property <bool> joystick-x-supported: false;
-    in property <bool> joystick-y-supported: false;
-    in property <bool> imu-calibration-invert-x: false;
-    in property <bool> imu-calibration-invert-y: false;
-    in property <bool> imu-calibration-swap-xy: false;
-    in property <string> imu-calibration-step-text: "";
-    in property <string> imu-calibration-primary-button-text: "Next";
-    in property <bool> imu-calibration-show-axis-controls: false;
-    callback imu-calibration-calibrate-level();
-    callback imu-calibration-toggle-invert-x();
-    callback imu-calibration-toggle-invert-y();
-    callback imu-calibration-toggle-swap-xy();
-    callback imu-calibration-primary();
+    in property <bool> motion-works: false;
+    in property <int> motion-pose: 1;
+    in property <float> motion-x: 0;
+    in property <float> motion-y: 0;
+    in property <int> motion-tilt: 0;
+    in property <bool> motion-set: false;
+    in property <string> motion-accel;
+    in property <string> motion-gyro;
+    in property <bool> motion-invert-x: false;
+    in property <bool> motion-invert-y: false;
+    in property <bool> motion-swap: false;
+    callback open-motion();
+    callback motion-primary();
+    callback motion-back();
+    callback motion-change(int);
 
     // --- Update ---
     in property <string> update-body: "Click next to scan for networks";
@@ -316,7 +332,6 @@ export global UiState {
     callback menu-toggle-dimming();
     callback menu-toggle-led();
     callback open-settings();
-    callback open-input-calibration();
     callback open-pairing();
     callback open-about();
     callback menu-shutdown();
@@ -325,9 +340,6 @@ export global UiState {
     callback settings-changed();
     // Pairing
     callback pairing-action();
-    // Input Calibration
-    callback input-calibration-primary();
-    callback input-calibration-secondary();
     // About
     callback about-check-updates();
     callback about-back();
@@ -337,9 +349,6 @@ export global UiState {
     callback extras-refresh();
     callback extras-factory-reset();
     callback extras-shipping-mode();
-    // IMU Calibration
-    callback open-imu-calibration();
-    callback imu-calibration-back();
     // Update
     callback update-primary();
     callback update-secondary();
@@ -416,7 +425,7 @@ export component AppWindow inherits Window {
     // Viewport layout grid:
     // Y= 1:  [splash/charge] (X=0)
     // Y= 0:  [bms] (X=-1)  <-  [stats] (X=0)  ->  [board-lights] (X=1)
-    // Y=-1:  [menu] (X=0)  ->  [settings/calibration/pairing/about] (X=1)  ->  [update] (X=2)
+    // Y=-1:  [menu] (X=0)  ->  [settings/inputs/pairing/about] (X=1)  ->  [update] (X=2)
     // Live stats->menu drag, as a fraction of the screen height (0 .. -1).
     // Held at its last value after a committing release until the screen
     // change from the firmware lands, so the view does not bounce in between.
@@ -445,10 +454,15 @@ export component AppWindow inherits Window {
     pure function screen-x(s: Screen) -> int {
         if (s == Screen.settings) { return 1; }
         if (s == Screen.wifi) { return 1; }
-        if (s == Screen.input-calibration) { return 1; }
+        if (s == Screen.inputs) { return 1; }
+        if (s == Screen.input-calibration) { return 2; }
+        if (s == Screen.stick-curve) { return 2; }
+        if (s == Screen.button) { return 2; }
+        if (s == Screen.button-action) { return 3; }
         if (s == Screen.pairing) { return 2; }
         if (s == Screen.about) { return 1; }
-        if (s == Screen.imu-calibration) { return 1; }
+        if (s == Screen.motion) { return 1; }
+        if (s == Screen.motion-details) { return 2; }
         if (s == Screen.boards) { return 1; }
         if (s == Screen.board-lights) { return 1; }
         if (s == Screen.bms) { return -1; }
@@ -484,6 +498,10 @@ export component AppWindow inherits Window {
         if (self.active-screen == Screen.stats) {
             root.menu-focus-index = -1;
             UiState.scroll-offset-y = 0px;
+        }
+        if (self.active-screen == Screen.menu) {
+            root.inputs-focus-index = -1;
+            root.inputs-scroll-y = 0px;
         }
         root.screen-loaded = false;
         root.is-animating = false;
@@ -556,6 +574,9 @@ export component AppWindow inherits Window {
 
     // All screen controls bubble the double-click/Escape gesture here.
     property <int> menu-focus-index: -1;
+    property <int> inputs-focus-index: -1;
+    property <length> inputs-scroll-y;
+    property <int> button-focus-row;
     navigation-root := FocusScope {
     width: 100%; height: 100%;
     focus-on-tab-navigation: false;
@@ -595,8 +616,13 @@ export component AppWindow inherits Window {
         }
         else if (UiState.screen == Screen.menu) { UiState.menu-back(); }
         else if (UiState.screen == Screen.settings) { UiState.settings-save(); }
-        else if (UiState.screen == Screen.input-calibration) { UiState.input-calibration-secondary(); }
-        else if (UiState.screen == Screen.imu-calibration) { UiState.imu-calibration-back(); }
+        else if (UiState.screen == Screen.input-calibration) { UiState.input-calibration-back(); }
+        else if (UiState.screen == Screen.inputs) { UiState.screen = Screen.menu; }
+        else if (UiState.screen == Screen.stick-curve) { UiState.screen = Screen.inputs; }
+        else if (UiState.screen == Screen.button) { UiState.screen = UiState.only-button ? Screen.menu : Screen.inputs; }
+        else if (UiState.screen == Screen.button-action) { UiState.screen = Screen.button; }
+        else if (UiState.screen == Screen.motion) { UiState.motion-back(); }
+        else if (UiState.screen == Screen.motion-details) { UiState.screen = Screen.motion; }
         else if (UiState.screen == Screen.pairing) { UiState.pairing-action(); }
         else if (UiState.screen == Screen.boards) { UiState.boards-back(); }
         else if (UiState.screen == Screen.board-lights) { UiState.board-lights-back(); }
@@ -612,7 +638,7 @@ export component AppWindow inherits Window {
             else { UiState.wifi-back(); }
         }
         else if (UiState.screen == Screen.charge) { UiState.charge-tapped(); }
-        else if (UiState.screen == Screen.stats && UiState.double-press-index == 1) { UiState.stats-swiped-down(); }
+        else if (UiState.screen == Screen.stats && UiState.double-press-opens-menu) { UiState.stats-swiped-down(); }
         return accept;
     }
 
@@ -701,18 +727,27 @@ export component AppWindow inherits Window {
         scroll-offset-y <=> UiState.scroll-offset-y;
         reset-scroll: UiState.screen == Screen.stats;
         imu-supported: UiState.imu-supported;
-        joystick-supported: UiState.joystick-supported;
+        only-button: UiState.only-button;
+        inputs-supported: UiState.joystick-supported || UiState.button-supported
+            || UiState.button2-name != "" || UiState.button3-name != "";
         back => { UiState.menu-back(); }
         connect => { UiState.menu-connect(); }
         pocket-mode => { UiState.menu-pocket-mode(); }
         toggle-dimming => { UiState.menu-toggle-dimming(); }
         toggle-led => { UiState.menu-toggle-led(); }
         settings => { UiState.open-settings(); }
-        calibration => { UiState.open-input-calibration(); }
+        inputs => {
+            if (UiState.only-button) {
+                root.button-focus-row = 0;
+                UiState.open-button(0);
+            } else {
+                UiState.open-inputs();
+            }
+        }
         pairing => { UiState.open-pairing(); }
         about => { UiState.open-about(); }
         wifi => { UiState.open-wifi(); }
-        imu-calibration => { UiState.open-imu-calibration(); }
+        motion => { UiState.open-motion(); }
         shutdown => { UiState.menu-shutdown(); }
     }
 
@@ -729,10 +764,6 @@ export component AppWindow inherits Window {
         x: root.page-x(Screen.settings);
         y: root.native-capture-active ? 0px : (screen-y(Screen.settings) - root.view-y) * self.height;
         brightness <=> UiState.brightness;
-        double-press-index <=> UiState.double-press-index;
-        double-hold-index <=> UiState.double-hold-index;
-        button2-actions <=> UiState.button2-actions;
-        button3-actions <=> UiState.button3-actions;
         rotation-index <=> UiState.rotation-index;
         auto-off-index <=> UiState.auto-off-index;
         temp-units-index <=> UiState.temp-units-index;
@@ -743,11 +774,6 @@ export component AppWindow inherits Window {
         haptics-supported: UiState.haptics-supported;
         haptics <=> UiState.haptics;
 
-        double-press-options: UiState.double-press-options;
-        double-hold-options: UiState.double-hold-options;
-        button-role-options: UiState.button-role-options;
-        button2-name: UiState.button2-name;
-        button3-name: UiState.button3-name;
         rotation-options: UiState.rotation-options;
         auto-off-options: UiState.auto-off-options;
         temp-units-options: UiState.temp-units-options;
@@ -838,6 +864,34 @@ export component AppWindow inherits Window {
         back => { UiState.screen = Screen.stats; }
     }
 
+    if UiState.screen == Screen.inputs || root.previous-screen == Screen.inputs: InputsScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.inputs;
+        navigation-active: UiState.screen == Screen.inputs;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.inputs);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.inputs) - root.view-y) * self.height;
+        has-x: UiState.joystick-x-supported;
+        has-y: UiState.joystick-y-supported;
+        calibration-needed: UiState.calibration-needed;
+        expo: UiState.expo-value;
+        invert-x: UiState.invert-x;
+        invert-y: UiState.invert-y;
+        has-button: UiState.button-supported;
+        button2-name: UiState.button2-name;
+        button3-name: UiState.button3-name;
+        focus-index <=> root.inputs-focus-index;
+        scroll-offset-y <=> root.inputs-scroll-y;
+        calibrate => { UiState.open-input-calibration(); }
+        curve => { UiState.screen = Screen.stick-curve; }
+        toggle-invert(vertical) => { UiState.invert-stick(vertical); }
+        button(index) => {
+            root.button-focus-row = 0;
+            UiState.open-button(index);
+        }
+        back => { UiState.screen = Screen.menu; }
+    }
+
     if UiState.screen == Screen.input-calibration || root.previous-screen == Screen.input-calibration: InputCalibrationScreen {
         visible: !root.native-capture-active || root.native-capture-screen == Screen.input-calibration;
         navigation-active: UiState.screen == Screen.input-calibration;
@@ -845,21 +899,57 @@ export component AppWindow inherits Window {
         height: 100%;
         x: root.page-x(Screen.input-calibration);
         y: root.native-capture-active ? 0px : (screen-y(Screen.input-calibration) - root.view-y) * self.height;
-        readout-text: UiState.input-calibration-readout;
-        step-text: UiState.input-calibration-step;
-        primary-text: UiState.input-calibration-primary-text;
-        measuring: UiState.input-calibration-measuring;
-        joystick-x: UiState.joystick-x;
-        joystick-y: UiState.joystick-y;
-        show-expo-slider: UiState.show-expo-slider;
-        show-invert-switch: UiState.show-invert-switch;
-        x-axis-supported: UiState.joystick-x-supported;
-        y-axis-supported: UiState.joystick-y-supported;
-        expo-value <=> UiState.expo-value;
-        invert-x <=> UiState.invert-x;
-        invert-y <=> UiState.invert-y;
+        step: UiState.input-calibration-step;
+        ready: UiState.input-calibration-ready;
+        has-x: UiState.joystick-x-supported;
+        has-y: UiState.joystick-y-supported;
+        stick-x: UiState.stick-x;
+        stick-y: UiState.stick-y;
+        deadzone: UiState.input-calibration-deadzone;
         primary => { UiState.input-calibration-primary(); }
-        secondary => { UiState.input-calibration-secondary(); }
+        back => { UiState.input-calibration-back(); }
+    }
+
+    if UiState.screen == Screen.stick-curve || root.previous-screen == Screen.stick-curve: StickCurveScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.stick-curve;
+        navigation-active: UiState.screen == Screen.stick-curve;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.stick-curve);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.stick-curve) - root.view-y) * self.height;
+        has-x: UiState.joystick-x-supported;
+        has-y: UiState.joystick-y-supported;
+        push: UiState.stick-push;
+        expo <=> UiState.expo-value;
+        back => { UiState.screen = Screen.inputs; }
+    }
+
+    if UiState.screen == Screen.button || root.previous-screen == Screen.button: ButtonScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.button;
+        navigation-active: UiState.screen == Screen.button;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.button);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.button) - root.view-y) * self.height;
+        name: UiState.button-name;
+        rows: UiState.button-rows;
+        focus-row <=> root.button-focus-row;
+        edit(gesture) => { UiState.open-button-action(gesture); }
+        back => { UiState.screen = UiState.only-button ? Screen.menu : Screen.inputs; }
+    }
+
+    if UiState.screen == Screen.button-action || root.previous-screen == Screen.button-action: ButtonActionScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.button-action;
+        navigation-active: UiState.screen == Screen.button-action;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.button-action);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.button-action) - root.view-y) * self.height;
+        gesture: UiState.button-gesture;
+        options: UiState.button-options;
+        current: UiState.button-option;
+        choose(index) => { UiState.choose-button-action(index); }
+        back => { UiState.screen = Screen.button; }
     }
 
     if UiState.screen == Screen.about || root.previous-screen == Screen.about: AboutScreen {
@@ -930,35 +1020,39 @@ export component AppWindow inherits Window {
         back => { UiState.game-back(); }
     }
 
-    if UiState.screen == Screen.imu-calibration || root.previous-screen == Screen.imu-calibration: ImuCalibrationScreen {
-        visible: !root.native-capture-active || root.native-capture-screen == Screen.imu-calibration;
-        navigation-active: UiState.screen == Screen.imu-calibration;
+    if UiState.screen == Screen.motion || root.previous-screen == Screen.motion: MotionScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.motion;
+        navigation-active: UiState.screen == Screen.motion;
         width: 100%;
         height: 100%;
-        x: root.page-x(Screen.imu-calibration);
-        y: root.native-capture-active ? 0px : (screen-y(Screen.imu-calibration) - root.view-y) * self.height;
-        accel-x: UiState.imu-calibration-accel-x;
-        accel-y: UiState.imu-calibration-accel-y;
-        accel-z: UiState.imu-calibration-accel-z;
-        gyro-x: UiState.imu-calibration-gyro-x;
-        gyro-y: UiState.imu-calibration-gyro-y;
-        gyro-z: UiState.imu-calibration-gyro-z;
-        accel-text: UiState.imu-calibration-accel-text;
-        gyro-text: UiState.imu-calibration-gyro-text;
-        event-text: UiState.imu-calibration-event-text;
-        imu-enabled: UiState.imu-calibration-enabled;
-        imu-invert-x: UiState.imu-calibration-invert-x;
-        imu-invert-y: UiState.imu-calibration-invert-y;
-        imu-swap-xy: UiState.imu-calibration-swap-xy;
-        step-text: UiState.imu-calibration-step-text;
-        primary-button-text: UiState.imu-calibration-primary-button-text;
-        show-axis-controls: UiState.imu-calibration-show-axis-controls;
-        calibrate-level => { UiState.imu-calibration-calibrate-level(); }
-        toggle-invert-x => { UiState.imu-calibration-toggle-invert-x(); }
-        toggle-invert-y => { UiState.imu-calibration-toggle-invert-y(); }
-        toggle-swap-xy => { UiState.imu-calibration-toggle-swap-xy(); }
-        primary => { UiState.imu-calibration-primary(); }
-        back => { UiState.imu-calibration-back(); }
+        x: root.page-x(Screen.motion);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.motion) - root.view-y) * self.height;
+        works: UiState.motion-works;
+        supported: UiState.imu-supported;
+        pose: UiState.motion-pose;
+        tilt-x: UiState.motion-x;
+        tilt-y: UiState.motion-y;
+        tilt: UiState.motion-tilt;
+        level-set: UiState.motion-set;
+        primary => { UiState.motion-primary(); }
+        details => { UiState.screen = Screen.motion-details; }
+        back => { UiState.motion-back(); }
+    }
+
+    if UiState.screen == Screen.motion-details || root.previous-screen == Screen.motion-details: MotionDetailsScreen {
+        visible: !root.native-capture-active || root.native-capture-screen == Screen.motion-details;
+        navigation-active: UiState.screen == Screen.motion-details;
+        width: 100%;
+        height: 100%;
+        x: root.page-x(Screen.motion-details);
+        y: root.native-capture-active ? 0px : (screen-y(Screen.motion-details) - root.view-y) * self.height;
+        accel: UiState.motion-accel;
+        gyro: UiState.motion-gyro;
+        invert-x: UiState.motion-invert-x;
+        invert-y: UiState.motion-invert-y;
+        swap: UiState.motion-swap;
+        change(what) => { UiState.motion-change(what); }
+        back => { UiState.screen = Screen.motion; }
     }
 
     if UiState.screen == Screen.update || root.previous-screen == Screen.update: UpdateScreen {
@@ -1060,7 +1154,7 @@ export component AppWindow inherits Window {
     if UiState.calibration-prompt && UiState.boot-notice == "" && UiState.operation-error == "": WelcomeDialog {
         confirmed => {
             UiState.calibration-prompt = false;
-            UiState.screen = Screen.input-calibration;
+            UiState.open-input-calibration();
         }
         cancelled => { UiState.calibration-prompt = false; }
     }

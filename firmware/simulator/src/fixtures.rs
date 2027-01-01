@@ -9,13 +9,13 @@ use pm_screens::{
     ui::color_utils::generate_color_slider_track,
 };
 use pm_ui::{
-    BmsCell, BmsRow, ColorSliderGenerator, DisplayTouchPoint, Navigation, PairedBoard, Screen, StatEntry, Theme,
-    UiState, WifiNetwork,
+    BmsCell, BmsRow, ColorSliderGenerator, DisplayTouchPoint, GestureAction, Navigation, PairedBoard, Screen,
+    StatEntry, Theme, UiState, WifiNetwork,
     slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel, platform::Key},
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 39] = [
+pub const SCENARIOS: [&str; 44] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
@@ -28,8 +28,13 @@ pub const SCENARIOS: [&str; 39] = [
     "pairing",
     "wifi",
     "wifi-keyboard",
+    "inputs",
     "input-calibration",
-    "imu-calibration",
+    "stick-curve",
+    "button",
+    "button-action",
+    "motion",
+    "motion-details",
     "about",
     "update",
     "charge",
@@ -53,7 +58,7 @@ pub const SCENARIOS: [&str; 39] = [
     "bms-focus",
     "header-focus",
     "keyboard-focus",
-    "switch-focus",
+    "inputs-focus",
     "shutdown-focus",
 ];
 
@@ -170,7 +175,6 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_led_mode_label("Off".into());
     state.set_secondary_stat_left_label("Temp".into());
     state.set_version_info("Version: simulator\nType: desktop\nHardware: simulated".into());
-    state.set_imu_calibration_step_text("Press Next to begin simulated calibration".into());
     state.set_vehicle_type(1);
     state.set_lights_on(true);
     state.set_high_beam_supported(true);
@@ -181,12 +185,21 @@ fn initialize(ui: &Ui, controls: Controls) {
     state.set_theme_h(207.0);
     state.set_theme_s(86.0);
     state.set_theme_l(95.0);
-    state.set_double_press_options(strings(&["None", "Open menu", "Z button"]));
-    state.set_double_hold_options(strings(&["None", "Menu / back", "Next stat", "Z button"]));
-    state.set_button_role_options(strings(&["None", "Menu / back", "Next stat", "Z button", "Select", "C button"]));
     let [button2, button3] = pm_board::EXTRA_BUTTONS.map(|button| button.map_or("", |button| button.name));
     state.set_button2_name(button2.into());
     state.set_button3_name(button3.into());
+    let row = |gesture, action: &str, fixed| GestureAction { gesture, action: action.into(), fixed };
+    let rows = [
+        row(1, "Open menu", false),
+        row(2, "Z button", false),
+        row(0, "Press: select or C button", true),
+        row(3, "Hold 1 s: power off", true),
+    ];
+    state.set_button_name("Primary button".into());
+    state.set_button_rows(model(rows.into()));
+    state.set_button_gesture(2);
+    state.set_button_options(strings(&["None", "Menu / back", "Next stat", "Z button"]));
+    state.set_button_option(3);
     state.set_rotation_options(strings(&["0°", "90°", "180°", "270°"]));
     state.set_auto_off_options(strings(&["Never", "1 minute", "5 minutes", "10 minutes"]));
     state.set_temp_units_options(strings(&["Celsius", "Fahrenheit"]));
@@ -258,11 +271,11 @@ fn show_telemetry(ui: &Ui, c: Controls) {
     state.set_remote_charging(c.charging);
     state.set_charge_percent(c.remote_battery);
     state.set_board_battery(format!("{:.0}%", c.battery).into());
-    state.set_joystick_x(0.0);
-    state.set_joystick_y(0.0);
-    state.set_input_calibration_readout("X: 0.00 | Y: 0.00".into());
-    state.set_imu_calibration_accel_z(1.0);
-    state.set_imu_calibration_accel_text("A: X=0.00 Y=0.00 Z=1.00".into());
+    state.set_input_calibration_ready(true);
+    state.set_motion_works(true);
+    state.set_motion_pose(0);
+    state.set_motion_accel("0.00  0.00  1.00".into());
+    state.set_motion_gyro("0  0  0".into());
     state.set_secondary_stat_left_value("32°C".into());
 }
 
@@ -275,8 +288,13 @@ fn target(name: &str) -> Screen {
         "bms" | "bms-focus" => Screen::Bms,
         "pairing" => Screen::Pairing,
         "wifi" | "wifi-keyboard" | "keyboard-focus" => Screen::Wifi,
-        "input-calibration" | "switch-focus" => Screen::InputCalibration,
-        "imu-calibration" => Screen::ImuCalibration,
+        "inputs" | "inputs-focus" => Screen::Inputs,
+        "input-calibration" => Screen::InputCalibration,
+        "stick-curve" => Screen::StickCurve,
+        "button" => Screen::Button,
+        "button-action" => Screen::ButtonAction,
+        "motion" => Screen::Motion,
+        "motion-details" => Screen::MotionDetails,
         "about" => Screen::About,
         "update" => Screen::Update,
         "charge" | "charge-full" | "charge-estimate" | "charge-no-current" => Screen::Charge,
@@ -326,7 +344,6 @@ pub fn render(name: &str) -> Frame {
     match name {
         "charge-full" => state.set_charge_label("Charged".into()),
         "charge-estimate" => state.set_charge_time_estimate("About 40 min remaining".into()),
-        "switch-focus" => state.set_show_invert_switch(true),
         "boards-empty" => boards(&ui, false),
         "wifi-keyboard" | "keyboard-focus" => {
             edit_wifi(&ui, true);
@@ -394,7 +411,7 @@ fn move_focus(ui: &Ui, name: &str) {
                 ui.key(Key::Tab);
             }
         }
-        "switch-focus" => {} // The page starts at its first switch.
+        "inputs-focus" => ui.key(Key::Tab),
         _ => {
             // Pages start at the first control below Back.
             let (options, color) = (name.contains("-options-"), name.contains("-color-"));
@@ -403,7 +420,7 @@ fn move_focus(ui: &Ui, name: &str) {
             }
             if options || color {
                 ui.key(Key::Return);
-                for _ in 0..if color { 9 } else { 1 } {
+                for _ in 0..if color { 8 } else { 1 } {
                     ui.key(Key::Tab);
                     ui.advance_ms(300);
                 }

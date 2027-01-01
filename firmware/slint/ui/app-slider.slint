@@ -8,9 +8,13 @@ export component AppSlider inherits Rectangle {
     in property <float> minimum: 0;
     in property <float> maximum: 100;
     in property <float> step: (root.maximum - root.minimum) / 50;
+    // A drag stops only at whole steps.
+    in property <bool> snap: false;
     in property <bool> first-in-group: false;
     in property <bool> last-in-group: false;
     out property <bool> held: touch.pressed;
+    // The stick changes the value.
+    out property <bool> editing: nav.editing;
     // Only for changes by the user.
     callback edited;
     nav := NavigationFocus {
@@ -73,7 +77,7 @@ export component AppSlider inherits Rectangle {
         border-color: nav.has-focus ? Theme.focus-color : Theme.text;
         
         // Position logic
-        x: round(((root.value - root.minimum) / (root.maximum - root.minimum) * (parent.width - self.width)) / 1px) * 1px;
+        x: round(((clamp(root.value, root.minimum, root.maximum) - root.minimum) / (root.maximum - root.minimum) * (parent.width - self.width)) / 1px) * 1px;
         y: round((parent.height - self.height) / 1px / 2) * 1px;
     }
     
@@ -96,7 +100,8 @@ export component AppSlider inherits Rectangle {
             if span > 0 {
                 let diff = self.mouse-x - self.start-x;
                 let drag-val = (diff / span) * (root.maximum - root.minimum);
-                root.value = Math.max(root.minimum, Math.min(root.maximum, self.start-val + drag-val));
+                let next = clamp(self.start-val + drag-val, root.minimum, root.maximum);
+                root.value = root.snap ? root.minimum + Math.round((next - root.minimum) / root.step) * root.step : next;
                 root.edited();
             }
         }

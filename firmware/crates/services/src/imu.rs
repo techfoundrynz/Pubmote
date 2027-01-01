@@ -89,6 +89,10 @@ pub fn imu_driver_is_initialized() -> bool {
 pub async fn imu_driver_get_raw_data() -> ImuData {
     if IMU_ENABLED { SENSOR.lock().await.get_data().await } else { ImuData::default() }
 }
+/// The last reading of the task, in the axes of the chip.
+pub fn imu_latest_raw() -> Option<ImuData> {
+    LATEST.get()
+}
 /// The last reading of the task, in the axes of the remote and with the calibration of now.
 pub fn imu_latest_data() -> Option<ImuData> {
     LATEST.get().map(|data| calibrate(data, &settings_get_imu()))

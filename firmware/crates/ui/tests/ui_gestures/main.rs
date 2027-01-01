@@ -20,7 +20,7 @@ slint::slint! {
     import { AppSlider } from "../../../../slint/ui/app-slider.slint";
     import { AppSwitch } from "../../../../slint/ui/app-switch.slint";
     import { ColorSlider } from "../../../../slint/ui/color-slider.slint";
-    import { SettingsScreen, ButtonActions } from "../../../../slint/ui/settings.slint";
+    import { SettingsScreen } from "../../../../slint/ui/settings.slint";
     import { Navigation } from "../../../../slint/ui/navigation-focus.slint";
     import { Page } from "../../../../slint/ui/page.slint";
     import { Keyboard } from "../../../../slint/ui/keyboard.slint";
@@ -147,20 +147,15 @@ slint::slint! {
     export component SettingsNavigationTest inherits Window {
         width: 466px; height: 466px;
         in-out property <int> page <=> settings.current-page;
-        out property <string> caption: settings.subtitle;
-        in-out property <ButtonActions> actions <=> settings.button3-actions;
-        out property <int> double-press: root.actions.double-press;
+        out property <int> rotation <=> settings.rotation-index;
         out property <float> brightness <=> settings.brightness;
         in property <bool> connection-alerts-supported <=> settings.connection-alerts-supported;
         out property <bool> connection-alerts <=> settings.connection-alerts;
         in property <bool> haptics-supported <=> settings.haptics-supported;
         out property <bool> haptics <=> settings.haptics;
         out property <int> saved: 0;
-        in property <string> button3-name <=> settings.button3-name;
         settings := SettingsScreen {
             width: 100%; height: 100%;
-            double-press-options: ["None", "Menu"];
-            button-role-options: ["None", "Menu", "Select", "Next"];
             rotation-options: ["0", "90"];
             auto-off-options: ["Off", "On"];
             temp-units-options: ["C", "F"];
@@ -480,13 +475,13 @@ fn stats_double_press_defaults_to_menu_and_respects_none() {
     state.on_stats_swiped_down(move || count.set(count.get() + 1));
     app.show().unwrap();
     initialize_focus(&app, &w);
-    assert_eq!(state.get_double_press_index(), 1, "Default is Open menu");
+    assert!(state.get_double_press_opens_menu(), "Default is Open menu");
     key(&app, Escape);
     assert_eq!(menus.get(), 1);
-    state.set_double_press_index(0);
+    state.set_double_press_opens_menu(false);
     key(&app, Escape);
     assert_eq!(menus.get(), 1, "None disables the ride-screen double press");
-    state.set_double_press_index(1);
+    state.set_double_press_opens_menu(true);
     key(&app, Escape);
     assert_eq!(menus.get(), 2, "Open menu can be re-enabled");
 }
@@ -583,42 +578,19 @@ fn dual_axis_navigation_edits_values_and_changes_pages_without_wrapping() {
     settings.show().unwrap();
     initialize_focus(&settings, &w);
     key(&settings, DownArrow); // page dots
-    for expected in 1..8 {
+    for expected in 1..7 {
         key(&settings, RightArrow); // changes page without entering editing
         settle(&w);
         assert_eq!(settings.get_page(), expected);
     }
     key(&settings, RightArrow);
-    assert_eq!(settings.get_page(), 7);
-    for expected in (0..7).rev() {
+    assert_eq!(settings.get_page(), 6);
+    for expected in (0..6).rev() {
         key(&settings, LeftArrow);
         settle(&w);
         assert_eq!(settings.get_page(), expected);
     }
     key(&settings, LeftArrow);
-    assert_eq!(settings.get_page(), 0);
-    settings.set_page(1);
-    assert_eq!(settings.get_caption(), "Primary button");
-    // A remote with another button has one page more, with its name.
-    settings.set_button3_name("Wheel press".into());
-    settings.set_page(2);
-    assert_eq!(settings.get_caption(), "Wheel press");
-    settings.set_page(3);
-    assert_eq!(settings.get_caption(), "Screen rotation");
-    settings.set_page(0);
-    settle(&w);
-    for expected in 1..9 {
-        key(&settings, RightArrow);
-        settle(&w);
-        assert_eq!(settings.get_page(), expected);
-    }
-    key(&settings, RightArrow);
-    assert_eq!(settings.get_page(), 8);
-    for _ in 0..8 {
-        key(&settings, LeftArrow);
-    }
-    settings.set_button3_name("".into());
-    settle(&w);
     assert_eq!(settings.get_page(), 0);
     key(&settings, UpArrow); // brightness
     key(&settings, UpArrow); // Back
@@ -771,7 +743,7 @@ fn page_selector_reaches_every_settings_page_and_back() {
     key(&ui, Return);
     key(&ui, Tab); // footer page selector
     key(&ui, Return);
-    for expected in 1..8 {
+    for expected in 1..7 {
         key(&ui, Tab);
         // Finish the page animation so visibility is representative.
         std::thread::sleep(std::time::Duration::from_millis(260));
@@ -779,12 +751,12 @@ fn page_selector_reaches_every_settings_page_and_back() {
         assert_eq!(ui.get_page(), expected);
     }
     key(&ui, Tab);
-    assert_eq!(ui.get_page(), 7);
+    assert_eq!(ui.get_page(), 6);
     key(&ui, Return); // leave selector editing
     for _ in 0..10 {
         key(&ui, Tab);
     }
-    assert_eq!(ui.get_page(), 7, "Down stops at the footer page selector");
+    assert_eq!(ui.get_page(), 6, "Down stops at the footer page selector");
     key(&ui, Backtab); // theme color
     key(&ui, Backtab); // header save/back
     assert_eq!(ui.get_saved(), 1);
@@ -1045,8 +1017,8 @@ fn single_axis_reaches_scrolled_menu_actions_and_every_keyboard_key() {
     track!(on_menu_toggle_dimming, "dimming");
     track!(on_menu_toggle_led, "led");
     track!(on_open_settings, "settings");
-    track!(on_open_input_calibration, "inputs");
-    track!(on_open_imu_calibration, "imu");
+    track!(on_open_inputs, "inputs");
+    track!(on_open_motion, "motion");
     track!(on_open_pairing, "pairing");
     track!(on_open_wifi, "wifi");
     track!(on_open_about, "about");
@@ -1217,36 +1189,27 @@ fn reversing_swipes_cancels_page_and_menu_navigation() {
     probe.hide().unwrap();
 }
 
-/// The rows of a button fill most of its page.
 #[test]
 fn a_swipe_over_a_dropdown_changes_the_page_and_a_tap_opens_it() {
     slint::platform::set_platform(Box::new(Platform)).unwrap();
     let w = window();
     let ui = SettingsNavigationTest::new().unwrap();
-    ui.set_button3_name("Wheel press".into());
     ui.show().unwrap();
     // The first swipe goes over the slider's page, below the slider.
-    for (y, page) in [(350., 1), (264., 2), (182., 3)] {
+    for (y, page) in [(350., 1), (264., 2)] {
         swipe(&ui, &[(400., y), (380., y), (100., y), (100., y)]);
         settle(&w);
         assert_eq!(ui.get_page(), page);
     }
-    for y in [141., 223., 305., 387.] {
-        ui.set_page(2);
-        settle(&w);
-        swipe(&ui, &[(60., y), (80., y), (380., y), (380., y)]);
-        settle(&w);
-        assert_eq!(ui.get_page(), 1, "{y}");
-    }
-    ui.set_page(2);
+    swipe(&ui, &[(60., 264.), (80., 264.), (380., 264.), (380., 264.)]);
     settle(&w);
-    assert_eq!(ui.get_double_press(), 0);
-    swipe(&ui, &[(200., 223.), (202., 223.)]);
+    assert_eq!(ui.get_page(), 1);
+    swipe(&ui, &[(200., 264.), (202., 264.)]);
     settle(&w);
     // The list is in the middle of the panel. Its second row:
-    swipe(&ui, &[(200., 201.), (200., 201.)]);
+    swipe(&ui, &[(200., 290.), (200., 290.)]);
     settle(&w);
-    assert_eq!((ui.get_page(), ui.get_double_press()), (2, 1));
+    assert_eq!((ui.get_page(), ui.get_rotation()), (1, 1));
     ui.hide().unwrap();
 }
 

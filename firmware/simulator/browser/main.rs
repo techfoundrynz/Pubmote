@@ -10,7 +10,12 @@ use std::{
 };
 use web_time::Instant;
 
+const DOUBLE_PRESS: [&str; 3] = ["None", "Open menu", "Z button"];
+const DOUBLE_HOLD: [&str; 4] = ["None", "Menu / back", "Next stat", "Z button"];
+
 thread_local! {
+    /// Of a double press, and of one that is held.
+    static BUTTON_OPTIONS: RefCell<[usize; 2]> = const { RefCell::new([1, 3]) };
     static LAST_KEY: RefCell<Option<(usize, usize, Instant)>> = const { RefCell::new(None) };
     static BASELINE: Cell<bool> = const { Cell::new(false) };
 }
@@ -107,6 +112,20 @@ fn apply_settings(ui: &ComponentInstance) {
         )),
     );
 }
+fn button_rows(ui: &ComponentInstance) {
+    let [press, hold] = BUTTON_OPTIONS.with_borrow(|options| *options);
+    let row = |gesture: i32, action: &str, fixed: bool| {
+        record(&[("gesture", gesture.into()), ("action", text(action)), ("fixed", fixed.into())])
+    };
+    let rows = vec![
+        row(1, DOUBLE_PRESS[press], false),
+        row(2, DOUBLE_HOLD[hold], false),
+        row(0, "Press: select or C button", true),
+        row(3, "Hold 1 s: power off", true),
+    ];
+    set(ui, "button-rows", list(rows));
+    set(ui, "double-press-opens-menu", press == 1);
+}
 fn boards(ui: &ComponentInstance, paired: bool) {
     set(
         ui,
@@ -149,6 +168,7 @@ fn edit_wifi(ui: &ComponentInstance, secret: bool) {
 /// Every service action is explicit; an added firmware callback fails the smoke test
 /// instead of silently becoming an inert button.
 fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args: &[Value]) {
+    let first = || args.first().cloned().unwrap_or_default();
     match name {
         "screen-changed" | "extras-refresh" => {
             set(ui, "shipping-mode-supported", true);
@@ -178,14 +198,34 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             }
         }
         "menu-back" | "board-lights-back" => screen(ui, "stats"),
-        "stats-swiped-down"
-        | "about-back"
-        | "boards-back"
-        | "wifi-back"
-        | "input-calibration-secondary"
-        | "imu-calibration-back" => screen(ui, "menu"),
+        "stats-swiped-down" | "about-back" | "boards-back" | "wifi-back" => screen(ui, "menu"),
         "open-settings" => screen(ui, "settings"),
-        "open-input-calibration" => screen(ui, "input-calibration"),
+        "open-inputs" => screen(ui, "inputs"),
+        "open-input-calibration" => {
+            set(ui, "input-calibration-step", 0);
+            set(ui, "input-calibration-ready", true);
+            screen(ui, "input-calibration");
+        }
+        "invert-stick" => {
+            let name = if boolean(first()) { "invert-y" } else { "invert-x" };
+            set(ui, name, !boolean(get(ui, name)));
+        }
+        "open-button" => screen(ui, "button"),
+        "open-button-action" => {
+            let gesture = number(first()) as i32;
+            let hold = gesture == 2;
+            set(ui, "button-gesture", gesture);
+            set(ui, "button-options", strings(if hold { &DOUBLE_HOLD } else { &DOUBLE_PRESS }));
+            set(ui, "button-option", BUTTON_OPTIONS.with_borrow(|options| options[hold as usize] as i32));
+            screen(ui, "button-action");
+        }
+        "choose-button-action" => {
+            BUTTON_OPTIONS.with_borrow_mut(|options| {
+                options[(number(get(ui, "button-gesture")) == 2.0) as usize] = number(first()) as usize;
+            });
+            button_rows(ui);
+            screen(ui, "button");
+        }
         "open-pairing" => screen(ui, "boards"),
         "open-board-lights" => screen(ui, "board-lights"),
         "toggle-board-lights" => set(ui, "lights-on", !boolean(get(ui, "lights-on"))),
@@ -195,7 +235,21 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             wifi_scan(ui);
             screen(ui, "wifi");
         }
-        "open-imu-calibration" => screen(ui, "imu-calibration"),
+        "open-motion" => {
+            set(ui, "motion-set", false);
+            screen(ui, "motion");
+        }
+        "motion-back" if boolean(get(ui, "motion-set")) => set(ui, "motion-set", false),
+        "motion-back" => screen(ui, "menu"),
+        "motion-primary" if boolean(get(ui, "motion-set")) => screen(ui, "menu"),
+        "motion-primary" => set(ui, "motion-set", true),
+        "motion-change" => {
+            let names = ["motion-invert-x", "motion-invert-y", "motion-swap"];
+            match names.get(number(first()) as usize) {
+                Some(name) => set(ui, name, !boolean(get(ui, name))),
+                None => names.iter().for_each(|name| set(ui, name, false)),
+            }
+        }
         "open-extras" => screen(ui, "extras"),
         "extras-back" => screen(ui, "about"),
         "open-games" => screen(ui, "games"),
@@ -292,37 +346,17 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
         "retry-ble-scan" => {
             set(ui, "discovered-devices", list(vec![record(&[("name", text("Simulated VESC")), ("index", 0.into())])]))
         }
-        "input-calibration-primary" => {
-            let active = !boolean(get(ui, "show-expo-slider"));
-            set(ui, "show-expo-slider", active);
-            set(ui, "show-invert-switch", active);
-            set(ui, "input-calibration-primary-text", text(if active { "Save" } else { "Start" }));
-            set(
-                ui,
-                "input-calibration-step",
-                text(if active { "Move the simulated joystick sliders" } else { "Calibration saved for this session" }),
-            );
-        }
-        "imu-calibration-primary" => {
-            let enabled = !boolean(get(ui, "imu-calibration-enabled"));
-            set(ui, "imu-calibration-enabled", enabled);
-            set(ui, "imu-calibration-show-axis-controls", enabled);
-            set(
-                ui,
-                "imu-calibration-step-text",
-                text(if enabled { "Simulated sensors active; press Next to finish" } else { "Calibration complete" }),
-            );
-        }
-        "imu-calibration-calibrate-level" => set(ui, "imu-calibration-event-text", text("Simulated level saved")),
-        "imu-calibration-toggle-invert-x" => {
-            set(ui, "imu-calibration-invert-x", !boolean(get(ui, "imu-calibration-invert-x")))
-        }
-        "imu-calibration-toggle-invert-y" => {
-            set(ui, "imu-calibration-invert-y", !boolean(get(ui, "imu-calibration-invert-y")))
-        }
-        "imu-calibration-toggle-swap-xy" => {
-            set(ui, "imu-calibration-swap-xy", !boolean(get(ui, "imu-calibration-swap-xy")))
-        }
+        "input-calibration-primary" => match number(get(ui, "input-calibration-step")) {
+            3.0 => {
+                set(ui, "calibration-needed", false);
+                screen(ui, "inputs");
+            }
+            step => set(ui, "input-calibration-step", step + 1.0),
+        },
+        "input-calibration-back" => match number(get(ui, "input-calibration-step")) {
+            0.0 => screen(ui, "inputs"),
+            step => set(ui, "input-calibration-step", step - 1.0),
+        },
         "about-refresh" => {}
         "about-check-updates" => {
             set(ui, "updates", strings(&["Simulator firmware"]));
@@ -456,6 +490,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         "boot-ready",
         "splash-visible",
         "imu-supported",
+        "motion-works",
         "connection-alerts-supported",
         "haptics-supported",
         "joystick-supported",
@@ -478,11 +513,15 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
         ("secondary-stat-left-label", "Temp"),
         ("secondary-stat-left-value", "32°C"),
         ("version-info", "Version: simulator\nType: desktop\nHardware: simulated"),
-        ("imu-calibration-step-text", "Press Next to begin simulated calibration"),
     ] {
         set(ui, name, text(value));
     }
     set(ui, "vehicle-type", 1);
+    set(ui, "button-name", text("Primary button"));
+    set(ui, "button-gesture", 2);
+    set(ui, "button-option", 3);
+    set(ui, "input-calibration-ready", true);
+    button_rows(ui);
     set(ui, "riding-brightness", 80);
     set(ui, "idle-brightness", 30);
     set(ui, "status-bar-brightness", 20);
@@ -490,8 +529,7 @@ pub(crate) fn initialize(ui: &ComponentInstance, controls: &ComponentInstance, w
     set(ui, "theme-s", 86);
     set(ui, "theme-l", 95);
     for (name, values) in [
-        ("double-press-options", vec!["None", "Open menu", "Z button"]),
-        ("double-hold-options", vec!["None", "Menu / back", "Next stat", "Z button"]),
+        ("button-options", DOUBLE_HOLD.to_vec()),
         ("rotation-options", vec!["0°", "90°", "180°", "270°"]),
         ("auto-off-options", vec!["Never", "1 minute", "5 minutes", "10 minutes"]),
         ("temp-units-options", vec!["Celsius", "Fahrenheit"]),
@@ -758,13 +796,18 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     }
     let x = number(prop("joystick-x"));
     let y = number(prop("joystick-y"));
-    set(ui, "joystick-x", x);
-    set(ui, "joystick-y", y);
-    set(ui, "input-calibration-readout", text(&format!("X: {x:.2} | Y: {y:.2}")));
-    set(ui, "imu-calibration-accel-x", x);
-    set(ui, "imu-calibration-accel-y", y);
-    set(ui, "imu-calibration-accel-z", 1.0);
-    set(ui, "imu-calibration-accel-text", text(&format!("A: X={x:.2} Y={y:.2} Z=1.00")));
+    for (name, position) in [("stick-x", x), ("stick-y", y)] {
+        let found = [("low-found", true.into()), ("high-found", true.into())];
+        let range = [("low", (-1.0).into()), ("high", 1.0.into()), ("position", position.into())];
+        set(ui, name, record(&range.into_iter().chain(found).collect::<Vec<_>>()));
+    }
+    let flat = x.hypot(y) < 0.08;
+    set(ui, "motion-x", x);
+    set(ui, "motion-y", y);
+    set(ui, "motion-tilt", x.hypot(y).min(1.0).asin().to_degrees().round());
+    set(ui, "motion-pose", if flat { 0 } else { 2 });
+    set(ui, "motion-accel", text(&format!("{x:.2}  {y:.2}  1.00")));
+    set(ui, "motion-gyro", text("0  0  0"));
     let duty = string(get(ui, "secondary-stat-left-label")) == "Duty";
     set(
         ui,
@@ -1027,8 +1070,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "bms",
             "pairing",
             "wifi",
+            "inputs",
             "input-calibration",
-            "imu-calibration",
+            "stick-curve",
+            "button",
+            "button-action",
+            "motion",
+            "motion-details",
             "about",
             "update",
             "charge",
@@ -1088,8 +1136,13 @@ fn capture_scenarios(
         "pairing",
         "wifi",
         "wifi-keyboard",
+        "inputs",
         "input-calibration",
-        "imu-calibration",
+        "stick-curve",
+        "button",
+        "button-action",
+        "motion",
+        "motion-details",
         "about",
         "update",
         "charge",
@@ -1113,7 +1166,7 @@ fn capture_scenarios(
         "bms-focus",
         "header-focus",
         "keyboard-focus",
-        "switch-focus",
+        "inputs-focus",
         "shutdown-focus",
     ] {
         if BASELINE.get() && (name.ends_with("-focus") || name.ends_with("-edit")) {
@@ -1157,10 +1210,7 @@ fn capture_scenarios(
             | "settings-color-focus"
             | "settings-color-edit"
             | "settings-pages-focus" => "settings",
-            "switch-focus" => {
-                set(&ui, "show-invert-switch", true);
-                "input-calibration"
-            }
+            "inputs-focus" => "inputs",
             "boards-focus" => "boards",
             "bms-focus" => "bms",
             "stats-disconnected" | "stats-low-battery" => "stats",
@@ -1247,16 +1297,14 @@ fn capture_scenarios(
                         send_key(&ui, slint::platform::Key::Tab);
                     }
                 }
-                "switch-focus" => {
-                    // This page starts at its first inversion switch.
-                }
+                "inputs-focus" => send_key(&ui, slint::platform::Key::Tab),
                 _ => {
                     // Pages start at the first body control after Back.
                     if name == "settings-pages-focus" || name.contains("-options-") || name.contains("-color-") {
                         send_key(&ui, slint::platform::Key::Tab);
                         if name != "settings-pages-focus" {
                             send_key(&ui, slint::platform::Key::Return);
-                            for _ in 0..if name.contains("-color-") { 9 } else { 1 } {
+                            for _ in 0..if name.contains("-color-") { 8 } else { 1 } {
                                 send_key(&ui, slint::platform::Key::Tab);
                                 i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(300));
                             }

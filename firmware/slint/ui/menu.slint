@@ -12,7 +12,7 @@ export component MenuScreen inherits Page {
         root.focus-index - (root.focus-index >= 1 && !root.show-connect ? 1 : 0)
         - (root.focus-index >= 3 && !root.dimming-mode-supported ? 1 : 0)
         - (root.focus-index >= 4 && !root.led-mode-supported ? 1 : 0)
-        - (root.focus-index >= 6 && !root.joystick-supported ? 1 : 0)
+        - (root.focus-index >= 6 && !root.inputs-supported ? 1 : 0)
         - (root.focus-index >= 7 && !root.imu-supported ? 1 : 0);
     header-focused => { root.focus-index = 0; }
     in property <bool> show-connect: false;
@@ -33,17 +33,19 @@ export component MenuScreen inherits Page {
         if (root.reset-scroll) { flick.content-y = 0px; }
     }
     in property <bool> imu-supported: false;
-    in property <bool> joystick-supported: false;
+    // There is no stick and no second button.
+    in property <bool> only-button;
+    in property <bool> inputs-supported: false;
     callback connect;
     callback pocket-mode;
     callback toggle-dimming;
     callback toggle-led;
     callback settings;
-    callback calibration;
+    callback inputs;
     callback pairing;
     callback about;
     callback wifi;
-    callback imu-calibration;
+    callback motion;
     callback shutdown;
 
     title: "MENU";
@@ -106,20 +108,20 @@ export component MenuScreen inherits Page {
                 clicked => { root.settings(); }
             }
 
-            if root.joystick-supported: MenuButton {
+            if root.inputs-supported: MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 6; } }
-                text: "Inputs";
-                icon: Icons.joystick;
+                text: root.only-button ? "Button" : "Inputs";
+                icon: root.only-button ? Icons.circle-dot : Icons.joystick;
                 right-text: "\u{203a}";
-                clicked => { root.calibration(); }
+                clicked => { root.inputs(); }
             }
 
             if root.imu-supported: MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 7; } }
-                text: "IMU";
+                text: "Motion";
                 icon: Icons.axis-3d;
                 right-text: "\u{203a}";
-                clicked => { root.imu-calibration(); }
+                clicked => { root.motion(); }
             }
 
             MenuButton {

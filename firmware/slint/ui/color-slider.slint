@@ -132,8 +132,7 @@ export component ColorSlider inherits Rectangle {
         }
 
         Text {
-            text: (root.mode == 0 ? "Hue" : root.mode == 1 ? "Saturation" : "Lightness")
-                + (nav.editing ? " · Up/down · Click next" : " · Click to edit · Hold to cycle");
+            text: (root.mode == 0 ? "Hue" : root.mode == 1 ? "Saturation" : "Lightness") + (nav.has-focus ? "" : " • Hold for more");
             color: nav.has-focus ? Theme.focus-color : Theme.text-dim;
             font-size: Theme.font-14;
             horizontal-alignment: center;
