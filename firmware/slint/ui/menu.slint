@@ -8,11 +8,14 @@ import { Icons } from "icons.slint";
 export component MenuScreen inherits Page {
     // Stable item IDs preserve selection even when optional rows disappear.
     in-out property <int> focus-index: -1;
-    initial-focus-steps: root.focus-index < 0 ? 1 : root.focus-index - (root.focus-index >= 1 && !root.show-connect ? 1 : 0);
+    initial-focus-steps: root.focus-index < 0 ? 1 : root.focus-index - (root.focus-index >= 1 && !root.show-connect ? 1 : 0)
+        - (root.focus-index >= 3 && !root.show-lock ? 1 : 0);
     header-focused => { root.focus-index = 0; }
     in property <bool> show-connect: false;
     in property <string> connect-label: "Connect";
     in property <bool> pocket-mode-active: false;
+    in property <bool> show-lock: false;
+    in property <string> lock-label;
     in-out property <length> scroll-offset-y;
     // Returning to Stats resets the menu, which stays visible during the exit animation.
     // Assigning content-y also stops a scroll that a focus move started.
@@ -22,6 +25,7 @@ export component MenuScreen inherits Page {
     }
     callback connect;
     callback pocket-mode;
+    callback board-lock;
     callback display;
     callback boards;
     callback settings;
@@ -64,8 +68,16 @@ export component MenuScreen inherits Page {
                 clicked => { root.pocket-mode(); }
             }
 
-            MenuButton {
+            if root.show-lock: MenuButton {
                 changed has-focus => { if (self.has-focus) { root.focus-index = 3; } }
+                text: "Board lock";
+                icon: Icons.lock;
+                right-text: root.lock-label;
+                clicked => { root.board-lock(); }
+            }
+
+            MenuButton {
+                changed has-focus => { if (self.has-focus) { root.focus-index = 4; } }
                 text: "Display";
                 icon: Icons.sun;
                 right-text: "\u{203a}";
@@ -73,7 +85,7 @@ export component MenuScreen inherits Page {
             }
 
             MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 4; } }
+                changed has-focus => { if (self.has-focus) { root.focus-index = 5; } }
                 text: "Boards";
                 icon: Icons.bluetooth;
                 right-text: "\u{203a}";
@@ -81,7 +93,7 @@ export component MenuScreen inherits Page {
             }
 
             MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 5; } }
+                changed has-focus => { if (self.has-focus) { root.focus-index = 6; } }
                 text: "Settings";
                 icon: Icons.settings;
                 right-text: "\u{203a}";
@@ -89,7 +101,7 @@ export component MenuScreen inherits Page {
             }
 
             MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 6; } }
+                changed has-focus => { if (self.has-focus) { root.focus-index = 7; } }
                 text: "About";
                 icon: Icons.info;
                 right-text: "\u{203a}";
@@ -97,7 +109,7 @@ export component MenuScreen inherits Page {
             }
 
             MenuButton {
-                changed has-focus => { if (self.has-focus) { root.focus-index = 7; } }
+                changed has-focus => { if (self.has-focus) { root.focus-index = 8; } }
                 text: "Shutdown";
                 last-in-group: true;
                 icon: Icons.power;

@@ -116,6 +116,8 @@ export global UiState {
     // --- Menu ---
     in property <bool> menu-show-connect: false;
     in property <string> menu-connect-label: "Connect";
+    in property <bool> menu-show-lock: false;
+    in property <string> menu-lock-label: "Off";
     in-out property <length> scroll-offset-y;
 
     // --- Display and Settings ---
@@ -342,6 +344,8 @@ export global UiState {
     callback menu-back();
     callback menu-connect();
     callback menu-pocket-mode();
+    callback menu-board-lock();
+    callback board-lock-refresh();
     callback open-display();
     callback open-settings();
     callback open-pairing();
@@ -399,6 +403,12 @@ export component AppWindow inherits Window {
         interval: 100ms;
         running: UiState.screen == Screen.board-lights;
         triggered => { UiState.board-lights-refresh(); }
+    }
+
+    Timer {
+        interval: 200ms;
+        running: UiState.screen == Screen.menu;
+        triggered => { UiState.board-lock-refresh(); }
     }
 
     in property <bool> page-cache-enabled: false;
@@ -737,6 +747,9 @@ export component AppWindow inherits Window {
         back => { UiState.menu-back(); }
         connect => { UiState.menu-connect(); }
         pocket-mode => { UiState.menu-pocket-mode(); }
+        show-lock: UiState.menu-show-lock;
+        lock-label: UiState.menu-lock-label;
+        board-lock => { UiState.menu-board-lock(); }
         display => { UiState.open-display(); }
         boards => { UiState.open-pairing(); }
         settings => { UiState.open-settings(); }

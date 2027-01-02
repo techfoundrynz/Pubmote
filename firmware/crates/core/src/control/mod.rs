@@ -3,6 +3,7 @@
 pub mod bms;
 pub mod connection;
 pub mod lights;
+pub mod lock;
 pub mod reads;
 pub mod receiver;
 pub mod transmitter;

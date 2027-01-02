@@ -16,10 +16,12 @@ const COMMAND_PAIR_BOND: u8 = 11;
 const COMMAND_PAIR_COMPLETE: u8 = 12;
 const COMMAND_CORE_DATA: u8 = 100;
 const COMMAND_LIGHTS: u8 = 101;
+const COMMAND_LOCK: u8 = 104;
 const COMMAND_BMS_SUMMARY: u8 = 102;
 const COMMAND_BMS_CELLS: u8 = 103;
 const COMMAND_INPUT: u8 = 150;
 const COMMAND_SET_LIGHTS: u8 = 151;
+const COMMAND_SET_LOCK: u8 = 153;
 const COMMAND_GET_BMS: u8 = 152;
 const PAIRING_TIMEOUT_MS: i64 = 60_000;
 /// Telemetry stops when the remote has been quiet for this long.
@@ -143,6 +145,8 @@ pub struct Receiver {
     pub telemetry: Telemetry,
     /// Flags, riding, idle, status bar and maximum brightness. `None`: Float Accessories is too old to know the request.
     pub lights: Option<[u8; 5]>,
+    /// The state of the lock: 0 unlocked, 1 locked, 2 moved, 3 alarm, 6 riding. `None`: too old, as with the lights.
+    pub lock: Option<u8>,
     pub bms: Bms,
     /// Packets per second, `pubmote-loop-delay` in the Lisp code.
     pub rate: u32,
@@ -169,6 +173,7 @@ impl Receiver {
             vehicle: 1,
             telemetry: Telemetry::default(),
             lights: Some([LIGHTS_READY, 80, 30, 20, 100]),
+            lock: Some(0),
             bms: Bms::new(20, 3.9, 0.04),
             rate: 30,
             on: true,
@@ -246,6 +251,16 @@ impl Receiver {
                     lights[3] = status;
                 }
                 let reply = [&[COMMAND_LIGHTS], &self.secret.to_be_bytes()[..], &[sequence], &lights[..]].concat();
+                return Some(Self::packet(from, &reply));
+            }
+            COMMAND_SET_LOCK if payload.len() == 7 => {
+                let lock = self.lock.as_mut()?;
+                match payload[6] {
+                    1 if *lock == 0 => *lock = 1,
+                    2 if *lock != 6 => *lock = 0,
+                    _ => {}
+                }
+                let reply = [&[COMMAND_LOCK], &self.secret.to_be_bytes()[..], &[payload[5], *lock]].concat();
                 return Some(Self::packet(from, &reply));
             }
             COMMAND_GET_BMS if payload.len() == 6 => {
@@ -449,6 +464,20 @@ mod tests {
         );
         receiver.lights = None;
         assert_eq!(receiver.receive(REMOTE, &request([9, 0, 0, 0, 0, 0]), 0), None);
+    }
+    #[test]
+    fn lock_is_changed_and_reported() {
+        let request = |rest: [u8; 2]| [&[MAGIC, COMMAND_SET_LOCK], &1234i32.to_le_bytes()[..], &rest].concat();
+        let reply =
+            |rest: [u8; 2]| Some(Packet { to: REMOTE, data: [&[169, 104, 0, 0, 0x04, 0xD2][..], &rest].concat() });
+        let mut receiver = paired();
+        for (action, state) in [(0, 0), (1, 1), (0, 1), (2, 0)] {
+            assert_eq!(receiver.receive(REMOTE, &request([7, action]), 0), reply([7, state]));
+        }
+        receiver.lock = Some(6);
+        assert_eq!(receiver.receive(REMOTE, &request([8, 1]), 0), reply([8, 6]));
+        receiver.lock = None;
+        assert_eq!(receiver.receive(REMOTE, &request([9, 0]), 0), None);
     }
     #[test]
     fn bms_is_reported_in_parts() {

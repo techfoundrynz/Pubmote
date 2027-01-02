@@ -1,11 +1,12 @@
 //! The Menu screen: labels, quick settings, the link and power off.
 use super::support::*;
 use pm_board::PMU_SY6970;
-use pm_control::{connection::*, stats::stats_update};
-use pm_hal::{EspErr, fake};
+use pm_control::{connection::*, receiver::receiver_start, stats::*, transmitter::transmitter_start};
+use pm_core::protocol::{command::*, lock::*};
+use pm_hal::{EspErr, fake, time::now_ms};
 use pm_services::powermanagement::power_management_enter_shipping_mode;
 use pm_settings::{state::*, types::*};
-use pm_ui::Screen;
+use pm_ui::{Screen, slint::platform::Key};
 
 #[test]
 fn the_link_button_follows_the_connection() {
@@ -142,4 +143,105 @@ fn every_button_opens_its_screen() {
     app.open(Screen::Menu);
     app.state().invoke_open_pairing();
     app.assert_screen(Screen::Boards);
+}
+
+/// A connected board with this state of its lock. `None`: an old version, which never answers.
+struct Board {
+    app: App,
+    lock: Option<u8>,
+    actions: Vec<u8>,
+}
+impl Board {
+    fn new(lock: Option<u8>) -> Board {
+        let app = App::with(|s| pair(s, &[board(0x11, 6)], 0));
+        receiver_start().unwrap();
+        transmitter_start().unwrap();
+        connection_update_state(ConnectionState::Connected);
+        app.open(Screen::Stats);
+        SENT.lock().unwrap().clear();
+        let mut board = Board { app, lock, actions: vec![] };
+        board.run(600);
+        board
+    }
+    fn run(&mut self, ms: i64) {
+        for _ in 0..ms / 20 {
+            stats_publish_board(&Default::default(), now_ms());
+            stats_update();
+            self.app.ui.advance_ms(20);
+            for packet in core::mem::take(&mut *SENT.lock().unwrap()) {
+                if let &[REM_SET_LOCK, a, b, c, d, sequence, action] = &packet[..]
+                    && let Some(lock) = &mut self.lock
+                {
+                    *lock = match action {
+                        1 if *lock != RIDING => LOCKED,
+                        2 => 0,
+                        _ => *lock,
+                    };
+                    self.actions.extend((action != 0).then_some(action));
+                    let answer = [169, REM_LOCK, d, c, b, a, sequence, *lock];
+                    RECV.get().unwrap()(&board(0x11, 6).mac, &answer, 6, -50);
+                }
+            }
+        }
+    }
+    /// The entry in the menu and the message on the Stats page.
+    fn shown(&self) -> (bool, String, String) {
+        let s = self.app.state();
+        (s.get_menu_show_lock(), s.get_menu_lock_label().into(), s.get_board_state_message().into())
+    }
+}
+#[test]
+fn the_menu_locks_the_board() {
+    let _g = fake::start();
+    let mut b = Board::new(Some(0));
+    b.app.open(Screen::Menu);
+    b.run(600);
+    assert_eq!(b.shown(), (true, "Off".into(), "".into()));
+    for (key, label, actions) in [(Key::Return, "On", &[1][..]), (Key::Return, "Off", &[1, 2][..])] {
+        for _ in 0..if label == "On" { 3 } else { 0 } {
+            b.app.ui.key(Key::Tab); // The mark on Connect, Pocket mode, Board lock
+            b.run(200);
+        }
+        b.app.ui.key(key);
+        assert_eq!(b.shown().1, "...");
+        b.run(400);
+        assert_eq!((b.shown().1.as_str(), &b.actions[..]), (label, actions));
+    }
+    for (lock, label, message) in [(LOCKED, "On", "LOCKED"), (MOVED, "On", "MOVED"), (ALARM, "Alarm", "ALARM")] {
+        b.lock = Some(lock);
+        b.run(1200);
+        assert_eq!(b.shown().1, label);
+        b.app.open(Screen::Stats);
+        b.run(600);
+        assert_eq!(b.shown().2, message);
+        b.app.open(Screen::Menu);
+    }
+    connection_update_state(ConnectionState::Reconnecting);
+    b.app.ui.advance_ms(300);
+    assert!(!b.shown().0);
+}
+#[test]
+fn a_board_that_does_not_lock_is_reported() {
+    let _g = fake::start();
+    let mut b = Board::new(Some(RIDING));
+    b.app.open(Screen::Menu);
+    b.app.state().invoke_menu_board_lock();
+    b.run(400);
+    assert_eq!(b.app.state().get_operation_error(), "Get off the board first.");
+    b.app.state().set_operation_error("".into());
+    b.lock = Some(0);
+    b.run(1200);
+    b.lock = None;
+    b.app.state().invoke_menu_board_lock();
+    b.run(4400);
+    assert_eq!(b.app.state().get_operation_error(), "The board could not be locked.");
+    assert_eq!(b.shown().1, "Off");
+    drop(b);
+
+    for lock in [None, Some(NO_VEHICLE)] {
+        let mut b = Board::new(lock);
+        b.app.open(Screen::Menu);
+        b.run(1200);
+        assert!(!b.shown().0);
+    }
 }

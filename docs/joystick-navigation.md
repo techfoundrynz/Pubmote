@@ -94,6 +94,8 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 - **Board lights**: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
   0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change
   applies at once, and the board saves it.
+- **Board lock** in the menu locks a board with Float Accessories 4.7.0 or newer and Refloat, or unlocks it. Moving the
+  locked board sets off its alarm, and the Stats page then shows **MOVED** or **ALARM**. It does not work while riding.
 - **About**: press five times on the version for [Extras](charging.md#extras-and-shipping-mode). Press on the values
   to scroll them.
 - **Games** use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until

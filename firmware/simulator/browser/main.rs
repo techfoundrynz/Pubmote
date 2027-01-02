@@ -264,9 +264,14 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             screen(ui, "button");
         }
         "open-pairing" => screen(ui, "boards"),
+        "menu-board-lock" => {
+            let lock = string(get(ui, "menu-lock-label")) == "Off";
+            set(ui, "menu-lock-label", text(if lock { "On" } else { "Off" }));
+            set(ui, "board-state-message", text(if lock { "LOCKED" } else { "" }));
+        }
         "open-board-lights" => screen(ui, "board-lights"),
         "toggle-board-lights" => set(ui, "lights-on", !boolean(get(ui, "lights-on"))),
-        "board-lights-refresh" | "board-lights-changed" | "bms-refresh" => {}
+        "board-lights-refresh" | "board-lights-changed" | "board-lock-refresh" | "bms-refresh" => {}
         "open-about" => screen(ui, "about"),
         "open-wifi" => {
             wifi_scan(ui);
@@ -808,6 +813,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "board-lights-message", text(message));
     set(ui, "refloat-brightness", lights == "refloat");
     set(ui, "bms-message", text(if connected { "" } else { "No board connected" }));
+    set(ui, "menu-show-lock", connected);
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));

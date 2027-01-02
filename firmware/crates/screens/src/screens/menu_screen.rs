@@ -9,8 +9,10 @@ use core::{
 use pm_control::{
     comms::{comms_disconnect_peer, comms_get_active_type},
     connection::*,
+    lock::*,
     stats::{stats_register_update_cb, stats_unregister_update_cb},
 };
+use pm_core::{control::lock::is_locked, protocol::lock};
 use pm_services::{powermanagement::enter_sleep, preferences::save_device_settings};
 use pm_settings::{records::is_pocket_mode_enabled, state::*, types::*};
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
@@ -84,6 +86,7 @@ pub fn setup_menu_properties() {
         state.set_menu_show_connect(connection_get_pairing_state() == PairingState::Paired);
         state.set_pocket_mode_active(is_pocket_mode_enabled());
     });
+    handle_board_lock_refresh();
     if ready.is_none() {
         return;
     }
@@ -119,6 +122,36 @@ pub fn handle_menu_pocket_mode() {
     });
     setup_menu_properties();
     ui_save_quietly(save_device_settings);
+}
+
+pub fn handle_menu_board_lock() {
+    pm_hal::logi!(TAG, "Board lock pressed");
+    lock_toggle();
+    handle_board_lock_refresh();
+}
+/// Shows what is known about the lock of the board.
+pub fn handle_board_lock_refresh() {
+    global(|state| {
+        let board = lock_state();
+        state.set_menu_show_lock(board.is_some_and(|state| state != lock::NO_VEHICLE));
+        let label = match board {
+            _ if lock_changing() => "...",
+            Some(lock::ALARM) => "Alarm",
+            Some(state) if is_locked(state) => "On",
+            _ => "Off",
+        };
+        if state.get_menu_lock_label() != label {
+            state.set_menu_lock_label(label.into());
+        }
+        if let Some(on) = lock_take_failed() {
+            let text = match board {
+                Some(lock::RIDING) => "Get off the board first.",
+                _ if on => "The board could not be locked.",
+                _ => "The board could not be unlocked.",
+            };
+            state.set_operation_error(text.into());
+        }
+    });
 }
 
 pub fn handle_open_settings() {

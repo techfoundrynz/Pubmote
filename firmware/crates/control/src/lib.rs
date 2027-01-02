@@ -20,6 +20,7 @@ pub mod events;
 pub mod input_router;
 pub mod lights;
 pub mod link;
+pub mod lock;
 pub mod pairing;
 pub mod receiver;
 pub mod remoteinputs;

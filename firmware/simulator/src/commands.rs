@@ -4,6 +4,7 @@
 //! speed 28            board telemetry: speed (km/h), battery (%), duty (0-100), vehicle (0-4)
 //! remote-battery 40   battery of the remote (%), charge-current (mA), charging on|off, full, fault
 //! board-lights ready  lights of the board: ready, none, refloat (sets their brightness), old (cannot answer)
+//! board-lock on       lock of the board: on, off, moved, alarm, riding (refuses), old (cannot answer)
 //! bms 20 3.90 0.04    BMS of the board: number of cells, middle voltage, highest minus lowest; old, off
 //! rssi -70            signal strength (dBm), connected on|off, animate on|off, left-pad, right-pad on|off
 //! stick 0.5 -1        x and y from -1 to 1; joystick-x and joystick-y set one axis
@@ -29,6 +30,8 @@ pub enum Command {
     Vehicle(u8),
     /// Flags of the answer. `None`: an old version without an answer.
     BoardLights(Option<u8>),
+    /// The state of the lock. `None`: as above.
+    BoardLock(Option<u8>),
     /// Number of cells, voltage and spread. 0 cells: no BMS.
     Bms(usize, f32, f32),
     /// The board does not hear the BMS any more.
@@ -100,6 +103,15 @@ impl Command {
                 "ready" => Some(LIGHTS_READY),
                 "none" => Some(0),
                 "refloat" => Some(LIGHTS_READY | 16),
+                "old" => None,
+                _ => return Err(wrong()),
+            }),
+            "board-lock" => Command::BoardLock(match rest {
+                "off" => Some(0),
+                "on" => Some(1),
+                "moved" => Some(2),
+                "alarm" => Some(3),
+                "riding" => Some(6),
                 "old" => None,
                 _ => return Err(wrong()),
             }),
@@ -176,6 +188,7 @@ mod tests {
         assert_eq!(parse("screenshot C:/a b/c.png"), Some(Command::Screenshot("C:/a b/c.png".into())));
         assert_eq!(parse("accel 0 0 1"), Some(Command::Accel([0.0, 0.0, 1.0])));
         assert_eq!(parse("board-lights none"), Some(Command::BoardLights(Some(0))));
+        assert_eq!(parse("board-lock alarm"), Some(Command::BoardLock(Some(3))));
         assert_eq!(parse("bms 50 3.9 0.04"), Some(Command::Bms(50, 3.9, 0.04)));
         assert_eq!(parse("bms off"), Some(Command::Bms(0, 0.0, 0.0)));
         assert_eq!(parse("# comment"), None);
