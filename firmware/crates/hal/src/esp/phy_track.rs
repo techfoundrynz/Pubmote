@@ -1,7 +1,7 @@
 //! Follows the temperature of the radio, as ESP-IDF does in `esp_phy/src/phy_common.c`: once a second, the PHY library
 //! corrects the frequency and the power of the sender. `esp-radio` never does this. Without it, the radio
 //! keeps the values from the temperature at which it was turned on.
-use super::{adc, sync::Mutex, timer::Timer};
+use super::{chip_temperature, sync::Mutex, timer::Timer};
 use crate::{EspResult, Radio};
 use core::sync::atomic::{AtomicI32, Ordering::Relaxed};
 
@@ -33,7 +33,7 @@ fn track() {
         let _on = esp_phy::enable_phy();
         // SAFETY: the PHY is on, and stays on until `_on` is dropped.
         unsafe { phy_param_track_tot(wifi, bluetooth) };
-        TEMPERATURE.store(adc::chip_temperature().unwrap_or(UNKNOWN), Relaxed);
+        TEMPERATURE.store(chip_temperature::last().map_or(UNKNOWN, i32::from), Relaxed);
     }
 }
 

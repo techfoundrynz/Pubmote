@@ -11,6 +11,8 @@ pub struct Config {
     pub log_port: ConsolePort,
     /// Octal PSRAM. The other kind is quad.
     pub octal_psram: bool,
+    /// 80 or 120. Only octal PSRAM can do 120.
+    pub psram_mhz: u8,
     /// Run the code from PSRAM, see `code_ram`.
     pub code_in_psram: bool,
 }
@@ -75,7 +77,7 @@ pub fn start(config: Config, main: fn()) -> ! {
     system::init_brownout();
     // SAFETY: nothing else uses this memory, and this function runs once.
     unsafe { heap::add_region((&raw mut HEAP_CACHE).cast(), CACHE_FREE, Pool::Internal) };
-    let (start, mut size) = psram::start(p.PSRAM, config.octal_psram);
+    let (start, mut size) = psram::start(p.PSRAM, config.octal_psram, config.psram_mhz);
     if size == 0 {
         // Internal RAM alone is too small, and the firmware would stop at a random later time. As ESP-IDF, but not as
         // a panic, which would write a core dump at every round.
@@ -110,6 +112,7 @@ pub fn start(config: Config, main: fn()) -> ! {
         heap::add_region(start, &raw mut _pm_heap_end as usize - start as usize, Pool::Internal);
     }
     timer::start();
+    psram::follow_temperature();
     coredump::check_boot();
     let config = task::TaskConfig { name: c"main", stack: 8192, priority: 1, core: Some(0) };
     let main = move || {

@@ -35,20 +35,37 @@ fn calibration(unit: AdcUnit) -> AdcCalibUnit {
     if unit == AdcUnit::One { AdcCalibUnit::ADC1 } else { AdcCalibUnit::ADC2 }
 }
 
-/// Creates both one-shot units and their calibration (12 bit, 12 dB).
-pub fn init() -> EspResult {
+/// Makes the registers of the analog block work, which [`write_field`] writes.
+pub(super) fn power_analog() {
     ADC.with(|()| {
         // SAFETY: the bits that ESP-IDF sets here, and `ADC` is held.
         unsafe {
             ANA_CONFIG.write_volatile(ANA_CONFIG.read_volatile() & !ANA_SAR_OFF);
             ANA_CONFIG2.write_volatile(ANA_CONFIG2.read_volatile() | ANA_SAR_CONFIG2);
-            // The ADC stays powered. The Wi-Fi power detector uses the same supply.
-            SENS::regs().sar_power_xpd_sar().modify(|_, w| w.force_xpd_sar().bits(3));
         }
+        LPWR::regs().ana_conf().modify(|_, w| w.sar_i2c_pu().set_bit());
+    });
+}
+/// The range of the temperature sensor is in the analog block too.
+const SENSOR_RANGE: Field = (6, 3, 0);
+pub(super) fn set_sensor_range(range: u8) {
+    let (register, high, low) = SENSOR_RANGE;
+    ADC.with(|()| write_field(register, high, low, range));
+}
+pub(super) fn sensor_range() -> u8 {
+    // SAFETY: a ROM function for the SAR block, with `ADC` held.
+    ADC.with(|()| unsafe { esp_rom_regi2c_read(SAR_BLOCK, SAR_HOST, SENSOR_RANGE.0) } & 0xF)
+}
+/// Creates both one-shot units and their calibration (12 bit, 12 dB).
+pub fn init() -> EspResult {
+    power_analog();
+    ADC.with(|()| {
+        // The ADC stays powered. The Wi-Fi power detector uses the same supply.
+        // SAFETY: the bits that ESP-IDF sets here, and `ADC` is held.
+        SENS::regs().sar_power_xpd_sar().modify(|_, w| unsafe { w.force_xpd_sar().bits(3) });
         // Off after a power-on and after each deep sleep, but it survives all other resets. Without it no conversion
         // ever ends.
         SENS::regs().sar_peri_clk_gate_conf().modify(|_, w| w.saradc_clk_en().set_bit());
-        LPWR::regs().ana_conf().modify(|_, w| w.sar_i2c_pu().set_bit());
         // The arbiter of ADC2 is in this peripheral.
         SYSTEM::regs().perip_clk_en0().modify(|_, w| w.apb_saradc_clk_en().set_bit());
         SYSTEM::regs().perip_rst_en0().modify(|_, w| w.apb_saradc_rst().set_bit());
@@ -119,27 +136,6 @@ fn write_field(register: u8, high: u8, low: u8, value: u8) {
         let old = esp_rom_regi2c_read(SAR_BLOCK, SAR_HOST, register);
         rom_i2c_writeReg(SAR_BLOCK, SAR_HOST, register, old & !(mask << low) | (value & mask) << low);
     }
-}
-/// The temperature of the chip in °C, as the PHY library last measured it. Only reads, because the library corrects the
-/// radio with the same sensor.
-pub(super) fn chip_temperature() -> Option<i32> {
-    const SENSOR_RANGE: u8 = 6;
-    let (range, raw) = ADC.with(|()| {
-        // SAFETY: a ROM function that reads from the SAR block, with `ADC` held.
-        let range = unsafe { esp_rom_regi2c_read(SAR_BLOCK, SAR_HOST, SENSOR_RANGE) } & 15;
-        (range, SENS::regs().sar_tsens_ctrl().read().sar_tsens_out().bits())
-    });
-    // As `esp_hal::tsens`, which would turn the sensor off afterwards.
-    let offset = match range {
-        5 => -2.0,
-        7 => -1.0,
-        15 => 0.0,
-        11 => 1.0,
-        10 => 2.0,
-        _ => return None,
-    };
-    let correction = f32::from(efuse::temperature_sensor_calibration().unwrap_or(0)) / 10.0;
-    (raw != 0).then(|| (f32::from(raw) * 0.4386 - offset * 27.88 - 20.52 - correction) as i32)
 }
 fn set_code(unit: AdcUnit, code: u32) {
     write_analog(unit, CODE_HIGH, (code >> 8) as u8);

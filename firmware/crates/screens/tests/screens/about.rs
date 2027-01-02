@@ -42,12 +42,12 @@ fn rows_change_in_place_and_the_current_comes_and_goes() {
     assert_eq!(first[1..3], [row("Voltage", "3.99 V"), row("Level", "81%")]);
     assert_eq!(first[3].0, "State");
     assert_eq!(first[4], ("ESP32-S3".into(), "".into(), true));
-    let labels: Vec<_> = first[5..10].iter().map(|r| r.0.as_str()).collect();
-    assert_eq!(labels, ["Internal free", "Min ever", "Largest block", "PSRAM free", "Temperature"]);
+    let labels: Vec<_> = first[5..11].iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(labels, ["Internal free", "Min ever", "Largest block", "PSRAM free", "Temperature", "PSRAM speed"]);
     assert_eq!(first[9].1, "-"); // No radio is on.
-    assert_eq!(first[10], ("BOARD LINK".into(), "".into(), true));
-    assert_eq!(first[11..14], [row("Signal", "-"), row("Lost packets", "-"), row("Send time", "-")]);
-    assert_eq!(first.len(), if pm_board::PMU_SY6970 { 25 } else { 14 }); // Charger rows only with this chip.
+    assert_eq!(first[11], ("BOARD LINK".into(), "".into(), true));
+    assert_eq!(first[12..15], [row("Signal", "-"), row("Lost packets", "-"), row("Send time", "-")]);
+    assert_eq!(first.len(), if pm_board::PMU_SY6970 { 26 } else { 15 }); // Charger rows only with this chip.
 
     let model = app.state().get_about_stats();
     stats_publish_power(4100, 90, RemoteChargeState::Charging, 512);
@@ -77,8 +77,8 @@ fn the_link_shows_its_signal_and_losses() {
     app.open(Screen::About);
     app.ui.advance_ms(300);
     app.state().invoke_about_refresh();
-    assert_eq!(shown(&app)[11..13], [row("Signal", "-52 dBm"), row("Lost packets", "0 (0.0%)")]);
-    assert!(shown(&app)[13].1.ends_with(" ms"));
+    assert_eq!(shown(&app)[12..14], [row("Signal", "-52 dBm"), row("Lost packets", "0 (0.0%)")]);
+    assert!(shown(&app)[14].1.ends_with(" ms"));
 }
 
 #[test]
@@ -130,21 +130,21 @@ fn charger_rows_survive_a_change_of_the_current_row() {
     stats_publish_power(3800, 55, RemoteChargeState::NotCharging, 0);
     app.open(Screen::About);
     let model = app.state().get_about_stats();
-    assert_eq!(model.row_count(), 25);
-    assert_eq!(shown(&app)[14], ("SY6970".into(), "".into(), true));
-    assert_eq!(shown(&app)[15].1, "Reading...");
+    assert_eq!(model.row_count(), 26);
+    assert_eq!(shown(&app)[15], ("SY6970".into(), "".into(), true));
+    assert_eq!(shown(&app)[16].1, "Reading...");
     fake::time::advance_ms(1000);
     stats_publish_power(3800, 55, RemoteChargeState::Charging, 250);
     set(&[(0x0B, Some(0x64)), (0x03, Some(0x10)), (0x00, Some(18)), (0x0C, Some(16)), (0x10, Some(0x80 | 43))]);
     assert!(model == app.state().get_about_stats());
     let rows = shown(&app);
-    assert_eq!(rows.len(), 26);
-    assert_eq!((rows[4].0.as_str(), rows[15].0.as_str()), ("Current", "SY6970"));
-    let values = [16, 17, 20, 23, 25].map(|i| rows[i].1.as_str());
+    assert_eq!(rows.len(), 27);
+    assert_eq!((rows[4].0.as_str(), rows[16].0.as_str()), ("Current", "SY6970"));
+    let values = [17, 18, 21, 24, 26].map(|i| rows[i].1.as_str());
     assert_eq!(values, ["Good", "USB DCP", "1000 mA", "Input (0x10)", "50 C"]);
     stats_publish_power(3800, 55, RemoteChargeState::NotCharging, 0);
     set(&[(0x03, None)]);
     assert!(model == app.state().get_about_stats());
     let rows = shown(&app);
-    assert_eq!((rows.len(), rows[14].0.as_str(), rows[17].1.as_str()), (25, "SY6970", "Read error"));
+    assert_eq!((rows.len(), rows[15].0.as_str(), rows[18].1.as_str()), (26, "SY6970", "Read error"));
 }

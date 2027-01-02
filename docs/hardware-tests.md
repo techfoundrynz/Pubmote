@@ -141,7 +141,9 @@ The riskiest moment on a board that has not run it yet: PSRAM, the second core a
 | `Boot complete` | The last line before shows the step that hangs. After 5 s the watchdog restarts the remote |
 
 Repeat ten times: unplug, power off with the button, power on. PSRAM timing depends on the temperature, so also try
-once with a cool and once with a warm remote, and run `selftest psram` each time.
+once with a cool and once with a warm remote, and run `selftest psram` each time. Boards with `psram_mhz = 120` also
+print `PSRAM 120 MHz, setting .., good from .. to .. °C`. In the self-test, 120 MHz only counts after the deep sleep:
+the reset before it looks like a crash, so that round runs at 80 MHz.
 
 ### 1.2 Automatic checks
 

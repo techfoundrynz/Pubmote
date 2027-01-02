@@ -133,6 +133,16 @@ threads. The image has 5.5 MB and leaves 24 % of its slot free.
   setting 4 of 2 to 6.
 - **A failed memory test means 40 MHz**, which needs no tuning. If the start hangs there, the watchdog restarts the
   remote, and the next start uses 40 MHz. The remote is slower then, but it runs.
+- **120 MHz for PSRAM is experimental**, and only on boards with `psram_mhz = 120`, now those with the CowESP. Drawing
+  takes 6 to 15 % less time. The right delay depends on the temperature of the chip, and the program runs from PSRAM,
+  so a wrong read can crash the remote. That is why ESP-IDF calls it experimental too. Four things protect it:
+  - The start tries each setting at 106 to 150 MHz, as ESP-IDF does. It takes the one with the most reserve, or stays
+    at 80 MHz if none allows 20 °C more and less. A Pingumote takes setting 1, for 30 °C less to 50 °C more. The result
+    is kept while the remote is off. The measurement disconnects USB for a moment.
+  - A timer reads the temperature of the chip once a second. It goes back to 80 MHz outside of that range, or if the
+    sensor does not answer for 10 s.
+  - After a crash, the next start uses 80 MHz.
+  - The memory test runs at 120 MHz. If it fails or hangs, the remote uses 80 MHz.
 - **PSRAM of any maker is accepted**, if it keeps data. `esp-hal` alone only takes chips of AP.
 - **The program code is copied to PSRAM** on boards with enough of it, because flash is slow: 55 to 57 FPS, not 34 to 36
   (measured with 0.9.18). The code keeps its addresses, so backtraces and update images do not change. If the copy is

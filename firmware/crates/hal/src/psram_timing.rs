@@ -30,6 +30,25 @@ pub const SETTINGS: [Setting; 14] = [
     setting(0, 0, 2),
     setting(4, 2, 4),
 ];
+/// The same for a core clock of 240 MHz and a memory clock of 120 MHz.
+pub const FAST_SETTINGS: [Setting; 14] = [
+    setting(0, 0, 0),
+    setting(4, 1, 2),
+    setting(1, 0, 1),
+    setting(4, 0, 2),
+    setting(0, 0, 1),
+    setting(4, 1, 3),
+    setting(1, 0, 2),
+    setting(4, 0, 3),
+    setting(0, 0, 2),
+    setting(4, 1, 4),
+    setting(1, 0, 3),
+    setting(4, 0, 4),
+    setting(0, 0, 3),
+    setting(4, 1, 5),
+];
+/// The start tries the settings for 120 MHz at 106, 108 .. 150 MHz.
+pub const FAST_CLOCKS: usize = 23;
 /// Used when the settings that work make no sense.
 const DEFAULT: u8 = 5;
 
@@ -66,9 +85,42 @@ impl PsramTuning {
         PsramTuning { setting: Some(best), good, first, length, tuned: matches!(length, 3..=5), mhz: 80 }
     }
 }
+/// A setting for 120 MHz, and how much colder and warmer the chip may get with it, in °C.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FastTuning {
+    pub setting: u8,
+    pub colder: i8,
+    pub warmer: i8,
+}
+impl FastTuning {
+    /// Takes the setting with the most reserve on both sides. Bit n of `good[c]` is setting n at `106 + 2 * c` MHz.
+    ///
+    /// ESP-IDF's numbers: the setting must work from 112 to 128 MHz at every temperature, and 5 °C more move the
+    /// clocks at which it works down by 1 MHz.
+    pub fn choose(good: &[u16; FAST_CLOCKS]) -> Option<Self> {
+        const ENOUGH: i8 = 20;
+        let mhz = |clock: usize| 106 + 2 * clock as i32;
+        let works = |clock: &usize, setting: u8| good[*clock] >> setting & 1 != 0;
+        let tuning = |setting| {
+            let middle = 7; // 120 MHz
+            let lowest = (0..=middle).rev().take_while(|c| works(c, setting)).last()?;
+            let highest = (middle..FAST_CLOCKS).take_while(|c| works(c, setting)).last()?;
+            let (colder, warmer) = ((112 - mhz(lowest)) * 5, (mhz(highest) - 128) * 5);
+            Some(FastTuning { setting, colder: colder as i8, warmer: warmer as i8 })
+        };
+        let reserve = |t: &FastTuning| t.colder.min(t.warmer);
+        // The first of equal ones, which waits for fewer cycles.
+        let best = (0..FAST_SETTINGS.len() as u8).filter_map(tuning).rev().max_by_key(reserve)?;
+        (reserve(&best) >= ENOUGH).then_some(best)
+    }
+}
 impl fmt::Display for PsramTuning {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{} MHz, ", self.mhz)?;
+        if let (120, Some(setting)) = (self.mhz, self.setting) {
+            // Chosen by its reserve, see `FastTuning`.
+            return write!(f, "setting {setting}");
+        }
         if let Some(setting) = self.setting {
             write!(f, "{} setting {setting}, ", if self.tuned { "tuned" } else { "default" })?;
         }
