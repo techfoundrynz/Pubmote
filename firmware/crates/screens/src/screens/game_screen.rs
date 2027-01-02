@@ -19,10 +19,12 @@ use pm_ui::{
 use sha2::{Digest, Sha256};
 
 const TAG: &CStr = c"PUBMOTE-GAME_SCREEN";
-const LUA_BUDGET: usize = 256 * 1024;
+const LUA_BUDGET: usize = 512 * 1024;
 const FRAME_TIME_US: i64 = 20_000;
+/// A canvas draws the whole picture in a callback.
+const CANVAS_TIME_US: i64 = 100_000;
 /// Initialization decodes bounded package textures; frame callbacks retain 20 ms.
-const INIT_TIME_US: i64 = 250_000;
+const INIT_TIME_US: i64 = 1_000_000;
 
 #[derive(Default)]
 struct Session {
@@ -31,6 +33,9 @@ struct Session {
     active: String,
     selected: Option<usize>,
     score_key: String,
+    kept_key: String,
+    /// The stored value of `game.keep`.
+    kept: u32,
     /// The score is saved, so the next request may leave the screen.
     exit_saved: bool,
     last_tick: i64,
@@ -41,8 +46,8 @@ fn session<R>(f: impl FnOnce(&mut Session) -> R) -> R {
 }
 /// Filled by a worker while the UI shows "Loading games...".
 static CATALOG: Mutex<Vec<GameInfo>> = Mutex::new(Vec::new());
-/// Script and stored score, from the loading worker to the UI task.
-static PACKAGE: Mutex<Option<(Vec<u8>, u32)>> = Mutex::new(None);
+/// Script, stored score and kept number, from the loading worker to the UI task.
+static PACKAGE: Mutex<Option<(Vec<u8>, u32, u32)>> = Mutex::new(None);
 
 unsafe fn lua_memory(block: *mut u8, old: usize, new: usize) -> *mut u8 {
     // SAFETY: Lua passes back its blocks with their right size.
@@ -87,6 +92,10 @@ fn callback(name: &CStr, args: &[Arg], answer: bool, time_us: i64) -> Option<boo
     protected(label, |vm| vm.call(args, answer, time_us))
 }
 
+fn frame_time() -> i64 {
+    if host(|host| host.canvas.is_some()) { CANVAS_TIME_US } else { FRAME_TIME_US }
+}
+
 fn set_drawing(drawing: bool) {
     host(|host| host.drawing = drawing);
 }
@@ -94,7 +103,7 @@ fn set_drawing(drawing: bool) {
 fn render() {
     host(|host| host.frame.clear());
     set_drawing(true);
-    let drawn = callback(c"draw", &[], false, FRAME_TIME_US);
+    let drawn = callback(c"draw", &[], false, frame_time());
     set_drawing(false);
     if drawn.is_some() {
         host(|host| show_frame(host));
@@ -139,11 +148,18 @@ pub fn handle_game_launch(index: i32) {
 
 /// The NVS key of a game's best score.
 pub fn game_score_key(id: &str) -> String {
+    game_key(id, "hi", "g")
+}
+/// The NVS key of the number of `game.keep`.
+pub fn game_kept_key(id: &str) -> String {
+    game_key(id, "kp", "k")
+}
+fn game_key(id: &str, suffix: &str, prefix: &str) -> String {
     if id.len() <= 11 {
-        return format!("{id}_hi");
+        return format!("{id}_{suffix}");
     }
     // NVS keys are limited to 15 bytes; don't alias IDs sharing a prefix.
-    let mut key = String::from("g");
+    let mut key = String::from(prefix);
     for byte in &Sha256::digest(id.as_bytes())[..7] {
         let _ = write!(key, "{byte:02x}");
     }
@@ -153,11 +169,12 @@ pub fn game_score_key(id: &str) -> String {
 pub fn setup_game_properties() {
     let Some(index) = session(|s| s.selected) else { return };
     let Some(id) = CATALOG.lock().get(index).map(|game| game.id.clone()) else { return };
-    let key = game_score_key(&id);
+    let (key, kept_key) = (game_score_key(&id), game_kept_key(&id));
     session(|s| {
         s.exit_saved = false;
         s.active = id.clone();
         s.score_key = key.clone();
+        s.kept_key = kept_key.clone();
     });
     let next = Host::default();
     global(|state| {
@@ -171,24 +188,26 @@ pub fn setup_game_properties() {
         "Loading game...",
         Box::pin(exec::on_worker(move || {
             let score = nvs_read_int(&key).unwrap_or(0);
+            let kept = nvs_read_int(&kept_key).unwrap_or(0);
             let source = game_store_read(&id).ok_or(EspErr::INVALID_STATE)?;
             if game_store_metadata(&source).is_none_or(|info| info.id != id) {
                 return Err(EspErr::INVALID_STATE);
             }
-            *PACKAGE.lock() = Some((source, score));
+            *PACKAGE.lock() = Some((source, score, kept));
             Ok(())
         })),
         Some(Box::new(|| {
             let package = PACKAGE.lock().take();
-            if let Some((source, score)) = package {
-                host(|host| host.best_score = score);
-                start_game(source, score);
+            if let Some((source, score, kept)) = package {
+                host(|host| (host.best_score, host.kept) = (score, kept));
+                session(|s| s.kept = kept);
+                start_game(source, score, kept);
             }
         })),
     );
 }
 
-fn start_game(source: Vec<u8>, score: u32) {
+fn start_game(source: Vec<u8>, score: u32, kept: u32) {
     let vm = Vm::new(Config {
         budget: LUA_BUDGET,
         realloc: lua_memory,
@@ -214,8 +233,8 @@ fn start_game(source: Vec<u8>, score: u32) {
     if loaded.is_none() {
         return;
     }
-    if protected("startup", |vm| vm.run(FRAME_TIME_US)).is_none()
-        || callback(c"init", &[Arg::Integer(score as i32)], false, INIT_TIME_US).is_none()
+    if protected("startup", |vm| vm.run(INIT_TIME_US)).is_none()
+        || callback(c"init", &[Arg::Integer(score as i32), Arg::Integer(kept as i32)], false, INIT_TIME_US).is_none()
     {
         return;
     }
@@ -253,7 +272,7 @@ pub fn handle_game_tick() {
     let stick = remote_data();
     let joystick = global(|state| state.get_joystick_supported()).unwrap_or(false);
     let args = [Arg::Number(dt as f32), Arg::Number(stick.js_x), Arg::Number(stick.js_y), Arg::Boolean(joystick)];
-    if callback(c"update", &args, true, FRAME_TIME_US) == Some(true) {
+    if callback(c"update", &args, true, frame_time()) == Some(true) {
         render();
     }
 }
@@ -264,7 +283,7 @@ pub fn handle_game_event(kind: i32, x: f32, y: f32) {
     if ui_processing_active() || !running() {
         return;
     }
-    if callback(c"event", &[Arg::Integer(kind), Arg::Number(x), Arg::Number(y)], true, FRAME_TIME_US) == Some(true) {
+    if callback(c"event", &[Arg::Integer(kind), Arg::Number(x), Arg::Number(y)], true, frame_time()) == Some(true) {
         render();
     }
 }
@@ -272,6 +291,7 @@ pub fn handle_game_event(kind: i32, x: f32, y: f32) {
 pub fn teardown_game_properties() {
     stop_vm(None);
     session(|s| s.active.clear());
+    host(|host| host.canvas = None);
     // Keep displayed rows through Slint's exit animation; VM memory is freed now.
 }
 
@@ -279,15 +299,21 @@ pub fn handle_game_back() {
     open_screen(Screen::Games);
 }
 
-/// Saves a new best score before the screen changes. True if the exit has to
+/// Saves a new best score and the kept number before the screen changes. True if the exit has to
 /// wait for that; it then repeats the request for `destination`.
 pub fn game_screen_prepare_exit(destination: i32) -> bool {
-    let score = host(|host| host.best_score);
-    let key = session(|s| (!s.exit_saved && !s.active.is_empty() && score != 0).then(|| s.score_key.clone()));
-    let Some(key) = key else { return false };
+    let (score, kept) = host(|host| (host.best_score, host.kept));
+    let keys = session(|s| {
+        (!s.exit_saved && !s.active.is_empty() && (score != 0 || kept != s.kept))
+            .then(|| (s.score_key.clone(), s.kept_key.clone()))
+    });
+    let Some((key, kept_key)) = keys else { return false };
     ui_operation_start(
         "Saving game score...",
         Box::pin(exec::on_worker(move || {
+            if kept != nvs_read_int(&kept_key).unwrap_or(0) {
+                nvs_write_int(&kept_key, kept)?;
+            }
             let stored = nvs_read_int(&key).unwrap_or(0);
             if score > stored { nvs_write_int(&key, score) } else { Ok(()) }
         })),

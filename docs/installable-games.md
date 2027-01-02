@@ -8,6 +8,7 @@ version, **Arcade**.
 - [Install](#install)
 - [Writing a game](#writing-a-game)
 - [Functions](#functions)
+- [The canvas](#the-canvas)
 - [Limits](#limits)
 - [In the code](#in-the-code)
 
@@ -94,13 +95,13 @@ A game is one Lua file in UTF-8. Its first line describes it:
 It must have these four functions:
 
 ```lua
-function init(best_score) end
+function init(best_score, kept) end
 function update(dt, joystick_x, joystick_y, joystick_supported) end
 function event(kind, x, y) end
 function draw() end
 ```
 
-- **`init`** runs once. Load textures here.
+- **`init`** runs once. Load textures here. `kept` is the last number of `game.keep`, or 0.
 - **`update`** runs about 30 times per second. `dt` is the time since the last call in seconds. After a gap of more
   than 0.25 seconds it is 0.033.
 - **`event`** gets input: 0 button, 1 up, 2 down, 3 left, 4 right, 5 finger down, 6 finger up, 7 finger moved. `x`
@@ -129,6 +130,7 @@ The button acts at once, not after a wait for a second press. To leave a game: p
 | `game.sequence({{hertz, milliseconds}, ...}, repeat)` | Music |
 | `game.haptic(pattern)` | Vibration: 0 single, 1 double, 2 triple click, 3 soft bump, 4 soft buzz, 5 strong buzz |
 | `game.save_score(score)` | Keeps the best score. It is saved when the game ends |
+| `game.keep(number)` | Keeps a whole number from 0, for example settings. It is saved when the game ends |
 | `game.repeat_input(delay_ms, interval_ms)` | In `init`: repeats down, left and right while the stick is held. Up never repeats. An interval of 0 turns it off |
 | `game.random(limit)` | A number from 0 to `limit - 1` |
 | `game.screen()` | Width, height, square or not, has a stick, has a button |
@@ -139,21 +141,38 @@ off in the settings, and no vibration if **UI haptics** is.
 Of Lua there are the base functions, `math`, `string` and `table`. There are no files, no network, no `require`, and
 no `load`, `pcall`, `setmetatable`, `print` or `collectgarbage`. Numbers have 32 bits.
 
+## The canvas
+
+`rect` and `sprite` are for scenes with few parts. For more, a game can draw into a picture of 240x240 pixels:
+`game.canvas()` in `init` creates it. In `draw`, draw all of it again and then show it once with `game.show`, for
+example `game.show(0, 0, 100, 100)`. Places and sizes on the canvas are in pixels, and colours are RGB like above. The
+preview on a computer has no canvas, the [simulator](simulator.md#games) does.
+
+| Function | |
+| --- | --- |
+| `game.canvas()` | Creates the canvas. Not in `draw` |
+| `game.show(x, y, width, height)` | Shows the canvas on this part of the display, like a sprite |
+| `game.fill(x, y, width, height, rgb)` | A rectangle |
+| `game.line(x0, y0, x1, y1, rgb)` | A line |
+| `game.triangle(x0, y0, x1, y1, x2, y2, rgb)` | A triangle |
+| `game.ellipse(x, y, radius_x, radius_y, rgb)` | An ellipse around `x`, `y` |
+| `game.picture(id, x, y, scale, tint, from_x, from_y, width, height)` | A texture or a part of it. All after `y` can be left out. Pixels are drawn or not, without half transparent ones |
+
 ## Limits
 
 | | At most |
 | --- | --- |
-| File | 128 KiB, without NUL |
+| File | 256 KiB, without NUL |
 | First line | 254 bytes |
 | `id` | 23 small letters, digits, `_` or `-` |
 | `title`, `version` | 47 and 23 bytes |
 | Games in the menu | 12 |
-| Memory of Lua | 256 KiB |
+| Memory of Lua | 512 KiB |
 | Textures | 16, together 256 KiB, each 256x256 and 32 KiB of Base64 |
 | Drawing commands for each picture | 512 |
 | Text | 96 bytes, size 8 to 28 |
 | Rows of a column | 16 |
-| Time | 20 ms for each call, 250 ms for `init`, and always 200,000 steps of Lua |
+| Time | 20 ms for each call, 100 ms with a canvas, 1 second for `init`, and always 200,000 steps of Lua |
 | Coordinates | -200 to 300 |
 | Tone | 4000 Hz, 1 second |
 | Music | 128 notes |
@@ -170,6 +189,7 @@ A game that breaks a limit stops with a message. The firmware goes on.
 | Part | File in `firmware` |
 | --- | --- |
 | Functions for games | `crates/screens/src/screens/game_api.rs` |
+| Canvas | `crates/screens/src/screens/game_canvas.rs` |
 | Start, input, end | `crates/screens/src/screens/game_screen.rs` |
 | Drawing | `slint/ui/game.slint` |
 | Lua and its limits | `crates/lua` |

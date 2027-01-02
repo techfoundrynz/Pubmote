@@ -254,7 +254,7 @@ over USB.
 ## Games
 
 **Lua is the original C code** (5.5.0, 32-bit numbers), not a Rust interpreter. Those that exist use 64-bit numbers,
-so the results of installed games would change. None counts memory in the same way, so the limit of 256 KB would
+so the results of installed games would change. None counts memory in the same way, so the limit of 512 KB would
 mean something else. A translation of 20,000 lines of C would be `unsafe` all over.
 
 - `lua/src/vm.rs` is a small safe interface. Lua reports errors with `longjmp`, which must not jump over Rust

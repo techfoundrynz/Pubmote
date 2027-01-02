@@ -49,7 +49,7 @@ unsafe extern "C" {
 const MASK_COUNT: c_int = 1 << 3;
 const GC_COLLECT: c_int = 2;
 /// Slots in `c/shim.c`.
-const MAX_FUNCTIONS: usize = 16;
+const MAX_FUNCTIONS: usize = 32;
 /// `LUA_N2SBUFFSZ`.
 const NUMBER_TEXT: usize = 64;
 
@@ -100,7 +100,7 @@ pub struct Config {
     /// The lowest address of the stack of the thread that uses the VM. A script that calls too deep gets an error
     /// before it is full. 0 for no limit but that of Lua.
     pub stack_end: usize,
-    /// The `game` table, at most 16 functions.
+    /// The `game` table, at most 32 functions.
     pub functions: &'static [(&'static CStr, Function)],
 }
 

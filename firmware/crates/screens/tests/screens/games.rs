@@ -148,6 +148,144 @@ fn the_shipped_games_run_on_the_real_screen() {
 }
 
 #[test]
+fn a_canvas_is_shown_and_numbers_are_kept() {
+    let _g = fake::start();
+    let code = "local kept, color
+         function init(best, value) kept, color = value, 0xff0000 game.canvas() end
+         function event(kind) color = 0x00ff00 game.keep(kind) end
+         function draw() game.fill(0, 0, 240, 240, color) game.show(0, 0, 100, 50) game.text(0, 60, 0, 'kept ' .. kept, 0, 10) end";
+    let app = games(&[
+        ("probe", script("probe", "a", code)),
+        ("none", script("none", "b", "function draw() game.fill(0, 0, 9, 9, 0) end")),
+        ("late", script("late", "c", "function draw() game.canvas() end")),
+    ]);
+    let middle = || app.ui.render().pixel(HOR_RES as usize / 2, VER_RES as usize / 4);
+    let back = |save: bool| {
+        app.state().invoke_game_back();
+        app.ui.run_pending();
+        if save {
+            app.operate("Saving game score...").unwrap();
+        }
+        app.assert_screen(Screen::Games);
+        app.operate("Loading games...").unwrap();
+    };
+    launch(&app, 0);
+    assert_eq!((error(&app).as_str(), texts(&app)), ("", vec!["kept 0".to_string()]));
+    let Rgb8Pixel { r, g, .. } = middle();
+    assert!(r > 200 && g < 50);
+    // Both pictures of the canvas.
+    for _ in 0..3 {
+        handle_game_event(5, 0.0, 0.0);
+        let Rgb8Pixel { r, g, .. } = middle();
+        assert!(r < 50 && g > 200);
+    }
+    assert_eq!(stored("probe_kp"), None);
+    back(true);
+    assert_eq!((stored("probe_kp"), stored("probe_hi")), (Some(NvsValue::U32(5)), None));
+    launch(&app, 0);
+    assert_eq!(texts(&app), ["kept 5"]);
+    back(false);
+    for (index, text) in [(1, "The game has no canvas"), (2, "Create the canvas in init")] {
+        launch(&app, index);
+        assert!(error(&app).ends_with(text), "{}", error(&app));
+        back(false);
+    }
+}
+
+/// Draws into the canvas and returns rows of 10 by 10 pixels: a letter for each color, `.` for none.
+fn canvas(init: &str, draw: &str) -> Vec<String> {
+    let app = play(&format!(
+        "function init() game.canvas() {init} end
+         function draw() game.fill(-5, -5, 999, 999, 0) {draw} game.show(0, 0, 100, 100) end"
+    ));
+    assert_eq!(error(&app), "");
+    let image = app.state().get_game_draw().row_data(0).unwrap().image.to_rgb8().unwrap();
+    let pixels = image.as_slice();
+    let letter = |p: &Rgb8Pixel| match (p.r, p.g, p.b) {
+        (0, 0, 0) => '.',
+        (255, 0, 0) => 'r',
+        (0, 255, 0) => 'g',
+        (0, 0, 255) => 'b',
+        _ => '?',
+    };
+    // Nothing is drawn across the edges.
+    (0..10).map(|y| pixels[y * 240..][..10].iter().map(letter).collect()).collect()
+}
+#[test]
+fn shapes_on_the_canvas() {
+    let _g = fake::start();
+    let rows = canvas(
+        "",
+        "game.fill(-3, 0, 5, 1.9, 0xff0000) game.fill(5, 0, -2, 5, 0xff0000) game.line(9, 0, 5, 2, 0x00ff00)
+         game.triangle(0, 8, 0, 4, 4, 8, 0x0000ff) game.ellipse(7, 6, 2, 2, 0xff0000) game.ellipse(9, 9, 0, 0, 0x00ff00)
+         game.ellipse(-4000, 1e30, 4000, 4000, 0xff0000) game.line(-4000, 9, 0, 9, 0x00ff00)",
+    );
+    let expected = [
+        "rr.......g",
+        ".......gg.",
+        ".....gg...",
+        "..........",
+        "b.....rrr.",
+        "bb...rrrrr",
+        "bbb..rrrrr",
+        "bbbb.rrrrr",
+        "bbbbb.rrr.",
+        "g........g",
+    ];
+    assert_eq!(rows, expected);
+}
+#[test]
+fn pictures_on_the_canvas() {
+    let _g = fake::start();
+    // Red, green, then blue and a pixel with little opacity.
+    let pixels = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 100]].concat();
+    let texture = format!("game.texture(0, 2, 2, '{}')", encode(&pixels));
+    let rows = canvas(
+        &texture,
+        "game.picture(0, 0, 0) game.picture(0, 3, 0, 2) game.picture(0, -1, 3, 1, 0x0000ff)
+         game.picture(0, 0, 6, 3, nil, 1, 0, 1, 1) game.picture(0, 239, 239, 16)",
+    );
+    let expected = [
+        "rg.rrgg...",
+        "b..rrgg...",
+        "...bb.....",
+        "b..bb.....",
+        "..........",
+        "..........",
+        "ggg.......",
+        "ggg.......",
+        "ggg.......",
+        "..........",
+    ];
+    assert_eq!(rows, expected);
+}
+#[test]
+fn wrong_arguments_of_the_canvas() {
+    let _g = fake::start();
+    let calls = [
+        ("game.fill(0, 0, 9, 9, -1)", "out of range"),
+        ("game.fill(0, 0, 9, 9, 0x1000000)", "out of range"),
+        ("game.fill(0 / 0, 0, 9, 9, 0)", "invalid number"),
+        ("game.line(1 / 0, 0, 9, 9, 0)", "invalid number"),
+        ("game.ellipse(0, 0, -1, 1, 0)", "negative size"),
+        ("game.picture(-1, 0, 0)", "no such texture"),
+        ("game.picture(16, 0, 0)", "no such texture"),
+        ("game.picture(3, 0, 0)", "no such texture"),
+        ("game.picture(0, 0, 0, 17)", "out of range"),
+        ("game.picture(0, 0, 0, 1, nil, 3)", "outside of the texture"),
+        ("game.picture(0, 0, 0, 1, nil, 1, 0, 2, 1)", "outside of the texture"),
+        ("game.picture(0, 0, 0, 1, nil, 0, -1)", "outside of the texture"),
+        ("game.keep(-1)", "out of range"),
+    ];
+    let texture = encode(&[0; 16]);
+    let code = calls.map(|(call, _)| format!("game.canvas() game.texture(0, 2, 2, '{texture}') {call}"));
+    let results = messages("event", &code.each_ref().map(|call| call.as_str()));
+    for ((call, expected), message) in calls.iter().zip(results) {
+        assert!(message.contains(expected), "{call}: {message}");
+    }
+}
+
+#[test]
 fn callbacks_get_time_stick_and_events() {
     let _g = fake::start();
     let app = play(

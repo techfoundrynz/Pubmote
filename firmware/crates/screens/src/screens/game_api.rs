@@ -1,6 +1,9 @@
 //! The `game` table of the Lua games: drawing, sound, haptics, score and input.
 //! `docs/installable-games.md` describes it for authors of games.
-use crate::screens::ui_access::global;
+use crate::screens::{
+    game_canvas::{self, Canvas},
+    ui_access::global,
+};
 use crate::ui::{slint_window::get_slint_window, ui_local::ui_local};
 use alloc::{boxed::Box, rc::Rc, string::String, vec::Vec};
 use core::{cell::RefCell, ffi::CStr, ops::Range};
@@ -33,8 +36,11 @@ pub(super) struct Host {
     pub positions: Rc<VecModel<GamePosition>>,
     pub best_score: u32,
     pub repeat: InputRepeat,
-    textures: [Image; MAX_TEXTURES],
+    pub textures: [Image; MAX_TEXTURES],
     texture_bytes: usize,
+    pub canvas: Option<Canvas>,
+    /// A number the game keeps, saved like the best score.
+    pub kept: u32,
     /// Label texts of the current `column` call. Kept to avoid allocations.
     texts: String,
 }
@@ -49,12 +55,14 @@ impl Default for Host {
             repeat: INPUT_ONCE,
             textures: Default::default(),
             texture_bytes: 0,
+            canvas: None,
+            kept: 0,
             texts: String::new(),
         }
     }
 }
 impl Host {
-    fn check_drawing(&self) -> Result<(), Failure> {
+    pub fn check_drawing(&self) -> Result<(), Failure> {
         if !self.drawing || self.frame.len() >= MAX_COMMANDS {
             return Err(Failure::Message(c"Drawing budget exceeded"));
         }
@@ -82,9 +90,17 @@ pub(super) const API: &[(&CStr, Function)] = &[
     (c"sprite", sprite),
     (c"column", column),
     (c"exit", exit_button),
+    (c"keep", keep),
+    (c"canvas", game_canvas::create),
+    (c"show", game_canvas::show),
+    (c"fill", game_canvas::fill),
+    (c"line", game_canvas::line),
+    (c"triangle", game_canvas::triangle),
+    (c"ellipse", game_canvas::ellipse),
+    (c"picture", game_canvas::picture),
 ];
 
-fn check(ok: bool, arg: i32, text: &'static CStr) -> Result<(), Failure> {
+pub(super) fn check(ok: bool, arg: i32, text: &'static CStr) -> Result<(), Failure> {
     if ok { Ok(()) } else { Err(Failure::Argument(arg, text)) }
 }
 fn bounded_int(args: &Args, arg: i32, low: i32, high: i32) -> Result<i32, Failure> {
@@ -98,7 +114,7 @@ fn coordinate(args: &Args, arg: i32) -> Result<f32, Failure> {
     Ok(value)
 }
 /// Arguments 1 to 4 or 2 to 5: x, y, width, height.
-fn rectangle(args: &Args, first: i32) -> Result<GameDraw, Failure> {
+pub(super) fn rectangle(args: &Args, first: i32) -> Result<GameDraw, Failure> {
     Ok(GameDraw {
         x: coordinate(args, first)?,
         y: coordinate(args, first + 1)?,
@@ -467,6 +483,14 @@ fn save_score(args: &mut Args) -> Result<usize, Failure> {
     // Writes happen once on exit, never in a game callback or frame loop.
     host(|host| {
         host.best_score = host.best_score.max(value);
+        Ok(0)
+    })
+}
+
+fn keep(args: &mut Args) -> Result<usize, Failure> {
+    let value = bounded_int(args, 1, 0, i32::MAX)? as u32;
+    host(|host| {
+        host.kept = value;
         Ok(0)
     })
 }
