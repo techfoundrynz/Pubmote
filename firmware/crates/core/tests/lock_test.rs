@@ -25,7 +25,9 @@ fn sent(lock: &mut Lock, from: i64, end: i64) -> Vec<(i64, u8, Option<bool>)> {
 
 #[test]
 fn a_request_is_repeated_until_the_board_has_done_it() {
-    for (before, after) in [(UNLOCKED, LOCKED), (LOCKED, UNLOCKED), (MOVED, UNLOCKED), (ALARM, UNLOCKED)] {
+    for (before, after) in
+        [(UNLOCKED, LOCKED), (LOCKED, UNLOCKED), (MOVED, UNLOCKED), (ALARM, UNLOCKED), (AFTER_ALARM, UNLOCKED)]
+    {
         let mut lock = known(before);
         let on = Some(after == LOCKED);
         lock.toggle();
@@ -81,7 +83,7 @@ fn a_page_shows_the_locked_board_and_its_alarm() {
         Closed,
     }
     use Event::*;
-    let cases: [&[(Event, LockPage)]; 7] = [
+    let cases: [&[(Event, LockPage)]; 8] = [
         &[(Says(MOVED), Locked), (Says(ALARM), Alarm), (Says(ALARM), Alarm), (Says(LOCKED), Locked), (Closed, No)],
         &[
             (Closed, No),
@@ -104,6 +106,16 @@ fn a_page_shows_the_locked_board_and_its_alarm() {
             (Closed, No),
         ],
         &[(Says(ALARM), Alarm), (Closed, Locked), (Lost, No), (Says(NO_VEHICLE), No), (Says(ALARM), Locked)],
+        // The remote was off during the alarm.
+        &[
+            (Says(AFTER_ALARM), Locked),
+            (Lost, Gone),
+            (Says(AFTER_ALARM), Locked),
+            (Closed, No),
+            (Lost, No),
+            (Says(AFTER_ALARM), No),
+            (Says(ALARM), Alarm),
+        ],
     ];
     for (case, events) in cases.into_iter().enumerate() {
         let mut lock = known(LOCKED);
@@ -122,13 +134,15 @@ fn a_page_shows_the_locked_board_and_its_alarm() {
         }
     }
     // It tells about an alarm that has ended, until the user closes the page.
-    let mut lock = known(ALARM);
-    lock.page_opened();
-    let (sequence, _) = lock.next(1000, SECRET).unwrap();
-    lock.received(sequence, LOCKED);
-    assert!(lock.had_alarm());
-    lock.close_page();
-    assert!(!lock.had_alarm());
+    for (before, after) in [(ALARM, LOCKED), (LOCKED, AFTER_ALARM)] {
+        let mut lock = known(before);
+        lock.page_opened();
+        let (sequence, _) = lock.next(1000, SECRET).unwrap();
+        lock.received(sequence, after);
+        assert!(lock.had_alarm());
+        lock.close_page();
+        assert!(!lock.had_alarm());
+    }
     // Quiet while it unlocks, and another board knows nothing of it.
     let mut lock = known(ALARM);
     assert!(lock.is_ringing());
@@ -140,10 +154,18 @@ fn a_page_shows_the_locked_board_and_its_alarm() {
 #[test]
 fn a_warning_is_told_once() {
     let mut lock = known(LOCKED);
-    for (i, (state, warned)) in
-        [(MOVED, true), (MOVED, false), (LOCKED, false), (MOVED, true), (ALARM, false), (MOVED, false)]
-            .into_iter()
-            .enumerate()
+    for (i, (state, warned)) in [
+        (MOVED, true),
+        (MOVED, false),
+        (LOCKED, false),
+        (MOVED, true),
+        (ALARM, false),
+        (MOVED, false),
+        (AFTER_ALARM, false),
+        (MOVED, true),
+    ]
+    .into_iter()
+    .enumerate()
     {
         lock.page_opened();
         let (sequence, _) = lock.next(1000 * (i as i64 + 1), SECRET).unwrap();

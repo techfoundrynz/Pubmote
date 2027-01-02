@@ -134,7 +134,7 @@ impl Simulation {
         telemetry.switch_state = self.pads.0 as u8 | (self.pads.1 as u8) << 1;
         // Refloat: running, or stopped because nobody stands on the board. Only then the remote can be switched off.
         telemetry.state = match (self.receiver.lock, telemetry.switch_state) {
-            (Some(1..=4), _) => 15,
+            (Some(1..=4 | 7), _) => 15,
             (_, 0) => 9,
             _ => 1,
         };

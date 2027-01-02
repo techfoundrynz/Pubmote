@@ -67,6 +67,8 @@ pub mod lock {
     /// By other means, so nothing watches the board.
     pub const DISABLED: u8 = 4;
     pub const RIDING: u8 = 6;
+    /// Locked, and there was an alarm since then.
+    pub const AFTER_ALARM: u8 = 7;
     /// Nothing that can be locked.
     pub const NO_VEHICLE: u8 = 255;
 }

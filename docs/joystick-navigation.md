@@ -104,7 +104,7 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
   pages until the next alarm, and the Stats page then shows **LOCKED**, **MOVED** or **ALARM**.
 - **Board alarm** is the same page in red, while someone moves the locked board. The remote rings and vibrates until you
   press **Dismiss** or unlock the board. Dismiss does not stop the alarm of the board. All of this needs the remote to
-  be on and in range.
+  be on and in range. A remote that connects after the alarm shows **Board locked** with "Its alarm went off."
 - **Refloat disabled** covers the other pages in the same way while Refloat is disabled without the lock, for example
   for the setup of a board. Refloat can be enabled again in VESC Tool.
 - **About**: press five times on the version for [Extras](charging.md#extras-and-shipping-mode). Press on the values

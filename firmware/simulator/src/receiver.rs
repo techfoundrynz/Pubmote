@@ -145,7 +145,7 @@ pub struct Receiver {
     pub telemetry: Telemetry,
     /// Flags, riding, idle, status bar and maximum brightness. `None`: Float Accessories is too old to know the request.
     pub lights: Option<[u8; 5]>,
-    /// The state of the lock: 0 unlocked, 1 locked, 2 moved, 3 alarm, 4 disabled by other means, 6 riding. `None`: too old, as with the lights.
+    /// The state of the lock: 0 unlocked, 1 locked, 2 moved, 3 alarm, 4 disabled by other means, 6 riding, 7 locked after an alarm. `None`: too old, as with the lights.
     pub lock: Option<u8>,
     pub bms: Bms,
     /// Packets per second, `pubmote-loop-delay` in the Lisp code.

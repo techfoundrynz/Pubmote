@@ -153,11 +153,12 @@ impl Lock {
         }
         let before = self.state.replace(state);
         self.reads.interval_ms = if is_locked(state) { LOCKED_READ_MS } else { READ_MS };
-        self.warned = state == MOVED && before == Some(LOCKED);
+        self.warned = state == MOVED && matches!(before, Some(LOCKED | AFTER_ALARM));
         self.alarm = match self.alarm {
             _ if !is_locked(state) && state != NO_VEHICLE => Alarm::None,
             _ if state == ALARM && !self.dismissed => Alarm::On,
             Alarm::On => Alarm::Over,
+            _ if state == AFTER_ALARM && !self.closed => Alarm::Over,
             alarm => alarm,
         };
         self.dismissed &= matches!(state, ALARM | NO_VEHICLE);
@@ -177,5 +178,5 @@ impl Default for Lock {
     }
 }
 pub fn is_locked(state: u8) -> bool {
-    matches!(state, LOCKED | MOVED | ALARM)
+    matches!(state, LOCKED | MOVED | ALARM | AFTER_ALARM)
 }

@@ -48,7 +48,7 @@ The log of the firmware appears in the terminal.
   connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
   brightness from Refloat, or an old version that does not answer.
 - **Lock**: the [script](#scripts) command `board-lock` sets the lock of the board: `on`, `off`, `moved`, `alarm`,
-  `disabled` for a Refloat that is disabled by other means, `riding` for a board that refuses, or `old` for one that
+  `after-alarm`, `disabled` for a Refloat that is disabled by other means, `riding` for a board that refuses, or `old` for one that
   does not answer.
 - **BMS**: the board has one with 20 cells. The [script](#scripts) command `bms` changes it: `bms 50 4.15 0.1` for 50
   cells around 4.15 V that are up to 0.1 V apart, `bms old` for one that has gone quiet, and `bms off` for none.

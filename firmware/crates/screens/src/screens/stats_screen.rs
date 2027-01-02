@@ -226,7 +226,7 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
         Some(BoardState::RunningWheelslip) => "WHEELSLIP",
         Some(BoardState::RunningUpsidedown) => "UPSIDEDOWN",
         _ => match lock_state() {
-            Some(lock::LOCKED) => "LOCKED",
+            Some(lock::LOCKED | lock::AFTER_ALARM) => "LOCKED",
             Some(lock::MOVED) => "MOVED",
             Some(lock::ALARM) => "ALARM",
             _ => "",
