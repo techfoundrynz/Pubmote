@@ -274,7 +274,7 @@ beginning.</li>
 </tr>
 <tr>
 <td><code>diagnostics</code></td>
-<td>Free memory and the last connection logs as JSON</td>
+<td>Free memory, the link to the board and the last connection logs as JSON</td>
 </tr>
 <tr>
 <td><code>diagnostics clear</code></td>

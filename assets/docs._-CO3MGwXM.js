@@ -1,0 +1,1 @@
+import{r as e}from"./DocsPage-CzqFDZE2.js";var t=e;export{t as errorComponent};
