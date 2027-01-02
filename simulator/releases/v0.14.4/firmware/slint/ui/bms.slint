@@ -1,0 +1,197 @@
+// The BMS page: the values of the BMS of the board, and all of its cells. Nothing can be changed here.
+
+import { Theme } from "theme.slint";
+import { Page } from "page.slint";
+import { ScrollFocus } from "scroll-focus.slint";
+
+export struct BmsRow {
+    label: string,
+    value: string,
+    warning: bool,
+}
+export struct BmsCell {
+    // Below 0: not known yet.
+    voltage: float,
+    // Length of the bar, from 0 to 1.
+    level: float,
+    lowest: bool,
+    highest: bool,
+    balancing: bool,
+    warning: bool,
+}
+
+export component BmsScreen inherits Page {
+    // Shown in place of the values.
+    in property <string> message;
+    in property <string> charge;
+    in property <string> voltage;
+    // One in each line.
+    in property <string> faults;
+    in property <[BmsRow]> rows;
+    in property <[BmsCell]> cells;
+    in property <bool> old: false;
+    callback refresh();
+
+    // A row for each cell: number, bar, voltage and marks.
+    property <length> cell-x: (Theme.is-square-mode ? 24px : 28px) * Theme.scale;
+    property <length> cell-width: root.width - 2 * root.cell-x;
+    property <length> cell-height: 19px * Theme.scale;
+    property <length> bar-width: 68px * Theme.scale;
+    // Of the chart. Whole pixels, so that all bars look the same.
+    property <length> pitch: floor(root.cell-width / max(root.cells.length, 1) / 1px) * 1px;
+
+    pure function bar-color(cell: BmsCell) -> color {
+        root.old ? Theme.text-dim : cell.warning ? Theme.color-critical
+            : cell.lowest || cell.highest ? Theme.accent : Theme.color-success
+    }
+
+    title: "BMS";
+    subtitle: root.old && root.message == "" ? "Old values" : "";
+    show-back: true;
+    back-is-only: root.message != "";
+    changed back-is-only => { root.restore-focus(); }
+
+    Timer {
+        interval: 100ms;
+        running: root.navigation-active;
+        triggered => { root.refresh(); }
+    }
+
+    Rectangle {
+        clip: true;
+        Text {
+            width: 100%; height: 100%;
+            text: root.message;
+            color: Theme.text-dim;
+            font-size: Theme.font-12;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        ScrollFocus {
+            available: root.message == "";
+            last-in-group: true;
+            mark-x: 14px * Theme.scale;
+            content-y <=> flick.content-y;
+            hidden-height: flick.content-height - flick.height;
+            step: 5 * root.cell-height;
+        }
+        flick := Flickable {
+            visible: root.message == "";
+            content-height: list.y + list.height + Theme.scroll-padding-bottom;
+
+            summary := VerticalLayout {
+                width: 100%;
+                y: 0px;
+                // Without this, the page is not higher than these rows.
+                alignment: start;
+                padding-top: Theme.seam-size / 2;
+                padding-left: Theme.page-padding-horizontal;
+                padding-right: Theme.page-padding-horizontal;
+
+                for value in [root.charge, root.voltage]: Text {
+                    height: 28px * Theme.scale;
+                    text: value;
+                    color: root.old ? Theme.text-dim : Theme.text;
+                    font-size: Theme.font-28;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                if root.faults != "": Text {
+                    text: root.faults;
+                    color: root.old ? Theme.text-dim : Theme.color-critical;
+                    font-size: Theme.font-12;
+                    horizontal-alignment: center;
+                }
+
+                // All cells at a glance. A cell that is balancing has a mark below its bar.
+                chart := Rectangle {
+                    height: 50px * Theme.scale;
+                    property <length> base: self.height - 9px * Theme.scale;
+                    for cell[i] in root.cells: Rectangle {
+                        x: (parent.width - root.pitch * root.cells.length) / 2 + i * root.pitch;
+                        width: root.pitch - max(1px, round(root.pitch / 5px) * 1px);
+                        Rectangle {
+                            y: chart.base - self.height;
+                            height: max(2px, round(cell.level * 36 * Theme.scale) * 1px);
+                            background: cell.voltage < 0 ? Theme.track : root.bar-color(cell);
+                        }
+                        Rectangle {
+                            y: chart.base + 2px * Theme.scale;
+                            height: 2px * Theme.scale;
+                            background: !cell.balancing ? transparent : root.old ? Theme.text-dim : Theme.color-caution;
+                        }
+                    }
+                }
+
+                for row in root.rows: HorizontalLayout {
+                    height: 18px * Theme.scale;
+                    alignment: space-between;
+                    Text {
+                        text: row.label;
+                        color: Theme.text-dim;
+                        font-size: Theme.font-12;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: row.warning ? row.value + " !" : row.value;
+                        color: root.old ? Theme.text-dim : row.warning ? Theme.color-critical : Theme.text;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.font-12;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            list := Rectangle {
+                x: root.cell-x;
+                y: summary.min-height + 10px * Theme.scale;
+                width: root.cell-width;
+                height: root.cells.length * root.cell-height;
+
+                for cell[i] in root.cells: Rectangle {
+                    y: i * root.cell-height;
+                    height: root.cell-height;
+                    Text {
+                        x: 0px;
+                        width: 14px * Theme.scale;
+                        height: 100%;
+                        text: i + 1;
+                        color: Theme.text-dim;
+                        font-size: Theme.font-11;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        x: 19px * Theme.scale;
+                        width: root.bar-width;
+                        height: 9px * Theme.scale;
+                        background: Theme.track;
+                        Rectangle {
+                            x: 0px;
+                            width: round(cell.level * root.bar-width / 1px) * 1px;
+                            background: root.bar-color(cell);
+                        }
+                    }
+                    Text {
+                        x: 92px * Theme.scale;
+                        height: 100%;
+                        text: cell.voltage < 0 ? "-" : cell.voltage.to-fixed(3) + (cell.warning ? "!" : "");
+                        color: root.old ? Theme.text-dim : cell.warning ? Theme.color-critical : Theme.text;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.font-12;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        x: 141px * Theme.scale;
+                        height: 100%;
+                        text: (cell.lowest ? "LOW " : cell.highest ? "HIGH " : "") + (cell.balancing ? "BAL" : "");
+                        color: root.old ? Theme.text-dim : cell.lowest || cell.highest ? Theme.accent : Theme.color-caution;
+                        font-size: Theme.font-10;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
