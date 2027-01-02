@@ -1,0 +1,80 @@
+import { Theme } from "theme.slint";
+import { RssiIndicator } from "rssi-indicator.slint";
+import { PocketIcon } from "pocket-icon.slint";
+import { FootpadSensor } from "footpad-sensor.slint";
+import { BrightnessIcon } from "brightness-icon.slint";
+import { GestureArea } from "gesture-area.slint";
+import { Haptics } from "haptics.slint";
+
+export component StatusRow inherits Rectangle {
+    in property <bool> is-connected: false;
+    in property <int> rssi: -100;
+    in property <bool> searching: false;
+    in property <bool> left-pad: false;
+    in property <bool> right-pad: false;
+    in property <string> connection-state-label: "";
+    in property <bool> pocket-mode-active: false;
+    in property <bool> has-lights: false;
+    in property <bool> lights-on: false;
+    in property <LayoutAlignment> alignment: LayoutAlignment.center;
+    in property <length> icon-size: 14px * Theme.scale;
+    in property <bool> is-onewheel: false;
+    callback lights-clicked();
+    callback lights-long-pressed();
+    callback menu-drag(length);
+    callback menu-drag-end(length);
+    callback menu-drag-cancel();
+
+    HorizontalLayout {
+        alignment: root.alignment;
+        spacing: 8px * Theme.scale;
+
+        VerticalLayout {
+            alignment: center;
+            RssiIndicator {
+                rssi: root.rssi;
+                searching: root.searching;
+                icon-size: root.icon-size;
+            }
+        }
+
+        if root.is-onewheel : VerticalLayout {
+            alignment: center;
+            FootpadSensor {
+                left-active: root.left-pad;
+                right-active: root.right-pad;
+                icon-size: root.icon-size;
+            }
+        }
+
+        if root.pocket-mode-active: VerticalLayout {
+            alignment: center;
+            PocketIcon {
+                icon-color: Theme.color-success;
+                icon-size: root.icon-size;
+            }
+        }
+
+        if root.has-lights: VerticalLayout {
+            alignment: center;
+            BrightnessIcon {
+                icon-color: root.lights-on ? Theme.color-caution : Theme.track;
+                icon-size: root.icon-size;
+
+                // Reaches to the next icon on the left and down to the edge of the round panel.
+                GestureArea {
+                    x: -8px * Theme.scale;
+                    y: -13px * Theme.scale;
+                    width: 44px * Theme.scale;
+                    height: 40px * Theme.scale;
+                    hold-duration: 600ms;
+                    tapped => { Haptics.tap(); root.lights-clicked(); }
+                    long-pressed => { Haptics.hold(); root.lights-long-pressed(); }
+                    v-drag(d) => { root.menu-drag(d); }
+                    v-drag-end(d) => { root.menu-drag-end(d); }
+                    drag-cancelled => { root.menu-drag-cancel(); }
+                }
+            }
+        }
+    }
+}
