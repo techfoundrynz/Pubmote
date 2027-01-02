@@ -95,6 +95,9 @@ the other buttons of the remote, if it has them.</li>
 <li><strong>Everything else</strong>: the window with controls sets speed, batteries, charging, signal strength, footpads and the
 connection. It can also open any page, and choose what the board says about its lights: ready, none set up,
 brightness from Refloat, or an old version that does not answer.</li>
+<li><strong>Lock</strong>: the <a href="#scripts">script</a> command <code>board-lock</code> sets the lock of the board: <code>on</code>, <code>off</code>, <code>moved</code>, <code>alarm</code>,
+<code>after-alarm</code>, <code>disabled</code> for a Refloat that is disabled by other means, <code>riding</code> for a board that refuses, or <code>old</code> for one that
+does not answer.</li>
 <li><strong>BMS</strong>: the board has one with 20 cells. The <a href="#scripts">script</a> command <code>bms</code> changes it: <code>bms 50 4.15 0.1</code> for 50
 cells around 4.15 V that are up to 0.1 V apart, <code>bms old</code> for one that has gone quiet, and <code>bms off</code> for none.</li>
 </ul>

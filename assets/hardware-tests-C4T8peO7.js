@@ -574,6 +574,12 @@ A board with Float Accessories 4.0.0 is refused at once with &quot;Update Requir
 <li>
 <p><strong>New pins</strong> from the web tool while you hold the stick: the value goes to 0 and works again after the change.</p>
 </li>
+<li>
+<p><strong>Lock</strong>, with Float Accessories 4.7.0 and Refloat: lock the board in the menu, and the page <strong>Board locked</strong> comes
+up. Move the board: three clicks for a short move, and the red page with sound and vibration for the alarm, also
+during a game. Stop the alarm, unlock with a finger and with the button, and turn the board off during the alarm. Turn
+the remote on after an alarm: the page says so. In a pocket, nothing unlocks the board.</p>
+</li>
 </ol>
 <h3 id="gaps-between-packets">Gaps between packets</h3>
 <p>A flash write stops both cores and also the interrupts of the radio. Compare both versions on the same bench:</p>

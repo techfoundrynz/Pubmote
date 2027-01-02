@@ -1,0 +1,1 @@
+import{t as e}from"./DocsPage-DlOGWuDq.js";import{t}from"./index-AalOkifB.js";import{l as n}from"./preload-helper-BEs6LjKe.js";var r=n();function i(){return(0,r.jsx)(e,{page:t.useLoaderData()})}export{i as component};

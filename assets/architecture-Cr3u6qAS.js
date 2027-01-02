@@ -395,6 +395,11 @@ task itself stays and can start again.</p>
 <td>They wait for a riding alert to end, and up to 1 s for another sound, then tell the state of that moment, at most one in 1.5 s. If the other sound goes on, they only vibrate</td>
 </tr>
 <tr>
+<td>Lock of the board</td>
+<td><code>control/src/lock.rs</code>, with the decisions in <code>core/src/control/lock.rs</code></td>
+<td>The page that covers all others asks it every 0.2 s what to show, and <code>services/src/board_alarm.rs</code> when to ring</td>
+</tr>
+<tr>
 <td>Flash</td>
 <td>the caller, on <code>Worker</code></td>
 <td><code>exec::on_worker</code></td>
@@ -446,10 +451,11 @@ failed reading keeps the last value for 200 ms, then the stick is neutral (<code
 after 5 ms.</li>
 <li>Bluetooth: at least 20 ms between packets, and one every 100 ms if nothing changed. After a failed write it pauses
 100 ms. At most six writes wait, so the board gets only a few old stick positions after a stall.</li>
-<li>Requests about the lights and the BMS of the board go out only when no stick packet is due and the stick has not
-moved, one at a time. The Stats page asks for each once a second, at most five times. Without an answer it stops
-until the next connection. After an answer it asks every 5 s, and the pages <strong>Board lights</strong> and <strong>BMS</strong> every
-second for their own values. <code>core/src/control/reads.rs</code>, <code>lights.rs</code> and <code>bms.rs</code> decide this.</li>
+<li>Requests about the lock, the lights and the BMS of the board go out only when no stick packet is due and the stick
+has not moved, one at a time. The Stats page asks for each once a second, at most five times. Without an answer it
+stops until the next connection. After an answer it asks every 5 s, and the pages <strong>Board lights</strong> and <strong>BMS</strong>
+every second for their own values. The lock is asked for on any page, every second while the board is locked.
+<code>core/src/control/reads.rs</code>, <code>lock.rs</code>, <code>lights.rs</code> and <code>bms.rs</code> decide this.</li>
 <li>One packet has room for 24 cells of the BMS, so 50 cells take three. The remote asks for them 0.1 s apart, and only
 while the page <strong>BMS</strong> is open.</li>
 </ul>

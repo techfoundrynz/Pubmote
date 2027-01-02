@@ -142,6 +142,8 @@ parts:</p>
 </tr>
 </tbody>
 </table></div>
+<p>The alarm of a locked board has four notes and a long vibration, again and again. A short move of the locked board gives
+three clicks. <strong>Connection alerts</strong> turns off this sound too, and <strong>UI haptics</strong> these vibrations.</p>
 <h2 id="changing-a-value">Changing a value</h2>
 <p>Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.</p>
 <ul>
@@ -167,6 +169,16 @@ screen.</li>
 <li><strong>Board lights</strong>: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
 0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change
 applies at once, and the board saves it.</li>
+<li><strong>Board lock</strong> in the menu locks a board with Float Accessories 4.7.0 or newer and Refloat, or unlocks it. It does
+not work while riding.</li>
+<li><strong>Board locked</strong> covers all other pages while the board is locked. Hold <strong>Hold to unlock</strong> with a finger for a second,
+or with the button for half a second: held for a second, the button turns the remote off. <strong>Close</strong> leads to the other
+pages until the next alarm, and the Stats page then shows <strong>LOCKED</strong>, <strong>MOVED</strong> or <strong>ALARM</strong>.</li>
+<li><strong>Board alarm</strong> is the same page in red, while someone moves the locked board. The remote rings and vibrates until you
+press <strong>Stop alarm</strong> or unlock the board. <strong>Stop alarm</strong> also stops that of the board, which stays locked and watches
+again after five seconds. All of this needs the remote to be on and in range. A remote that connects after the alarm shows <strong>Board locked</strong> with &quot;Its alarm went off.&quot;</li>
+<li><strong>Refloat disabled</strong> covers the other pages in the same way while Refloat is disabled without the lock, for example
+for the setup of a board. Refloat can be enabled again in VESC Tool.</li>
 <li><strong>About</strong>: press five times on the version for <a href="/docs/charging/#extras-and-shipping-mode">Extras</a>. Press on the values
 to scroll them.</li>
 <li><strong>Games</strong> use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until
