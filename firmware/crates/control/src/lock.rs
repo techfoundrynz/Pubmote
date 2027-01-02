@@ -43,8 +43,8 @@ pub(crate) fn lock_link_lost() {
     LOCK.with(Lock::link_lost);
 }
 pub(crate) fn lock_next(now: i64, secret: u32) -> Option<[u8; PROTOCOL_LOCK_PACKET_BYTES]> {
-    let (sequence, on) = LOCK.with(|lock| lock.next(now, secret))?;
-    Some(protocol_encode_lock(secret, sequence, on))
+    let (sequence, change) = LOCK.with(|lock| lock.next(now, secret))?;
+    Some(protocol_encode_lock(secret, sequence, change))
 }
 pub(crate) fn lock_received(data: &[u8]) {
     if let Some((sequence, state)) = protocol_decode_lock(data, settings_get_pairing().secret_code) {

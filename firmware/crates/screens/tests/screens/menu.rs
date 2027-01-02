@@ -186,6 +186,7 @@ impl Board {
                     *lock = match action {
                         1 if *lock != RIDING => LOCKED,
                         2 => 0,
+                        3 => LOCKED,
                         _ => *lock,
                     };
                     self.actions.extend((action != 0).then_some(action));
@@ -308,10 +309,10 @@ fn the_button_closes_the_lock_page_and_unlocks_with_a_hold() {
     b.run(100);
     b.app.ui.key(Key::Return);
     b.run(300);
-    assert_eq!(page(&b).0, LockPage::Locked);
+    assert_eq!((page(&b), b.lock), ((LockPage::Locked, "".into()), Some(LOCKED)));
     assert!(input_router_dispatch(InputAction::StickUp));
     b.run(40);
-    for (ms, actions) in [(300, &[][..]), (900, &[2][..])] {
+    for (ms, actions) in [(300, &[3][..]), (900, &[3, 2][..])] {
         press(&b, true);
         b.run(ms);
         press(&b, false);

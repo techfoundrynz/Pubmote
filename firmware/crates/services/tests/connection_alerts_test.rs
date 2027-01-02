@@ -282,7 +282,6 @@ fn the_alarm_of_the_board_rings_until_the_user_reacts() {
         assert_eq!(says(ALARM, 1500), alarm());
     }
     lock::lock_close_page();
-    assert_eq!(says(ALARM, 5000), nothing());
     assert_eq!(says(LOCKED, 5000), nothing());
     assert_eq!(says(ALARM, 1500), alarm());
     assert_eq!(says(LOCKED, 5000), nothing());

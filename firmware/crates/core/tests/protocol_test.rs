@@ -88,8 +88,9 @@ fn board_lights() {
 }
 #[test]
 fn board_lock() {
-    for (on, action) in [(None, 0), (Some(true), 1), (Some(false), 2)] {
-        assert_eq!(protocol_encode_lock(SECRET, 9, on), [153, 0x67, 0x45, 0x23, 0x81, 9, action]);
+    use lock::Change::*;
+    for (change, action) in [(None, 0), (Some(Lock), 1), (Some(Unlock), 2), (Some(StopAlarm), 3)] {
+        assert_eq!(protocol_encode_lock(SECRET, 9, change), [153, 0x67, 0x45, 0x23, 0x81, 9, action]);
     }
     let answer = [0x81, 0x23, 0x45, 0x67, 9, 3, 77];
     assert_eq!(protocol_decode_lock(&answer[..6], SECRET), Some((9, 3)));

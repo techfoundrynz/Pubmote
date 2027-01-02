@@ -60,6 +60,13 @@ pub struct LightsChange {
 pub const PROTOCOL_LOCK_PACKET_BYTES: usize = 7;
 /// What the board says about its lock.
 pub mod lock {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub enum Change {
+        Lock = 1,
+        Unlock = 2,
+        /// The board stays locked.
+        StopAlarm = 3,
+    }
     pub const LOCKED: u8 = 1;
     /// Locked, and it was moved a little.
     pub const MOVED: u8 = 2;
@@ -206,9 +213,13 @@ pub fn protocol_decode_lights(data: &[u8], expected_secret: u32) -> Option<(u8, 
     (read_be32(data) == expected_secret).then_some((sequence, BoardLights { flags, riding, idle, status, max }))
 }
 /// `None` only asks for the state.
-pub fn protocol_encode_lock(secret: u32, sequence: u8, on: Option<bool>) -> [u8; PROTOCOL_LOCK_PACKET_BYTES] {
+pub fn protocol_encode_lock(
+    secret: u32,
+    sequence: u8,
+    change: Option<lock::Change>,
+) -> [u8; PROTOCOL_LOCK_PACKET_BYTES] {
     let mut out = command(command::REM_SET_LOCK, secret);
-    out[5..].copy_from_slice(&[sequence, on.map_or(0, |on| if on { 1 } else { 2 })]);
+    out[5..].copy_from_slice(&[sequence, change.map_or(0, |change| change as u8)]);
     out
 }
 /// The sequence number of the request and the state after it. Newer boards may send more bytes.

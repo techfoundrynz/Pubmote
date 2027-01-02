@@ -258,6 +258,7 @@ impl Receiver {
                 match payload[6] {
                     1 if *lock == 0 => *lock = 1,
                     2 if *lock != 6 => *lock = 0,
+                    3 if matches!(*lock, 1..=3 | 7) => *lock = 1,
                     _ => {}
                 }
                 let reply = [&[COMMAND_LOCK], &self.secret.to_be_bytes()[..], &[payload[5], *lock]].concat();
@@ -474,6 +475,8 @@ mod tests {
         for (action, state) in [(0, 0), (1, 1), (0, 1), (2, 0)] {
             assert_eq!(receiver.receive(REMOTE, &request([7, action]), 0), reply([7, state]));
         }
+        receiver.lock = Some(3);
+        assert_eq!(receiver.receive(REMOTE, &request([8, 3]), 0), reply([8, 1]));
         receiver.lock = Some(6);
         assert_eq!(receiver.receive(REMOTE, &request([8, 1]), 0), reply([8, 6]));
         receiver.lock = None;
