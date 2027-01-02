@@ -1026,6 +1026,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .unwrap();
         }
+        // One of them locked the board.
+        ui.invoke_global("UiState", "lock-page-closed", &[])?;
+        assert_eq!(number(get(&ui, "lock-page")), 0.0);
         ui.invoke_global("UiState", "open-extras", &[])?;
         assert!(matches!(get(&ui, "screen"), Value::EnumerationValue(_, name) if name == "extras"));
         ui.invoke_global("UiState", "open-games", &[])?;
