@@ -14,8 +14,8 @@ import time
 
 def validate_package(path):
     data = Path(path).read_bytes()
-    if not 0 < len(data) <= 131072 or b'\0' in data:
-        raise ValueError('Game must be a NUL-free Lua source file of at most 128 KiB')
+    if not 0 < len(data) <= 262144 or b'\0' in data:
+        raise ValueError('Game must be a NUL-free Lua source file of at most 256 KiB')
     first = data.split(b'\n', 1)[0]
     prefix = b'-- pubmote-game '
     if len(first) >= 255 or not first.startswith(prefix):

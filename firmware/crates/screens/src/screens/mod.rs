@@ -7,6 +7,7 @@ pub mod charge_screen;
 pub mod display_test;
 pub mod extras_screen;
 mod game_api;
+mod game_canvas;
 pub mod game_screen;
 pub mod games_screen;
 pub mod input_calibration_screen;

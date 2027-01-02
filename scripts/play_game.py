@@ -27,7 +27,7 @@ class GameHost:
         self.best = best
         self.feedback = ""
         self.repeat_delay, self.repeat_interval = 0, 0
-        self.lua = LuaRuntime(unpack_returned_tuples=True, max_memory=256 * 1024,
+        self.lua = LuaRuntime(unpack_returned_tuples=True, max_memory=512 * 1024,
                               register_eval=False, register_builtins=False)
         # Install the hook before removing debug and Python access from packages.
         self.lua.execute('local d=debug; arm_budget=function() d.sethook(function() error("instruction budget") end, "", 200000) end')
@@ -41,11 +41,12 @@ class GameHost:
                                "save_score": self.save_score,
                                "repeat_input": self.repeat_input, "random": self.random,
                                "screen": lambda: self.screen, "texture": self.texture,
-                               "sprite": self.sprite, "sequence": self.sequence, "column": self.column, "exit": lambda *a: self.append("exit", a)}.items():
+                               "sprite": self.sprite, "sequence": self.sequence, "column": self.column, "exit": lambda *a: self.append("exit", a),
+                               "keep": lambda value: None, "canvas": self.canvas}.items():
             api[name] = wrap(callback)
         self.lua.globals().game = api
         data = Path(path).read_bytes()
-        if not 0 < len(data) <= 131072 or b'\0' in data:
+        if not 0 < len(data) <= 262144 or b'\0' in data:
             raise ValueError("Invalid package size or embedded NUL")
         prefix = '-- pubmote-game '
         header = data.decode().splitlines()[0]
@@ -56,7 +57,7 @@ class GameHost:
             raise ValueError("Unsupported game API")
         self.arm()
         self.lua.execute(data.decode())
-        self.call('init', best)
+        self.call('init', best, 0)
 
     def call(self, name, *args):
         self.arm()
@@ -64,6 +65,9 @@ class GameHost:
         if callback is None:
             raise ValueError(f"Missing callback: {name}")
         return callback(*args)
+
+    def canvas(self):
+        raise ValueError('This game draws on a canvas, which only the simulator and the remote have')
 
     def append(self, kind, args):
         if len(self.commands) >= 512:
@@ -299,7 +303,7 @@ class Preview:
                         self.keys[key] = now + self.host.repeat_interval
                 if self.host.call('update', dt, 0, self.stick.get(), self.joystick.get()) is not False:
                     self.paint()
-                self.status.set(f"Lua {self.host.lua.get_memory_used() // 1024}/256 KiB · {len(self.host.commands)}/512 draws · {self.host.feedback}")
+                self.status.set(f"Lua {self.host.lua.get_memory_used() // 1024}/512 KiB · {len(self.host.commands)}/512 draws · {self.host.feedback}")
         except Exception as error:
             self.fail(error)
         self.root.after(33, self.tick)

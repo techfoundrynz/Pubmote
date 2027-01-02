@@ -159,7 +159,7 @@ fn upload_rules() {
         format!("begin game 1000 {hash} x"),
         format!("begin Game 1000 {hash}"),
         format!("begin game 0 {hash}"),
-        format!("begin game 131073 {hash}"),
+        format!("begin game 262145 {hash}"),
         format!("begin game -1 {hash}"),
         format!("begin game 99999999999 {hash}"),
         format!("begin game 10x {hash}"),
@@ -237,11 +237,12 @@ fn a_failed_update_keeps_the_installed_game() {
 #[test]
 fn a_full_partition_and_flash_errors() {
     let _g = start();
-    let data = source("game", "1", GAME_MAX_BYTES);
+    let size = GAME_MAX_BYTES / 2;
+    let data = source("game", "1", size);
     let mut installed = 0;
     let error = loop {
         let id = format!("game{installed}");
-        match install(&id, &source(&id, "1", GAME_MAX_BYTES)) {
+        match install(&id, &source(&id, "1", size)) {
             Ok(()) => installed += 1,
             Err(e) => break e,
         }

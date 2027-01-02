@@ -6,7 +6,7 @@ use pm_core::json::Json;
 use pm_hal::sync::Mutex;
 use sha2::{Digest, Sha256};
 
-pub const GAME_MAX_BYTES: usize = 131_072;
+pub const GAME_MAX_BYTES: usize = 262_144;
 pub const GAME_MAX_INSTALLED: usize = 12;
 const ROOT: &str = "/games";
 const STAGED: &str = "/games/.upload";

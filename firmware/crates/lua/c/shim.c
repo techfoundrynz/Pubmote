@@ -55,9 +55,13 @@ static int dispatch (lua_State *L, int slot) {
 #define SLOT(n) static int slot##n (lua_State *L) { return dispatch(L, n); }
 SLOT(0) SLOT(1) SLOT(2) SLOT(3) SLOT(4) SLOT(5) SLOT(6) SLOT(7)
 SLOT(8) SLOT(9) SLOT(10) SLOT(11) SLOT(12) SLOT(13) SLOT(14) SLOT(15)
+SLOT(16) SLOT(17) SLOT(18) SLOT(19) SLOT(20) SLOT(21) SLOT(22) SLOT(23)
+SLOT(24) SLOT(25) SLOT(26) SLOT(27) SLOT(28) SLOT(29) SLOT(30) SLOT(31)
 static const lua_CFunction slots[] = {
   slot0, slot1, slot2, slot3, slot4, slot5, slot6, slot7,
-  slot8, slot9, slot10, slot11, slot12, slot13, slot14, slot15};
+  slot8, slot9, slot10, slot11, slot12, slot13, slot14, slot15,
+  slot16, slot17, slot18, slot19, slot20, slot21, slot22, slot23,
+  slot24, slot25, slot26, slot27, slot28, slot29, slot30, slot31};
 
 /* Opens the libraries for a game, without the functions that load code, print,
 ** or reach around the limits of the VM. Then makes the 'game' table. */
