@@ -15,13 +15,16 @@ use pm_control::{
     bms::bms_available,
     connection::{ConnectionState, connection_get_state},
     input_router::*,
+    lock::lock_state,
     receiver::RSSI_NONE,
     stats::*,
 };
 use pm_core::cformat::{Text, Value, printf};
 use pm_core::{
+    control::lock::LockPage,
     conversion_utils::{convert_c_to_f, convert_km_to_mi, convert_kph_to_mph},
     imu::brightness_switch::BrightnessSwitch,
+    protocol::lock,
     telemetry_types::*,
 };
 use pm_hal::{sync::Critical, time};
@@ -222,7 +225,12 @@ fn show_stats(state: &UiState, update: &StatsUpdate) {
         Some(BoardState::RunningTiltback) => "TILTBACK",
         Some(BoardState::RunningWheelslip) => "WHEELSLIP",
         Some(BoardState::RunningUpsidedown) => "UPSIDEDOWN",
-        _ => "",
+        _ => match lock_state() {
+            Some(lock::LOCKED | lock::AFTER_ALARM) => "LOCKED",
+            Some(lock::MOVED) => "MOVED",
+            Some(lock::ALARM) => "ALARM",
+            _ => "",
+        },
     };
 
     set_text!(state, get_speed, set_speed, &text.speed);
@@ -295,7 +303,8 @@ fn update_stats_brightness(immediate: bool) {
         return;
     }
     let preferences = settings_get_device();
-    let dialog = state.get_show_confirm_dialog() || ui_processing_active();
+    let dialog =
+        state.get_show_confirm_dialog() || state.get_lock_page() == LockPage::Alarm as i32 || ui_processing_active();
     let raised = STATS_RAISED.load(SeqCst);
     let (dimming, hbm_mode) = (preferences.dimming_mode, preferences.hbm_mode);
     let pocket = is_pocket_mode_enabled();

@@ -54,4 +54,17 @@ fn input_router() {
     assert!(!input_router_forwards_to_board()); // each claim requires a fresh sample
     input_router_poll_stick(0.0, 0.0);
     assert!(input_router_forwards_to_board());
+
+    // An overlay takes the input of the page, also after a screen change.
+    input_router_claim(InputAction::StickUp, None, INPUT_ONCE);
+    input_router_claim(InputAction::DoublePress, Some(up), INPUT_ONCE);
+    input_router_set_overlay(true);
+    assert!(!input_router_forwards_to_board() && !input_router_is_claimed(InputAction::DoublePress));
+    assert!(input_router_dispatch(InputAction::StickUp));
+    input_router_restore_defaults();
+    input_router_claim(InputAction::StickUp, None, INPUT_ONCE);
+    assert!(input_router_dispatch(InputAction::StickUp));
+    input_router_set_overlay(false);
+    assert!(!input_router_dispatch(InputAction::StickUp));
+    assert_eq!(up_calls(), 4);
 }

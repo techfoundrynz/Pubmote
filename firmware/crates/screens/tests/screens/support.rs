@@ -2,6 +2,8 @@
 use pm_control::{
     comms::{self, *},
     connection::{self, connection_task},
+    input_router::input_router_set_overlay,
+    lock,
     receiver::{self, receiver_task},
     remoteinputs, stats,
     transmitter::{self, transmitter_task},
@@ -154,6 +156,8 @@ impl App {
         comms::fake::reset();
         comms::fake::set_driver(Some(&Recorder));
         connection::fake::reset();
+        lock::fake::reset();
+        input_router_set_overlay(false);
         receiver::fake::reset();
         transmitter::fake::reset();
         remoteinputs::fake::set_remote_data(RemoteData::default());

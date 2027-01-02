@@ -6,6 +6,7 @@ use crate::{
     input_router::input_router_forwards_to_board,
     lights::lights_next,
     link::{link_sending, link_sent},
+    lock::lock_next,
     receiver::receiver_lock_channel,
     remoteinputs::{remote_data, thumbstick_sample_now},
     service::Service,
@@ -96,9 +97,11 @@ fn pass(transmitter: &mut Transmitter) -> (u32, bool) {
     let (mut failed, mut sending) = (false, false);
     let send = if board::TEST_MODE { Send::Nothing } else { transmitter.next(&pass) };
     let spare = send == Send::Spare;
-    let lights = if spare { lights_next(pass.now, peer.secret_code) } else { None };
-    let bms = if spare && lights.is_none() { bms_next(pass.now, peer.secret_code) } else { None };
-    let request = lights.as_ref().map(|packet| &packet[..]).or(bms.as_ref().map(|packet| &packet[..]));
+    let lock = if spare { lock_next(pass.now, peer.secret_code) } else { None };
+    let lights = if spare && lock.is_none() { lights_next(pass.now, peer.secret_code) } else { None };
+    let bms = if spare && lock.is_none() && lights.is_none() { bms_next(pass.now, peer.secret_code) } else { None };
+    let request = lock.as_ref().map(|packet| &packet[..]);
+    let request = request.or(lights.as_ref().map(|packet| &packet[..])).or(bms.as_ref().map(|packet| &packet[..]));
     if (request.is_some() || matches!(send, Send::Version | Send::Input))
         && let Some(_lock) = receiver_lock_channel()
     {

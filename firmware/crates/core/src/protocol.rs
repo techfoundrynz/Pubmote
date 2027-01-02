@@ -10,9 +10,11 @@ pub mod command {
     pub const REM_LIGHTS: u8 = 101;
     pub const REM_BMS_SUMMARY: u8 = 102;
     pub const REM_BMS_CELLS: u8 = 103;
+    pub const REM_LOCK: u8 = 104;
     pub const REM_SET_INPUT_STATE: u8 = 150;
     pub const REM_SET_LIGHTS: u8 = 151;
     pub const REM_GET_BMS: u8 = 152;
+    pub const REM_SET_LOCK: u8 = 153;
 }
 pub const PROTOCOL_BOARD_DATA_BYTES: usize = 33;
 /// Of receiver API version 1.
@@ -54,6 +56,28 @@ pub struct LightsChange {
     pub riding: u8,
     pub idle: u8,
     pub status: u8,
+}
+pub const PROTOCOL_LOCK_PACKET_BYTES: usize = 7;
+/// What the board says about its lock.
+pub mod lock {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub enum Change {
+        Lock = 1,
+        Unlock = 2,
+        /// The board stays locked.
+        StopAlarm = 3,
+    }
+    pub const LOCKED: u8 = 1;
+    /// Locked, and it was moved a little.
+    pub const MOVED: u8 = 2;
+    pub const ALARM: u8 = 3;
+    /// By other means, so nothing watches the board.
+    pub const DISABLED: u8 = 4;
+    pub const RIDING: u8 = 6;
+    /// Locked, and there was an alarm since then.
+    pub const AFTER_ALARM: u8 = 7;
+    /// Nothing that can be locked.
+    pub const NO_VEHICLE: u8 = 255;
 }
 pub const PROTOCOL_BMS_REQUEST_BYTES: usize = 6;
 pub const BMS_MAX_CELLS: usize = 50;
@@ -187,6 +211,21 @@ pub fn protocol_encode_lights(secret: u32, sequence: u8, change: &LightsChange) 
 pub fn protocol_decode_lights(data: &[u8], expected_secret: u32) -> Option<(u8, BoardLights)> {
     let &[_, _, _, _, sequence, flags, riding, idle, status, max, ..] = data else { return None };
     (read_be32(data) == expected_secret).then_some((sequence, BoardLights { flags, riding, idle, status, max }))
+}
+/// `None` only asks for the state.
+pub fn protocol_encode_lock(
+    secret: u32,
+    sequence: u8,
+    change: Option<lock::Change>,
+) -> [u8; PROTOCOL_LOCK_PACKET_BYTES] {
+    let mut out = command(command::REM_SET_LOCK, secret);
+    out[5..].copy_from_slice(&[sequence, change.map_or(0, |change| change as u8)]);
+    out
+}
+/// The sequence number of the request and the state after it. Newer boards may send more bytes.
+pub fn protocol_decode_lock(data: &[u8], expected_secret: u32) -> Option<(u8, u8)> {
+    let &[_, _, _, _, sequence, state, ..] = data else { return None };
+    (read_be32(data) == expected_secret).then_some((sequence, state))
 }
 /// `from` is the first wanted cell, or [`BMS_SUMMARY`].
 pub fn protocol_encode_bms_request(secret: u32, from: u8) -> [u8; PROTOCOL_BMS_REQUEST_BYTES] {

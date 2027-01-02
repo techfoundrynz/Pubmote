@@ -1,17 +1,27 @@
 //! The Menu page: connect and disconnect, quick settings, power off, and the way to the other pages.
 use crate::screens::ui_access::{global, on_ui, open_screen, set_screen};
-use crate::{ui::slint_window::ui_display_ready, ui_operation::*};
+use crate::{
+    screens::stats_screen::stats_screen_refresh_brightness, ui::slint_window::ui_display_ready, ui_operation::*,
+};
 use alloc::boxed::Box;
 use core::{
     ffi::CStr,
-    sync::atomic::{AtomicBool, AtomicI32, Ordering::SeqCst},
+    sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
 };
 use pm_control::{
     comms::{comms_disconnect_peer, comms_get_active_type},
     connection::*,
-    stats::{stats_register_update_cb, stats_unregister_update_cb},
+    input_router::input_router_set_overlay,
+    lock::*,
+    stats::{stats_register_update_cb, stats_snapshot, stats_unregister_update_cb},
 };
-use pm_services::{powermanagement::enter_sleep, preferences::save_device_settings};
+use pm_core::{
+    control::lock::{LockPage, is_locked},
+    protocol::lock,
+    telemetry_types::BoardState,
+};
+use pm_hal::time::now_ms;
+use pm_services::{powermanagement::enter_sleep, preferences::save_device_settings, sleep_timer::reset_sleep_timer};
 use pm_settings::{records::is_pocket_mode_enabled, state::*, types::*};
 use pm_ui::{Screen, UiState, slint::ComponentHandle};
 
@@ -84,6 +94,7 @@ pub fn setup_menu_properties() {
         state.set_menu_show_connect(connection_get_pairing_state() == PairingState::Paired);
         state.set_pocket_mode_active(is_pocket_mode_enabled());
     });
+    handle_board_lock_refresh();
     if ready.is_none() {
         return;
     }
@@ -119,6 +130,91 @@ pub fn handle_menu_pocket_mode() {
     });
     setup_menu_properties();
     ui_save_quietly(save_device_settings);
+}
+
+pub fn handle_menu_board_lock() {
+    pm_hal::logi!(TAG, "Board lock pressed");
+    lock_toggle();
+    handle_board_lock_refresh();
+}
+/// Since when, in ms. 0: it is not disabled.
+static DISABLED_SINCE: AtomicU32 = AtomicU32::new(0);
+static DISABLED_PAGE_CLOSED: AtomicBool = AtomicBool::new(false);
+/// Whether its page is due. The lock disables Refloat too, and its state can come a bit later.
+fn refloat_disabled() -> bool {
+    let connected = connection_get_state() == ConnectionState::Connected;
+    if !connected || stats_snapshot().state != BoardState::Disabled as i32 {
+        DISABLED_SINCE.store(0, SeqCst);
+        DISABLED_PAGE_CLOSED.fetch_and(!connected, SeqCst);
+        return false;
+    }
+    let now = now_ms() as u32;
+    _ = DISABLED_SINCE.compare_exchange(0, now, SeqCst, SeqCst);
+    now.wrapping_sub(DISABLED_SINCE.load(SeqCst)) >= 2000
+        && matches!(lock_state(), None | Some(lock::DISABLED))
+        && !lock_changing()
+        && !DISABLED_PAGE_CLOSED.load(SeqCst)
+}
+pub fn handle_lock_page_closed() {
+    let disabled = global(|state| state.get_lock_page()) == Some(LockPage::Disabled as i32);
+    if disabled {
+        DISABLED_PAGE_CLOSED.store(true, SeqCst);
+    } else {
+        lock_close_page();
+    }
+    handle_board_lock_refresh();
+}
+/// Shows what is known about the lock of the board, in the menu and on the page that covers all others.
+pub fn handle_board_lock_refresh() {
+    global(|state| {
+        let disabled = refloat_disabled();
+        let page = match lock_page() {
+            LockPage::None if disabled => LockPage::Disabled,
+            page => page,
+        };
+        let page = match page {
+            LockPage::Locked | LockPage::Disabled if state.get_screen() == Screen::Charge => LockPage::None,
+            page => page,
+        };
+        let message = match lock_state() {
+            _ if page == LockPage::Alarm => "Someone is moving your board.",
+            _ if page == LockPage::Disabled => "Enable it in VESC Tool.",
+            _ if lock_had_alarm() => "Its alarm went off.",
+            Some(lock::MOVED) => "It was moved.",
+            _ => "",
+        };
+        if state.get_lock_message() != message {
+            state.set_lock_message(message.into());
+        }
+        if state.get_lock_page() != page as i32 {
+            state.set_lock_page(page as i32);
+            input_router_set_overlay(page != LockPage::None);
+            if page == LockPage::Alarm {
+                reset_sleep_timer();
+            }
+            stats_screen_refresh_brightness();
+        }
+        state.set_lock_changing(lock_changing());
+        let board = lock_state();
+        state.set_menu_show_lock(board.is_some_and(|state| state != lock::NO_VEHICLE));
+        let label = match board {
+            _ if lock_changing() => "...",
+            Some(lock::ALARM) => "Alarm",
+            Some(state) if is_locked(state) => "On",
+            _ => "Off",
+        };
+        if state.get_menu_lock_label() != label {
+            state.set_menu_lock_label(label.into());
+        }
+        if let Some(on) = lock_take_failed() {
+            let text = match board {
+                Some(lock::RIDING) => "Get off the board first.",
+                _ if on => "The board could not be locked.",
+                _ => "The board could not be unlocked.",
+            };
+            state.set_operation_error(text.into());
+        }
+    });
 }
 
 pub fn handle_open_settings() {

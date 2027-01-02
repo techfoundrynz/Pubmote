@@ -6,6 +6,7 @@ extern crate alloc;
 #[cfg(not(target_os = "none"))]
 extern crate std;
 
+mod board_alarm;
 pub mod buzzer;
 pub mod callback_registry;
 pub mod charge;

@@ -7,7 +7,7 @@ const FIRST_READS: u8 = 5;
 #[derive(Clone, Copy)]
 pub struct Reads {
     /// 0: the open page does not need it.
-    interval_ms: i64,
+    pub interval_ms: i64,
     /// The time of the last request on this page.
     pub last: Option<i64>,
     first_reads: u8,

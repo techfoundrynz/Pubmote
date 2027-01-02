@@ -68,6 +68,9 @@ parts:
 | Reconnecting | The same low note twice | Soft bump |
 | Disconnected, also by you, but not when the remote turns off | Two notes down | Strong buzz |
 
+The alarm of a locked board has four notes and a long vibration, again and again. A short move of the locked board gives
+three clicks. **Connection alerts** turns off this sound too, and **UI haptics** these vibrations.
+
 ## Changing a value
 
 Press the button on a value. Its mark gets stronger. Now the stick changes it, and another press ends the change.
@@ -94,6 +97,16 @@ Press the button on a value. Its mark gets stronger. Now the stick changes it, a
 - **Board lights**: a tap on the light at the bottom of the Stats page turns the lights on or off, and holding it for
   0.6 seconds opens the page. The light is there if the board has lights set up, and yellow while they are on. A change
   applies at once, and the board saves it.
+- **Board lock** in the menu locks a board with Float Accessories 4.7.0 or newer and Refloat, or unlocks it. It does
+  not work while riding.
+- **Board locked** covers all other pages while the board is locked. Hold **Hold to unlock** with a finger for a second,
+  or with the button for half a second: held for a second, the button turns the remote off. **Close** leads to the other
+  pages until the next alarm, and the Stats page then shows **LOCKED**, **MOVED** or **ALARM**.
+- **Board alarm** is the same page in red, while someone moves the locked board. The remote rings and vibrates until you
+  press **Stop alarm** or unlock the board. **Stop alarm** also stops that of the board, which stays locked and watches
+  again after five seconds. All of this needs the remote to be on and in range. A remote that connects after the alarm shows **Board locked** with "Its alarm went off."
+- **Refloat disabled** covers the other pages in the same way while Refloat is disabled without the lock, for example
+  for the setup of a board. Refloat can be enabled again in VESC Tool.
 - **About**: press five times on the version for [Extras](charging.md#extras-and-shipping-mode). Press on the values
   to scroll them.
 - **Games** use stick and button themselves. To leave a game, press once, then press and hold for 0.4 seconds, until

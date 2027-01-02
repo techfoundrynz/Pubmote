@@ -87,6 +87,18 @@ fn board_lights() {
     assert_eq!(protocol_decode_lights(&answer, 1), None);
 }
 #[test]
+fn board_lock() {
+    use lock::Change::*;
+    for (change, action) in [(None, 0), (Some(Lock), 1), (Some(Unlock), 2), (Some(StopAlarm), 3)] {
+        assert_eq!(protocol_encode_lock(SECRET, 9, change), [153, 0x67, 0x45, 0x23, 0x81, 9, action]);
+    }
+    let answer = [0x81, 0x23, 0x45, 0x67, 9, 3, 77];
+    assert_eq!(protocol_decode_lock(&answer[..6], SECRET), Some((9, 3)));
+    assert_eq!(protocol_decode_lock(&answer, SECRET), Some((9, 3))); // of a newer board
+    assert_eq!(protocol_decode_lock(&answer[..5], SECRET), None);
+    assert_eq!(protocol_decode_lock(&answer, 1), None);
+}
+#[test]
 fn bms_summary() {
     assert_eq!(protocol_encode_bms_request(SECRET, 24), [152, 0x67, 0x45, 0x23, 0x81, 24]);
     let answer = [0x81, 0x23, 0x45, 0x67, 50, 69, 64, 0x52, 0x08, 0xFF, 0xE0, 0x0F, 0x28, 0x0F, 0x3C, 31, 0x80];

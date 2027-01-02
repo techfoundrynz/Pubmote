@@ -1,5 +1,5 @@
 //! Alerts the rider when duty cycle or current get close to their limits, and when the connection changes.
-use crate::{buzzer::*, connection_alerts::ConnectionAlerter, haptic::*, led::*};
+use crate::{board_alarm::BoardAlarm, buzzer::*, connection_alerts::ConnectionAlerter, haptic::*, led::*};
 use core::ffi::CStr;
 use embassy_futures::select::select;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal};
@@ -44,6 +44,7 @@ pub async fn vehicle_monitor_task() {
     logi!(c"VEHICLE_STATE", "Vehicle state monitor initialized");
     let mut last = UtilizationStatus::None;
     let mut connection = ConnectionAlerter::new();
+    let mut board_alarm = BoardAlarm::default();
     loop {
         let utilization = stats_utilization(&stats_snapshot());
         let now = get_utilization_status(utilization);
@@ -66,6 +67,7 @@ pub async fn vehicle_monitor_task() {
             }
         }
         connection.check(); // After the riding alert of the same moment, and after its end, which stops all sound.
+        board_alarm.check();
         // After a change it looks again at once.
         if reaction.is_none() {
             select(delay_ticks(VEHICLE_STATE_LOOP_TIME_MS), WAKE.wait()).await;

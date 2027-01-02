@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <mask id="pockets">
+    <rect width="24" height="24" fill="#fff"/>
+    <path d="M9.4 5.8a5 5 0 0 1-6 5.4M14.6 5.8a5 5 0 0 0 6 5.4" fill="none" stroke="#000" stroke-width="1.5"/>
+  </mask>
+  <g fill="#000" stroke="#000" stroke-linejoin="round">
+    <path d="M5.6 2.5h12.8l.2 1.8H5.4z"/>
+    <path mask="url(#pockets)" d="M5 7.2h14l1.8 14.3h-6L12 11.5 9.2 21.5h-6z"/>
+  </g>
+</svg>

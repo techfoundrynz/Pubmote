@@ -264,9 +264,16 @@ fn handle(ui: &ComponentInstance, controls: &ComponentInstance, name: &str, args
             screen(ui, "button");
         }
         "open-pairing" => screen(ui, "boards"),
+        "menu-board-lock" => {
+            let lock = string(get(ui, "menu-lock-label")) == "Off";
+            set(ui, "menu-lock-label", text(if lock { "On" } else { "Off" }));
+            set(ui, "board-state-message", text(if lock { "LOCKED" } else { "" }));
+            set(ui, "lock-page", lock as i32);
+        }
+        "lock-page-closed" => set(ui, "lock-page", 0),
         "open-board-lights" => screen(ui, "board-lights"),
         "toggle-board-lights" => set(ui, "lights-on", !boolean(get(ui, "lights-on"))),
-        "board-lights-refresh" | "board-lights-changed" | "bms-refresh" => {}
+        "board-lights-refresh" | "board-lights-changed" | "board-lock-refresh" | "bms-refresh" => {}
         "open-about" => screen(ui, "about"),
         "open-wifi" => {
             wifi_scan(ui);
@@ -808,6 +815,7 @@ pub(crate) fn tick(ui: &ComponentInstance, controls: &ComponentInstance, seconds
     set(ui, "board-lights-message", text(message));
     set(ui, "refloat-brightness", lights == "refloat");
     set(ui, "bms-message", text(if connected { "" } else { "No board connected" }));
+    set(ui, "menu-show-lock", connected);
     set(ui, "connection-state", if connected { 2 } else { 0 });
     set(ui, "connection-state-label", text(if connected { "Connected" } else { "Disconnected" }));
     set(ui, "menu-connect-label", text(if connected { "Disconnect" } else { "Connect" }));
@@ -1018,6 +1026,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .unwrap();
         }
+        // One of them locked the board.
+        ui.invoke_global("UiState", "lock-page-closed", &[])?;
+        assert_eq!(number(get(&ui, "lock-page")), 0.0);
         ui.invoke_global("UiState", "open-extras", &[])?;
         assert!(matches!(get(&ui, "screen"), Value::EnumerationValue(_, name) if name == "extras"));
         ui.invoke_global("UiState", "open-games", &[])?;
@@ -1192,6 +1203,8 @@ fn capture_scenarios(
         "display-test-multi-touch",
         "games",
         "shutdown-dialog",
+        "board-locked",
+        "board-alarm",
         "menu-focus",
         "settings-focus",
         "display-focus",
@@ -1245,7 +1258,7 @@ fn capture_scenarios(
             "inputs-focus" => "inputs",
             "boards-focus" => "boards",
             "bms-focus" => "bms",
-            "stats-disconnected" | "stats-low-battery" => "stats",
+            "board-locked" | "board-alarm" | "stats-disconnected" | "stats-low-battery" => "stats",
             "charge-full" | "charge-estimate" | "charge-no-current" => "charge",
             "boards-empty" => {
                 boards(&ui, false);
@@ -1261,6 +1274,13 @@ fn capture_scenarios(
             "display-test-multi-touch" => "display-test",
             _ => name,
         };
+        if name == "board-locked" {
+            set(&ui, "lock-page", 1);
+        }
+        if name == "board-alarm" {
+            set(&ui, "lock-page", 2);
+            set(&ui, "lock-message", text("Someone is moving your board."));
+        }
         if name == "pairing" {
             set(&ui, "pairing-code", text("1234"));
             set(&ui, "pairing-status", text("Simulated board ready to pair"));

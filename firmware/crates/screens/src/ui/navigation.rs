@@ -228,6 +228,9 @@ fn connect_callbacks(window: &AppWindow) {
     state.on_menu_back(handle_menu_back);
     state.on_menu_connect(handle_menu_connect);
     state.on_menu_pocket_mode(handle_menu_pocket_mode);
+    state.on_menu_board_lock(handle_menu_board_lock);
+    state.on_board_lock_refresh(handle_board_lock_refresh);
+    state.on_lock_page_closed(handle_lock_page_closed);
     state.on_open_board_lights(|| set_screen(Screen::BoardLights));
     state.on_toggle_board_lights(handle_toggle_board_lights);
     state.on_board_lights_back(|| set_screen(Screen::Stats));
