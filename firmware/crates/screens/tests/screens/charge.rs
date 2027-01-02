@@ -8,7 +8,7 @@ use pm_services::{charge::charge_driver::RemotePowerState, powermanagement};
 use pm_ui::Screen;
 
 /// Tells the power functions that a cable is there.
-fn plug_in() {
+pub fn plug_in() {
     let mut deps = powermanagement::fake::real_deps();
     deps.get_power_state = || {
         Box::pin(async {

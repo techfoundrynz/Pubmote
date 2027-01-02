@@ -21,6 +21,7 @@ use pm_control::{
 };
 use pm_core::cformat::{Text, Value, printf};
 use pm_core::{
+    control::lock::LockPage,
     conversion_utils::{convert_c_to_f, convert_km_to_mi, convert_kph_to_mph},
     imu::brightness_switch::BrightnessSwitch,
     protocol::lock,
@@ -302,7 +303,8 @@ fn update_stats_brightness(immediate: bool) {
         return;
     }
     let preferences = settings_get_device();
-    let dialog = state.get_show_confirm_dialog() || ui_processing_active();
+    let dialog =
+        state.get_show_confirm_dialog() || state.get_lock_page() == LockPage::Alarm as i32 || ui_processing_active();
     let raised = STATS_RAISED.load(SeqCst);
     let (dimming, hbm_mode) = (preferences.dimming_mode, preferences.hbm_mode);
     let pocket = is_pocket_mode_enabled();

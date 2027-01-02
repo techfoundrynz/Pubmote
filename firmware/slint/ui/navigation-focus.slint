@@ -20,6 +20,8 @@ export component NavigationFocus inherits FocusScope {
     in property <bool> horizontal-adjusts: false;
     in property <int> horizontal-adjustment: 1;
     in-out property <bool> editing: false;
+    // The button is down on this item.
+    out property <bool> held: false;
     callback activated;
     callback adjusted(int);
     callback navigated(int, int);
@@ -29,7 +31,7 @@ export component NavigationFocus inherits FocusScope {
     out property <bool> accepts-input: Navigation.active && self.enabled && !Navigation.blocked && (Navigation.modal == root.modal-control);
     focus-on-tab-navigation: root.accepts-input;
     focus-on-click: false;
-    changed has-focus => { if (!self.has-focus) { root.editing = false; } }
+    changed has-focus => { if (!self.has-focus) { root.editing = false; root.held = false; } }
     // Not for a page that focuses its first item by itself.
     focus-gained(reason) => { if (reason == FocusReason.tab-navigation) { Haptics.step(); } }
     key-pressed(event) => {
@@ -45,6 +47,7 @@ export component NavigationFocus inherits FocusScope {
             return accept;
         }
         if (event.text == Key.Return) {
+            root.held = true;
             if (root.adjustable) { root.editing = !root.editing; }
             root.activated();
             return accept;
@@ -74,6 +77,10 @@ export component NavigationFocus inherits FocusScope {
             Navigation.focus-step(previous ? -1 : 1);
             return accept;
         }
+        reject
+    }
+    key-released(event) => {
+        if (event.text == Key.Return) { root.held = false; }
         reject
     }
 }

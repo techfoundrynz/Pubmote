@@ -1,9 +1,31 @@
-//! Locks and unlocks the board, and asks for the state of its lock.
+//! Locks and unlocks the board, asks for the state of its lock, and says what the user should see of it.
 use crate::{control::reads::Reads, protocol::lock::*};
+
+const READ_MS: i64 = 5000;
+/// An alarm must not take long to get here.
+const LOCKED_READ_MS: i64 = 1000;
 
 const REPEAT_MS: i64 = 200;
 /// The board itself tries for 3 s, and does not answer meanwhile.
 const GIVE_UP_MS: i64 = 4000;
+
+c_enum! {
+    /// What covers the other pages.
+    pub enum LockPage {
+        None = 0, Locked = 1, Alarm = 2,
+        /// There was an alarm, and the board is out of reach.
+        Gone = 3,
+        /// Refloat is disabled, but not by the lock. Not from [`Lock::page`].
+        Disabled = 4,
+    }
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Alarm {
+    None,
+    On,
+    /// It has ended, and the user has not reacted.
+    Over,
+}
 
 pub struct Lock {
     reads: Reads,
@@ -18,6 +40,12 @@ pub struct Lock {
     started: Option<i64>,
     next_send: i64,
     failed: Option<bool>,
+    alarm: Alarm,
+    /// The user knows about this alarm.
+    dismissed: bool,
+    /// The user has closed the page of the locked board.
+    closed: bool,
+    warned: bool,
 }
 impl Lock {
     pub const fn new() -> Self {
@@ -30,17 +58,49 @@ impl Lock {
             started: None,
             next_send: 0,
             failed: None,
+            alarm: Alarm::None,
+            dismissed: false,
+            closed: false,
+            warned: false,
         }
     }
-    /// Forgets the board. The sequence goes on, so that a late answer is not taken for a new one.
+    /// Forgets all but what the user has seen. The sequence goes on, so that a late answer is not taken for a new one.
     pub fn link_lost(&mut self) {
-        let Lock { mut reads, secret, sequence, .. } = *self;
+        let Lock { mut reads, secret, sequence, dismissed, closed, .. } = *self;
         reads.restart();
-        *self = Lock { reads, secret, sequence, ..Self::new() };
+        let alarm = if self.alarm == Alarm::On { Alarm::Over } else { self.alarm };
+        *self = Lock { reads, secret, sequence, alarm, dismissed, closed, ..Self::new() };
     }
-    /// For another page. 0 stops reading, but a wanted change still goes out.
-    pub fn set_read_interval(&mut self, ms: i64) {
-        self.reads.set_interval(ms);
+    /// Reads at once, and from then on.
+    pub fn page_opened(&mut self) {
+        self.reads.set_interval(if self.state.is_some_and(is_locked) { LOCKED_READ_MS } else { READ_MS });
+    }
+    pub fn page(&self) -> LockPage {
+        match (self.alarm, self.state) {
+            (Alarm::On, _) => LockPage::Alarm,
+            (Alarm::Over, Some(state)) if is_locked(state) => LockPage::Locked,
+            (Alarm::Over, _) => LockPage::Gone,
+            (Alarm::None, Some(state)) if is_locked(state) && !self.closed => LockPage::Locked,
+            _ => LockPage::None,
+        }
+    }
+    /// Since the user has last reacted.
+    pub fn had_alarm(&self) -> bool {
+        self.alarm == Alarm::Over
+    }
+    /// The user has not reacted yet.
+    pub fn is_ringing(&self) -> bool {
+        self.alarm == Alarm::On && !self.changing()
+    }
+    /// The user closes the page. That of an alarm turns into that of the locked board, whose alarm goes on.
+    pub fn close_page(&mut self) {
+        self.dismissed |= self.alarm == Alarm::On;
+        self.closed = self.alarm != Alarm::On;
+        self.alarm = Alarm::None;
+    }
+    /// Once after each warning of the board.
+    pub fn take_warned(&mut self) -> bool {
+        core::mem::take(&mut self.warned)
     }
     /// The state of the board. `None` until its first answer.
     pub fn state(&self) -> Option<u8> {
@@ -65,7 +125,7 @@ impl Lock {
     pub fn next(&mut self, now: i64, secret: u32) -> Option<(u8, Option<bool>)> {
         if self.secret != secret {
             self.link_lost();
-            self.secret = secret;
+            (self.secret, self.alarm, self.dismissed, self.closed) = (secret, Alarm::None, false, false);
         }
         if self.wanted.is_some() {
             if self.started.is_none() {
@@ -91,7 +151,17 @@ impl Lock {
         if sequence != self.sequence {
             return;
         }
-        self.state = Some(state);
+        let before = self.state.replace(state);
+        self.reads.interval_ms = if is_locked(state) { LOCKED_READ_MS } else { READ_MS };
+        self.warned = state == MOVED && before == Some(LOCKED);
+        self.alarm = match self.alarm {
+            _ if !is_locked(state) && state != NO_VEHICLE => Alarm::None,
+            _ if state == ALARM && !self.dismissed => Alarm::On,
+            Alarm::On => Alarm::Over,
+            alarm => alarm,
+        };
+        self.dismissed &= matches!(state, ALARM | NO_VEHICLE);
+        self.closed &= (is_locked(state) || state == NO_VEHICLE) && self.alarm != Alarm::On;
         // Without a start, this is still the answer to a reading.
         if self.started.take().is_some()
             && let Some(on) = self.wanted.take()

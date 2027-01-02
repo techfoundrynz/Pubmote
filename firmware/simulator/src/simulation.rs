@@ -133,7 +133,11 @@ impl Simulation {
         // Bit 0 is the left footpad, bit 1 the right one.
         telemetry.switch_state = self.pads.0 as u8 | (self.pads.1 as u8) << 1;
         // Refloat: running, or stopped because nobody stands on the board. Only then the remote can be switched off.
-        telemetry.state = if telemetry.switch_state == 0 { 9 } else { 1 };
+        telemetry.state = match (self.receiver.lock, telemetry.switch_state) {
+            (Some(1..=4), _) => 15,
+            (_, 0) => 9,
+            _ => 1,
+        };
         if self.receiver.on {
             telemetry.distance += telemetry.speed * (now - self.last).max(0) as f32 / 1000.0;
         }

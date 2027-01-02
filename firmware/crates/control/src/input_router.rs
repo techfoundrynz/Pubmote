@@ -49,6 +49,7 @@ struct State {
     current: [Binding; InputAction::COUNT],
     forwards_to_board: bool,
     board_forwarding_requested: bool,
+    overlay: bool,
 }
 
 /// Bindings are changed by the UI task and used by the UI and the button timer. Handlers run
@@ -58,6 +59,7 @@ static STATE: Critical<State> = Critical::new(State {
     current: [UNBOUND; InputAction::COUNT],
     forwards_to_board: false,
     board_forwarding_requested: false,
+    overlay: false,
 });
 static X_AXIS: Critical<Axis> = Critical::new(Axis { latch: None, next_repeat_us: 0 });
 static Y_AXIS: Critical<Axis> = Critical::new(Axis { latch: None, next_repeat_us: 0 });
@@ -81,8 +83,18 @@ pub fn input_router_restore_defaults() {
         s.board_forwarding_requested = false;
     });
 }
+/// Something covers the page and takes its input, also after a screen change. The stick moves the focus, and each press
+/// and release of the button goes out at once.
+pub fn input_router_set_overlay(overlay: bool) {
+    STATE.with(|s| s.overlay = overlay);
+}
 fn binding(action: InputAction) -> Binding {
-    STATE.with(|s| s.current[action as usize])
+    use InputAction::*;
+    STATE.with(|s| match action {
+        _ if !s.overlay => s.current[action as usize],
+        DoublePress | DoubleHold => UNBOUND,
+        _ => s.defaults[action as usize],
+    })
 }
 /// True if a handler ran.
 pub fn input_router_dispatch(action: InputAction) -> bool {
@@ -105,7 +117,7 @@ pub fn input_router_claim_board_forwarding() {
 }
 /// Also honours pocket mode.
 pub fn input_router_forwards_to_board() -> bool {
-    STATE.with(|s| s.forwards_to_board) && !is_pocket_mode_enabled()
+    STATE.with(|s| s.forwards_to_board && !s.overlay) && !is_pocket_mode_enabled()
 }
 
 fn axis_action(

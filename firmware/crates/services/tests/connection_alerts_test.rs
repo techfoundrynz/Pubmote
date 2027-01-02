@@ -1,11 +1,12 @@
-//! The sounds and vibrations of the connection, from the change of the state to the chips. The real tasks run.
+//! The sounds and vibrations of the connection and of the board alarm, from the change of the state to the chips. The real tasks run.
 use pm_board::{BUZZER_ENABLED, BUZZER_LEVEL, HAPTIC_ENABLED};
 use pm_control::{
     connection::{self, ConnectionState::*, *},
     events::{ControlEvents, control_set_listener},
+    lock,
     stats::{self, stats_publish_board},
 };
-use pm_core::telemetry_types::BoardTelemetry;
+use pm_core::{protocol::lock::*, telemetry_types::BoardTelemetry};
 use pm_hal::{
     fake::{self, exec, pwm::Op},
     time::now_ms,
@@ -33,6 +34,7 @@ impl Remote {
         let guard = fake::start();
         connection::fake::reset();
         stats::reset();
+        lock::fake::reset();
         pm_services::buzzer::fake::reset();
         powermanagement::fake::reset(powermanagement::fake::real_deps());
         settings_state_init(&SettingsSnapshot::ZERO);
@@ -263,4 +265,31 @@ fn turning_off_is_silent() {
     if BUZZER_ENABLED {
         assert_eq!(fake::pwm::duty(1), Some(BUZZER_OFF));
     }
+}
+
+#[test]
+fn the_alarm_of_the_board_rings_until_the_user_reacts() {
+    let mut remote = Remote::new();
+    let alarm = || fitted(&[1047, 880, 1047, 880], 15);
+    let mut says = |state, ms| {
+        lock::fake::answer(state);
+        remote.heard(ms)
+    };
+    assert_eq!(says(LOCKED, 3000), nothing());
+    let warning = if HAPTIC_ENABLED { vec![12] } else { vec![] };
+    assert_eq!(says(MOVED, 3000), (vec![], warning));
+    for _ in 0..3 {
+        assert_eq!(says(ALARM, 1500), alarm());
+    }
+    lock::lock_close_page();
+    assert_eq!(says(ALARM, 5000), nothing());
+    assert_eq!(says(LOCKED, 5000), nothing());
+    assert_eq!(says(ALARM, 1500), alarm());
+    assert_eq!(says(LOCKED, 5000), nothing());
+
+    settings_set_haptics(Haptics::Off);
+    assert_eq!(says(ALARM, 1500), (alarm().0, vec![]));
+    settings_set_haptics(Haptics::On);
+    settings_set_connection_alerts(ConnectionAlerts::Off);
+    assert_eq!(says(ALARM, 1500), (vec![], alarm().1));
 }

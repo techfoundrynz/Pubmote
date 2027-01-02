@@ -43,6 +43,7 @@ import { GamesScreen } from "ui/games.slint";
 import { GameScreen, GameDraw, GamePosition } from "ui/game.slint";
 import { EdgeFade } from "ui/edge-fade.slint";
 import { BoardLightsScreen } from "ui/board-lights.slint";
+import { LockPage } from "ui/lock-page.slint";
 import { BmsScreen, BmsRow, BmsCell } from "ui/bms.slint";
 
 export enum Screen {
@@ -118,6 +119,14 @@ export global UiState {
     in property <string> menu-connect-label: "Connect";
     in property <bool> menu-show-lock: false;
     in property <string> menu-lock-label: "Off";
+
+    // --- Lock page ---
+    // 1: the board is locked, 2: its alarm is on, 3: there was an alarm, and the board is out of reach,
+    // 4: Refloat is disabled
+    in property <int> lock-page: 0;
+    in property <string> lock-message;
+    in property <bool> lock-changing: false;
+    callback lock-page-closed();
     in-out property <length> scroll-offset-y;
 
     // --- Display and Settings ---
@@ -407,7 +416,7 @@ export component AppWindow inherits Window {
 
     Timer {
         interval: 200ms;
-        running: UiState.screen == Screen.menu;
+        running: true;
         triggered => { UiState.board-lock-refresh(); }
     }
 
@@ -570,7 +579,8 @@ export component AppWindow inherits Window {
     }
 
     property <bool> navigation-modal: UiState.show-confirm-dialog || UiState.boot-notice != ""
-        || UiState.calibration-prompt || UiState.operation-error != "";
+        || UiState.calibration-prompt || UiState.operation-error != "" || root.lock-page-open;
+    property <bool> lock-page-open: UiState.lock-page != 0;
     property <bool> navigation-blocked: UiState.processing || root.is-animating;
     property <bool> root-navigation-active: (UiState.screen == Screen.stats || UiState.screen == Screen.game
         || UiState.screen == Screen.display-test)
@@ -629,6 +639,7 @@ export component AppWindow inherits Window {
     key-pressed(event) => {
         if (event.text != Key.Escape) { return reject; }
         if (UiState.operation-error != "") { UiState.operation-error = ""; }
+        else if (root.lock-page-open) { UiState.lock-page-closed(); }
         else if (UiState.boot-notice != "") { UiState.boot-notice = ""; }
         else if (UiState.calibration-prompt) { UiState.calibration-prompt = false; }
         else if (UiState.show-confirm-dialog) {
@@ -1087,7 +1098,7 @@ export component AppWindow inherits Window {
         commands: UiState.game-draw;
         positions: UiState.game-positions;
         error: UiState.game-error;
-        active: UiState.screen == Screen.game;
+        active: UiState.screen == Screen.game && !root.lock-page-open;
         tick => { UiState.game-tick(); }
         event(kind, x, y) => { UiState.game-event(kind, x, y); }
         back => { UiState.game-back(); }
@@ -1199,7 +1210,7 @@ export component AppWindow inherits Window {
         dirty-pct: UiState.perf-dirty-pct;
     }
 
-    if UiState.show-confirm-dialog && UiState.boot-notice == "" && !UiState.calibration-prompt && UiState.operation-error == "": ConfirmDialog {
+    if UiState.show-confirm-dialog && !root.lock-page-open && UiState.boot-notice == "" && !UiState.calibration-prompt && UiState.operation-error == "": ConfirmDialog {
         title: UiState.confirm-dialog-title;
         message: UiState.confirm-dialog-message;
         confirm-text: UiState.confirm-dialog-confirm-text;
@@ -1215,7 +1226,7 @@ export component AppWindow inherits Window {
     }
 
     // Crash-recovery notice: purely UI-driven, dismiss clears the property
-    if UiState.boot-notice != "" && UiState.operation-error == "": ConfirmDialog {
+    if UiState.boot-notice != "" && !root.lock-page-open && UiState.operation-error == "": ConfirmDialog {
         title: "Recovered from crash";
         message: UiState.boot-notice;
         confirm-text: "OK";
@@ -1224,12 +1235,28 @@ export component AppWindow inherits Window {
     }
 
     // Shown each boot until calibrated
-    if UiState.calibration-prompt && UiState.boot-notice == "" && UiState.operation-error == "": WelcomeDialog {
+    if UiState.calibration-prompt && !root.lock-page-open && UiState.boot-notice == "" && UiState.operation-error == "": WelcomeDialog {
         confirmed => {
             UiState.calibration-prompt = false;
             UiState.open-input-calibration();
         }
         cancelled => { UiState.calibration-prompt = false; }
+    }
+    if UiState.lock-page != 0 && UiState.lock-page != 3 && UiState.operation-error == "": LockPage {
+        width: 100%; height: 100%;
+        alarm: UiState.lock-page == 2;
+        disabled: UiState.lock-page == 4;
+        message: UiState.lock-message;
+        changing: UiState.lock-changing;
+        unlock => { UiState.menu-board-lock(); }
+        closed => { UiState.lock-page-closed(); }
+    }
+    if UiState.lock-page == 3 && UiState.operation-error == "": ConfirmDialog {
+        title: "Board was moved";
+        message: UiState.lock-message;
+        confirm-text: "OK";
+        show-cancel: false;
+        confirmed => { UiState.lock-page-closed(); }
     }
     if UiState.operation-error != "": ConfirmDialog {
         title: "Could not finish";

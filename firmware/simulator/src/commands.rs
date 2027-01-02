@@ -4,7 +4,7 @@
 //! speed 28            board telemetry: speed (km/h), battery (%), duty (0-100), vehicle (0-4)
 //! remote-battery 40   battery of the remote (%), charge-current (mA), charging on|off, full, fault
 //! board-lights ready  lights of the board: ready, none, refloat (sets their brightness), old (cannot answer)
-//! board-lock on       lock of the board: on, off, moved, alarm, riding (refuses), old (cannot answer)
+//! board-lock on       lock of the board: on, off, moved, alarm, disabled (by other means), riding (refuses), old (cannot answer)
 //! bms 20 3.90 0.04    BMS of the board: number of cells, middle voltage, highest minus lowest; old, off
 //! rssi -70            signal strength (dBm), connected on|off, animate on|off, left-pad, right-pad on|off
 //! stick 0.5 -1        x and y from -1 to 1; joystick-x and joystick-y set one axis
@@ -111,6 +111,7 @@ impl Command {
                 "on" => Some(1),
                 "moved" => Some(2),
                 "alarm" => Some(3),
+                "disabled" => Some(4),
                 "riding" => Some(6),
                 "old" => None,
                 _ => return Err(wrong()),

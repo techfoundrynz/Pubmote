@@ -1,8 +1,7 @@
 //! Cached navigation state; safe to query from any task.
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use pm_control::{
-    bms::bms_set_reads, lights::lights_set_read_interval, lock::lock_set_read_interval,
-    pairing::pairing_set_screen_open,
+    bms::bms_set_reads, lights::lights_set_read_interval, lock::lock_page_opened, pairing::pairing_set_screen_open,
 };
 use pm_ui::Screen;
 
@@ -24,11 +23,7 @@ pub(crate) fn set_cached_active_screen(screen: Screen) {
         Screen::BoardLights => 1000,
         _ => 0,
     });
-    lock_set_read_interval(match screen {
-        Screen::Stats => 5000,
-        Screen::Menu => 1000,
-        _ => 0,
-    });
+    lock_page_opened();
     match screen {
         Screen::Stats => bms_set_reads(5000, false),
         Screen::Bms => bms_set_reads(1000, true),

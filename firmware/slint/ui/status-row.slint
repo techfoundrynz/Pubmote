@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { RssiIndicator } from "rssi-indicator.slint";
-import { LockIcon } from "lock-icon.slint";
+import { PocketIcon } from "pocket-icon.slint";
 import { FootpadSensor } from "footpad-sensor.slint";
 import { BrightnessIcon } from "brightness-icon.slint";
 import { GestureArea } from "gesture-area.slint";
@@ -49,7 +49,7 @@ export component StatusRow inherits Rectangle {
 
         VerticalLayout {
             alignment: center;
-            LockIcon {
+            PocketIcon {
                 icon-color: root.pocket-mode-active ? Theme.color-success : Theme.track;
                 icon-size: root.icon-size;
             }
@@ -61,7 +61,7 @@ export component StatusRow inherits Rectangle {
                 icon-color: root.lights-on ? Theme.color-caution : Theme.track;
                 icon-size: root.icon-size;
 
-                // Reaches to the lock on the left and down to the edge of the round panel.
+                // Reaches to the pocket on the left and down to the edge of the round panel.
                 GestureArea {
                     x: -8px * Theme.scale;
                     y: -13px * Theme.scale;

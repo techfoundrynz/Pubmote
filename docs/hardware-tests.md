@@ -320,6 +320,10 @@ First for the transport that you use (ESP-NOW or Bluetooth), then for the other.
 10. **Two boards**, if you have them: change between them.
     A board with Float Accessories 4.0.0 is refused at once with "Update Required".
 11. **New pins** from the web tool while you hold the stick: the value goes to 0 and works again after the change.
+12. **Lock**, with Float Accessories 4.7.0 and Refloat: lock the board in the menu, and the page **Board locked** comes
+    up. Move the board: three clicks for a short move, and the red page with sound and vibration for the alarm, also
+    during a game. Dismiss, unlock with a finger and with the button, and turn the board off during the alarm. In a
+    pocket, nothing unlocks it.
 
 ### Gaps between packets
 

@@ -15,7 +15,7 @@ use pm_ui::{
 };
 
 /// All pictures, in the order of the browser simulator.
-pub const SCENARIOS: [&str; 46] = [
+pub const SCENARIOS: [&str; 48] = [
     "stats",
     "stats-disconnected",
     "stats-low-battery",
@@ -50,6 +50,8 @@ pub const SCENARIOS: [&str; 46] = [
     "display-test-multi-touch",
     "games",
     "shutdown-dialog",
+    "board-locked",
+    "board-alarm",
     "menu-focus",
     "settings-focus",
     "display-focus",
@@ -287,7 +289,7 @@ fn show_telemetry(ui: &Ui, c: Controls) {
 
 fn target(name: &str) -> Screen {
     match name {
-        "stats" | "stats-disconnected" | "stats-low-battery" => Screen::Stats,
+        "stats" | "board-locked" | "board-alarm" | "stats-disconnected" | "stats-low-battery" => Screen::Stats,
         "menu" | "menu-focus" | "header-focus" | "shutdown-focus" | "shutdown-dialog" => Screen::Menu,
         "boards" | "boards-empty" | "boards-focus" => Screen::Boards,
         "board-lights" => Screen::BoardLights,
@@ -352,6 +354,11 @@ pub fn render(name: &str) -> Frame {
     let ui = open_with(controls);
     let state = ui.state();
     match name {
+        "board-locked" => state.set_lock_page(1),
+        "board-alarm" => {
+            state.set_lock_page(2);
+            state.set_lock_message("Someone is moving your board.".into());
+        }
         "charge-full" => state.set_charge_label("Charged".into()),
         "charge-estimate" => state.set_charge_time_estimate("About 40 min remaining".into()),
         "boards-empty" => boards(&ui, false),

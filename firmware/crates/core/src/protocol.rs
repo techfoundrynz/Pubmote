@@ -64,6 +64,8 @@ pub mod lock {
     /// Locked, and it was moved a little.
     pub const MOVED: u8 = 2;
     pub const ALARM: u8 = 3;
+    /// By other means, so nothing watches the board.
+    pub const DISABLED: u8 = 4;
     pub const RIDING: u8 = 6;
     /// Nothing that can be locked.
     pub const NO_VEHICLE: u8 = 255;

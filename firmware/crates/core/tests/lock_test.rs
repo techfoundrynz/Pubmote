@@ -1,12 +1,16 @@
 //! How the remote locks a board, and what it believes meanwhile.
-use pm_core::{control::lock::Lock, protocol::lock::*};
+use pm_core::{
+    control::lock::{Lock, LockPage},
+    protocol::lock::*,
+};
 
 const SECRET: u32 = 1234;
 const UNLOCKED: u8 = 0;
-/// The menu, and a board that has answered request 1 at the time 0.
+/// A board that has answered request 1 at the time 0.
 fn known(state: u8) -> Lock {
     let mut lock = Lock::new();
-    lock.set_read_interval(1000);
+    assert_eq!(lock.next(0, SECRET), None); // Not before the first page.
+    lock.page_opened();
     lock.toggle(); // Nothing to lock yet.
     assert_eq!(lock.next(0, SECRET), Some((1, None)));
     lock.received(1, state);
@@ -32,17 +36,18 @@ fn a_request_is_repeated_until_the_board_has_done_it() {
         lock.received(2, after);
         lock.received(2, after);
         assert_eq!((lock.state(), lock.changing(), lock.take_failed()), (Some(after), false, None));
-        assert_eq!(sent(&mut lock, 440, 1000), [(1000, 3, None)]);
+        let next = if after == LOCKED { 1000 } else { 5000 };
+        assert_eq!(sent(&mut lock, 440, next), [(next, 3, None)]);
     }
 }
 #[test]
 fn an_answer_to_a_reading_does_not_end_a_change() {
     let mut lock = known(UNLOCKED);
-    assert_eq!(lock.next(1000, SECRET), Some((2, None)));
+    assert_eq!(lock.next(5000, SECRET), Some((2, None)));
     lock.toggle();
     lock.received(2, UNLOCKED);
     assert!(lock.changing());
-    assert_eq!(lock.next(1020, SECRET), Some((3, Some(true))));
+    assert_eq!(lock.next(5020, SECRET), Some((3, Some(true))));
 }
 #[test]
 fn a_refusal_and_silence_are_reported_once() {
@@ -54,10 +59,97 @@ fn a_refusal_and_silence_are_reported_once() {
 
     let mut lock = known(LOCKED);
     lock.toggle();
-    lock.set_read_interval(0); // Also with the menu closed.
-    let requests = sent(&mut lock, 20, 9000);
+    let requests = sent(&mut lock, 20, 4000);
     assert_eq!((requests.len(), requests[19]), (20, (3820, 2, Some(false))));
+    assert_eq!(lock.next(4020, SECRET), Some((3, None)));
     assert_eq!((lock.changing(), lock.take_failed(), lock.state()), (false, Some(false), Some(LOCKED)));
+}
+#[test]
+fn a_board_without_a_lock_is_soon_left_alone() {
+    let mut lock = Lock::new();
+    lock.page_opened();
+    let requests = sent(&mut lock, 0, 60_000);
+    assert_eq!(requests.iter().map(|r| r.0).collect::<Vec<_>>(), [0, 1000, 2000, 3000, 4000]);
+}
+#[test]
+fn a_page_shows_the_locked_board_and_its_alarm() {
+    use LockPage::{Alarm, Gone, Locked, None as No};
+    // What the board says, or a lost link, or the user with "Close"; and what the remote shows then.
+    enum Event {
+        Says(u8),
+        Lost,
+        Closed,
+    }
+    use Event::*;
+    let cases: [&[(Event, LockPage)]; 7] = [
+        &[(Says(MOVED), Locked), (Says(ALARM), Alarm), (Says(ALARM), Alarm), (Says(LOCKED), Locked), (Closed, No)],
+        &[
+            (Closed, No),
+            (Says(MOVED), No),
+            (Lost, No),
+            (Says(NO_VEHICLE), No),
+            (Says(LOCKED), No),
+            (Says(ALARM), Alarm),
+        ],
+        &[(Closed, No), (Says(UNLOCKED), No), (Says(LOCKED), Locked), (Lost, No), (Says(LOCKED), Locked)],
+        &[(Says(ALARM), Alarm), (Closed, Locked), (Says(ALARM), Locked), (Closed, No), (Says(ALARM), No)],
+        &[(Says(ALARM), Alarm), (Closed, Locked), (Says(LOCKED), Locked), (Says(ALARM), Alarm), (Says(UNLOCKED), No)],
+        // A restart of the board, where the alarm goes on.
+        &[
+            (Says(ALARM), Alarm),
+            (Lost, Gone),
+            (Says(NO_VEHICLE), Gone),
+            (Says(ALARM), Alarm),
+            (Lost, Gone),
+            (Closed, No),
+        ],
+        &[(Says(ALARM), Alarm), (Closed, Locked), (Lost, No), (Says(NO_VEHICLE), No), (Says(ALARM), Locked)],
+    ];
+    for (case, events) in cases.into_iter().enumerate() {
+        let mut lock = known(LOCKED);
+        assert_eq!(lock.page(), Locked);
+        for (i, (event, shown)) in events.iter().enumerate() {
+            match event {
+                Says(state) => {
+                    lock.page_opened();
+                    let (sequence, _) = lock.next(1000 * (i as i64 + 1), SECRET).unwrap();
+                    lock.received(sequence, *state);
+                }
+                Lost => lock.link_lost(),
+                Closed => lock.close_page(),
+            }
+            assert_eq!((lock.page(), lock.is_ringing()), (*shown, *shown == Alarm), "case {case}, event {i}");
+        }
+    }
+    // It tells about an alarm that has ended, until the user closes the page.
+    let mut lock = known(ALARM);
+    lock.page_opened();
+    let (sequence, _) = lock.next(1000, SECRET).unwrap();
+    lock.received(sequence, LOCKED);
+    assert!(lock.had_alarm());
+    lock.close_page();
+    assert!(!lock.had_alarm());
+    // Quiet while it unlocks, and another board knows nothing of it.
+    let mut lock = known(ALARM);
+    assert!(lock.is_ringing());
+    lock.toggle();
+    assert_eq!((lock.page(), lock.is_ringing()), (Alarm, false));
+    lock.next(20, SECRET + 1);
+    assert_eq!(lock.page(), No);
+}
+#[test]
+fn a_warning_is_told_once() {
+    let mut lock = known(LOCKED);
+    for (i, (state, warned)) in
+        [(MOVED, true), (MOVED, false), (LOCKED, false), (MOVED, true), (ALARM, false), (MOVED, false)]
+            .into_iter()
+            .enumerate()
+    {
+        lock.page_opened();
+        let (sequence, _) = lock.next(1000 * (i as i64 + 1), SECRET).unwrap();
+        lock.received(sequence, state);
+        assert_eq!((lock.take_warned(), lock.take_warned()), (warned, false), "{i}");
+    }
 }
 #[test]
 fn a_lost_link_or_another_board_forgets_everything() {

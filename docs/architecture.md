@@ -133,6 +133,7 @@ task itself stays and can start again.
 | Charger, motion sensor, vibration chip | one service each, behind an async mutex | copies of the last reading |
 | What the user feels | `services/src/haptic.rs` | `haptic_alert` for riding and connection alerts, `haptic_vibrate`, `haptic_tap` for a click, `haptic_tick` for a step of the stick. The first one wins and ignores the setting **UI haptics**, which is only checked there |
 | Connection alerts | `services/src/connection_alerts.rs`, run by `vehicle_monitor_task` | They wait for a riding alert to end, and up to 1 s for another sound, then tell the state of that moment, at most one in 1.5 s. If the other sound goes on, they only vibrate |
+| Lock of the board | `control/src/lock.rs`, with the decisions in `core/src/control/lock.rs` | The page that covers all others asks it every 0.2 s what to show, and `services/src/board_alarm.rs` when to ring |
 | Flash | the caller, on `Worker` | `exec::on_worker` |
 
 Three kinds of locks:
@@ -183,9 +184,9 @@ board -> ESP-NOW or Bluetooth -> queue (10) -> receiver_task -> telemetry -> con
     100 ms. At most six writes wait, so the board gets only a few old stick positions after a stall.
   - Requests about the lock, the lights and the BMS of the board go out only when no stick packet is due and the stick
     has not moved, one at a time. The Stats page asks for each once a second, at most five times. Without an answer it
-    stops until the next connection. After an answer it asks every 5 s, and the menu and the pages **Board lights**
-    and **BMS** every second for their own values. `core/src/control/reads.rs`, `lock.rs`, `lights.rs` and `bms.rs`
-    decide this.
+    stops until the next connection. After an answer it asks every 5 s, and the pages **Board lights** and **BMS**
+    every second for their own values. The lock is asked for on any page, every second while the board is locked.
+    `core/src/control/reads.rs`, `lock.rs`, `lights.rs` and `bms.rs` decide this.
   - One packet has room for 24 cells of the BMS, so 50 cells take three. The remote asks for them 0.1 s apart, and only
     while the page **BMS** is open.
 - **Receiver**: checks the secret code, updates the telemetry, answers pairing. While it looks for a board over
