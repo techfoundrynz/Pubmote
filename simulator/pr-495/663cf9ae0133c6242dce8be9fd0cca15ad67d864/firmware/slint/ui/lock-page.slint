@@ -107,7 +107,7 @@ export component LockPage inherits Rectangle {
             first-in-group: root.disabled;
             last-in-group: true;
             variant: "secondary";
-            text: root.alarm ? "Dismiss" : "Close";
+            text: root.alarm ? "Stop alarm" : "Close";
             clicked => { root.closed(); }
         }
     }

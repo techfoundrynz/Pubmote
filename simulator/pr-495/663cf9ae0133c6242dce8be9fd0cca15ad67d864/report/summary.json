@@ -45,8 +45,8 @@
     {
       "name": "round-240/board-alarm.png",
       "status": "changed",
-      "changed_pixels": 57431,
-      "percent": 99.70659722222223,
+      "changed_pixels": 57432,
+      "percent": 99.70833333333333,
       "before_size": [
         240,
         240
@@ -621,8 +621,8 @@
     {
       "name": "round-466/board-alarm.png",
       "status": "changed",
-      "changed_pixels": 216067,
-      "percent": 99.49851719501189,
+      "changed_pixels": 216066,
+      "percent": 99.49805669656837,
       "before_size": [
         466,
         466
@@ -1197,8 +1197,8 @@
     {
       "name": "square-410x502/board-alarm.png",
       "status": "changed",
-      "changed_pixels": 205745,
-      "percent": 99.96356039257603,
+      "changed_pixels": 205714,
+      "percent": 99.94849868817414,
       "before_size": [
         410,
         502

@@ -9,7 +9,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-240/about.png | identical | 0.000% |
 | round-240/bms-focus.png | added | — |
 | round-240/bms.png | identical | 0.000% |
-| round-240/board-alarm.png | changed | 99.707% |
+| round-240/board-alarm.png | changed | 99.708% |
 | round-240/board-lights.png | identical | 0.000% |
 | round-240/board-locked.png | changed | 41.832% |
 | round-240/boards-empty.png | identical | 0.000% |
@@ -57,7 +57,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | round-466/about.png | identical | 0.000% |
 | round-466/bms-focus.png | added | — |
 | round-466/bms.png | identical | 0.000% |
-| round-466/board-alarm.png | changed | 99.499% |
+| round-466/board-alarm.png | changed | 99.498% |
 | round-466/board-lights.png | identical | 0.000% |
 | round-466/board-locked.png | changed | 40.600% |
 | round-466/boards-empty.png | identical | 0.000% |
@@ -105,7 +105,7 @@ Visual differences are advisory. Rendering and browser interaction errors fail t
 | square-410x502/about.png | identical | 0.000% |
 | square-410x502/bms-focus.png | added | — |
 | square-410x502/bms.png | identical | 0.000% |
-| square-410x502/board-alarm.png | changed | 99.964% |
+| square-410x502/board-alarm.png | changed | 99.948% |
 | square-410x502/board-lights.png | identical | 0.000% |
 | square-410x502/board-locked.png | changed | 25.604% |
 | square-410x502/boards-empty.png | identical | 0.000% |
