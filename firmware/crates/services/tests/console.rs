@@ -277,6 +277,7 @@ fn diagnostics_reply() {
         ",\"overwritten\":",
         ",\"truncated\":",
         ",\"dropped\":",
+        ",\"signal_dbm\":-255,\"packets_delivered\":0,\"packets_lost\":0,\"send_time_us\":0",
         ",\"log\":\"",
     ];
     let mut at = 0;

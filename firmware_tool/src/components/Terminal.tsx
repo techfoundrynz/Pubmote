@@ -171,7 +171,7 @@ export function Terminal({
     return matchesType && matchesSearch;
   });
 
-  const debounceTimer = useRef<ReturnType<typeof setTimeout>>();
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [candidates, setCandidates] = useState<string[]>([]);
   const [candidateIndex, setCandidateIndex] = useState<number>(-1);
 

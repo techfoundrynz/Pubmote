@@ -5,17 +5,18 @@ use pm_core::{imu::level::Pose, stick::calibration::STEADY_SAMPLES};
 use pm_hal::{fake, fake::exec};
 use pm_screens::{
     display::event_loop::fake::Ui,
+    ui::navigation::ui_dispatch_activate,
     ui_operation::{TEST_HOOKS, TestHooks, ui_processing_active},
 };
 use pm_services::imu::*;
 use pm_services::settings_console::CHECKS;
 use pm_settings::input_pins::*;
 use pm_settings::{
-    records::settings_init,
+    records::{reset_axis_calibration, settings_init},
     state::*,
     types::{CalibrationSettings, INPUT_PIN_DISABLED, ImuCalibrationSettings, InputPinSettings, ScreenRotation},
 };
-use pm_ui::Screen;
+use pm_ui::{Navigation, Screen, slint::ComponentHandle};
 use std::sync::{Arc, Mutex};
 
 /// The real settings and tasks, but the work of the overlay runs on another thread at once.
@@ -68,6 +69,25 @@ fn expect_step(ui: &Ui, step: i32, ready: bool) {
     assert_eq!((state.get_input_calibration_step(), state.get_input_calibration_ready()), (step, ready));
 }
 
+/// Whether a page reacts to this.
+fn navigates(ui: &Ui, input: impl FnOnce()) -> bool {
+    open(ui, Screen::Menu);
+    ui.advance_ms(500); // Keys do nothing while the page slides in.
+    ui.window().global::<Navigation>().set_active(false);
+    input();
+    ui.run_pending();
+    ui.window().global::<Navigation>().get_active()
+}
+fn stick_navigates(ui: &Ui, stick: &Stick) -> bool {
+    navigates(ui, || {
+        for y in [3800, 1950] {
+            stick.move_to(ui, 2100, y);
+            let input = remote_data();
+            input_router_poll_stick(input.js_x, input.js_y);
+        }
+    })
+}
+
 /// One test, because the stick task keeps its state.
 #[test]
 fn stick_calibration() {
@@ -75,6 +95,7 @@ fn stick_calibration() {
     let ui = Ui::new();
     let Some(stick) = Stick::connect() else { return };
     all_steps(&ui, &stick);
+    every_axis_needs_a_calibration(&ui, &stick);
     one_axis(&ui, &stick);
 }
 fn all_steps(ui: &Ui, stick: &Stick) {
@@ -82,6 +103,8 @@ fn all_steps(ui: &Ui, stick: &Stick) {
     stick.move_to(ui, 2100, 1950);
     settings_set_calibration(&CalibrationSettings { expo: 1.5, invert_x: true, ..settings_get_calibration() });
     let before = settings_get_calibration();
+    assert!(!stick_navigates(ui, stick));
+    assert!(navigates(ui, ui_dispatch_activate), "The button still works");
 
     // Back goes to the step before, and from the first one it leaves the page. Nothing changes.
     open(ui, Screen::InputCalibration);
@@ -132,6 +155,7 @@ fn all_steps(ui: &Ui, stick: &Stick) {
     assert_eq!(ui.state().get_processing_message(), "Saving calibration...");
     ui.advance_ms(600);
     assert_eq!(ui.state().get_screen(), Screen::Inputs);
+    assert!(stick_navigates(ui, stick));
 
     // The curve and the directions stay.
     let expected = CalibrationSettings {
@@ -156,6 +180,17 @@ fn all_steps(ui: &Ui, stick: &Stick) {
     settings_set_calibration(&before);
     settings_init(&CHECKS); // Reads what was written.
     assert_eq!(settings_get_calibration(), expected);
+}
+
+fn every_axis_needs_a_calibration(ui: &Ui, stick: &Stick) {
+    assert!(stick_navigates(ui, stick));
+    reset_axis_calibration(true, false);
+    assert!(!stick_navigates(ui, stick));
+    let pins = settings_get_pins();
+    let only_y = InputPinSettings { js_x_gpio: INPUT_PIN_DISABLED, ..pins };
+    settings_publish_input(&only_y, &settings_get_calibration());
+    assert!(stick_navigates(ui, stick));
+    settings_publish_input(&pins, &settings_get_calibration());
 }
 
 /// An axis without a pin keeps its range.

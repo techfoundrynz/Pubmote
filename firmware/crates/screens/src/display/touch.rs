@@ -1,10 +1,13 @@
 //! Reads the touch controller and passes the contacts to the UI loop.
 use crate::display::event_loop;
 use core::ffi::CStr;
-use embassy_futures::select::select;
+use embassy_futures::select::{Either, select};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, channel::Channel};
 use pm_drivers::touch::{Contacts, Touch, TouchConfig};
-use pm_hal::{Edge, EspErr, gpio, time::delay_ticks};
+use pm_hal::{
+    Edge, EspErr, gpio,
+    time::{delay_ticks, now_ms},
+};
 
 const TAG: &CStr = c"slint_platform";
 /// Without a usable INT pin.
@@ -14,6 +17,8 @@ const POLL_DOWN_MS: u32 = 20;
 const RETRY_MS: u32 = 100;
 /// Some controllers do not signal the release, so they are also read this often while a finger is down.
 const RELEASE_MS: u32 = 30;
+/// How often to look whether the controller still works while there is no finger.
+const CHECK_MS: u32 = 2000;
 
 /// Reports that the UI has not seen yet. When it is full, the controller is read later.
 static CONTACTS: Channel<CriticalSectionRawMutex, Contacts, 8> = Channel::new();
@@ -69,11 +74,17 @@ async fn start_touch(config: &TouchConfig) -> Touch {
         delay_ticks(RETRY_MS).await;
     }
 }
+async fn check(touch: &mut Touch) {
+    if touch.check().await {
+        pm_hal::logw!(TAG, "The touch controller hung and was started again");
+    }
+}
 /// Starts the controller and reads it for ever. Runs on `System`.
 pub(super) async fn run_touch(config: &TouchConfig) {
     let mut touch = start_touch(config).await;
     let mut interrupt = interrupt_pin(config);
     let mut down = false;
+    let mut checked = now_ms();
     loop {
         if let Some(pin) = interrupt {
             let edge = async {
@@ -81,13 +92,17 @@ pub(super) async fn run_touch(config: &TouchConfig) {
                     interrupt = None;
                 }
             };
-            if down {
-                select(edge, delay_ticks(RELEASE_MS)).await;
-            } else {
-                edge.await;
+            let waited = select(edge, delay_ticks(if down { RELEASE_MS } else { CHECK_MS })).await;
+            if !down && matches!(waited, Either::Second(())) {
+                check(&mut touch).await;
+                continue;
             }
         } else {
             delay_ticks(if down { POLL_DOWN_MS } else { POLL_MS }).await;
+            if !down && now_ms() - checked >= CHECK_MS as i64 {
+                checked = now_ms();
+                check(&mut touch).await;
+            }
         }
         let contacts = touch.read().await;
         if down || !contacts.is_empty() {

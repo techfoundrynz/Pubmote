@@ -11,6 +11,8 @@ All pages work with a stick and one button, so you can use the remote with glove
 | Press twice | Go back |
 | Hold for 1 second | Turn the remote off |
 
+- **The stick needs a calibration first.** Until all its directions are calibrated, it does not move through the pages.
+  Touch and the buttons work.
 - **Nothing is marked at first.** The first move of the stick, or the first press, shows where you are and does
   nothing else. This starts again on each page. Touch alone never shows the mark. A double press works at once.
 - **The way ends at the first and the last item.** Lists scroll along.

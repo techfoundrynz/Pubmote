@@ -5,6 +5,7 @@ use pm_control::{
     connection::{self, *},
     input_router::*,
     lights::*,
+    link::*,
     receiver,
     remoteinputs::{self, *},
     stats::{self, stats_publish_board, stats_set_vehicle_type},
@@ -159,6 +160,67 @@ fn the_board_gets_the_stick_and_the_button() {
     assert_board_gets((-1.0, -1.0, false));
     stick(MIDDLE + 99, MIDDLE - 99);
     assert_board_gets(NEUTRAL);
+}
+
+/// The driver tries for 30 ms to send a frame that the board does not answer.
+#[test]
+fn a_weak_link_does_not_delay_the_stick() {
+    let _g = ride();
+    espnow::with(|s| s.weak_link = true);
+    run_for_ms(20);
+    for (y, expected) in [(3900, 1.0), (3000, 0.5), (MIDDLE, 0.0), (3900, 1.0)] {
+        let sent = now_ms();
+        stick(MIDDLE, y);
+        run_for_ms(30);
+        assert_eq!(frames(sent), [], "no frame waits behind another");
+        espnow::send_done(&BOARD, false);
+        run_for_ms(5);
+        let next = frames(sent);
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0].1, (expected, 0.0, false));
+    }
+    let link = link_stats();
+    assert_eq!(link.lost, 4);
+    // An average: the packets before took no time.
+    assert!((5_000..30_000).contains(&link.send_us), "{link:?}");
+    connection_update_state(ConnectionState::Reconnecting);
+    espnow::send_done(&BOARD, true);
+    run_for_ms(25);
+    espnow::send_done(&BOARD, false);
+    assert_eq!(link_stats().lost, 4, "nobody is there");
+    connection_update_state(ConnectionState::Connecting);
+    run_for_ms(25);
+    assert_eq!(link_stats(), LinkStats { delivered: 0, lost: 0, send_us: 0 });
+    connection_update_state(ConnectionState::Connected);
+    espnow::send_done(&BOARD, true);
+    run_for_ms(5);
+    // The driver never reports the last frame.
+    let sent = now_ms();
+    run_for_ms(150);
+    assert_eq!(frames(sent).len(), 1);
+}
+
+/// Or the board would keep the old position until the next repetition.
+#[test]
+fn a_lost_position_is_sent_again_at_once() {
+    let _g = ride();
+    stats_publish_board(&BoardTelemetry::default(), now_ms());
+    stick(MIDDLE, 3900);
+    run_for_ms(150);
+    stats_publish_board(&BoardTelemetry::default(), now_ms());
+    run_for_ms(100);
+    espnow::with(|s| s.weak_link = true);
+    let released = now_ms();
+    stick(MIDDLE, MIDDLE);
+    run_for_ms(30);
+    assert_eq!(frames(released).len(), 1);
+    espnow::send_done(&BOARD, false);
+    run_for_ms(5);
+    let sent = frames(released);
+    assert_eq!(sent.iter().map(|f| f.1).collect::<Vec<_>>(), [NEUTRAL; 2]);
+    espnow::send_done(&BOARD, true);
+    run_for_ms(60);
+    assert_eq!(frames(released).len(), 2, "the board has it");
 }
 
 /// What the hooks and the router got from the buttons.

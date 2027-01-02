@@ -50,6 +50,9 @@ pub fn send(peer: &[u8; 6], data: &[u8]) -> EspResult {
     if let Some(hook) = fake::with(|s| s.on_send) {
         hook(data);
     }
+    if result.is_ok() && !fake::with(|s| s.weak_link) {
+        fake::send_done(peer, true);
+    }
     result
 }
 /// Adds an unencrypted peer. Channel 0 is the current channel.
@@ -106,6 +109,8 @@ pub mod fake {
         pub events: Vec<(i64, Event)>,
         /// Called for each frame, after its result is known.
         pub on_send: Option<fn(&[u8])>,
+        /// Frames stay in the driver until [`send_done`].
+        pub weak_link: bool,
         /// Functions that fail, until removed.
         pub fail: Vec<(&'static str, EspErr)>,
         pub(super) recv: Option<RecvCb>,
@@ -118,6 +123,7 @@ pub mod fake {
         calls: Vec::new(),
         events: Vec::new(),
         on_send: None,
+        weak_link: false,
         fail: Vec::new(),
         recv: None,
         send: None,
