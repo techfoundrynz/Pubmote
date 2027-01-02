@@ -47,10 +47,10 @@ export component StatusRow inherits Rectangle {
             }
         }
 
-        VerticalLayout {
+        if root.pocket-mode-active: VerticalLayout {
             alignment: center;
             PocketIcon {
-                icon-color: root.pocket-mode-active ? Theme.color-success : Theme.track;
+                icon-color: Theme.color-success;
                 icon-size: root.icon-size;
             }
         }
@@ -61,7 +61,7 @@ export component StatusRow inherits Rectangle {
                 icon-color: root.lights-on ? Theme.color-caution : Theme.track;
                 icon-size: root.icon-size;
 
-                // Reaches to the pocket on the left and down to the edge of the round panel.
+                // Reaches to the next icon on the left and down to the edge of the round panel.
                 GestureArea {
                     x: -8px * Theme.scale;
                     y: -13px * Theme.scale;

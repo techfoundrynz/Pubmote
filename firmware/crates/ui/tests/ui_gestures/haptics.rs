@@ -112,7 +112,7 @@ fn a_hold_is_felt_when_it_acts() {
     pointer(&ui, false, 200., 80.);
     assert_eq!((felt.take(), ui.get_clicks()), (NOTHING, 0));
     // The light on the Stats page.
-    let at = (100., 450.);
+    let at = (57., 450.);
     tap(&ui, at.0, at.1);
     assert_eq!((felt.take(), ui.get_clicks()), (TAP, 10));
     pointer(&ui, true, at.0, at.1);
@@ -121,7 +121,7 @@ fn a_hold_is_felt_when_it_acts() {
     wait_ms(700);
     pointer(&ui, false, at.0, at.1);
     assert_eq!((felt.take(), ui.get_clicks()), (NOTHING, 1010));
-    swipe(&ui, &[at, (100., 435.), (100., 420.), (100., 420.)]);
+    swipe(&ui, &[at, (at.0, 435.), (at.0, 420.), (at.0, 420.)]);
     assert_eq!((felt.take(), ui.get_clicks()), (NOTHING, 1010));
     ui.hide().unwrap();
 }
